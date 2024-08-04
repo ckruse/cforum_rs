@@ -1,0 +1,77 @@
+use axum::extract::{Request, State};
+use axum::middleware::Next;
+use axum::response::Response;
+use cf_core::config::Config;
+use cf_domains::{AppState, accounts};
+use tower_cookies::cookie::time::{OffsetDateTime, SignedDuration};
+use tower_cookies::{Cookie, Cookies};
+use tower_sessions::Session;
+
+pub const VALID_DAYS: i64 = 30;
+
+pub fn build_cookie(value: String, config: &Config, days: i64) -> Cookie<'static> {
+    let mut c = Cookie::build(("remember_me", value))
+        .path("/")
+        .http_only(true)
+        .secure(config.secure_cookies)
+        .expires(OffsetDateTime::now_utc().saturating_add(SignedDuration::days(days)));
+
+    if let Some(domain) = &config.cookie_domain {
+        c = c.domain(domain.clone());
+    }
+
+    c.build()
+}
+
+pub async fn sign_in(
+    State(state): State<AppState>,
+    session: Session,
+    cookies: Cookies,
+    request: Request,
+    next: Next,
+) -> Response {
+    let signed = cookies.signed(&state.config.cookie_key);
+
+    let Some(cookie) = signed.get("remember_me") else {
+        return next.run(request).await;
+    };
+
+    if session.get::<i64>("user_id").await.ok().flatten().is_some() {
+        return next.run(request).await;
+    }
+
+    let token = cookie.value();
+
+    let user_id = match accounts::get_user_id_by_auth_token(token, &state.pool).await {
+        Ok(Some(user_id)) => user_id,
+
+        Ok(None) => {
+            signed.remove(build_cookie(String::new(), &state.config, 0));
+            return next.run(request).await;
+        }
+
+        Err(e) => {
+            tracing::error!(e = ?e, "DB error");
+            return next.run(request).await;
+        }
+    };
+
+    let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * VALID_DAYS);
+
+    match accounts::rotate_auth_token(token, expires, &state.pool).await {
+        Ok(token) => {
+            let _ = session.insert("user_id", user_id).await;
+            let _ = session.cycle_id().await;
+
+            if let Some(token) = token {
+                signed.add(build_cookie(token, &state.config, VALID_DAYS));
+            }
+        }
+
+        Err(e) => {
+            tracing::error!(e = ?e, "error resetting remember_me token");
+        }
+    }
+
+    next.run(request).await
+}

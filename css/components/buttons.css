@@ -1,0 +1,108 @@
+.cf-btn,
+.cf-primary-btn,
+.cf-destructive-btn {
+  display: inline-block;
+  padding: 6px 12px;
+  margin-block-end: 0;
+  min-height: var(--target-compact);
+  font-family: var(--font);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.42857;
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid var(--grey-border);
+  border-radius: var(--radius-small);
+  background: var(--background);
+  color: var(--foreground);
+
+  &:hover {
+    background: var(--grey-background);
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+}
+
+.cf-primary-btn {
+  color: white;
+  background: var(--primary);
+  border-color: #2e6da4;
+
+  &:hover,
+  &:active {
+    color: white;
+    background: #286090;
+    border-color: #204d74;
+  }
+}
+
+.cf-destructive-btn {
+  color: white;
+  background: var(--danger);
+  border-color: var(--danger-border);
+
+  &:hover,
+  &:active {
+    background: var(--danger-hover);
+  }
+
+  &[data-confirming],
+  &[data-confirming]:hover {
+    color: var(--invalid);
+    background: var(--background);
+    border-color: currentColor;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+}
+
+.cf-btn.btn-link {
+  color: var(--link);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 1em;
+
+  &:hover,
+  &:active {
+    color: var(--active-link);
+  }
+}
+
+.cf-inline-form {
+  display: inline;
+  margin: 0;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: currentColor;
+  }
+}
+
+.icon-button[data-busy],
+.cf-inline-form button[data-busy] {
+  cursor: progress;
+  opacity: 0.5;
+}

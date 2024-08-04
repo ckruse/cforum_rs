@@ -1,0 +1,35 @@
+default: build
+
+deps:
+    npm ci --ignore-scripts
+
+clean-assets:
+    rm -rf static/css static/js
+
+assets: clean-assets
+    npm run --silent build
+
+watch:
+    npm run --silent watch
+
+build: assets
+    cargo build
+
+release: assets
+    cargo build --release
+
+dev: assets
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'kill 0' EXIT
+    npm run --silent watch &
+    watchexec --restart --watch src --watch crates --watch templates --watch migrations \
+        --exts rs,j2,toml,sql -- cargo run
+
+check:
+    cargo clippy --workspace --all-targets
+    scripts/check-js.sh
+
+test:
+    cargo test --workspace
+    npm run --silent test

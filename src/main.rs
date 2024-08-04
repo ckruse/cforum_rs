@@ -1,5 +1,6 @@
-use cf_core::AppState;
+use cf_domains::AppState;
 use jiff::SignedDuration;
+use tower_sessions::ExpiredDeletion;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -13,25 +14,40 @@ async fn main() -> anyhow::Result<()> {
 
     let state = AppState::new().await?;
 
+    cf_web::assets::check(&state.config)?;
+
     sqlx::migrate!().run(&state.pool).await?;
+
+    let (caching_store, pg_store) = cf_web::setup_session_stores(&state.pool)?;
+    let cleanup = tokio::spawn(async move {
+        let result = pg_store
+            .continuously_delete_expired(std::time::Duration::from_secs(300))
+            .await;
+
+        if let Err(error) = result {
+            tracing::error!(?error, "session cleanup stopped");
+        }
+    });
 
     let registry = cf_jobs::Registry::new(state.pool.clone(), state.clone())
         .timezone("Europe/Berlin")
         .queue("default", 4)
-        .queue("mailers", 2);
+        .queue("mailers", 2)
+        .register_cron::<cf_domains::accounts::CleanTokensJob>();
 
     let handle = registry.start().await?;
 
     let listener = tokio::net::TcpListener::bind(state.config.bind).await?;
     tracing::info!("🚀 cforum listening on http://{}", listener.local_addr()?);
 
-    let app = cf_web::routes(state);
+    let app = cf_web::routes(state, caching_store);
 
     let rslt = axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .with_graceful_shutdown(shutdown())
         .await;
 
     handle.shutdown(SignedDuration::from_secs(20)).await;
+    cleanup.abort();
 
     rslt?;
 

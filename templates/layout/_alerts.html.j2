@@ -1,0 +1,5 @@
+<div id="alerts-container">
+  {% if let Some(message) = ctx.flash %}
+    <div class="cf-success cf-alert" role="status">{{ message }}</div>
+  {% endif %}
+</div>

@@ -1,0 +1,117 @@
+use std::ops::Deref;
+use std::sync::Arc;
+
+use axum::extract::{FromRequestParts, Request, State};
+use axum::http::request::Parts;
+use axum::middleware::Next;
+use axum::response::Response;
+use cf_core::config::Config;
+use cf_domains::abilities::visible_forum;
+use cf_domains::accounts::SessionUser;
+use cf_domains::forums::Forum;
+use cf_domains::{AppState, accounts};
+use tower_sessions::Session;
+
+use crate::error::WebError;
+use crate::middlewares::url_rewrite::OriginalPath;
+
+#[derive(Clone, Debug)]
+pub struct Inner {
+    pub view_all: bool,
+    pub url_flags: Vec<(String, String)>,
+    pub current_user: Option<SessionUser>,
+    pub current_forum: Option<Forum>,
+    pub visible_forums: Vec<Forum>,
+    pub original_path: String,
+    pub config: Config,
+    pub flash: Option<String>,
+    pub is_blog: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Ctx(Arc<Inner>);
+
+impl Deref for Ctx {
+    type Target = Inner;
+
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
+impl Ctx {
+    pub fn site_name(&self) -> &'static str {
+        if self.is_blog {
+            "SELFHTML Blog"
+        } else {
+            "SELFHTML Forum"
+        }
+    }
+
+    pub fn title_infos(&self) -> &str {
+        ""
+    }
+
+    pub fn forum_name(&self) -> &str {
+        self.current_forum.as_ref().map_or("alle Foren", |f| f.name.as_str())
+    }
+}
+
+pub async fn load(State(state): State<AppState>, session: Session, mut request: Request, next: Next) -> Response {
+    let user_id: Option<i64> = session.get("user_id").await.unwrap_or(None);
+    let current_user = if let Some(user_id) = user_id {
+        state
+            .users
+            .entry(user_id)
+            .or_optionally_insert_with(async { accounts::get_session_user(user_id, &state.pool).await.unwrap_or(None) })
+            .await
+            .map(|v| v.into_value())
+    } else {
+        None
+    };
+
+    let current_forum = request.extensions().get::<Forum>().cloned();
+    let permissions = current_user
+        .as_ref()
+        .map(|u| u.permissions.as_slice())
+        .unwrap_or_default();
+
+    let visible_forums = state
+        .forums()
+        .iter()
+        .filter(|f| visible_forum(current_user.as_ref(), f, permissions))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    let ctx = Ctx(Arc::new(Inner {
+        view_all: false, // TODO: set view_all
+        url_flags: vec![],
+        flash: session.remove("flash").await.ok().flatten(),
+        current_user,
+        current_forum,
+        visible_forums,
+        config: state.config.clone(),
+        original_path: request
+            .extensions()
+            .get::<OriginalPath>()
+            .map(|OriginalPath(s)| s.clone())
+            .unwrap_or_default(),
+        is_blog: request.uri().path().starts_with("/__blog"),
+    }));
+
+    request.extensions_mut().insert(ctx);
+
+    next.run(request).await
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Ctx {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        parts
+            .extensions
+            .get::<Self>()
+            .cloned()
+            .ok_or_else(|| WebError::Internal("request context missing".to_owned()))
+    }
+}

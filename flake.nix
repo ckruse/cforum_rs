@@ -83,7 +83,8 @@
             pkgsUnstable.sqlx-cli
             pkg-config
             nodejs
-            esbuild
+            just
+            watchexec
           ];
 
           shellHook = ''

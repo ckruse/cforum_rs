@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Das SELFHTML Forum als Ergänzung zu Wiki und Weblog">
+    <meta name="application-name" content="SELFHTML | F">
+
+    <link rel="stylesheet" href="{{ cf_paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
+    <script type="module" src="{{ cf_paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>
+
+    <link rel="icon" href="{{ cf_paths::asset_url(ctx.config, "favicon.svg") }}">
+    <link rel="apple-touch-icon" href="{{ cf_paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
+    <link rel="author" href="/humans.txt">
+    <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#234a5c" media="(prefers-color-scheme: dark)">
+
+    <title>{{ ctx.title_infos() }}{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}</title>
+
+    {% block head %}{% endblock %}
+  </head>
+
+  <body{% if let Some(user) = ctx.current_user %} data-user-id="{{ user.user_id }}" {% endif %}>
+    <a class="skip-link" href="#main-content">Zum Hauptinhalt</a>
+    {% include "layout/_top_bar.html.j2" %}
+
+    <header class="cf-page-header">
+      {% include "layout/_personal_links.html.j2" %}
+      {% include "layout/_page_header.html.j2" %}
+
+      {% block subnav %}
+        {#% if ctx.current_forum.is_some() || ctx.is_admin() || ctx.original_path == "/" %}
+          <nav class="subnav cf-button-nav-list" aria-label="Unternavigation">
+            <ul>
+            </ul>
+          </nav>
+        {% endif %#}
+      {% endblock %}
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      {% include "layout/_motd.html.j2" %}
+      {% include "layout/_alerts.html.j2" %}
+
+      <div id="content">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+    {% include "layout/_footer.html.j2" %}
+  </body>
+</html>

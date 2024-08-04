@@ -3,3 +3,7 @@ UPDATE users SET admin = false WHERE admin IS NULL;
 ALTER TABLE users
   ALTER COLUMN admin SET DEFAULT false,
   ALTER COLUMN admin SET NOT NULL;
+
+ALTER TABLE badges_users
+  ALTER COLUMN user_id TYPE BIGINT,
+  ALTER COLUMN badge_id TYPE BIGINT;

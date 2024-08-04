@@ -5,5 +5,24 @@ edition.workspace = true
 
 [dependencies]
 cf_core.workspace = true
+cf_domains.workspace = true
+cf_paths.workspace = true
 
+askama.workspace = true
+askama_web.workspace = true
+async-trait.workspace = true
 axum.workspace = true
+jiff-sqlx.workspace = true
+jiff.workspace = true
+moka.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tower-cookies.workspace = true
+tower-http.workspace = true
+tower-sessions-core.workspace = true
+tower-sessions.workspace = true
+tracing.workspace = true

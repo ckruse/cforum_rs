@@ -1,0 +1,47 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="login-title">{{ title }}</h1>
+
+  {% if let Some(error) = error %}
+    <div id="login-error" class="cf-error cf-alert" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form class="cf-form" aria-labelledby="login-title" action="{{ cf_paths::login_url(ctx.config) }}" method="post">
+    <div class="cf-cgroup">
+      <label for="user_login">Benutzername oder E-Mail-Adresse</label>
+      <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ data.login }}" required{% if !error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
+    </div>
+
+    <div class="cf-cgroup">
+      <label for="user_password">Passwort</label>
+      <input id="user_password" name="password" type="password" autocomplete="current-password" required{% if !error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
+    </div>
+
+    <div class="cf-cgroup">
+      <label for="user_remember_me" class="checkbox">
+        <input id="user_remember_me" name="remember_me" type="checkbox" value="true"{% if data.remember_me %} checked{% endif %}>
+        Login merken (30 Tage)
+      </label>
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Anmelden</button>
+    </p>
+  </form>
+
+  {% if unconfirmed %}
+    <form class="cf-form cf-resend-confirmation" aria-labelledby="resend-title" action="{# TODO #}" method="post">
+      <h2 id="resend-title">Keine Bestätigungs-E-Mail erhalten?</h2>
+
+      <p class="form-actions">
+        <button type="submit" class="cf-btn">Bestätigungs-E-Mail erneut senden</button>
+      </p>
+    </form>
+  {% endif %}
+
+  <ul class="cf-session-links">
+    <li><a href="{{ cf_paths::reset_password_url(ctx.config) }}" rel="nofollow">Passwort vergessen?</a></li>
+    <li><a href="{{ cf_paths::new_registration_url(ctx.config) }}" rel="nofollow">Neues Benutzerkonto registrieren</a></li>
+  </ul>
+{% endblock %}

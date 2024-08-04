@@ -17,7 +17,6 @@ pub struct UserBuilder {
     admin: bool,
     active: bool,
     encrypted_password: Option<String>,
-    remember_created_at: Option<DateTime>,
     reset_password_token: Option<String>,
     reset_password_sent_at: Option<DateTime>,
     confirmation_token: Option<String>,
@@ -27,7 +26,6 @@ pub struct UserBuilder {
     created_at: Option<DateTime>,
     updated_at: Option<DateTime>,
 
-    authentication_token: Option<String>,
     avatar_file_name: Option<String>,
     avatar_content_type: Option<String>,
     avatar_file_size: Option<i32>,
@@ -50,7 +48,6 @@ impl Default for UserBuilder {
             admin: false,
             active: true,
             encrypted_password: None,
-            remember_created_at: None,
             reset_password_token: None,
             reset_password_sent_at: None,
             confirmation_token: None,
@@ -60,7 +57,6 @@ impl Default for UserBuilder {
             created_at: None,
             updated_at: None,
 
-            authentication_token: None,
             avatar_file_name: None,
             avatar_content_type: None,
             avatar_file_size: None,
@@ -120,11 +116,6 @@ impl UserBuilder {
         self
     }
 
-    pub fn remember_created_at(mut self, remember_created_at: impl Into<DateTime>) -> Self {
-        self.remember_created_at = Some(remember_created_at.into());
-        self
-    }
-
     pub fn reset_password_token(mut self, reset_password_token: impl Into<String>) -> Self {
         self.reset_password_token = Some(reset_password_token.into());
         self
@@ -157,11 +148,6 @@ impl UserBuilder {
 
     pub fn updated_at(mut self, updated_at: impl Into<DateTime>) -> Self {
         self.updated_at = Some(updated_at.into());
-        self
-    }
-
-    pub fn authentication_token(mut self, authentication_token: impl Into<String>) -> Self {
-        self.authentication_token = Some(authentication_token.into());
         self
     }
 
@@ -240,7 +226,6 @@ impl UserBuilder {
             .set("admin", self.admin)?
             .set("active", self.active)?
             .set("encrypted_password", self.encrypted_password.unwrap_or_default())?
-            .set("remember_created_at", self.remember_created_at)?
             .set("reset_password_token", self.reset_password_token)?
             .set("reset_password_sent_at", self.reset_password_sent_at)?
             .set("confirmation_token", self.confirmation_token)?
@@ -248,7 +233,6 @@ impl UserBuilder {
             .set("confirmation_sent_at", self.confirmation_sent_at)?
             .set("created_at", created_at)?
             .set("updated_at", updated_at)?
-            .set("authentication_token", self.authentication_token)?
             .set("avatar_file_name", self.avatar_file_name)?
             .set("avatar_content_type", self.avatar_content_type)?
             .set("avatar_file_size", self.avatar_file_size)?

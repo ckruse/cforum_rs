@@ -1,11 +1,20 @@
 use std::env;
 use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use tower_cookies::cookie;
 
 #[derive(Clone, Debug)]
 pub struct Config {
     pub db_url: String,
     pub max_db_connections: u32,
     pub bind: SocketAddr,
+    pub secure_cookies: bool,
+    pub cookie_domain: Option<String>,
+    pub base_url: String,
+    pub blog_base_url: String,
+    pub static_dir: PathBuf,
+    pub cookie_key: cookie::Key,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -18,6 +27,9 @@ pub enum ConfigError {
 
     #[error("could not parse max db connections: {0}")]
     MaxConnections(std::num::ParseIntError),
+
+    #[error("could not parse SECURE_COOKIES: {0}")]
+    SecureCookies(std::str::ParseBoolError),
 }
 
 pub fn from_env() -> Result<Config, ConfigError> {
@@ -26,10 +38,15 @@ pub fn from_env() -> Result<Config, ConfigError> {
         .parse::<u16>()
         .map_err(ConfigError::Port)?;
 
+    let host = env::var("HOST").unwrap_or_else(|_| "localhost".into());
+
     let max_db_connections = env::var("MAX_DB_CONNECTIONS")
         .unwrap_or_else(|_| "40".to_owned())
         .parse::<u32>()
         .map_err(ConfigError::MaxConnections)?;
+
+    let base_url = env::var("BASE_URL").unwrap_or_else(|_| format!("http://{host}:{port}"));
+    let cookie_key = env::var("COOKIE_KEY").expect("COOKIE_KEY is not set!");
 
     Ok(Config {
         db_url: env::var("DATABASE_URL")
@@ -39,5 +56,40 @@ pub fn from_env() -> Result<Config, ConfigError> {
         bind: format!("{}:{port}", env::var("LISTEN").unwrap_or_else(|_| "127.0.0.1".into()))
             .parse()
             .map_err(ConfigError::ListenerError)?,
+        secure_cookies: env::var("SECURE_COOKIES")
+            .ok()
+            .map(|s| s.parse())
+            .transpose()
+            .map_err(ConfigError::SecureCookies)?
+            .unwrap_or(base_url.starts_with("https://")),
+        cookie_domain: env::var("COOKIE_DOMAIN").ok().filter(|s| !s.is_empty()),
+        base_url,
+        blog_base_url: env::var("BLOG_BASE_URL").unwrap_or_else(|_| "https://blog.selfhtml.org".into()),
+        static_dir: env::var_os("STATIC_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "./static".into()),
+        cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
     })
+}
+
+fn origin(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once("://")?;
+    let authority = rest.split('/').next().filter(|authority| !authority.is_empty())?;
+
+    Some(&url[..scheme.len() + 3 + authority.len()])
+}
+
+impl Config {
+    pub fn blog_hostname(&self) -> Option<&str> {
+        let (_, rest) = origin(&self.blog_base_url)?.split_once("://")?;
+        Some(rest)
+    }
+
+    pub fn origin(&self) -> Option<&str> {
+        origin(&self.base_url)
+    }
+
+    pub fn blog_origin(&self) -> Option<&str> {
+        origin(&self.blog_base_url)
+    }
 }

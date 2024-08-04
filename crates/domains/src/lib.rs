@@ -1,5 +1,82 @@
+use std::ops::Deref;
+use std::sync::Arc;
+
+use arc_swap::ArcSwap;
+use cf_core::{CoreError, config};
+use moka::future::{Cache, CacheBuilder};
+use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
+
+use crate::accounts::SessionUser;
+use crate::forums::Forum;
+
+pub mod abilities;
 pub mod accounts;
+pub mod forums;
+pub mod groups;
 
 pub fn init() {
     accounts::init();
+}
+
+#[derive(Debug, Clone)]
+pub struct AppState(Arc<Inner>);
+
+#[derive(Debug)]
+pub struct Inner {
+    pub pool: PgPool,
+    pub config: config::Config,
+    forums: ArcSwap<Vec<Forum>>,
+    pub users: Cache<i64, SessionUser>,
+}
+
+impl Deref for AppState {
+    type Target = Inner;
+
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
+impl AppState {
+    pub async fn new() -> Result<Self, CoreError> {
+        let config = config::from_env()?;
+
+        let pool = PgPoolOptions::new()
+            .max_connections(config.max_db_connections)
+            .connect(&config.db_url)
+            .await?;
+
+        let forums = {
+            let mut conn = pool.acquire().await?;
+            forums::list_forums(&mut conn).await?
+        };
+
+        let forums = ArcSwap::from_pointee(forums);
+
+        Ok(Self(Arc::new(Inner {
+            pool,
+            config,
+            forums,
+            users: CacheBuilder::new(1000)
+                .time_to_live(std::time::Duration::from_secs(30 * 60))
+                .time_to_idle(std::time::Duration::from_secs(5 * 60))
+                .build(),
+        })))
+    }
+
+    pub fn forums(&self) -> Arc<Vec<Forum>> {
+        self.forums.load_full()
+    }
+
+    pub async fn reload_forums(&self) -> Result<(), CoreError> {
+        let forums = {
+            let mut conn = self.pool.acquire().await?;
+            forums::list_forums(&mut conn).await?
+        };
+
+        self.forums.store(Arc::new(forums));
+
+        Ok(())
+    }
 }

@@ -5,9 +5,17 @@ edition.workspace = true
 
 [dependencies]
 cf_core.workspace = true
+cf_jobs.workspace = true
 
+arc-swap.workspace = true
 argon2.workspace = true
+async-trait.workspace = true
 jiff-sqlx.workspace = true
+jiff.workspace = true
+moka.workspace = true
+rand.workspace = true
+serde.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 tracing.workspace = true

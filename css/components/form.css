@@ -1,0 +1,202 @@
+.cf-form {
+  .cf-cgroup {
+    margin-block-end: 1em;
+    max-width: var(--content-width);
+  }
+
+  label,
+  .label {
+    display: block;
+    margin-block-end: 0.25em;
+  }
+
+  input:not([type="hidden"]),
+  select,
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 0.35em 0.5em;
+    color: var(--foreground);
+    background: var(--background);
+    border: 1px solid var(--grey-border);
+    border-radius: var(--radius-small);
+    box-shadow: 0 1px 1px rgb(0 0 0 / 7.5%) inset;
+    font-family: var(--font);
+    font-size: 1rem;
+    min-height: 2.25em;
+    line-height: 1.3;
+  }
+
+  textarea {
+    min-height: 20em;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    display: inline;
+    width: auto;
+    min-height: 0;
+    margin-inline-end: 0.5em;
+    accent-color: var(--primary);
+  }
+
+  label.checkbox,
+  label.radio {
+    width: 100%;
+    min-height: var(--target-compact);
+    margin-block-end: 0;
+    input {
+      margin-inline-end: 0.25em;
+    }
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--input-focus);
+    box-shadow:
+      0 1px 1px rgb(0 0 0 / 7.5%) inset,
+      0 0 8px color-mix(in srgb, var(--input-focus) 60%, transparent);
+  }
+
+  :disabled {
+    background: var(--grey-background);
+    cursor: not-allowed;
+  }
+
+  .has-error input,
+  .has-error select,
+  .has-error textarea,
+  [aria-invalid="true"],
+  :is(input, select, textarea):is(:user-invalid) {
+    border: 2px solid var(--invalid);
+    padding-inline-start: 2.25rem;
+    background-image: url("/assets/images/bad.svg");
+    background-repeat: no-repeat;
+    background-position: left 0.5625rem center;
+    background-size: 1.125rem 1.125rem;
+  }
+
+  .help-text {
+    margin-block: 0;
+    font-size: 0.8em;
+  }
+
+  .help {
+    font-size: 0.875em;
+  }
+
+  .help.error {
+    color: var(--error);
+    font-size: 1em;
+  }
+
+  fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  legend {
+    display: block;
+    width: 100%;
+    margin-block: 1em;
+    font-weight: bold;
+    font-size: 1.1em;
+    border-block-end: 2px solid var(--border);
+  }
+
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2em;
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-form textarea {
+    padding: 0.5em;
+  }
+}
+
+.cf-moderation-form textarea.small {
+  min-height: 5em;
+}
+
+.cf-moderation-form:not(:has(input[name="reason"][value="custom"]:checked))
+  .custom-reason {
+  display: none;
+}
+
+.cf-moderation-form:not(:has(input[name="reason"][value="duplicate"]:checked))
+  .duplicate-url {
+  display: none;
+}
+
+.cf-moderation-form:not(
+    :has(select option:is([value="close"], [value="delete"]):checked)
+  )
+  .public-reason {
+  display: none;
+}
+
+dialog.cf-moderation-dialog {
+  inline-size: min(600px, calc(100vw - 2rem));
+
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-end: 0;
+  }
+}
+
+.cf-form .cf-field-error {
+  display: block;
+  color: var(--error);
+  font-weight: normal;
+}
+
+.cf-form fieldset.cf-choice > legend {
+  margin-block: 0 0.25em;
+  font-weight: normal;
+  font-size: 1em;
+  border: 0;
+}
+
+.cf-form.cf-settings-form textarea {
+  min-height: 6em;
+}
+
+.cf-form.cf-settings-form textarea.code {
+  font-family: var(--monospace);
+}
+
+.cf-avatar-form {
+  margin-block-end: 1em;
+
+  .avatar {
+    display: block;
+    margin-block-end: 1em;
+    border-radius: var(--radius-small);
+  }
+}
+
+.cf-show-password {
+  display: block;
+  min-block-size: 2.75em;
+  margin-block-start: 0.25em;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--link);
+  cursor: pointer;
+  font-size: 0.875em;
+
+  &[aria-pressed="true"] {
+    font-weight: bold;
+  }
+}

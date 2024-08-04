@@ -1,0 +1,5 @@
+CREATE TABLE sessions (
+    id CHARACTER VARYING PRIMARY KEY NOT NULL,
+    data JSONB NOT NULL,
+    expiry_date TIMESTAMPTZ NOT NULL
+);
