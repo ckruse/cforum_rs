@@ -85,6 +85,7 @@
             nodejs
             just
             watchexec
+            openssl
           ];
 
           shellHook = ''

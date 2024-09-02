@@ -39,6 +39,7 @@ tower-cookies = { version = "0.11.0", features = ["signed"] }
 tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
 tracing = "0.1.44"
+url = { version = "2.5.8", features = ["serde"] }
 
 #
 # dev-only deps
@@ -50,6 +51,10 @@ pretty_assertions = "1.4"
 [workspace.dependencies.axum]
 version = "0.8.9"
 features = ["form", "http2", "json", "macros", "multipart", "ws"]
+
+[workspace.dependencies.lettre]
+version = "0.11.23"
+features = ["builder", "smtp-transport", "pool", "hostname", "file-transport", "tokio1-native-tls"]
 
 [workspace.dependencies.sqlx]
 version = "0.9.0"

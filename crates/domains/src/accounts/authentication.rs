@@ -18,24 +18,6 @@ pub static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
         .to_string()
 });
 
-async fn find_user_for_login(login: &str, db: &PgPool) -> Result<Option<User>, CoreError> {
-    sqlx::query_as!(
-        User,
-        r#"
-        SELECT * FROM users
-        WHERE
-            (LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1))
-            AND active = true
-        ORDER BY LOWER(email) = LOWER($1) DESC NULLS LAST
-        LIMIT 1
-        "#,
-        login
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(CoreError::from)
-}
-
 async fn limit_hashing<T, F>(work: F) -> Result<T, CoreError>
 where
     T: Send + 'static,
@@ -73,7 +55,7 @@ async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
     .map_err(|e| CoreError::General(e.to_string()))?
 }
 
-async fn hash_password(password: &str) -> Result<String, CoreError> {
+pub async fn hash_password(password: &str) -> Result<String, CoreError> {
     let password = password.to_owned();
 
     limit_hashing(move || {
@@ -87,7 +69,7 @@ async fn hash_password(password: &str) -> Result<String, CoreError> {
 }
 
 pub async fn verify_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
-    let user = find_user_for_login(login, db)
+    let user = super::find_user_for_login(login, db)
         .await?
         .filter(|user| !user.encrypted_password.is_empty());
 

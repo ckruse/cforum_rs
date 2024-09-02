@@ -12,11 +12,13 @@ argon2.workspace = true
 async-trait.workspace = true
 jiff-sqlx.workspace = true
 jiff.workspace = true
+lettre.workspace = true
 moka.workspace = true
 rand.workspace = true
 serde.workspace = true
 sha2.workspace = true
 sqlx.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 

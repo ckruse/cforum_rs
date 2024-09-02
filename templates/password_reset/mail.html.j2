@@ -1,0 +1,12 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>Sie können Ihr Passwort zurücksetzen, indem Sie den Anweisungen bei dem Link unten folgen:</p>
+
+<p><a href="{{ url }}">{{ url }}</a></p>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}

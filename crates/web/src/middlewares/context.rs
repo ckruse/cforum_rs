@@ -70,6 +70,21 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         None
     };
 
+    let current_user = match current_user {
+        Some(user) => {
+            let version: Option<i32> = session.get("session_version").await.unwrap_or(None);
+
+            if version == Some(user.session_version) {
+                Some(user)
+            } else {
+                let _ = session.flush().await;
+                None
+            }
+        }
+
+        None => None,
+    };
+
     let current_forum = request.extensions().get::<Forum>().cloned();
     let permissions = current_user
         .as_ref()

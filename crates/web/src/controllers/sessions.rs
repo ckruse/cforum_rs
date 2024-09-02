@@ -64,6 +64,8 @@ pub async fn create(
     let error = match accounts::authenticate_user(&data.login, &data.password, &state.pool).await {
         Ok(user) if user.is_confirmed() => {
             session.insert("user_id", user.user_id).await?;
+            session.insert("session_version", user.session_version).await?;
+
             session.cycle_id().await?;
 
             if data.remember_me {

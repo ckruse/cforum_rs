@@ -42,8 +42,8 @@ pub async fn sign_in(
 
     let token = cookie.value();
 
-    let user_id = match accounts::get_user_id_by_auth_token(token, &state.pool).await {
-        Ok(Some(user_id)) => user_id,
+    let info = match accounts::get_info_by_auth_token(token, &state.pool).await {
+        Ok(Some(info)) => info,
 
         Ok(None) => {
             signed.remove(build_cookie(String::new(), &state.config, 0));
@@ -60,7 +60,8 @@ pub async fn sign_in(
 
     match accounts::rotate_auth_token(token, expires, &state.pool).await {
         Ok(token) => {
-            let _ = session.insert("user_id", user_id).await;
+            let _ = session.insert("user_id", info.user_id).await;
+            let _ = session.insert("session_version", info.session_version).await;
             let _ = session.cycle_id().await;
 
             if let Some(token) = token {

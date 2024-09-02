@@ -1,4 +1,5 @@
 use cf_core::config::Config;
+use url::Url;
 
 fn root_url_internal(config: &Config, capacity: usize) -> String {
     let url = config.base_url.as_str();
@@ -64,6 +65,19 @@ pub fn confirm_password_reset_url(config: &Config) -> String {
     url.push_str("passwords/confirm");
 
     url
+}
+
+pub fn password_reset_mail_url(config: &Config, token: &str) -> String {
+    let url = root_url_internal(config, 0);
+    let mut url = Url::parse(&url).expect("Invalid root URL");
+
+    url.path_segments_mut()
+        .expect("URL cannot be a base")
+        .extend(["passwords", "confirm"]);
+
+    url.query_pairs_mut().append_pair("token", token);
+
+    url.into()
 }
 
 pub fn new_registration_url(config: &Config) -> String {

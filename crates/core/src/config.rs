@@ -5,6 +5,35 @@ use std::path::PathBuf;
 use tower_cookies::cookie;
 
 #[derive(Clone, Debug)]
+pub enum MailTransport {
+    Smtp(SmtpConfig),
+    File(PathBuf),
+    Memory,
+}
+
+#[derive(Clone, Debug, Copy)]
+pub enum SmtpTls {
+    StartTls,
+    Tls,
+    None,
+}
+
+#[derive(Clone, Debug)]
+pub struct SmtpConfig {
+    pub server: String,
+    pub port: u16,
+    pub tls: SmtpTls,
+    pub username: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct MailConfig {
+    pub sender: String,
+    pub transport: MailTransport,
+}
+
+#[derive(Clone, Debug)]
 pub struct Config {
     pub db_url: String,
     pub max_db_connections: u32,
@@ -15,6 +44,8 @@ pub struct Config {
     pub blog_base_url: String,
     pub static_dir: PathBuf,
     pub cookie_key: cookie::Key,
+
+    pub mail: MailConfig,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -48,6 +79,21 @@ pub fn from_env() -> Result<Config, ConfigError> {
     let base_url = env::var("BASE_URL").unwrap_or_else(|_| format!("http://{host}:{port}"));
     let cookie_key = env::var("COOKIE_KEY").expect("COOKIE_KEY is not set!");
 
+    let mail = MailConfig {
+        sender: env::var("MAIL_SENDER").unwrap_or_else(|_| "forum@selfhtml.org".to_owned()),
+        transport: match env::var("MAIL_TRANSPORT").ok().as_deref() {
+            Some("smtp") => MailTransport::Smtp(SmtpConfig::from_env()),
+
+            Some("file") => MailTransport::File(
+                env::var("MAIL_DIRECTORY")
+                    .unwrap_or_else(|_| "./mails/".to_owned())
+                    .into(),
+            ),
+
+            _ => MailTransport::Memory,
+        },
+    };
+
     Ok(Config {
         db_url: env::var("DATABASE_URL")
             .ok()
@@ -69,6 +115,7 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .map(PathBuf::from)
             .unwrap_or_else(|| "./static".into()),
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
+        mail,
     })
 }
 
@@ -91,5 +138,26 @@ impl Config {
 
     pub fn blog_origin(&self) -> Option<&str> {
         origin(&self.blog_base_url)
+    }
+}
+
+impl SmtpConfig {
+    fn from_env() -> Self {
+        let tls = match env::var("SMTP_TLS").ok().as_deref() {
+            Some("starttls") => SmtpTls::StartTls,
+            Some("tls") => SmtpTls::Tls,
+            _ => SmtpTls::None,
+        };
+
+        Self {
+            server: env::var("SMTP_HOST").expect("SMTP host not set"),
+            port: env::var("SMTP_PORT")
+                .unwrap_or_else(|_| "25".to_owned())
+                .parse::<u16>()
+                .expect("Invalid port given"),
+            tls,
+            username: env::var("SMTP_USER").ok(),
+            password: env::var("SMTP_PASSWORD").ok(),
+        }
     }
 }

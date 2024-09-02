@@ -24,6 +24,18 @@ impl From<tower_sessions::session::Error> for WebError {
     }
 }
 
+impl From<sqlx::Error> for WebError {
+    fn from(value: sqlx::Error) -> Self {
+        Self::Internal(value.to_string())
+    }
+}
+
+impl From<cf_jobs::JobError> for WebError {
+    fn from(value: cf_jobs::JobError) -> Self {
+        Self::Internal(value.to_string())
+    }
+}
+
 impl WebError {
     fn status(&self) -> StatusCode {
         match self {

@@ -1,7 +1,7 @@
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderValue, header};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use cf_core::CoreError;
@@ -18,6 +18,7 @@ use tower_sessions::{CachingSessionStore, SessionManagerLayer, SessionStore};
 pub mod assets;
 mod controllers;
 mod error;
+pub mod jobs;
 mod middlewares;
 mod moka_store;
 mod session_store;
@@ -60,8 +61,16 @@ where
         .route("/", get(controllers::portal::index))
         .route("/login", get(controllers::sessions::new).post(controllers::sessions::create))
         .route("/logout", post(controllers::sessions::logout))
+        .route("/register/new", get(controllers::users::new).post(controllers::users::create))
+        .route("/register/confirm", get(controllers::users::confirm))
+        .route("/passwords/reset", get(controllers::users::passwords::new).post(controllers::users::passwords::create))
+        .route(
+            "/passwords/confirm",
+            get(controllers::users::passwords::edit).post(controllers::users::passwords::update),
+        )
         .fallback(not_found)
         .with_state(state.clone())
+        .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))
         .layer(from_fn_with_state(state.clone(), middlewares::context::load))
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::forum_slug))
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::shortcut))
@@ -72,6 +81,7 @@ where
         .layer(CompressionLayer::new())
         .layer(sessions)
         .layer(tower_cookies::CookieManagerLayer::new())
+        .layer(from_fn(middlewares::security_headers::set_headers))
 }
 
 pub fn setup_session_stores(

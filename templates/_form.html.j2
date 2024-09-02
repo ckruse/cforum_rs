@@ -1,0 +1,55 @@
+{%- macro field_errors(name) -%}
+  {%- let list = error_list(name) -%}
+  {%- if !list.is_empty() %} <span class="cf-field-error" id="{{ name }}-errors" aria-hidden="true">{% for error in list %}{{ error }}{% if !loop.last %}; {% endif %}{% endfor %}</span>{% endif -%}
+{%- endmacro -%}
+
+{%- macro legend_errors(name) -%}
+  {%- let list = error_list(name) -%}
+  {%- if !list.is_empty() %} <span class="cf-field-error" id="{{ name }}-errors">{% for error in list %}{{ error }}{% if !loop.last %}; {% endif %}{% endfor %}</span>{% endif -%}
+{%- endmacro -%}
+
+{%- macro described(name, help) -%}
+  {%- let list = error_list(name) -%}
+  {%- if !list.is_empty() || !help.is_empty() %} aria-describedby="{% if !list.is_empty() %}{{ name }}-errors{% endif %}{% if !list.is_empty() && !help.is_empty() %} {% endif %}{% if !help.is_empty() %}{{ name }}-help{% endif %}"{% endif -%}
+  {%- if !list.is_empty() %} aria-invalid="true"{% endif -%}
+{%- endmacro -%}
+
+{%- macro help_text(name, help) -%}
+  {%- if !help.is_empty() %}
+  <span class="help" id="{{ name }}-help">{{ help }}</span>
+  {%- endif %}
+{%- endmacro -%}
+
+{%- macro text_field(name, label, value, kind, maxlength, placeholder, required, help, attributes) -%}
+  <div class="cf-cgroup{% if !error_list(name).is_empty() %} has-error{% endif %}">
+    <label for="{{ field_id(name) }}">{{ label }}{{ field_errors(name) }}</label>
+    <input id="{{ field_id(name) }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}"{% if maxlength > 0 %} maxlength="{{ maxlength }}"{% endif %}{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %} {{ attributes|safe }}{{ described(name, help) }}>
+    {{- help_text(name, help) }}
+  </div>
+{%- endmacro -%}
+
+{%- macro textarea(name, label, value, placeholder, help, attributes) -%}
+  <div class="cf-cgroup{% if !error_list(name).is_empty() %} has-error{% endif %}">
+    <label for="{{ field_id(name) }}">{{ label }}{{ field_errors(name) }}</label>
+    <textarea id="{{ field_id(name) }}" name="{{ name }}"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %} {{ attributes|safe }}{{ described(name, help) }}>
+{{ value }}</textarea>
+    {{- help_text(name, help) }}
+  </div>
+{%- endmacro -%}
+
+{%- macro checkbox(name, label, value, on, off) -%}
+  <div class="cf-cgroup{% if !error_list(name).is_empty() %} has-error{% endif %}">
+    <input type="hidden" name="{{ name }}" value="{{ off }}">
+    <label class="checkbox" for="{{ field_id(name) }}">
+      <input id="{{ field_id(name) }}" name="{{ name }}" type="checkbox" value="{{ on }}"{% if value == on %} checked{% endif %}{{ described(name, "") }}>
+      {{ label }}{{ field_errors(name) }}
+    </label>
+  </div>
+{%- endmacro -%}
+
+{%- macro radio(name, value, option, label) -%}
+  <label class="radio" for="{{ field_id(name) }}-{{ option }}">
+    <input id="{{ field_id(name) }}-{{ option }}" name="{{ name }}" type="radio" value="{{ option }}"{% if value == option %} checked{% endif %}>
+    {{ label }}
+  </label>
+{%- endmacro -%}

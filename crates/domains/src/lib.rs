@@ -9,11 +9,13 @@ use sqlx::postgres::PgPoolOptions;
 
 use crate::accounts::SessionUser;
 use crate::forums::Forum;
+use crate::mail::Outbox;
 
 pub mod abilities;
 pub mod accounts;
 pub mod forums;
 pub mod groups;
+pub mod mail;
 
 pub fn init() {
     accounts::init();
@@ -28,6 +30,7 @@ pub struct Inner {
     pub config: config::Config,
     forums: ArcSwap<Vec<Forum>>,
     pub users: Cache<i64, SessionUser>,
+    pub outbox: Outbox,
 }
 
 impl Deref for AppState {
@@ -54,6 +57,9 @@ impl AppState {
 
         let forums = ArcSwap::from_pointee(forums);
 
+        let outbox =
+            Outbox::new(&config.mail).map_err(|e| CoreError::General(format!("error creating mail outbox: {e}")))?;
+
         Ok(Self(Arc::new(Inner {
             pool,
             config,
@@ -62,6 +68,7 @@ impl AppState {
                 .time_to_live(std::time::Duration::from_secs(30 * 60))
                 .time_to_idle(std::time::Duration::from_secs(5 * 60))
                 .build(),
+            outbox,
         })))
     }
 
