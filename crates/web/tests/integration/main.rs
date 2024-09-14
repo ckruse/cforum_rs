@@ -1,0 +1,122 @@
+use std::collections::HashMap;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Response, header};
+use cf_core::config::Config;
+use cf_domains::AppState;
+use cf_web::MokaStore;
+use sqlx::PgPool;
+use tower_cookies::cookie::time::{Duration, OffsetDateTime};
+use tower_cookies::cookie::{Cookie, CookieJar};
+use tower_sessions::SessionStore;
+use tower_sessions::session::{Id, Record};
+
+mod csrf;
+mod jobs;
+mod passwords;
+mod remember_me;
+mod security_headers;
+mod session_store;
+mod sessions;
+
+pub const SESSION_COOKIE: &str = "cforum_session";
+
+// needed because of otherwise circular dependencies
+
+pub struct App {
+    pub state: AppState,
+    pub store: MokaStore,
+    pub router: Router,
+}
+
+impl App {
+    pub async fn new(pool: PgPool) -> Self {
+        Self::with_config(pool, cf_fixtures::config()).await
+    }
+
+    pub async fn with_config(pool: PgPool, config: Config) -> Self {
+        let state = AppState::from_parts(pool, config).await.unwrap();
+        let store = MokaStore::new(100);
+        let router = cf_web::routes(state.clone(), store.clone());
+
+        Self { state, store, router }
+    }
+}
+
+pub async fn session_with(store: &MokaStore, data: &[(&str, serde_json::Value)]) -> Id {
+    let mut record = Record {
+        id: Id::default(),
+        data: data
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), v.clone()))
+            .collect::<HashMap<_, _>>(),
+        expiry_date: OffsetDateTime::now_utc() + Duration::hours(1),
+    };
+
+    store.create(&mut record).await.unwrap();
+    record.id
+}
+
+pub async fn logged_in_session(store: &MokaStore, user: &cf_domains::accounts::User) -> Id {
+    session_with(
+        store,
+        &[
+            ("user_id", user.user_id.into()),
+            ("session_version", user.session_version.into()),
+        ],
+    )
+    .await
+}
+
+pub fn session_cookie(id: Id) -> String {
+    format!("{SESSION_COOKIE}={id}")
+}
+
+pub fn signed_remember_me(config: &Config, token: &str) -> String {
+    let mut jar = CookieJar::new();
+    jar.signed_mut(&config.cookie_key)
+        .add(Cookie::new("remember_me", token.to_owned()));
+
+    jar.get("remember_me").unwrap().stripped().to_string()
+}
+
+pub fn set_cookie(response: &Response<Body>, name: &str) -> Option<Cookie<'static>> {
+    response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| Cookie::parse(value.to_str().ok()?.to_owned()).ok())
+        .find(|cookie| cookie.name() == name)
+}
+
+pub fn signed_value(config: &Config, cookie: Cookie<'static>) -> Option<String> {
+    let mut jar = CookieJar::new();
+    jar.add_original(cookie);
+    jar.signed(&config.cookie_key)
+        .get("remember_me")
+        .map(|cookie| cookie.value().to_owned())
+}
+
+pub fn is_removal(cookie: &Cookie<'_>) -> bool {
+    cookie.value().is_empty()
+        && cookie
+            .expires_datetime()
+            .is_some_and(|expires| expires < OffsetDateTime::now_utc())
+}
+
+pub fn session_id(cookie: &Cookie<'_>) -> Id {
+    cookie.value().parse().expect("valid session id")
+}
+
+pub async fn body_text(response: Response<Body>) -> String {
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+pub async fn flash(store: &MokaStore, response: &Response<Body>) -> Option<serde_json::Value> {
+    let cookie = set_cookie(response, SESSION_COOKIE)?;
+    let record = store.load(&session_id(&cookie)).await.unwrap()?;
+
+    record.data.get("flash").cloned()
+}

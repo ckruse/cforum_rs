@@ -1,0 +1,63 @@
+use cf_domains::forums::{Forum, ForumType};
+use cf_domains::groups::PermissionType;
+use sqlx::{Acquire, Postgres};
+
+#[derive(Debug, Default)]
+pub struct ForumBuilder {
+    slug: Option<String>,
+    name: Option<String>,
+    standard_permission: Option<PermissionType>,
+    forum_type: Option<ForumType>,
+}
+
+impl ForumBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn slug(mut self, slug: impl Into<String>) -> Self {
+        self.slug = Some(slug.into());
+        self
+    }
+
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    pub fn standard_permission(mut self, standard_permission: PermissionType) -> Self {
+        self.standard_permission = Some(standard_permission);
+        self
+    }
+
+    pub fn forum_type(mut self, forum_type: ForumType) -> Self {
+        self.forum_type = Some(forum_type);
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> Forum
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let id = super::next_id();
+        let now = super::now();
+        let name = self.name.unwrap_or_else(|| format!("Forum {id}"));
+
+        cf_query_builder::insert()
+            .table("forums")
+            .set("slug", self.slug.unwrap_or_else(|| format!("forum-{id}")))
+            .and_then(|q| q.set("short_name", name.clone()))
+            .and_then(|q| q.set("name", name))
+            .and_then(|q| q.set("standard_permission", self.standard_permission.unwrap_or(PermissionType::Private)))
+            .and_then(|q| q.set("type", self.forum_type.unwrap_or(ForumType::Forum)))
+            .and_then(|q| q.set("created_at", now))
+            .and_then(|q| q.set("updated_at", now))
+            .expect("failed to build forum fixture")
+            .returning("*")
+            .into_query_as::<Forum>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert forum fixture")
+    }
+}

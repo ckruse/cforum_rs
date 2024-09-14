@@ -7,6 +7,9 @@ use cf_domains::AppState;
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 
+#[cfg(test)]
+mod tests;
+
 pub fn expected_origin<'a>(state: &'a AppState, path: &'a str) -> Option<&'a str> {
     if path.starts_with("/__blog") {
         state.config.blog_origin()

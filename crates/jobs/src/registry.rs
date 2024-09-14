@@ -7,6 +7,9 @@ use crate::cron::{CronJob, CronRegistry};
 use crate::pruner::PruneConfig;
 use crate::{JobError, JobRegistry, WorkerHandle, WorkerJob, spawn_workers};
 
+#[cfg(test)]
+mod tests;
+
 const DEFAULT_WORKERS: usize = 1;
 
 #[must_use = "a registry does nothing until `start` is called"]

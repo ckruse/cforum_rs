@@ -397,6 +397,7 @@ dependencies = [
  "pretty_assertions",
  "rand 0.10.3",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
  "sqlx",
  "thiserror",
@@ -409,11 +410,16 @@ name = "cf_fixtures"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "axum",
+ "cf_core",
  "cf_domains",
  "cf_query_builder",
  "jiff",
  "jiff-sqlx",
+ "serde_urlencoded",
  "sqlx",
+ "tower",
+ "tower-cookies",
 ]
 
 [[package]]
@@ -423,6 +429,7 @@ dependencies = [
  "croner",
  "jiff",
  "jiff-sqlx",
+ "pretty_assertions",
  "serde",
  "serde_json",
  "sqlx",
@@ -437,6 +444,8 @@ name = "cf_paths"
 version = "0.1.0"
 dependencies = [
  "cf_core",
+ "cf_fixtures",
+ "pretty_assertions",
  "url",
 ]
 
@@ -458,17 +467,21 @@ dependencies = [
  "axum",
  "cf_core",
  "cf_domains",
+ "cf_fixtures",
  "cf_jobs",
  "cf_paths",
  "jiff",
  "jiff-sqlx",
  "moka",
+ "pretty_assertions",
  "rand 0.10.3",
  "serde",
  "serde_json",
  "serde_urlencoded",
  "sqlx",
  "thiserror",
+ "tokio",
+ "tower",
  "tower-cookies",
  "tower-http",
  "tower-sessions",

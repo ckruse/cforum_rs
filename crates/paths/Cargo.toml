@@ -7,3 +7,7 @@ edition.workspace = true
 cf_core.workspace = true
 
 url.workspace = true
+
+[dev-dependencies]
+cf_fixtures.workspace = true
+pretty_assertions.workspace = true

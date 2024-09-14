@@ -7,6 +7,9 @@ use cf_domains::forums::ForumType;
 
 use crate::error::WebError;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug, Clone)]
 pub struct OriginalPath(pub String);
 

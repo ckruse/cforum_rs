@@ -8,3 +8,6 @@
 
 [macros.table-overrides.'forums_groups_permissions']
 'permission' = "crate::groups::PermissionType"
+
+[macros.table-overrides.'badges']
+'badge_medal_type' = "crate::badges::BadgeMedalType"

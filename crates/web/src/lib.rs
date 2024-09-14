@@ -7,6 +7,7 @@ use axum::routing::{get, post};
 use cf_core::CoreError;
 use cf_domains::AppState;
 use sqlx::PgPool;
+use tower::ServiceBuilder;
 use tower_http::compression::CompressionLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -51,18 +52,12 @@ where
         )
     };
 
-    Router::new()
-        .nest_service("/assets/css", bundles("css"))
-        .nest_service("/assets/js", bundles("js"))
-        .nest_service("/assets", ServeDir::new(state.config.static_dir.clone()))
-        .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("images/favicon.ico")))
-        .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
-        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
+    let app = Router::new()
         .route("/", get(controllers::portal::index))
         .route("/login", get(controllers::sessions::new).post(controllers::sessions::create))
         .route("/logout", post(controllers::sessions::logout))
-        .route("/register/new", get(controllers::users::new).post(controllers::users::create))
-        .route("/register/confirm", get(controllers::users::confirm))
+        .route("/register/new", get(controllers::users::register::new).post(controllers::users::register::create))
+        .route("/register/confirm", get(controllers::users::register::confirm))
         .route("/passwords/reset", get(controllers::users::passwords::new).post(controllers::users::passwords::create))
         .route(
             "/passwords/confirm",
@@ -71,9 +66,21 @@ where
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))
-        .layer(from_fn_with_state(state.clone(), middlewares::context::load))
-        .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::forum_slug))
+        .layer(from_fn_with_state(state.clone(), middlewares::context::load));
+
+    let rewritten = ServiceBuilder::new()
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::shortcut))
+        .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::forum_slug))
+        .service(app);
+
+    Router::new()
+        .nest_service("/assets/css", bundles("css"))
+        .nest_service("/assets/js", bundles("js"))
+        .nest_service("/assets", ServeDir::new(state.config.static_dir.clone()))
+        .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("images/favicon.ico")))
+        .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
+        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
+        .fallback_service(rewritten)
         .layer(from_fn_with_state(state.clone(), middlewares::remember_me::sign_in))
         .layer(SetRequestIdLayer::new(header::HeaderName::from_static("x-request-id"), MakeRequestUuid))
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static("x-request-id")))

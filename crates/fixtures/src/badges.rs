@@ -1,0 +1,104 @@
+use cf_domains::badges::{Badge, BadgeMedalType, BadgeUser};
+use sqlx::{Acquire, Postgres};
+
+#[derive(Debug, Default)]
+pub struct BadgeBuilder {
+    name: Option<String>,
+    slug: Option<String>,
+    badge_type: Option<String>,
+    medal_type: Option<BadgeMedalType>,
+}
+
+impl BadgeBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    pub fn slug(mut self, slug: impl Into<String>) -> Self {
+        self.slug = Some(slug.into());
+        self
+    }
+
+    pub fn badge_type(mut self, badge_type: impl Into<String>) -> Self {
+        self.badge_type = Some(badge_type.into());
+        self
+    }
+
+    pub fn medal_type(mut self, medal_type: BadgeMedalType) -> Self {
+        self.medal_type = Some(medal_type);
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> Badge
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let id = super::next_id();
+        let now = super::now();
+
+        cf_query_builder::insert()
+            .table("badges")
+            .set("name", self.name.unwrap_or_else(|| format!("Badge {id}")))
+            .and_then(|q| q.set("slug", self.slug.unwrap_or_else(|| format!("badge-{id}"))))
+            .and_then(|q| q.set("badge_type", self.badge_type.unwrap_or_else(|| "custom".to_owned())))
+            .and_then(|q| q.set("badge_medal_type", self.medal_type.unwrap_or(BadgeMedalType::Bronze)))
+            .and_then(|q| q.set("created_at", now))
+            .and_then(|q| q.set("updated_at", now))
+            .expect("failed to build badge fixture")
+            .returning("*")
+            .into_query_as::<Badge>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert badge fixture")
+    }
+}
+
+#[derive(Debug)]
+pub struct BadgeUserBuilder {
+    user_id: i64,
+    badge_id: i32,
+    active: bool,
+}
+
+impl BadgeUserBuilder {
+    pub fn new(user_id: i64, badge_id: i32) -> Self {
+        Self {
+            user_id,
+            badge_id,
+            active: true,
+        }
+    }
+
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> BadgeUser
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let now = super::now();
+
+        cf_query_builder::insert()
+            .table("badges_users")
+            .set("user_id", self.user_id)
+            .and_then(|q| q.set("badge_id", i64::from(self.badge_id)))
+            .and_then(|q| q.set("active", self.active))
+            .and_then(|q| q.set("created_at", now))
+            .and_then(|q| q.set("updated_at", now))
+            .expect("failed to build badge user fixture")
+            .returning("*")
+            .into_query_as::<BadgeUser>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert badge user fixture")
+    }
+}

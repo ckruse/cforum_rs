@@ -1,6 +1,9 @@
 use cf_core::config::Config;
 use url::Url;
 
+#[cfg(test)]
+mod tests;
+
 fn root_url_internal(config: &Config, capacity: usize) -> String {
     let url = config.base_url.as_str();
     let mut result = String::with_capacity(url.len() + 1 + capacity);
@@ -73,6 +76,7 @@ pub fn password_reset_mail_url(config: &Config, token: &str) -> String {
 
     url.path_segments_mut()
         .expect("URL cannot be a base")
+        .pop_if_empty()
         .extend(["passwords", "confirm"]);
 
     url.query_pairs_mut().append_pair("token", token);

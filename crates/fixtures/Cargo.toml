@@ -4,10 +4,15 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+cf_core.workspace = true
 cf_domains.workspace = true
 cf_query_builder.workspace = true
 
 argon2.workspace = true
-jiff.workspace = true
+axum.workspace = true
 jiff-sqlx.workspace = true
+jiff.workspace = true
+serde_urlencoded.workspace = true
 sqlx.workspace = true
+tower-cookies.workspace = true
+tower.workspace = true

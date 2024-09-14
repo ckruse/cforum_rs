@@ -1,5 +1,21 @@
 use cf_core::CoreError;
+use jiff_sqlx::DateTime;
 use sqlx::PgExecutor;
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Group {
+    pub group_id: i64,
+    pub name: String,
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct GroupUser {
+    pub group_user_id: i64,
+    pub group_id: i64,
+    pub user_id: i64,
+}
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
@@ -13,7 +29,7 @@ pub enum PermissionType {
     KnownWrite,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Permission {
     pub forum_group_permission_id: i64,
     pub group_id: i64,

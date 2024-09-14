@@ -15,6 +15,9 @@ use tower_sessions::Session;
 use crate::error::WebError;
 use crate::middlewares::url_rewrite::OriginalPath;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Debug)]
 pub struct Inner {
     pub view_all: bool,

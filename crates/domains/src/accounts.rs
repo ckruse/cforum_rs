@@ -78,7 +78,7 @@ impl Debug for User {
 
 impl User {
     pub fn is_confirmed(&self) -> bool {
-        self.confirmation_sent_at.is_some() && self.confirmed_at.is_some()
+        self.confirmation_sent_at.is_none() || self.confirmed_at.is_some()
     }
 }
 

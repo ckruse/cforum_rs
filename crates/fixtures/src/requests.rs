@@ -1,0 +1,89 @@
+use axum::Router;
+use axum::body::Body;
+use axum::http::header::{AsHeaderName, IntoHeaderName};
+use axum::http::{HeaderMap, HeaderValue, Method, Request, Response, header};
+use tower::ServiceExt;
+
+#[derive(Debug)]
+pub struct TestRequest {
+    method: Method,
+    uri: String,
+    headers: HeaderMap,
+    cookies: Vec<String>,
+    body: String,
+}
+
+pub fn get(uri: &str) -> TestRequest {
+    TestRequest::new(Method::GET, uri)
+}
+
+pub fn post(uri: &str) -> TestRequest {
+    TestRequest::new(Method::POST, uri)
+}
+
+pub fn head(uri: &str) -> TestRequest {
+    TestRequest::new(Method::HEAD, uri)
+}
+
+pub fn options(uri: &str) -> TestRequest {
+    TestRequest::new(Method::OPTIONS, uri)
+}
+
+impl TestRequest {
+    fn new(method: Method, uri: &str) -> Self {
+        let mut headers = HeaderMap::new();
+        // needed to pass the CSRF check
+        headers.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+
+        Self {
+            method,
+            uri: uri.to_owned(),
+            headers,
+            cookies: Vec::new(),
+            body: String::new(),
+        }
+    }
+
+    pub fn header(mut self, name: impl IntoHeaderName, value: &str) -> Self {
+        self.headers
+            .insert(name, HeaderValue::from_str(value).expect("invalid header value"));
+        self
+    }
+
+    pub fn without_header(mut self, name: impl AsHeaderName) -> Self {
+        self.headers.remove(name);
+        self
+    }
+
+    pub fn cookie(mut self, cookie: impl Into<String>) -> Self {
+        self.cookies.push(cookie.into());
+        self
+    }
+
+    pub fn form(mut self, fields: &[(&str, &str)]) -> Self {
+        self.body = serde_urlencoded::to_string(fields).expect("form fields should be encodable");
+        self.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+    }
+
+    pub fn build(self) -> Request<Body> {
+        let mut builder = Request::builder().method(self.method).uri(self.uri);
+
+        for (name, value) in &self.headers {
+            builder = builder.header(name, value);
+        }
+
+        if !self.cookies.is_empty() {
+            builder = builder.header(header::COOKIE, self.cookies.join("; "));
+        }
+
+        builder.body(Body::from(self.body)).expect("invalid request")
+    }
+
+    pub async fn send(self, router: &Router) -> Response<Body> {
+        router
+            .clone()
+            .oneshot(self.build())
+            .await
+            .expect("router is infallible")
+    }
+}

@@ -1,0 +1,95 @@
+use cf_domains::accounts;
+use cf_fixtures::UserBuilder;
+use jiff::{SignedDuration, Timestamp};
+use pretty_assertions::{assert_eq, assert_ne};
+use sqlx::PgPool;
+use tower_sessions::SessionStore;
+
+use super::{App, SESSION_COOKIE};
+
+async fn is_replaced(token: &str, pool: &PgPool) -> bool {
+    sqlx::query_scalar("SELECT replaced_at IS NOT NULL FROM remember_tokens WHERE token_hash = $1")
+        .bind(accounts::hash_token(token))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn create_token(user_id: i64, pool: &PgPool) -> String {
+    accounts::create_auth_token(user_id, Timestamp::now() + SignedDuration::from_hours(24), pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn valid_token_signs_in_and_rotates(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let token = create_token(user.user_id, &pool).await;
+
+    let response = cf_fixtures::get("/login")
+        .cookie(super::signed_remember_me(&app.state.config, &token))
+        .send(&app.router)
+        .await;
+
+    let session = super::set_cookie(&response, SESSION_COOKIE).expect("a session should be created");
+    let record = app
+        .store
+        .load(&super::session_id(&session))
+        .await
+        .unwrap()
+        .expect("session should be stored");
+    assert_eq!(Some(&user.user_id.into()), record.data.get("user_id"));
+    assert_eq!(Some(&user.session_version.into()), record.data.get("session_version"));
+
+    let cookie = super::set_cookie(&response, "remember_me").expect("token should be rotated");
+    let new_token = super::signed_value(&app.state.config, cookie).expect("cookie should be signed");
+    assert_ne!(token, new_token);
+    assert!(is_replaced(&token, &pool).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invalid_token_removes_cookie(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get("/login")
+        .cookie(super::signed_remember_me(&app.state.config, "unknown"))
+        .send(&app.router)
+        .await;
+
+    let cookie = super::set_cookie(&response, "remember_me").expect("cookie should be removed");
+    assert!(super::is_removal(&cookie), "{cookie}");
+    assert!(super::set_cookie(&response, SESSION_COOKIE).is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unsigned_cookie_is_ignored(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let token = create_token(user.user_id, &pool).await;
+
+    let response = cf_fixtures::get("/login")
+        .cookie(format!("remember_me={token}"))
+        .send(&app.router)
+        .await;
+
+    assert!(super::set_cookie(&response, SESSION_COOKIE).is_none());
+    assert!(!is_replaced(&token, &pool).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn existing_session_skips_remember_me(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let token = create_token(user.user_id, &pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let response = cf_fixtures::get("/login")
+        .cookie(super::session_cookie(session))
+        .cookie(super::signed_remember_me(&app.state.config, &token))
+        .send(&app.router)
+        .await;
+
+    assert!(super::set_cookie(&response, "remember_me").is_none());
+    assert!(!is_replaced(&token, &pool).await);
+}

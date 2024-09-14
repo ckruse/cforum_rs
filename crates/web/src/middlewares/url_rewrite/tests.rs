@@ -1,0 +1,89 @@
+use axum::middleware::from_fn_with_state;
+use axum::{Json, Router};
+use cf_domains::forums::Forum;
+use cf_fixtures::ForumBuilder;
+use pretty_assertions::assert_eq;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use super::*;
+
+const FORUM_HOST: &str = "localhost:4001";
+const BLOG_HOST: &str = "blog.localhost:4001";
+
+async fn echo(request: Request) -> Json<Value> {
+    Json(json!({
+        "uri": request.uri().to_string(),
+        "forum": request.extensions().get::<Forum>().map(|forum| forum.slug.clone()),
+        "original_path": request.extensions().get::<OriginalPath>().map(|OriginalPath(path)| path.clone()),
+    }))
+}
+
+async fn rewrite(state: &AppState, host: &str, uri: &str) -> Value {
+    let router = Router::new()
+        .fallback(echo)
+        .layer(from_fn_with_state(state.clone(), forum_slug));
+
+    let response = cf_fixtures::get(uri).header(header::HOST, host).send(&router).await;
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+    serde_json::from_slice(&body).unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn rewrites_forum_slug_to_all(pool: PgPool) {
+    ForumBuilder::new().slug("self").create(&pool).await;
+    let state = cf_fixtures::app_state(pool).await;
+
+    let cases = [
+        ("/self/2024/thread?page=2", "/all/2024/thread?page=2", "/self/2024/thread"),
+        ("/self", "/all", "/self"),
+    ];
+
+    for (uri, rewritten, original_path) in cases {
+        assert_eq!(
+            json!({ "uri": rewritten, "forum": "self", "original_path": original_path }),
+            rewrite(&state, FORUM_HOST, uri).await,
+            "{uri}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn leaves_other_paths_alone(pool: PgPool) {
+    ForumBuilder::new().slug("self").create(&pool).await;
+    let state = cf_fixtures::app_state(pool).await;
+
+    for uri in ["/login", "/", "/selfish/x"] {
+        assert_eq!(
+            json!({ "uri": uri, "forum": null, "original_path": uri }),
+            rewrite(&state, FORUM_HOST, uri).await,
+            "{uri}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn blog_host_maps_to_blog_forum(pool: PgPool) {
+    let without_blog = cf_fixtures::app_state(pool.clone()).await;
+    assert_eq!(
+        json!({ "uri": "/2024/post", "forum": null, "original_path": "/2024/post" }),
+        rewrite(&without_blog, BLOG_HOST, "/2024/post").await
+    );
+
+    ForumBuilder::new()
+        .slug("blog")
+        .forum_type(ForumType::Blog)
+        .create(&pool)
+        .await;
+    let state = cf_fixtures::app_state(pool).await;
+
+    assert_eq!(
+        json!({ "uri": "/__blog/2024/post", "forum": "blog", "original_path": "/2024/post" }),
+        rewrite(&state, BLOG_HOST, "/2024/post").await
+    );
+    assert_eq!(
+        json!({ "uri": "/2024/post", "forum": null, "original_path": "/2024/post" }),
+        rewrite(&state, FORUM_HOST, "/2024/post").await
+    );
+}

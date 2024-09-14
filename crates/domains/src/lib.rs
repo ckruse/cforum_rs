@@ -13,6 +13,7 @@ use crate::mail::Outbox;
 
 pub mod abilities;
 pub mod accounts;
+pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod mail;
@@ -50,6 +51,10 @@ impl AppState {
             .connect(&config.db_url)
             .await?;
 
+        Self::from_parts(pool, config).await
+    }
+
+    pub async fn from_parts(pool: PgPool, config: config::Config) -> Result<Self, CoreError> {
         let forums = {
             let mut conn = pool.acquire().await?;
             forums::list_forums(&mut conn).await?

@@ -5,6 +5,9 @@ use tokio_util::sync::CancellationToken;
 use crate::JobError;
 use crate::cron::MAX_LOOKBACK_SECS;
 
+#[cfg(test)]
+mod tests;
+
 pub const MIN_RETENTION: SignedDuration = SignedDuration::from_secs(2 * MAX_LOOKBACK_SECS as i64);
 
 const DEFAULT_BATCH_SIZE: i64 = 1000;

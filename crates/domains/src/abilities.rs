@@ -14,18 +14,7 @@ pub fn access_forum_anonymous(forum: &Forum) -> bool {
 
 pub fn access_forum_user(forum: &Forum, permissions: &[Permission]) -> bool {
     matches!(forum.standard_permission, PermissionType::KnownRead | PermissionType::KnownWrite)
-        || permissions.iter().any(|p| {
-            p.forum_id == forum.forum_id
-                && matches!(
-                    p.permission,
-                    PermissionType::Read
-                        | PermissionType::Write
-                        | PermissionType::Answer
-                        | PermissionType::KnownRead
-                        | PermissionType::KnownWrite
-                        | PermissionType::Moderate
-                )
-        })
+        || permissions.iter().any(|p| p.forum_id == forum.forum_id)
 }
 
 #[derive(Clone, Copy, Debug)]

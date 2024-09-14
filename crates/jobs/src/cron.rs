@@ -11,6 +11,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{EnqueueOpts, Job, JobError, JobRegistry, WorkerJob, enqueue_raw};
 
+#[cfg(test)]
+mod tests;
+
 pub trait CronJob: Job + Default {
     const SCHEDULE: &'static str;
 

@@ -1,0 +1,171 @@
+use cf_domains::accounts;
+use cf_fixtures::UserBuilder;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+async fn backdate_reset_token(user_id: i64, interval: &str, db: &PgPool) {
+    sqlx::query("UPDATE users SET reset_password_sent_at = reset_password_sent_at - $2::interval WHERE user_id = $1")
+        .bind(user_id)
+        .bind(interval)
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn password_reset_token_is_rate_limited(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    assert!(
+        accounts::create_password_reset_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        accounts::create_password_reset_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    backdate_reset_token(user.user_id, "6 minutes", &db).await;
+
+    assert!(
+        accounts::create_password_reset_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_password_reset_token_for_inactive_user(db: PgPool) {
+    let user = UserBuilder::new().active(false).create(&db).await;
+    assert!(
+        accounts::create_password_reset_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn finds_user_by_valid_reset_token(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let found = accounts::get_user_by_reset_password_token(&token, &db)
+        .await
+        .unwrap()
+        .expect("should find user");
+    assert_eq!(user.user_id, found.user_id);
+    assert_eq!(Some(accounts::hash_token(&token)), found.reset_password_token);
+
+    assert!(
+        accounts::get_user_by_reset_password_token("wrong", &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reset_token_expires_after_24_hours(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    backdate_reset_token(user.user_id, "24 hours 1 minute", &db).await;
+
+    assert!(
+        accounts::get_user_by_reset_password_token(&token, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let mut conn = db.acquire().await.unwrap();
+    assert!(!accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-secret")
+        .create(&db)
+        .await;
+    let auth_token = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
+        .await
+        .unwrap();
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+    assert!(accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+    drop(conn);
+
+    let updated = accounts::get_active_user(user.user_id, &db).await.unwrap().unwrap();
+    assert_eq!(user.session_version + 1, updated.session_version);
+    assert!(updated.reset_password_token.is_none());
+    assert!(updated.reset_password_sent_at.is_none());
+
+    assert_eq!(0, super::token_count(user.user_id, &db).await);
+    assert!(
+        accounts::get_info_by_auth_token(&auth_token, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    accounts::authenticate_user("luke", "new-secret", &db)
+        .await
+        .expect("new password should work");
+    assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_err());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reset_token_can_only_be_used_once(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+    assert!(accounts::reset_password(&token, "first", &mut conn).await.unwrap());
+    assert!(!accounts::reset_password(&token, "second", &mut conn).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn inactive_user_cannot_use_reset_token(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    sqlx::query("UPDATE users SET active = false WHERE user_id = $1")
+        .bind(user.user_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    assert!(
+        accounts::get_user_by_reset_password_token(&token, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let mut conn = db.acquire().await.unwrap();
+    assert!(!accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+}

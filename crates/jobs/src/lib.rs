@@ -15,6 +15,9 @@ pub mod pruner;
 mod registry;
 mod types;
 
+#[cfg(test)]
+mod tests;
+
 pub use cron::CronJob;
 pub use pruner::PruneConfig;
 pub use registry::Registry;
