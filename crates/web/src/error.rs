@@ -45,6 +45,7 @@ impl WebError {
             | Self::Core(CoreError::Config(_))
             | Self::Core(CoreError::Sqlx(_))
             | Self::Core(CoreError::General(_)) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Core(CoreError::Validation(_)) => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -57,6 +58,7 @@ impl WebError {
             Self::Core(CoreError::Config(_)) => "Konfigurationsfehler",
             Self::Core(CoreError::Sqlx(_)) => "Datenbank-Fehler",
             Self::Core(CoreError::General(_)) => "Allgemeiner Fehler",
+            Self::Core(CoreError::Validation(_)) => "Validierungsfehler",
         }
         .to_owned()
     }

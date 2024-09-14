@@ -1,7 +1,16 @@
+use cf_core::CoreError;
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+fn reset_data(token: &str, password: &str) -> accounts::PasswordReset {
+    accounts::PasswordReset {
+        token: token.to_owned(),
+        password: password.to_owned(),
+        password_confirmation: password.to_owned(),
+    }
+}
 
 async fn backdate_reset_token(user_id: i64, interval: &str, db: &PgPool) {
     sqlx::query("UPDATE users SET reset_password_sent_at = reset_password_sent_at - $2::interval WHERE user_id = $1")
@@ -91,7 +100,11 @@ async fn reset_token_expires_after_24_hours(db: PgPool) {
     );
 
     let mut conn = db.acquire().await.unwrap();
-    assert!(!accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+    assert!(
+        !accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -110,7 +123,11 @@ async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
         .unwrap();
 
     let mut conn = db.acquire().await.unwrap();
-    assert!(accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+    assert!(
+        accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+            .await
+            .unwrap()
+    );
     drop(conn);
 
     let updated = accounts::get_active_user(user.user_id, &db).await.unwrap().unwrap();
@@ -126,7 +143,7 @@ async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
             .is_none()
     );
 
-    accounts::authenticate_user("luke", "new-secret", &db)
+    accounts::authenticate_user("luke", "new-long-secret", &db)
         .await
         .expect("new password should work");
     assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_err());
@@ -141,8 +158,16 @@ async fn reset_token_can_only_be_used_once(db: PgPool) {
         .unwrap();
 
     let mut conn = db.acquire().await.unwrap();
-    assert!(accounts::reset_password(&token, "first", &mut conn).await.unwrap());
-    assert!(!accounts::reset_password(&token, "second", &mut conn).await.unwrap());
+    assert!(
+        accounts::reset_password(&reset_data(&token, "first-long-secret"), &mut conn)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !accounts::reset_password(&reset_data(&token, "second-long-secret"), &mut conn)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -167,5 +192,52 @@ async fn inactive_user_cannot_use_reset_token(db: PgPool) {
     );
 
     let mut conn = db.acquire().await.unwrap();
-    assert!(!accounts::reset_password(&token, "new-secret", &mut conn).await.unwrap());
+    assert!(
+        !accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+            .await
+            .unwrap()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reset_password_rejects_invalid_password_and_keeps_token(db: PgPool) {
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-secret")
+        .create(&db)
+        .await;
+    let token = accounts::create_password_reset_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+
+    for password in ["", "            ", "kurz"] {
+        let result = accounts::reset_password(&reset_data(&token, password), &mut conn).await;
+        let Err(CoreError::Validation(errors)) = result else {
+            panic!("expected validation error for {password:?}, got {result:?}");
+        };
+        assert!(!errors.get("password").is_empty(), "{password:?}");
+    }
+
+    let mut mismatch = reset_data(&token, "new-long-secret");
+    mismatch.password_confirmation = "other-long-secret".to_owned();
+    let result = accounts::reset_password(&mismatch, &mut conn).await;
+    let Err(CoreError::Validation(errors)) = result else {
+        panic!("expected validation error for mismatch, got {result:?}");
+    };
+    assert!(!errors.get("password_confirmation").is_empty());
+
+    drop(conn);
+
+    accounts::authenticate_user("luke", "old-secret", &db)
+        .await
+        .expect("old password should still work");
+    assert!(
+        accounts::get_user_by_reset_password_token(&token, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }

@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 
 use async_trait::async_trait;
 use cf_core::CoreError;
+use cf_core::validations::{self, FieldErrors};
 use jiff_sqlx::{DateTime, ToSqlx};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
@@ -10,6 +11,9 @@ use tokio::time::Instant;
 
 mod authentication;
 mod clean_tokens_job;
+
+#[cfg(test)]
+mod tests;
 
 pub use authentication::MIN_FAILED_LOGIN_DURATION;
 pub use clean_tokens_job::CleanTokensJob;
@@ -379,8 +383,43 @@ pub async fn create_password_reset_token(user_id: i64, db: impl PgExecutor<'_>) 
     }
 }
 
-pub async fn reset_password(token: &str, password: &str, db: &mut PgConnection) -> Result<bool, CoreError> {
-    let hashed_token = hash_token(token);
+#[derive(Clone, Debug)]
+pub struct PasswordReset {
+    pub token: String,
+    pub password: String,
+    pub password_confirmation: String,
+}
+
+pub fn validate_password_reset(data: &PasswordReset) -> FieldErrors {
+    let mut errors = FieldErrors::new();
+    validate_password(&mut errors, &data.password, &data.password_confirmation);
+    errors
+}
+
+pub fn validate_password(errors: &mut FieldErrors, password: &str, password_confirmation: &str) {
+    validations::required(errors, "password", Some(password), "Bitte geben Sie ein Passwort an!");
+
+    validations::confirmation(
+        errors,
+        "password_confirmation",
+        Some(password),
+        Some(password_confirmation),
+        "Das Passwort und die Passwort-Bestätigung stimmen nicht überein!",
+    );
+
+    validations::min_length(
+        errors,
+        "password",
+        Some(password),
+        12,
+        "Das Passwort muss mindestens 12 Zeichen lang sein!",
+    );
+}
+
+pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Result<bool, CoreError> {
+    validate_password_reset(data).into_result()?;
+
+    let hashed_token = hash_token(&data.token);
 
     let user_id: Option<i64> = sqlx::query_scalar!(
         r#"
@@ -400,7 +439,7 @@ pub async fn reset_password(token: &str, password: &str, db: &mut PgConnection) 
         return Ok(false);
     };
 
-    let hashed_password = authentication::hash_password(password).await?;
+    let hashed_password = authentication::hash_password(&data.password).await?;
 
     let mut tx = db.begin().await?;
 

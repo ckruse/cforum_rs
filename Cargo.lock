@@ -374,6 +374,7 @@ dependencies = [
 name = "cf_core"
 version = "0.1.0"
 dependencies = [
+ "pretty_assertions",
  "sqlx",
  "thiserror",
  "tower-cookies",

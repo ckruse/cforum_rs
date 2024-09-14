@@ -3,7 +3,8 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
-use cf_core::FieldErrors;
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
 use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -138,6 +139,16 @@ pub struct PasswordData {
     password_confirmation: String,
 }
 
+impl From<PasswordData> for accounts::PasswordReset {
+    fn from(value: PasswordData) -> Self {
+        Self {
+            token: value.token,
+            password: value.password,
+            password_confirmation: value.password_confirmation,
+        }
+    }
+}
+
 #[debug_handler]
 pub async fn update(
     State(state): State<AppState>,
@@ -157,34 +168,32 @@ pub async fn update(
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     };
 
-    let mut errors = FieldErrors::new();
+    let data: accounts::PasswordReset = data.into();
 
-    if data.password != data.password_confirmation {
-        errors.add("password_confirmation", "Das Passwort und die Passwort-Bestätigung stimmen nicht überein!");
-    }
-
-    if data.password.chars().count() < 12 {
-        errors.add("password", "Das Passwort muss mindestens 12 Zeichen lang sein!");
-    }
-
-    if !errors.is_empty() {
-        return Ok(Edit {
-            ctx,
-            title: "Passwort ändern",
-            token: data.token,
-            errors,
+    match accounts::reset_password(&data, &mut conn).await {
+        Ok(true) => {
+            state.users.invalidate(&user.user_id).await;
+            session
+                .insert("flash", "Das Passwort wurde erfolgreich zurück gesetzt!")
+                .await?;
         }
-        .into_response());
-    }
 
-    if accounts::reset_password(&data.token, &data.password, &mut conn).await? {
-        state.users.invalidate(&user.user_id).await;
-        session
-            .insert("flash", "Das Passwort wurde erfolgreich zurück gesetzt!")
-            .await?;
-    } else {
-        session.insert("flash", "Das Reset-Token ist ungültig!").await?;
-    }
+        Ok(false) => {
+            session.insert("flash", "Das Reset-Token ist ungültig!").await?;
+        }
+
+        Err(CoreError::Validation(errors)) => {
+            return Ok(Edit {
+                ctx,
+                title: "Passwort ändern",
+                token: data.token,
+                errors,
+            }
+            .into_response());
+        }
+
+        Err(e) => return Err(e.into()),
+    };
 
     Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
 }
