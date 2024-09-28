@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
 use sqlx::PgPool;
 use tower_sessions::SessionStore;
@@ -200,4 +200,222 @@ async fn reset_logs_out_other_sessions(pool: PgPool) {
         .await;
     assert_eq!(StatusCode::OK, response.status());
     assert!(app.store.load(&session).await.unwrap().is_none());
+}
+
+async fn is_logged_in(app: &App, session: tower_sessions::session::Id) -> bool {
+    let response = cf_fixtures::get("/login")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    response.status() == StatusCode::TEMPORARY_REDIRECT
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_requires_login(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let requests = [
+        ("GET /passwords/change", cf_fixtures::get("/passwords/change")),
+        (
+            "POST /passwords/change",
+            cf_fixtures::post("/passwords/change").form(&[
+                ("old_password", "old-password"),
+                ("password", "long-enough-pw"),
+                ("password_confirmation", "long-enough-pw"),
+            ]),
+        ),
+    ];
+
+    for (label, request) in requests {
+        let response = request.send(&app.router).await;
+
+        assert_eq!(StatusCode::SEE_OTHER, response.status(), "{label}");
+        assert_eq!(Some(ROOT), super::location(&response), "{label}");
+        assert_eq!(
+            Some(json!("Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")),
+            super::flash(&app.store, &response).await,
+            "{label}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_shows_form(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let response = cf_fixtures::get("/passwords/change")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert!(super::body_text(response).await.contains("old_password"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_rejects_wrong_old_password(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-password")
+        .create(&pool)
+        .await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let response = cf_fixtures::post("/passwords/change")
+        .cookie(super::session_cookie(session))
+        .form(&[
+            ("old_password", "wrong-password"),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "long-enough-pw"),
+        ])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    let body = super::body_text(response).await;
+    assert!(body.contains("Das aktuelle Passwort ist falsch!"));
+    assert!(!body.contains("wrong-password"));
+    assert!(!body.contains("long-enough-pw"));
+    assert!(can_log_in("old-password", &pool).await);
+    assert!(is_logged_in(&app, session).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_keeps_current_session_and_logs_out_others(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-password")
+        .create(&pool)
+        .await;
+    let current = super::logged_in_session(&app.store, &user).await;
+    let other = super::logged_in_session(&app.store, &user).await;
+
+    assert!(is_logged_in(&app, other).await);
+
+    let response = cf_fixtures::post("/passwords/change")
+        .cookie(super::session_cookie(current))
+        .form(&[
+            ("old_password", "old-password"),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "long-enough-pw"),
+        ])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(ROOT), super::location(&response));
+    assert_eq!(Some(json!("Das Passwort wurde erfolgreich geändert!")), super::flash(&app.store, &response).await);
+
+    let cookie = super::set_cookie(&response, super::SESSION_COOKIE).expect("session cookie should be set");
+    let new_id = super::session_id(&cookie);
+    assert_ne!(current, new_id);
+    assert!(app.store.load(&current).await.unwrap().is_none());
+
+    assert!(is_logged_in(&app, new_id).await);
+    assert!(!is_logged_in(&app, other).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_fails_for_user_deactivated_after_login(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-password")
+        .create(&pool)
+        .await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    assert!(is_logged_in(&app, session).await);
+
+    sqlx::query("UPDATE users SET active = false WHERE user_id = $1")
+        .bind(user.user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let response = cf_fixtures::post("/passwords/change")
+        .cookie(super::session_cookie(session))
+        .form(&[
+            ("old_password", "old-password"),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "long-enough-pw"),
+        ])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/passwords/change"), super::location(&response));
+    assert_eq!(
+        Some(json!("Das Passwort konnte nicht geändert werden!")),
+        super::flash(&app.store, &response).await
+    );
+
+    let encrypted_password: String = sqlx::query_scalar("SELECT encrypted_password FROM users WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(user.encrypted_password, encrypted_password);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_replaces_remember_me_token(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-password")
+        .create(&pool)
+        .await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24);
+    let old_token = accounts::create_auth_token(user.user_id, expires, &pool).await.unwrap();
+
+    let response = cf_fixtures::post("/passwords/change")
+        .cookie(super::session_cookie(session))
+        .cookie(super::signed_remember_me(&app.state.config, &old_token))
+        .form(&[
+            ("old_password", "old-password"),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "long-enough-pw"),
+        ])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let cookie = super::set_cookie(&response, "remember_me").expect("remember_me cookie should be set");
+    let new_token = super::signed_value(&app.state.config, cookie).expect("cookie should be signed");
+    assert_ne!(old_token, new_token);
+
+    assert!(accounts::get_info_by_auth_token(&old_token, &pool).await.unwrap().is_none());
+    assert!(accounts::get_info_by_auth_token(&new_token, &pool).await.unwrap().is_some());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn change_without_remember_me_sets_no_cookie(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("old-password")
+        .create(&pool)
+        .await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let response = cf_fixtures::post("/passwords/change")
+        .cookie(super::session_cookie(session))
+        .form(&[
+            ("old_password", "old-password"),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "long-enough-pw"),
+        ])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert!(super::set_cookie(&response, "remember_me").is_none());
 }

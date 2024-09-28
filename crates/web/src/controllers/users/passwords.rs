@@ -2,20 +2,23 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, Query, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
+use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::jobs::users::ResetPasswordMailerJob;
 use crate::middlewares::context::Ctx;
+use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 
 #[derive(Template, WebTemplate)]
-#[template(path = "password_reset/new.html.j2")]
+#[template(path = "passwords/new.html.j2")]
 struct New {
     ctx: Ctx,
     title: &'static str,
@@ -81,7 +84,7 @@ pub async fn create(
 }
 
 #[derive(Template, WebTemplate)]
-#[template(path = "password_reset/edit.html.j2")]
+#[template(path = "passwords/edit.html.j2")]
 struct Edit {
     ctx: Ctx,
     title: &'static str,
@@ -196,4 +199,125 @@ pub async fn update(
     };
 
     Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "passwords/change.html.j2")]
+struct Change {
+    ctx: Ctx,
+    title: &'static str,
+    errors: FieldErrors,
+}
+
+impl Change {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+}
+
+#[debug_handler]
+pub async fn show_change(session: Session, ctx: Ctx) -> Result<Response, WebError> {
+    if ctx.current_user.is_none() {
+        session
+            .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
+            .await?;
+
+        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+    }
+
+    Ok(Change {
+        ctx,
+        title: "Passwort ändern",
+        errors: FieldErrors::new(),
+    }
+    .into_response())
+}
+
+#[derive(Deserialize)]
+pub struct ChangeData {
+    old_password: String,
+    password: String,
+    password_confirmation: String,
+}
+
+impl From<ChangeData> for accounts::PasswordChange {
+    fn from(value: ChangeData) -> Self {
+        Self {
+            old_password: value.old_password,
+            password: value.password,
+            password_confirmation: value.password_confirmation,
+        }
+    }
+}
+
+#[debug_handler]
+pub async fn change(
+    State(state): State<AppState>,
+    session: Session,
+    cookies: Cookies,
+    ctx: Ctx,
+    Form(data): Form<ChangeData>,
+) -> Result<Response, WebError> {
+    let Some(user_id) = ctx.current_user.as_ref().map(|user| user.user_id) else {
+        session
+            .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
+            .await?;
+
+        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+    };
+
+    let data: accounts::PasswordChange = data.into();
+
+    match accounts::change_password(user_id, &data, &state.pool).await {
+        Ok(Some(session_version)) => {
+            state.users.invalidate(&user_id).await;
+            session.insert("session_version", session_version).await?;
+            session.cycle_id().await?;
+
+            let signed = cookies.signed(&ctx.config.cookie_key);
+            if signed.get("remember_me").is_some() {
+                let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * VALID_DAYS);
+
+                match accounts::create_auth_token(user_id, expires, &state.pool).await {
+                    Ok(token) => {
+                        signed.add(build_cookie(token, &ctx.config, VALID_DAYS));
+                    }
+
+                    Err(e) => {
+                        tracing::error!(e = ?e, "error creating a new remember_me token");
+                    }
+                }
+            }
+
+            session
+                .insert("flash", "Das Passwort wurde erfolgreich geändert!")
+                .await?;
+
+            Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+        }
+
+        Ok(None) => {
+            session
+                .insert("flash", "Das Passwort konnte nicht geändert werden!")
+                .await?;
+
+            Ok(Redirect::to(&cf_paths::change_password_url(&ctx.config)).into_response())
+        }
+
+        Err(CoreError::Validation(errors)) => Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Change {
+                ctx,
+                title: "Passwort ändern",
+                errors,
+            },
+        )
+            .into_response()),
+
+        Err(e) => Err(e.into()),
+    }
 }

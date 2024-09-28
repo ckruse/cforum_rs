@@ -12,7 +12,7 @@ use super::User;
 pub const MIN_FAILED_LOGIN_DURATION: Duration = Duration::from_millis(500);
 static MAX_PARALLEL_HASHING: Semaphore = Semaphore::const_new(4);
 
-static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
+pub(super) static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
     Argon2::default()
         .hash_password(b"dummy-password")
         .expect("failed to create dummy password hash")
@@ -37,7 +37,7 @@ where
     .map_err(|e| CoreError::General(e.to_string()))
 }
 
-async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
+pub(super) async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
     let password = password.to_owned();
     let hash = hash.to_owned();
 

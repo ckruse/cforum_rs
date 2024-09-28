@@ -66,6 +66,10 @@ where
             "/register/resend",
             get(controllers::users::register::new_resend).post(controllers::users::register::resend),
         )
+        .route(
+            "/passwords/change",
+            get(controllers::users::passwords::show_change).post(controllers::users::passwords::change),
+        )
         .route("/passwords/reset", get(controllers::users::passwords::new).post(controllers::users::passwords::create))
         .route(
             "/passwords/confirm",

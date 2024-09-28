@@ -78,6 +78,13 @@ pub fn password_reset_mail_url(config: &Config, token: &str) -> String {
     url
 }
 
+pub fn change_password_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 16);
+    url.push_str("passwords/change");
+
+    url
+}
+
 pub fn new_registration_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 12);
     url.push_str("register/new");

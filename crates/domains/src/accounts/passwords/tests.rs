@@ -51,3 +51,13 @@ fn validate_password_rejects_missing_confirmation() {
 fn validate_password_accepts_valid_password() {
     assert!(password_errors("ein-langes-passwort", "ein-langes-passwort").is_empty());
 }
+
+#[test]
+fn validate_password_change_requires_old_password() {
+    let errors = validate_password_change(&PasswordChange {
+        old_password: String::new(),
+        password: "ein-langes-passwort".to_owned(),
+        password_confirmation: "ein-langes-passwort".to_owned(),
+    });
+    assert_eq!(errors.get("old_password"), vec!["Bitte geben Sie Ihr aktuelles Passwort an!"]);
+}

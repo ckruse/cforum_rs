@@ -46,14 +46,14 @@ impl From<JobError> for cf_jobs::WorkerError {
 }
 
 #[derive(Template)]
-#[template(path = "password_reset/mail.html.j2")]
+#[template(path = "passwords/mail.html.j2")]
 struct Html<'a> {
     username: &'a str,
     url: &'a str,
 }
 
 #[derive(Template)]
-#[template(path = "password_reset/mail.txt.j2")]
+#[template(path = "passwords/mail.txt.j2")]
 struct Txt<'a> {
     username: &'a str,
     url: &'a str,

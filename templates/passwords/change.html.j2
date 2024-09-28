@@ -1,0 +1,22 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block content %}
+  <h1 id="password-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ cf_paths::change_password_url(ctx.config) }}" aria-labelledby="password-title">
+    {{ form::text_field("old_password", "altes Passwort", "", "password", 0, "", true, "", "autocomplete=\"current-password\"") }}
+    {{ form::text_field("password", "neues Passwort", "", "password", 0, "", true, "mindestens 12 Zeichen", "autocomplete=\"new-password\" minlength=\"12\"") }}
+    {{ form::text_field("password_confirmation", "neues Passwort wiederholen", "", "password", 0, "", true, "", "autocomplete=\"new-password\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Passwort ändern</button>
+      <a class="cf-btn" href="{{ cf_paths::root_url(ctx.config) }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

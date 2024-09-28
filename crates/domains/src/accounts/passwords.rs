@@ -1,8 +1,9 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
-use sqlx::{Connection, PgConnection, PgExecutor};
+use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
+use tokio::time::Instant;
 
-use super::{User, authentication, delete_all_tokens, generate_token, hash_token};
+use super::{User, authentication, delete_all_tokens, generate_token, get_active_user, hash_token};
 
 #[cfg(test)]
 mod tests;
@@ -149,4 +150,93 @@ pub async fn get_user_by_reset_password_token(token: &str, db: impl PgExecutor<'
     .fetch_optional(db)
     .await
     .map_err(CoreError::from)
+}
+
+#[derive(Debug)]
+pub struct PasswordChange {
+    pub old_password: String,
+    pub password: String,
+    pub password_confirmation: String,
+}
+
+pub fn validate_password_change(data: &PasswordChange) -> FieldErrors {
+    let mut errors = FieldErrors::new();
+
+    validations::required(
+        &mut errors,
+        "old_password",
+        Some(&data.old_password),
+        "Bitte geben Sie Ihr aktuelles Passwort an!",
+    );
+    validate_password(&mut errors, &data.password, &data.password_confirmation);
+
+    errors
+}
+
+pub async fn change_password(user_id: i64, data: &PasswordChange, db: &PgPool) -> Result<Option<i32>, CoreError> {
+    validate_password_change(data).into_result()?;
+
+    let deadline = Instant::now() + authentication::MIN_FAILED_LOGIN_DURATION;
+
+    let Some(user) = get_active_user(user_id, db).await? else {
+        return Ok(None);
+    };
+
+    let is_correct = if user.encrypted_password.is_empty() {
+        let _ = authentication::check_password(&data.old_password, &authentication::DUMMY_HASH).await;
+        false
+    } else {
+        match authentication::check_password(&data.old_password, &user.encrypted_password).await {
+            Ok(is_correct) => is_correct,
+            Err(e) => {
+                tracing::error!(user_id, error = %e, "could not verify password hash");
+                false
+            }
+        }
+    };
+
+    if !is_correct {
+        tokio::time::sleep_until(deadline).await;
+
+        let mut errors = FieldErrors::new();
+        errors.add("old_password", "Das aktuelle Passwort ist falsch!");
+        return Err(CoreError::Validation(errors));
+    }
+
+    let hashed_password = authentication::hash_password(&data.password).await?;
+
+    let mut tx = db.begin().await?;
+
+    let session_version = sqlx::query_scalar!(
+        r#"
+        UPDATE users
+        SET
+            encrypted_password = $1,
+            session_version = session_version + 1,
+            reset_password_token = NULL,
+            reset_password_sent_at = NULL,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE
+            user_id = $2
+            AND encrypted_password = $3
+            AND active = true
+            AND NOT in_deletion
+        RETURNING session_version
+        "#,
+        hashed_password,
+        user_id,
+        user.encrypted_password
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(session_version) = session_version else {
+        return Ok(None);
+    };
+
+    delete_all_tokens(user_id, &mut *tx).await?;
+
+    tx.commit().await?;
+
+    Ok(Some(session_version))
 }
