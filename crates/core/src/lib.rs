@@ -17,4 +17,7 @@ pub enum CoreError {
 
     #[error("Validation errors")]
     Validation(validations::FieldErrors),
+
+    #[error("job error: {0}")]
+    JobError(#[from] cf_jobs::JobError),
 }

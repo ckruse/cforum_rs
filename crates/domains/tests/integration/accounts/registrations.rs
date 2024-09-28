@@ -1,0 +1,205 @@
+use cf_core::CoreError;
+use cf_domains::accounts::{self, RegistrationData};
+use cf_fixtures::UserBuilder;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+fn registration(username: &str, email: &str) -> RegistrationData {
+    RegistrationData {
+        username: username.to_owned(),
+        email: email.to_owned(),
+        password: "a very secret password".to_owned(),
+        password_confirmation: "a very secret password".to_owned(),
+    }
+}
+
+async fn user_count(db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn confirmation_token(user_id: i64, db: &PgPool) -> String {
+    accounts::create_confirmation_token(user_id, db)
+        .await
+        .unwrap()
+        .expect("user should get a confirmation token")
+}
+
+async fn backdate_confirmation(user_id: i64, interval: &str, db: &PgPool) {
+    sqlx::query("UPDATE users SET confirmation_sent_at = confirmation_sent_at - $2::interval WHERE user_id = $1")
+        .bind(user_id)
+        .bind(interval)
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn validate_registration_reports_field_errors(db: PgPool) {
+    UserBuilder::new().username("leia").create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let long_username = "a".repeat(256);
+    let long_email = format!("{}@example.org", "a".repeat(244));
+
+    let cases = [
+        ("username", "", "luke@example.org", "Bitte geben Sie einen Benutzernamen an!"),
+        ("username", "ab", "luke@example.org", "Der Benutzername muss mindestens 3 Zeichen lang sein!"),
+        (
+            "username",
+            long_username.as_str(),
+            "luke@example.org",
+            "Der Benutzername darf höchstens 255 Zeichen lang sein!",
+        ),
+        ("username", "LEIA", "luke@example.org", "Der Benutzername ist bereits vergeben!"),
+        ("email", "luke", "", "Bitte geben Sie eine Email-Adresse an!"),
+        ("email", "luke", "luke.example.org", "Bitte geben Sie eine gültige Email-Adresse an!"),
+        ("email", "luke", long_email.as_str(), "Die Email-Adresse darf höchstens 255 Zeichen lang sein!"),
+    ];
+
+    for (field, username, email, message) in cases {
+        let errors = accounts::validate_registration(&registration(username, email), &mut conn)
+            .await
+            .unwrap();
+
+        assert_eq!(vec![message], errors.get(field), "{username:?} / {email:?}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn validate_registration_accepts_valid_data(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+
+    let errors = accounts::validate_registration(&registration("luke", "luke@example.org"), &mut conn)
+        .await
+        .unwrap();
+
+    assert!(errors.is_empty());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_user_creates_unconfirmed_user(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = accounts::create_user(&registration("luke", "luke@example.org"), &mut conn)
+        .await
+        .unwrap();
+
+    let accounts::Create::Created(user) = result else {
+        panic!("expected a new user, got {result:?}");
+    };
+
+    assert_eq!("luke", user.username);
+    assert_eq!(Some("luke@example.org".to_owned()), user.email);
+    assert!(!user.is_confirmed());
+    assert!(user.encrypted_password.starts_with("$argon2"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
+    UserBuilder::new().email("leia@example.org").create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = accounts::create_user(&registration("luke", "Leia@Example.org"), &mut conn)
+        .await
+        .unwrap();
+
+    assert!(matches!(result, accounts::Create::EmailTaken), "{result:?}");
+    assert_eq!(1, user_count(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_user_rejects_invalid_data(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = accounts::create_user(&registration("ab", "luke@example.org"), &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))), "{result:?}");
+    assert_eq!(0, user_count(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirm_user_confirms_with_valid_token(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+    let token = confirmation_token(user.user_id, &db).await;
+
+    let confirmed = accounts::confirm_user(&token, &db).await.unwrap().unwrap();
+
+    assert_eq!(user.user_id, confirmed.user_id);
+    assert!(confirmed.is_confirmed());
+    assert!(confirmed.confirmation_token.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirmation_token_can_only_be_used_once(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+    let token = confirmation_token(user.user_id, &db).await;
+
+    assert!(accounts::confirm_user(&token, &db).await.unwrap().is_some());
+    assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirm_user_rejects_unknown_and_expired_tokens(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+    let token = confirmation_token(user.user_id, &db).await;
+
+    assert!(accounts::confirm_user("unknown", &db).await.unwrap().is_none());
+
+    backdate_confirmation(user.user_id, "25 hours", &db).await;
+    assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirm_user_rejects_user_in_deletion(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+    let token = confirmation_token(user.user_id, &db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    accounts::delete_user(user.user_id, &mut conn).await.unwrap();
+
+    assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_confirmation_token_replaces_old_one(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+    let old = confirmation_token(user.user_id, &db).await;
+    let new = confirmation_token(user.user_id, &db).await;
+
+    assert!(accounts::confirm_user(&old, &db).await.unwrap().is_none());
+    assert!(accounts::confirm_user(&new, &db).await.unwrap().is_some());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_confirmation_token_for_confirmed_user(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    assert!(
+        accounts::create_confirmation_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirmation_mail_is_rate_limited_for_ten_minutes(db: PgPool) {
+    let user = UserBuilder::new().unconfirmed().create(&db).await;
+
+    assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+    assert!(!accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+
+    backdate_confirmation(user.user_id, "11 minutes", &db).await;
+    assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn confirmation_mail_rate_limit_applies_to_confirmed_users(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+    assert!(!accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+}

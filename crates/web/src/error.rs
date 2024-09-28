@@ -44,7 +44,8 @@ impl WebError {
             Self::Internal(_)
             | Self::Core(CoreError::Config(_))
             | Self::Core(CoreError::Sqlx(_))
-            | Self::Core(CoreError::General(_)) => StatusCode::INTERNAL_SERVER_ERROR,
+            | Self::Core(CoreError::General(_))
+            | Self::Core(CoreError::JobError(_)) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Core(CoreError::Validation(_)) => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
@@ -59,6 +60,7 @@ impl WebError {
             Self::Core(CoreError::Sqlx(_)) => "Datenbank-Fehler",
             Self::Core(CoreError::General(_)) => "Allgemeiner Fehler",
             Self::Core(CoreError::Validation(_)) => "Validierungsfehler",
+            Self::Core(CoreError::JobError(_)) => "Fehler beim Erzeugen eines Hintergrund-Jobs",
         }
         .to_owned()
     }

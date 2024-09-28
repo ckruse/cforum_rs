@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_paths::confirm_registration_url_wo_token(&ctx.config) }}" aria-labelledby="confirm-title">
+    <input type="hidden" name="token" value="{{ token }}">
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Benutzerkonto bestätigen</button>
+    </p>
+  </form>
+
+  <p><a href="{{ cf_paths::root_url(ctx.config) }}">zurück zum Forum</a></p>
+{% endblock %}

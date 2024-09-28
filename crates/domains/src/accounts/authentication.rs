@@ -3,15 +3,16 @@ use std::time::Duration;
 
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use cf_core::CoreError;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 use tokio::sync::Semaphore;
+use tokio::time::Instant;
 
 use super::User;
 
 pub const MIN_FAILED_LOGIN_DURATION: Duration = Duration::from_millis(500);
 static MAX_PARALLEL_HASHING: Semaphore = Semaphore::const_new(4);
 
-pub static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
+static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
     Argon2::default()
         .hash_password(b"dummy-password")
         .expect("failed to create dummy password hash")
@@ -55,7 +56,7 @@ async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
     .map_err(|e| CoreError::General(e.to_string()))?
 }
 
-pub async fn hash_password(password: &str) -> Result<String, CoreError> {
+pub(super) async fn hash_password(password: &str) -> Result<String, CoreError> {
     let password = password.to_owned();
 
     limit_hashing(move || {
@@ -68,8 +69,8 @@ pub async fn hash_password(password: &str) -> Result<String, CoreError> {
     .map_err(|e| CoreError::General(e.to_string()))?
 }
 
-pub async fn verify_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
-    let user = super::find_user_for_login(login, db)
+async fn verify_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
+    let user = find_user_for_login(login, db)
         .await?
         .filter(|user| !user.encrypted_password.is_empty());
 
@@ -100,4 +101,39 @@ pub async fn verify_user(login: &str, password: &str, db: &PgPool) -> Result<Use
     }
 
     Ok(user)
+}
+
+pub fn init() {
+    LazyLock::force(&DUMMY_HASH);
+}
+
+pub async fn find_user_for_login(login: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+    sqlx::query_as!(
+        User,
+        r#"
+        SELECT * FROM users
+        WHERE
+            (LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1))
+            AND active = true
+            AND NOT in_deletion
+        ORDER BY LOWER(email) = LOWER($1) DESC NULLS LAST
+        LIMIT 1
+        "#,
+        login
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn authenticate_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
+    let deadline = Instant::now() + MIN_FAILED_LOGIN_DURATION;
+
+    let result = verify_user(login, password, db).await;
+
+    if result.is_err() {
+        tokio::time::sleep_until(deadline).await;
+    }
+
+    result
 }

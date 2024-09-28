@@ -1,0 +1,12 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <p>
+    Das Benutzerkonto konnte nicht bestätigt werden. Entweder war das Konto bereits bestätigt, oder das Token ist
+    ungültig oder abgelaufen. Im Zweifel können Sie sich <a href="{{ cf_paths::resend_confirmation_url(ctx.config) }}">eine neue Bestätigungsmail zuschicken lassen</a>.
+  </p>
+
+  <p><a href="{{ cf_paths::root_url(ctx.config) }}">zurück zum Forum</a></p>
+{% endblock %}

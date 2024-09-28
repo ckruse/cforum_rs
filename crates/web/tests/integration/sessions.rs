@@ -2,7 +2,6 @@ use axum::http::StatusCode;
 use cf_core::config::Config;
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
-use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
@@ -84,7 +83,7 @@ async fn failed_login_does_not_log_in(pool: PgPool) {
     UserBuilder::new()
         .username("leia")
         .password("secret")
-        .confirmation_sent_at(Timestamp::now().to_zoned(TimeZone::UTC).datetime())
+        .unconfirmed()
         .create(&pool)
         .await;
 
@@ -160,4 +159,30 @@ async fn logout_flushes_session_and_deletes_token(pool: PgPool) {
     let cookie = super::set_cookie(&response, "remember_me").expect("cookie should be removed");
     assert!(super::is_removal(&cookie), "{cookie}");
     assert!(accounts::get_info_by_auth_token(&token, &pool).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn resend_offer_only_after_correct_password(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    UserBuilder::new()
+        .username("leia")
+        .email("leia@example.org")
+        .password("secret")
+        .unconfirmed()
+        .create(&pool)
+        .await;
+
+    let cases = [("correct password", "secret", true), ("wrong password", "wrong", false)];
+
+    for (case, password, offered) in cases {
+        let response = cf_fixtures::post("/login")
+            .form(&[("login", "leia"), ("password", password)])
+            .send(&app.router)
+            .await;
+        assert_eq!(StatusCode::UNAUTHORIZED, response.status(), "{case}");
+
+        let body = super::body_text(response).await;
+        assert_eq!(offered, body.contains(r#"action="http://localhost:4001/register/resend""#), "{case}");
+        assert_eq!(offered, body.contains(r#"name="email" value="leia@example.org""#), "{case}");
+    }
 }

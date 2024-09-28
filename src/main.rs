@@ -33,7 +33,12 @@ async fn main() -> anyhow::Result<()> {
         .timezone("Europe/Berlin")
         .queue("default", 4)
         .queue("mailers", 2)
+        .register::<cf_web::jobs::users::UserConfirmationMailerJob>()
+        .register::<cf_web::jobs::users::ResendUserConfirmationMailerJob>()
         .register::<cf_web::jobs::users::ResetPasswordMailerJob>()
+        // System jobs
+        .register::<cf_domains::accounts::DeleteUserJob>()
+        .register_cron::<cf_domains::accounts::CleanupUnconfirmedUsersJob>()
         .register_cron::<cf_domains::accounts::CleanTokensJob>();
 
     let handle = registry.start().await?;

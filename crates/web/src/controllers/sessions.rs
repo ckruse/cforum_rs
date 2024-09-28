@@ -15,6 +15,7 @@ use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 
 #[derive(Default, Debug, Deserialize)]
 pub struct LoginData {
+    #[serde(deserialize_with = "detrim::string")]
     login: String,
     password: String,
     #[serde(default)]
@@ -29,6 +30,7 @@ struct New<'a> {
     data: &'a LoginData,
     unconfirmed: bool,
     error: Option<String>,
+    email: Option<String>,
 }
 
 #[debug_handler]
@@ -44,6 +46,7 @@ pub async fn new(session: Session, ctx: Ctx) -> Result<Response, WebError> {
         data: &LoginData::default(),
         unconfirmed: false,
         error: None,
+        email: None,
     }
     .into_response())
 }
@@ -61,7 +64,8 @@ pub async fn create(
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     }
 
-    let error = match accounts::authenticate_user(&data.login, &data.password, &state.pool).await {
+    let (error, unconfirmed, email) = match accounts::authenticate_user(&data.login, &data.password, &state.pool).await
+    {
         Ok(user) if user.is_confirmed() => {
             session.insert("user_id", user.user_id).await?;
             session.insert("session_version", user.session_version).await?;
@@ -78,8 +82,8 @@ pub async fn create(
             return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
         }
 
-        Ok(_) => "Ihr Benutzer wurde noch nicht bestätigt".to_owned(),
-        Err(e) => e.to_string(),
+        Ok(user) => ("Ihr Benutzer wurde noch nicht bestätigt".to_owned(), true, user.email),
+        Err(e) => (e.to_string(), false, None),
     };
 
     Ok((
@@ -88,8 +92,9 @@ pub async fn create(
             ctx,
             title: "Anmelden",
             data: &data,
-            unconfirmed: false,
+            unconfirmed,
             error: Some(error),
+            email,
         },
     )
         .into_response())

@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+cf_jobs.workspace = true
+
 sqlx.workspace = true
 thiserror.workspace = true
 tower-cookies.workspace = true

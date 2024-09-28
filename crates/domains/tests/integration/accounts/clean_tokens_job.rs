@@ -1,31 +1,9 @@
 use cf_domains::accounts::{self, CleanTokensJob};
 use cf_fixtures::UserBuilder;
-use cf_jobs::{Job, JobStatus, Model, WorkerJob};
+use cf_jobs::WorkerJob;
 use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
-
-fn job_model() -> Model {
-    let now = Timestamp::now().to_sqlx();
-
-    Model {
-        id: 1,
-        job_name: CleanTokensJob::NAME.to_owned(),
-        queue: CleanTokensJob::QUEUE.to_owned(),
-        payload: serde_json::Value::Null,
-        status: JobStatus::Running,
-        attempts: 1,
-        max_attempts: 1,
-        run_at: now,
-        started_at: Some(now),
-        errors: Vec::new(),
-        finished_at: None,
-        dedup_key: None,
-        inserted_at: now,
-        updated_at: now,
-    }
-}
 
 async fn mark_replaced(token: &str, seconds_ago: i64, db: &PgPool) {
     sqlx::query("UPDATE remember_tokens SET replaced_at = NOW() - make_interval(secs => $2) WHERE token_hash = $1")
@@ -58,7 +36,7 @@ async fn removes_expired_and_outdated_replaced_tokens(db: PgPool) {
     mark_replaced(&replaced_recently, 30, &db).await;
 
     CleanTokensJob
-        .execute(cf_fixtures::app_state(db.clone()).await, &job_model())
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<CleanTokensJob>())
         .await
         .expect("job should succeed");
 

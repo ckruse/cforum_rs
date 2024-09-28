@@ -2,9 +2,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use cf_core::config::{Config, MailConfig, MailTransport};
 use cf_domains::AppState;
+use cf_jobs::{Job, JobStatus, Model};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use jiff_sqlx::DateTime;
+use jiff_sqlx::{DateTime, ToSqlx};
 use sqlx::PgPool;
 use tower_cookies::cookie;
 
@@ -52,4 +53,25 @@ pub async fn app_state(pool: PgPool) -> AppState {
     AppState::from_parts(pool, config())
         .await
         .expect("failed to create app state")
+}
+
+pub fn job_model<J: Job>() -> Model {
+    let now = Timestamp::now().to_sqlx();
+
+    Model {
+        id: 1,
+        job_name: J::NAME.to_owned(),
+        queue: J::QUEUE.to_owned(),
+        payload: serde_json::Value::Null,
+        status: JobStatus::Running,
+        attempts: 1,
+        max_attempts: 5,
+        run_at: now,
+        started_at: Some(now),
+        errors: Vec::new(),
+        finished_at: None,
+        dedup_key: None,
+        inserted_at: now,
+        updated_at: now,
+    }
 }

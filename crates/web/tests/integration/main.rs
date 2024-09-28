@@ -15,6 +15,7 @@ use tower_sessions::session::{Id, Record};
 mod csrf;
 mod jobs;
 mod passwords;
+mod registrations;
 mod remember_me;
 mod security_headers;
 mod session_store;
@@ -119,4 +120,11 @@ pub async fn flash(store: &MokaStore, response: &Response<Body>) -> Option<serde
     let record = store.load(&session_id(&cookie)).await.unwrap()?;
 
     record.data.get("flash").cloned()
+}
+
+pub fn location(response: &Response<Body>) -> Option<&str> {
+    response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|value| value.to_str().ok())
 }

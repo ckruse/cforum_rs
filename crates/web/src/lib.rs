@@ -57,7 +57,15 @@ where
         .route("/login", get(controllers::sessions::new).post(controllers::sessions::create))
         .route("/logout", post(controllers::sessions::logout))
         .route("/register/new", get(controllers::users::register::new).post(controllers::users::register::create))
-        .route("/register/confirm", get(controllers::users::register::confirm))
+        .route("/register/success", get(controllers::users::register::created))
+        .route(
+            "/register/confirm",
+            get(controllers::users::register::show_confirm).post(controllers::users::register::confirm),
+        )
+        .route(
+            "/register/resend",
+            get(controllers::users::register::new_resend).post(controllers::users::register::resend),
+        )
         .route("/passwords/reset", get(controllers::users::passwords::new).post(controllers::users::passwords::create))
         .route(
             "/passwords/confirm",

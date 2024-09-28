@@ -2,9 +2,13 @@ use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 
 mod clean_tokens_job;
+mod cleanup_unconfirmed_users_job;
+mod delete_user_job;
+mod registrations;
 mod remember;
 mod reset_token;
 mod session_user;
+mod users;
 
 fn in_one_day() -> Timestamp {
     Timestamp::now() + SignedDuration::from_hours(24)

@@ -99,6 +99,20 @@ async fn returns_auth_failed_for_inactive_user(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn returns_auth_failed_for_user_in_deletion(db: PgPool) {
+    let user = UserBuilder::new()
+        .username("luke")
+        .password("secret")
+        .in_deletion(true)
+        .create(&db)
+        .await;
+
+    let result = accounts::authenticate_user(&user.username, "secret", &db).await;
+
+    assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn authenticates_user_by_email_case_insensitively(db: PgPool) {
     let user = UserBuilder::new()
         .email("luke@example.org")

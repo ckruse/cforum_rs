@@ -83,15 +83,18 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
 async fn confirmation_state(db: PgPool) {
     let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
 
-    let legacy = UserBuilder::new().create(&db).await;
-    let pending = UserBuilder::new().confirmation_sent_at(now).create(&db).await;
+    let pending = UserBuilder::new()
+        .unconfirmed()
+        .confirmation_sent_at(now)
+        .create(&db)
+        .await;
     let confirmed = UserBuilder::new()
         .confirmation_sent_at(now)
         .confirmed_at(now)
         .create(&db)
         .await;
 
-    for (user, is_confirmed, unconfirmed) in [(legacy, true, false), (pending, false, true), (confirmed, true, false)] {
+    for (user, is_confirmed, unconfirmed) in [(pending, false, true), (confirmed, true, false)] {
         let su = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
 
         assert_eq!(is_confirmed, user.is_confirmed(), "is_confirmed for {}", user.username);

@@ -1,0 +1,17 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="resend-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_paths::resend_confirmation_url(&ctx.config) }}" aria-labelledby="resend-title">
+
+    <div class="cf-cgroup">
+      <label for="email">E-Mail-Adresse</label>
+      <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ email }}" required>
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Bestätigungs-Email erneut schicken</button>
+    </p>
+  </form>
+{% endblock %}

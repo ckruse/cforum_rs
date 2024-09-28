@@ -1,5 +1,4 @@
-use axum::body::Body;
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
@@ -10,13 +9,6 @@ use tower_sessions::SessionStore;
 use super::App;
 
 const ROOT: &str = "http://localhost:4001/";
-
-fn location(response: &axum::http::Response<Body>) -> Option<&str> {
-    response
-        .headers()
-        .get(header::LOCATION)
-        .and_then(|value| value.to_str().ok())
-}
 
 async fn reset_token(user_id: i64, pool: &PgPool) -> String {
     accounts::create_password_reset_token(user_id, pool)
@@ -49,7 +41,7 @@ async fn reset_request_does_not_reveal_accounts(pool: PgPool) {
 
     for response in [&existing, &repeated, &unknown] {
         assert_eq!(StatusCode::SEE_OTHER, response.status());
-        assert_eq!(Some(ROOT), location(response));
+        assert_eq!(Some(ROOT), super::location(response));
         assert_eq!(
             Some(json!("Sofern der Account existiert wurde die Email verschickt!")),
             super::flash(&app.store, response).await
@@ -88,7 +80,7 @@ async fn logged_in_users_are_redirected(pool: PgPool) {
         let response = request.cookie(cookie.clone()).send(&app.router).await;
 
         assert_eq!(StatusCode::SEE_OTHER, response.status(), "{label}");
-        assert_eq!(Some(ROOT), location(&response), "{label}");
+        assert_eq!(Some(ROOT), super::location(&response), "{label}");
     }
 }
 

@@ -374,6 +374,7 @@ dependencies = [
 name = "cf_core"
 version = "0.1.0"
 dependencies = [
+ "cf_jobs",
  "pretty_assertions",
  "sqlx",
  "thiserror",
@@ -414,9 +415,11 @@ dependencies = [
  "axum",
  "cf_core",
  "cf_domains",
+ "cf_jobs",
  "cf_query_builder",
  "jiff",
  "jiff-sqlx",
+ "serde_json",
  "serde_urlencoded",
  "sqlx",
  "tower",
@@ -471,6 +474,7 @@ dependencies = [
  "cf_fixtures",
  "cf_jobs",
  "cf_paths",
+ "detrim",
  "jiff",
  "jiff-sqlx",
  "moka",
@@ -836,6 +840,15 @@ checksum = "ab63b0e2bf4d5928aff72e83a7dace85d7bba5fe12dcc3c5a572d78caffd3f3c"
 dependencies = [
  "derive_builder_core",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "detrim"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "915c5a563cfd4af3d508609f1af01ad2d814397b421f596e3b77f8d2fff1e90c"
+dependencies = [
+ "serde_core",
 ]
 
 [[package]]

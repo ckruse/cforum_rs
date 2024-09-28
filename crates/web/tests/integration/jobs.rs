@@ -1,30 +1,34 @@
+use cf_domains::accounts::{self, User};
 use cf_fixtures::UserBuilder;
-use cf_jobs::{Job, JobStatus, Model, WorkerError, WorkerJob};
+use cf_jobs::{WorkerError, WorkerJob};
 use cf_web::jobs::users::ResetPasswordMailerJob;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-fn job_model() -> Model {
-    let now = Timestamp::now().to_sqlx();
+mod resend_user_confirmation_mailer;
+mod user_confirmation_mailer;
 
-    Model {
-        id: 1,
-        job_name: ResetPasswordMailerJob::NAME.to_owned(),
-        queue: ResetPasswordMailerJob::QUEUE.to_owned(),
-        payload: serde_json::Value::Null,
-        status: JobStatus::Running,
-        attempts: 1,
-        max_attempts: 5,
-        run_at: now,
-        started_at: Some(now),
-        errors: Vec::new(),
-        finished_at: None,
-        dedup_key: None,
-        inserted_at: now,
-        updated_at: now,
+async fn registered_user(pool: &PgPool, username: &str, email: &str) -> User {
+    let data = accounts::RegistrationData {
+        username: username.to_owned(),
+        email: email.to_owned(),
+        password: "a very secret password".to_owned(),
+        password_confirmation: "a very secret password".to_owned(),
+    };
+
+    let mut conn = pool.acquire().await.unwrap();
+
+    match accounts::create_user(&data, &mut conn).await.unwrap() {
+        accounts::Create::Created(user) => user,
+        accounts::Create::EmailTaken => panic!("email {email} already taken"),
     }
+}
+
+fn token_from(text: &str) -> &str {
+    text.split("token=")
+        .nth(1)
+        .and_then(|rest| rest.split_whitespace().next())
+        .unwrap_or_else(|| panic!("no token in mail: {text}"))
 }
 
 fn mailer(user_id: i64) -> ResetPasswordMailerJob {
@@ -44,7 +48,7 @@ async fn sends_reset_mail_with_link(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
     mailer(user.user_id)
-        .execute(state.clone(), &job_model())
+        .execute(state.clone(), &cf_fixtures::job_model::<ResetPasswordMailerJob>())
         .await
         .expect("mail should be sent");
 
@@ -67,12 +71,16 @@ async fn classifies_errors(pool: PgPool) {
     let permanent = [("unknown user", -1), ("no email", without_email.user_id)];
 
     for (case, user_id) in permanent {
-        let result = mailer(user_id).execute(state.clone(), &job_model()).await;
+        let result = mailer(user_id)
+            .execute(state.clone(), &cf_fixtures::job_model::<ResetPasswordMailerJob>())
+            .await;
         assert!(matches!(result, Err(WorkerError::Permanent(_))), "{case}: {result:?}");
     }
 
     pool.close().await;
-    let result = mailer(without_email.user_id).execute(state.clone(), &job_model()).await;
+    let result = mailer(without_email.user_id)
+        .execute(state.clone(), &cf_fixtures::job_model::<ResetPasswordMailerJob>())
+        .await;
     assert!(matches!(result, Err(WorkerError::Retry(_))), "closed pool: {result:?}");
 
     assert!(state.outbox.sent().is_empty());

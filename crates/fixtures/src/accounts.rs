@@ -16,12 +16,14 @@ pub struct UserBuilder {
     unconfirmed_email: Option<String>,
     admin: bool,
     active: bool,
+    in_deletion: bool,
     encrypted_password: Option<String>,
     reset_password_token: Option<String>,
     reset_password_sent_at: Option<DateTime>,
     confirmation_token: Option<String>,
     confirmed_at: Option<DateTime>,
     confirmation_sent_at: Option<DateTime>,
+    unconfirmed: bool,
 
     created_at: Option<DateTime>,
     updated_at: Option<DateTime>,
@@ -47,12 +49,14 @@ impl Default for UserBuilder {
             unconfirmed_email: None,
             admin: false,
             active: true,
+            in_deletion: false,
             encrypted_password: None,
             reset_password_token: None,
             reset_password_sent_at: None,
             confirmation_token: None,
             confirmed_at: None,
             confirmation_sent_at: None,
+            unconfirmed: false,
 
             created_at: None,
             updated_at: None,
@@ -102,6 +106,11 @@ impl UserBuilder {
         self
     }
 
+    pub fn in_deletion(mut self, in_deletion: bool) -> Self {
+        self.in_deletion = in_deletion;
+        self
+    }
+
     pub fn encrypted_password(mut self, encrypted_password: impl Into<String>) -> Self {
         self.encrypted_password = Some(encrypted_password.into());
         self
@@ -138,6 +147,11 @@ impl UserBuilder {
 
     pub fn confirmation_sent_at(mut self, confirmation_sent_at: impl Into<DateTime>) -> Self {
         self.confirmation_sent_at = Some(confirmation_sent_at.into());
+        self
+    }
+
+    pub fn unconfirmed(mut self) -> Self {
+        self.unconfirmed = true;
         self
     }
 
@@ -218,6 +232,12 @@ impl UserBuilder {
         let created_at = self.created_at.unwrap_or_else(super::now);
         let updated_at = self.updated_at.unwrap_or(created_at);
 
+        let confirmed_at = if self.unconfirmed {
+            None
+        } else {
+            Some(self.confirmed_at.unwrap_or(created_at))
+        };
+
         let q = cf_query_builder::insert()
             .table("users")
             .set("username", username)?
@@ -225,11 +245,12 @@ impl UserBuilder {
             .set("unconfirmed_email", self.unconfirmed_email)?
             .set("admin", self.admin)?
             .set("active", self.active)?
+            .set("in_deletion", self.in_deletion)?
             .set("encrypted_password", self.encrypted_password.unwrap_or_default())?
             .set("reset_password_token", self.reset_password_token)?
             .set("reset_password_sent_at", self.reset_password_sent_at)?
             .set("confirmation_token", self.confirmation_token)?
-            .set("confirmed_at", self.confirmed_at)?
+            .set("confirmed_at", confirmed_at)?
             .set("confirmation_sent_at", self.confirmation_sent_at)?
             .set("created_at", created_at)?
             .set("updated_at", updated_at)?

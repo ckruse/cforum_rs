@@ -1,22 +1,22 @@
 use std::fmt::Debug;
-use std::sync::LazyLock;
 
 use async_trait::async_trait;
 use cf_core::CoreError;
-use cf_core::validations::{self, FieldErrors};
-use jiff_sqlx::{DateTime, ToSqlx};
+use jiff_sqlx::DateTime;
 use sha2::{Digest, Sha256};
-use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
-use tokio::time::Instant;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 mod authentication;
-mod clean_tokens_job;
+mod deletion;
+mod passwords;
+mod registrations;
+mod remember;
 
-#[cfg(test)]
-mod tests;
-
-pub use authentication::MIN_FAILED_LOGIN_DURATION;
-pub use clean_tokens_job::CleanTokensJob;
+pub use authentication::*;
+pub use deletion::*;
+pub use passwords::*;
+pub use registrations::*;
+pub use remember::*;
 
 use crate::groups::{self, Permission};
 
@@ -29,6 +29,7 @@ pub struct User {
     pub unconfirmed_email: Option<String>,
     pub admin: bool,
     pub active: bool,
+    pub in_deletion: bool,
     pub encrypted_password: String,
     pub reset_password_token: Option<String>,
     pub reset_password_sent_at: Option<DateTime>,
@@ -62,6 +63,7 @@ impl Debug for User {
             .field("unconfirmed_email", &self.unconfirmed_email)
             .field("admin", &self.admin)
             .field("active", &self.active)
+            .field("in_deletion", &self.in_deletion)
             .field("reset_password_sent_at", &self.reset_password_sent_at)
             .field("confirmed_at", &self.confirmed_at)
             .field("confirmation_sent_at", &self.confirmation_sent_at)
@@ -82,7 +84,11 @@ impl Debug for User {
 
 impl User {
     pub fn is_confirmed(&self) -> bool {
-        self.confirmation_sent_at.is_none() || self.confirmed_at.is_some()
+        self.confirmed_at.is_some()
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active && !self.in_deletion
     }
 }
 
@@ -163,38 +169,21 @@ impl SessionUserTrait for SessionUser {
     }
 }
 
-pub fn init() {
-    LazyLock::force(&authentication::DUMMY_HASH);
-}
-
-pub async fn find_user_for_login(login: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+pub async fn get_user_by_email(email: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
     sqlx::query_as!(
         User,
         r#"
         SELECT * FROM users
         WHERE
-            (LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1))
+            LOWER(email) = LOWER($1)
             AND active = true
-        ORDER BY LOWER(email) = LOWER($1) DESC NULLS LAST
-        LIMIT 1
+            AND NOT in_deletion
         "#,
-        login
+        email
     )
     .fetch_optional(db)
     .await
     .map_err(CoreError::from)
-}
-
-pub async fn authenticate_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
-    let deadline = Instant::now() + authentication::MIN_FAILED_LOGIN_DURATION;
-
-    let result = authentication::verify_user(login, password, db).await;
-
-    if result.is_err() {
-        tokio::time::sleep_until(deadline).await;
-    }
-
-    result
 }
 
 pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<SessionUser>, CoreError> {
@@ -208,11 +197,12 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
                     JOIN badges b USING(badge_id)
                     WHERE bu.user_id = u.user_id AND bu.active AND b.badge_type = 'moderator_tools'
                 ) AS "moderator",
-                (confirmed_at IS NULL AND confirmation_sent_at IS NOT NULL) AS "unconfirmed"
+                (confirmed_at IS NULL) AS "unconfirmed"
             FROM users u
             WHERE
                 user_id = $1
                 AND active = true
+                AND NOT in_deletion
             "#,
     )
     .bind(user_id)
@@ -226,35 +216,6 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
     user.permissions = groups::permissions_for_user(user.user_id, db).await?;
 
     Ok(Some(user))
-}
-
-pub struct Info {
-    pub user_id: i64,
-    pub session_version: i32,
-}
-
-pub async fn get_info_by_auth_token(token: &str, db: &PgPool) -> Result<Option<Info>, CoreError> {
-    let hashed_token = hash_token(token);
-
-    sqlx::query_as!(
-        Info,
-        r#"
-        SELECT remember_tokens.user_id, session_version
-        FROM remember_tokens
-        INNER JOIN users USING (user_id)
-        WHERE
-            users.active = true
-            AND token_hash = $1
-            AND (
-                (replaced_at IS NULL AND expires_at > NOW())
-                OR replaced_at > NOW() - interval '60 seconds'
-            )
-        "#,
-        hashed_token
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(CoreError::from)
 }
 
 fn to_hex(bytes: &[u8]) -> String {
@@ -273,230 +234,8 @@ pub fn hash_token(token: &str) -> String {
     to_hex(&Sha256::digest(token.as_bytes()))
 }
 
-pub async fn create_auth_token(user_id: i64, expires_at: jiff::Timestamp, db: &PgPool) -> Result<String, CoreError> {
-    let (rand_token, hash) = generate_token();
-
-    sqlx::query!(
-        r#"
-        INSERT INTO remember_tokens (user_id, token_hash, expires_at)
-        VALUES ($1, $2, $3)
-        "#,
-        user_id,
-        hash,
-        expires_at.to_sqlx()
-    )
-    .execute(db)
-    .await?;
-
-    Ok(rand_token)
-}
-
-pub async fn rotate_auth_token(
-    old_token: &str,
-    expires_at: jiff::Timestamp,
-    db: &PgPool,
-) -> Result<Option<String>, CoreError> {
-    let mut tx = db.begin().await?;
-
-    let user_id = sqlx::query_scalar!(
-        r#"
-        UPDATE remember_tokens
-        SET replaced_at = NOW()
-        WHERE
-            token_hash = $1
-            AND replaced_at IS NULL
-            AND expires_at > NOW()
-        RETURNING user_id
-        "#,
-        hash_token(old_token)
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-
-    let Some(user_id) = user_id else {
-        // token is already rotated, don't do anything
-        return Ok(None);
-    };
-
-    let (new_token, hash) = generate_token();
-
-    sqlx::query!(
-        r#"
-        INSERT INTO remember_tokens (user_id, token_hash, expires_at)
-        VALUES ($1, $2, $3)
-        "#,
-        user_id,
-        hash,
-        expires_at.to_sqlx()
-    )
-    .execute(&mut *tx)
-    .await?;
-
-    tx.commit().await?;
-
-    Ok(Some(new_token))
-}
-
-pub async fn reset_auth_token(token: &str, db: &PgPool) -> Result<(), CoreError> {
-    let hash = hash_token(token);
-
-    sqlx::query!("DELETE FROM remember_tokens WHERE token_hash = $1", hash)
-        .execute(db)
-        .await?;
-
-    Ok(())
-}
-
-pub async fn delete_all_tokens(user_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
-    sqlx::query!("DELETE FROM remember_tokens WHERE user_id = $1", user_id)
-        .execute(db)
-        .await?;
-
-    Ok(())
-}
-
-pub async fn create_password_reset_token(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<String>, CoreError> {
-    let (token, hashed) = generate_token();
-
-    let rslt = sqlx::query!(
-        r#"
-        UPDATE users
-        SET
-            reset_password_token = $1,
-            reset_password_sent_at = NOW() AT TIME ZONE 'utc',
-            updated_at = NOW() AT TIME ZONE 'utc'
-        WHERE
-            user_id = $2
-            AND active = true
-            AND (reset_password_sent_at IS NULL OR reset_password_sent_at < NOW() AT TIME ZONE 'utc' - interval '5 minutes')
-        "#,
-        hashed,
-        user_id
-    )
-    .execute(db)
-    .await?;
-
-    if rslt.rows_affected() > 0 {
-        Ok(Some(token))
-    } else {
-        Ok(None)
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct PasswordReset {
-    pub token: String,
-    pub password: String,
-    pub password_confirmation: String,
-}
-
-pub fn validate_password_reset(data: &PasswordReset) -> FieldErrors {
-    let mut errors = FieldErrors::new();
-    validate_password(&mut errors, &data.password, &data.password_confirmation);
-    errors
-}
-
-pub fn validate_password(errors: &mut FieldErrors, password: &str, password_confirmation: &str) {
-    validations::required(errors, "password", Some(password), "Bitte geben Sie ein Passwort an!");
-
-    validations::confirmation(
-        errors,
-        "password_confirmation",
-        Some(password),
-        Some(password_confirmation),
-        "Das Passwort und die Passwort-Bestätigung stimmen nicht überein!",
-    );
-
-    validations::min_length(
-        errors,
-        "password",
-        Some(password),
-        12,
-        "Das Passwort muss mindestens 12 Zeichen lang sein!",
-    );
-}
-
-pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Result<bool, CoreError> {
-    validate_password_reset(data).into_result()?;
-
-    let hashed_token = hash_token(&data.token);
-
-    let user_id: Option<i64> = sqlx::query_scalar!(
-        r#"
-        SELECT user_id
-        FROM users
-        WHERE
-            reset_password_token = $1
-            AND reset_password_sent_at + interval '24 hours' > NOW() AT TIME ZONE 'utc'
-            AND active = true
-        "#,
-        hashed_token
-    )
-    .fetch_optional(&mut *db)
-    .await?;
-
-    if user_id.is_none() {
-        return Ok(false);
-    };
-
-    let hashed_password = authentication::hash_password(&data.password).await?;
-
-    let mut tx = db.begin().await?;
-
-    let user_id = sqlx::query_scalar!(
-        r#"
-        UPDATE users
-        SET
-            encrypted_password = $1,
-            session_version = session_version + 1,
-            reset_password_token = NULL,
-            reset_password_sent_at = NULL,
-            updated_at = NOW() AT TIME ZONE 'utc'
-        WHERE
-            reset_password_token = $2
-            AND reset_password_sent_at + interval '24 hours' > NOW() AT TIME ZONE 'utc'
-            AND active = true
-        RETURNING user_id
-        "#,
-        hashed_password,
-        hashed_token
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-
-    let Some(user_id) = user_id else {
-        return Ok(false);
-    };
-
-    delete_all_tokens(user_id, &mut *tx).await?;
-
-    tx.commit().await?;
-
-    Ok(true)
-}
-
-pub async fn get_user_by_reset_password_token(token: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
-    let hashed_token = hash_token(token);
-
-    sqlx::query_as!(
-        User,
-        r#"
-        SELECT *
-        FROM users
-        WHERE
-            reset_password_token = $1
-            AND reset_password_sent_at + interval '24 hours' > NOW() AT TIME ZONE 'utc'
-            AND active = true
-        "#,
-        hashed_token
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(CoreError::from)
-}
-
 pub async fn get_active_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
-    sqlx::query_as!(User, "SELECT * FROM users WHERE user_id = $1 AND active", user_id)
+    sqlx::query_as!(User, "SELECT * FROM users WHERE user_id = $1 AND active AND NOT in_deletion", user_id)
         .fetch_optional(db)
         .await
         .map_err(CoreError::from)

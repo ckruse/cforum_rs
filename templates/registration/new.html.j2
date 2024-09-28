@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block content %}
+  <h1 id="registration-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Uups, es ist etwas schief gegangen! Bitte überprüfen Sie die Fehler unten.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ cf_paths::new_registration_url(&ctx.config) }}" aria-labelledby="registration-title">
+
+    {{ form::text_field("username", "Benutzername", username, "text", 255, "Regina Schlauklug", true, "", "autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+    {{ form::text_field("email", "E-Mail-Adresse", email, "email", 255, "regina@example.org", true, "An diese Adresse schicken wir den Link zum Bestätigen.", "autocomplete=\"email\"") }}
+    {{ form::text_field("password", "Passwort", "", "password", 0, "", true, "mindestens 12 Zeichen", "autocomplete=\"new-password\" minlength=\"12\"") }}
+    {{ form::text_field("password_confirmation", "Passwort wiederholen", "", "password", 0, "", true, "", "autocomplete=\"new-password\" minlength=\"12\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Benutzerkonto erstellen</button>
+    </p>
+  </form>
+{% endblock %}

@@ -31,13 +31,17 @@
   </form>
 
   {% if unconfirmed %}
-    <form class="cf-form cf-resend-confirmation" aria-labelledby="resend-title" action="{# TODO #}" method="post">
-      <h2 id="resend-title">Keine Bestätigungs-E-Mail erhalten?</h2>
+    {% if let Some(email) = email %}
+      <form class="cf-form cf-resend-confirmation" aria-labelledby="resend-title" action="{{ cf_paths::resend_confirmation_url(ctx.config) }}" method="post">
+        <input type="hidden" name="email" value="{{ email }}">
 
-      <p class="form-actions">
-        <button type="submit" class="cf-btn">Bestätigungs-E-Mail erneut senden</button>
-      </p>
-    </form>
+        <h2 id="resend-title">Keine Bestätigungs-E-Mail erhalten?</h2>
+
+        <p class="form-actions">
+          <button type="submit" class="cf-btn">Bestätigungs-E-Mail erneut senden</button>
+        </p>
+      </form>
+    {% endif %}
   {% endif %}
 
   <ul class="cf-session-links">
