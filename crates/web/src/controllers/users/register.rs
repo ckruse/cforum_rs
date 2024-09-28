@@ -181,11 +181,14 @@ pub async fn confirm(
     Form(data): Form<ConfirmData>,
 ) -> Result<Response, WebError> {
     let Some(_user) = accounts::confirm_user(&data.token, &state.pool).await? else {
-        return Ok(ConfirmFailed {
-            ctx,
-            title: "Bestätigung fehlgeschlagen",
-        }
-        .into_response());
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ConfirmFailed {
+                ctx,
+                title: "Bestätigung fehlgeschlagen",
+            },
+        )
+            .into_response());
     };
 
     session

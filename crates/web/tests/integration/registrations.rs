@@ -180,7 +180,7 @@ async fn confirm_with_invalid_token_shows_error_page(pool: PgPool) {
         .send(&app.router)
         .await;
 
-    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
     let body = super::body_text(response).await;
     assert!(body.contains("konnte nicht bestätigt werden"), "{body}");
