@@ -10,12 +10,12 @@
   <form class="cf-form" aria-labelledby="login-title" action="{{ cf_paths::login_url(ctx.config) }}" method="post">
     <div class="cf-cgroup">
       <label for="user_login">Benutzername oder E-Mail-Adresse</label>
-      <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ data.login }}" required{% if !error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
+      <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ data.login }}" required{% if error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
     </div>
 
     <div class="cf-cgroup">
       <label for="user_password">Passwort</label>
-      <input id="user_password" name="password" type="password" autocomplete="current-password" required{% if !error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
+      <input id="user_password" name="password" type="password" autocomplete="current-password" required{% if error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
     </div>
 
     <div class="cf-cgroup">

@@ -69,14 +69,13 @@ pub(super) async fn hash_password(password: &str) -> Result<String, CoreError> {
     .map_err(|e| CoreError::General(e.to_string()))?
 }
 
-async fn verify_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
-    let user = find_user_for_login(login, db)
-        .await?
-        .filter(|user| !user.encrypted_password.is_empty());
-
-    let Some(user) = user else {
-        let _ = check_password(password, &DUMMY_HASH).await;
-        return Err(CoreError::AuthenticationFailed);
+async fn verify_user(user: Option<User>, password: &str, db: &PgPool) -> Result<User, CoreError> {
+    let user = match user {
+        Some(user) if user.has_password() => user,
+        _ => {
+            let _ = check_password(password, &DUMMY_HASH).await;
+            return Err(CoreError::AuthenticationFailed);
+        }
     };
 
     let is_correct = match check_password(password, &user.encrypted_password).await {
@@ -126,14 +125,19 @@ pub async fn find_user_for_login(login: &str, db: impl PgExecutor<'_>) -> Result
     .map_err(CoreError::from)
 }
 
-pub async fn authenticate_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
+pub async fn authenticate_loaded_user(user: Option<User>, password: &str, db: &PgPool) -> Result<User, CoreError> {
     let deadline = Instant::now() + MIN_FAILED_LOGIN_DURATION;
 
-    let result = verify_user(login, password, db).await;
+    let result = verify_user(user, password, db).await;
 
     if result.is_err() {
         tokio::time::sleep_until(deadline).await;
     }
 
     result
+}
+
+pub async fn authenticate_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
+    let user = find_user_for_login(login, db).await?;
+    authenticate_loaded_user(user, password, db).await
 }

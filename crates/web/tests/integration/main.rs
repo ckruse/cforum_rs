@@ -1,8 +1,10 @@
 use std::collections::HashMap;
+use std::net::SocketAddr;
 
-use axum::Router;
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Response, header};
+use axum::{Extension, Router};
 use cf_core::config::Config;
 use cf_domains::AppState;
 use cf_web::MokaStore;
@@ -20,8 +22,12 @@ mod remember_me;
 mod security_headers;
 mod session_store;
 mod sessions;
+mod spam;
 
 pub const SESSION_COOKIE: &str = "cforum_session";
+pub const REGISTRATION_FORM: &str = "cf_form_registration";
+pub const RESEND_CONFIRMATION_FORM: &str = "cf_form_resend_confirmation";
+pub const PASSWORD_RESET_FORM: &str = "cf_form_password_reset";
 
 // needed because of otherwise circular dependencies
 
@@ -39,7 +45,8 @@ impl App {
     pub async fn with_config(pool: PgPool, config: Config) -> Self {
         let state = AppState::from_parts(pool, config).await.unwrap();
         let store = MokaStore::new(100);
-        let router = cf_web::routes(state.clone(), store.clone());
+        let router = cf_web::routes(state.clone(), store.clone())
+            .layer(Extension(ConnectInfo(SocketAddr::from(([192, 168, 0, 1], 4711)))));
 
         Self { state, store, router }
     }
@@ -72,6 +79,15 @@ pub async fn logged_in_session(store: &MokaStore, user: &cf_domains::accounts::U
 
 pub fn session_cookie(id: Id) -> String {
     format!("{SESSION_COOKIE}={id}")
+}
+
+pub fn form_cookie(config: &Config, name: &str, age_secs: i64) -> String {
+    let started = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(age_secs);
+    let mut jar = CookieJar::new();
+    jar.signed_mut(&config.cookie_key)
+        .add(Cookie::new(name.to_owned(), started.as_second().to_string()));
+
+    jar.get(name).unwrap().stripped().to_string()
 }
 
 pub fn signed_remember_me(config: &Config, token: &str) -> String {

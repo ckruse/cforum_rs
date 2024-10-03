@@ -10,6 +10,7 @@ use sqlx::postgres::PgPoolOptions;
 use crate::accounts::SessionUser;
 use crate::forums::Forum;
 use crate::mail::Outbox;
+use crate::rate_limit::RateLimits;
 
 pub mod abilities;
 pub mod accounts;
@@ -17,6 +18,7 @@ pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod mail;
+pub mod rate_limit;
 
 pub fn init() {
     accounts::init();
@@ -32,6 +34,7 @@ pub struct Inner {
     forums: ArcSwap<Vec<Forum>>,
     pub users: Cache<i64, SessionUser>,
     pub outbox: Outbox,
+    pub limits: RateLimits,
 }
 
 impl Deref for AppState {
@@ -74,6 +77,7 @@ impl AppState {
                 .time_to_idle(std::time::Duration::from_secs(5 * 60))
                 .build(),
             outbox,
+            limits: RateLimits::new(),
         })))
     }
 

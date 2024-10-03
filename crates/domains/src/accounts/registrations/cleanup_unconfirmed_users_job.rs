@@ -26,7 +26,7 @@ impl WorkerJob<AppState> for CleanupUnconfirmedUsersJob {
             SET active = false, in_deletion = true
             WHERE
                 confirmed_at IS NULL
-                AND GREATEST(created_at, confirmation_sent_at) + INTERVAL '7 days' <= NOW() AT TIME ZONE 'utc'
+                AND GREATEST(created_at, confirmation_sent_at) + INTERVAL '48 hours' <= NOW() AT TIME ZONE 'utc'
                 AND NOT in_deletion
             RETURNING user_id
             "#

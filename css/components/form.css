@@ -200,3 +200,8 @@ dialog.cf-moderation-dialog {
     font-weight: bold;
   }
 }
+
+.cf-hp {
+  position: absolute;
+  inset-inline-start: -10000px;
+}

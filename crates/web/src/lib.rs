@@ -1,5 +1,6 @@
 use axum::Router;
 use axum::extract::Request;
+use axum::handler::Handler;
 use axum::http::{HeaderValue, header};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
@@ -23,6 +24,7 @@ pub mod jobs;
 mod middlewares;
 mod moka_store;
 mod session_store;
+mod spam;
 
 pub use moka_store::MokaStore;
 pub use session_store::PostgresStore;
@@ -52,28 +54,45 @@ where
         )
     };
 
+    let login_limit = from_fn_with_state(state.limits.login_ip.clone(), middlewares::rate_limit::by_ip);
+    let register_limit = from_fn_with_state(state.limits.register_ip.clone(), middlewares::rate_limit::by_ip);
+    let confirm_limit = from_fn_with_state(state.limits.register_confirm_ip.clone(), middlewares::rate_limit::by_ip);
+    let resend_limit = from_fn_with_state(state.limits.register_resend_ip.clone(), middlewares::rate_limit::by_ip);
+    let reset_limit = from_fn_with_state(state.limits.password_reset_ip.clone(), middlewares::rate_limit::by_ip);
+    let reset_confirm_limit =
+        from_fn_with_state(state.limits.password_confirm_ip.clone(), middlewares::rate_limit::by_ip);
+
     let app = Router::new()
         .route("/", get(controllers::portal::index))
-        .route("/login", get(controllers::sessions::new).post(controllers::sessions::create))
+        .route("/login", get(controllers::sessions::new).post(controllers::sessions::create.layer(login_limit)))
         .route("/logout", post(controllers::sessions::logout))
-        .route("/register/new", get(controllers::users::register::new).post(controllers::users::register::create))
+        .route(
+            "/register/new",
+            get(controllers::users::register::new).post(controllers::users::register::create.layer(register_limit)),
+        )
         .route("/register/success", get(controllers::users::register::created))
         .route(
             "/register/confirm",
-            get(controllers::users::register::show_confirm).post(controllers::users::register::confirm),
+            get(controllers::users::register::show_confirm)
+                .post(controllers::users::register::confirm.layer(confirm_limit)),
         )
         .route(
             "/register/resend",
-            get(controllers::users::register::new_resend).post(controllers::users::register::resend),
+            get(controllers::users::register::new_resend)
+                .post(controllers::users::register::resend.layer(resend_limit)),
         )
         .route(
             "/passwords/change",
             get(controllers::users::passwords::show_change).post(controllers::users::passwords::change),
         )
-        .route("/passwords/reset", get(controllers::users::passwords::new).post(controllers::users::passwords::create))
+        .route(
+            "/passwords/reset",
+            get(controllers::users::passwords::new).post(controllers::users::passwords::create.layer(reset_limit)),
+        )
         .route(
             "/passwords/confirm",
-            get(controllers::users::passwords::edit).post(controllers::users::passwords::update),
+            get(controllers::users::passwords::edit)
+                .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
         .fallback(not_found)
         .with_state(state.clone())
@@ -96,6 +115,7 @@ where
         .layer(from_fn_with_state(state.clone(), middlewares::remember_me::sign_in))
         .layer(SetRequestIdLayer::new(header::HeaderName::from_static("x-request-id"), MakeRequestUuid))
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static("x-request-id")))
+        .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
         .layer(sessions)

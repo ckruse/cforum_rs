@@ -14,8 +14,10 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::jobs::users::ResetPasswordMailerJob;
+use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
+use crate::spam::{self, FormCheck};
 
 #[derive(Template, WebTemplate)]
 #[template(path = "passwords/new.html.j2")]
@@ -25,10 +27,12 @@ struct New {
 }
 
 #[debug_handler]
-pub async fn new(ctx: Ctx) -> Response {
+pub async fn new(ctx: Ctx, cookies: Cookies) -> Response {
     if ctx.current_user.is_some() {
         return Redirect::to(&cf_paths::root_url(&ctx.config)).into_response();
     }
+
+    spam::PASSWORD_RESET.start(&cookies, &ctx.config);
 
     New {
         ctx,
@@ -47,6 +51,8 @@ pub async fn create(
     State(state): State<AppState>,
     session: Session,
     ctx: Ctx,
+    cookies: Cookies,
+    ClientIp(ip): ClientIp,
     Form(data): Form<ResetData>,
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
@@ -54,19 +60,28 @@ pub async fn create(
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     }
 
+    let form_check = spam::PASSWORD_RESET.check(&cookies, &ctx.config);
+
+    if form_check == FormCheck::Expired {
+        return spam::PASSWORD_RESET.expired(&session, &ctx.config).await;
+    }
+
     session
         .insert("flash", "Sofern der Account existiert wurde die Email verschickt!")
         .await?;
 
+    if let FormCheck::Rejected(reason) = form_check {
+        spam::PASSWORD_RESET.log_rejection(reason, ip);
+        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+    }
+
     let mut conn = state.pool.acquire().await?;
 
     let Some(user) = accounts::find_user_for_login(&data.login, &mut *conn).await? else {
-        // TODO: show form again?
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     };
 
     let Some(token) = accounts::create_password_reset_token(user.user_id, &mut *conn).await? else {
-        // TODO: show form again?
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     };
 

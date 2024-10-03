@@ -1,9 +1,9 @@
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
 use cf_jobs::Job;
 use cf_web::jobs::users::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -48,6 +48,7 @@ async fn registration_creates_user_and_queues_confirmation_mail(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 
     let response = cf_fixtures::post("/register/new")
+        .cookie(super::form_cookie(&app.state.config, super::REGISTRATION_FORM, 10))
         .form(&registration(" luke ", " luke@example.org "))
         .send(&app.router)
         .await;
@@ -72,6 +73,7 @@ async fn taken_email_looks_like_success_and_queues_rogue_mail(pool: PgPool) {
     UserBuilder::new().email("leia@example.org").create(&pool).await;
 
     let response = cf_fixtures::post("/register/new")
+        .cookie(super::form_cookie(&app.state.config, super::REGISTRATION_FORM, 10))
         .form(&registration("luke", "Leia@Example.org"))
         .send(&app.router)
         .await;
@@ -92,6 +94,7 @@ async fn invalid_registration_rerenders_form(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 
     let response = cf_fixtures::post("/register/new")
+        .cookie(super::form_cookie(&app.state.config, super::REGISTRATION_FORM, 10))
         .form(&registration("ab", "luke@example.org"))
         .send(&app.router)
         .await;
@@ -197,6 +200,7 @@ async fn resend_does_not_reveal_accounts(pool: PgPool) {
 
     for email in [" leia@example.org ", "nobody@example.org"] {
         let response = cf_fixtures::post("/register/resend")
+            .cookie(super::form_cookie(&app.state.config, super::RESEND_CONFIRMATION_FORM, 10))
             .form(&[("email", email)])
             .send(&app.router)
             .await;
@@ -227,4 +231,25 @@ async fn pages_render(pool: PgPool) {
         let response = cf_fixtures::get(uri).send(&app.router).await;
         assert_eq!(StatusCode::OK, response.status(), "{uri}");
     }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn rate_limited_route_returns_429(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    for _ in 0..20 {
+        let response = cf_fixtures::post("/register/confirm")
+            .form(&[("token", "unknown")])
+            .send(&app.router)
+            .await;
+        assert_ne!(StatusCode::TOO_MANY_REQUESTS, response.status());
+    }
+
+    let response = cf_fixtures::post("/register/confirm")
+        .form(&[("token", "unknown")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, response.status());
+    assert!(response.headers().contains_key(header::RETRY_AFTER));
 }

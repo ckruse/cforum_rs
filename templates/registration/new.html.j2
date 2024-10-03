@@ -16,6 +16,10 @@
     {{ form::text_field("password", "Passwort", "", "password", 0, "", true, "mindestens 12 Zeichen", "autocomplete=\"new-password\" minlength=\"12\"") }}
     {{ form::text_field("password_confirmation", "Passwort wiederholen", "", "password", 0, "", true, "", "autocomplete=\"new-password\" minlength=\"12\"") }}
 
+    <div class="cf-hp" aria-hidden="true">
+      <label>Homepage <input type="text" name="homepage" tabindex="-1" autocomplete="off"></label>
+    </div>
+
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Benutzerkonto erstellen</button>
     </p>

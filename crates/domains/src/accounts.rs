@@ -90,6 +90,10 @@ impl User {
     pub fn is_active(&self) -> bool {
         self.active && !self.in_deletion
     }
+
+    pub fn has_password(&self) -> bool {
+        !self.encrypted_password.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

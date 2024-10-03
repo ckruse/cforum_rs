@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_core::CoreError;
 
@@ -16,6 +18,8 @@ pub enum WebError {
     Forbidden,
     #[error("internal server error")]
     Internal(String),
+    #[error("too many requests")]
+    TooManyRequests(Duration),
 }
 
 impl From<tower_sessions::session::Error> for WebError {
@@ -41,6 +45,7 @@ impl WebError {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Forbidden | Self::Core(CoreError::AuthenticationFailed) => StatusCode::FORBIDDEN,
+            Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal(_)
             | Self::Core(CoreError::Config(_))
             | Self::Core(CoreError::Sqlx(_))
@@ -55,6 +60,7 @@ impl WebError {
             Self::NotFound => "Seite konnte nicht gefunden werden",
             Self::Forbidden => "Zugriff verboten",
             Self::Internal(_) => "Allgemeiner Fehler",
+            Self::TooManyRequests(_) => "Zu viele Anfragen",
             Self::Core(CoreError::AuthenticationFailed) => "Autentifizierung ist fehlgeschlagen",
             Self::Core(CoreError::Config(_)) => "Konfigurationsfehler",
             Self::Core(CoreError::Sqlx(_)) => "Datenbank-Fehler",
@@ -79,7 +85,13 @@ impl IntoResponse for WebError {
         let status = self.status();
         let title = self.title();
 
-        (status, title).into_response()
+        if let WebError::TooManyRequests(duration) = self
+            && let Ok(duration) = header::HeaderValue::from_str(&retry_after(duration).to_string())
+        {
+            (status, [(header::RETRY_AFTER, duration)], title).into_response()
+        } else {
+            (status, title).into_response()
+        }
     }
 }
 
@@ -88,14 +100,22 @@ impl WebError {
         let status = self.status();
         let title = self.title();
 
-        (
-            status,
-            ErrorTemplate {
-                ctx,
-                title,
-                description: self.to_string(),
-            },
-        )
-            .into_response()
+        let tpl = ErrorTemplate {
+            ctx,
+            title,
+            description: self.to_string(),
+        };
+
+        if let WebError::TooManyRequests(duration) = self
+            && let Ok(duration) = header::HeaderValue::from_str(&retry_after(duration).to_string())
+        {
+            (status, [(header::RETRY_AFTER, duration)], tpl).into_response()
+        } else {
+            (status, tpl).into_response()
+        }
     }
+}
+
+pub fn retry_after(retry_after: Duration) -> u128 {
+    retry_after.as_millis().div_ceil(1000)
 }

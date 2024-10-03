@@ -27,14 +27,17 @@ async fn reset_request_does_not_reveal_accounts(pool: PgPool) {
     let user = UserBuilder::new().username("luke").create(&pool).await;
 
     let existing = cf_fixtures::post("/passwords/reset")
+        .cookie(super::form_cookie(&app.state.config, super::PASSWORD_RESET_FORM, 10))
         .form(&[("login", "luke")])
         .send(&app.router)
         .await;
     let repeated = cf_fixtures::post("/passwords/reset")
+        .cookie(super::form_cookie(&app.state.config, super::PASSWORD_RESET_FORM, 10))
         .form(&[("login", "luke")])
         .send(&app.router)
         .await;
     let unknown = cf_fixtures::post("/passwords/reset")
+        .cookie(super::form_cookie(&app.state.config, super::PASSWORD_RESET_FORM, 10))
         .form(&[("login", "nobody")])
         .send(&app.router)
         .await;

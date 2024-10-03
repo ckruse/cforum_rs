@@ -9,11 +9,14 @@ use cf_core::validations::FieldErrors;
 use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
+use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::jobs::users::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
+use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
+use crate::spam::{self, FormCheck};
 
 #[derive(Template, WebTemplate)]
 #[template(path = "registration/new.html.j2")]
@@ -36,11 +39,13 @@ impl New {
 }
 
 #[debug_handler]
-pub async fn new(ctx: Ctx, session: Session) -> Result<Response, WebError> {
+pub async fn new(ctx: Ctx, session: Session, cookies: Cookies) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     }
+
+    spam::REGISTRATION.start(&cookies, &ctx.config);
 
     Ok(New {
         ctx,
@@ -60,6 +65,8 @@ pub struct RegistrationData {
     pub email: String,
     pub password: String,
     pub password_confirmation: String,
+    #[serde(default)]
+    pub homepage: String,
 }
 
 impl From<RegistrationData> for accounts::RegistrationData {
@@ -78,11 +85,28 @@ pub async fn create(
     State(state): State<AppState>,
     ctx: Ctx,
     session: Session,
+    cookies: Cookies,
+    ClientIp(ip): ClientIp,
     Form(data): Form<RegistrationData>,
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+    }
+
+    if !data.homepage.is_empty() {
+        spam::REGISTRATION.log_rejection("honeypot", ip);
+        return Ok(Redirect::to(&cf_paths::registration_successful_url(&ctx.config)).into_response());
+    }
+
+    match spam::REGISTRATION.check(&cookies, &ctx.config) {
+        FormCheck::Valid => {}
+        FormCheck::Expired => return spam::REGISTRATION.expired(&session, &ctx.config).await,
+
+        FormCheck::Rejected(reason) => {
+            spam::REGISTRATION.log_rejection(reason, ip);
+            return Ok(Redirect::to(&cf_paths::registration_successful_url(&ctx.config)).into_response());
+        }
     }
 
     let data: accounts::RegistrationData = data.into();
@@ -207,7 +231,9 @@ struct Resend<'a> {
 }
 
 #[debug_handler]
-pub async fn new_resend(ctx: Ctx) -> impl IntoResponse {
+pub async fn new_resend(ctx: Ctx, cookies: Cookies) -> impl IntoResponse {
+    spam::RESEND_CONFIRMATION.start(&cookies, &ctx.config);
+
     Resend {
         ctx,
         title: "Bestätigungsemail erneut versenden",
@@ -226,19 +252,28 @@ pub async fn resend(
     State(state): State<AppState>,
     ctx: Ctx,
     session: Session,
+    cookies: Cookies,
+    ClientIp(ip): ClientIp,
     Form(data): Form<ResendData>,
 ) -> Result<Response, WebError> {
-    let mut conn = state.pool.acquire().await?;
+    match spam::RESEND_CONFIRMATION.check(&cookies, &ctx.config) {
+        FormCheck::Valid => {
+            let mut conn = state.pool.acquire().await?;
 
-    cf_jobs::enqueue(
-        ResendUserConfirmationMailerJob {
-            email: data.email,
-            rogue: false,
-        },
-        EnqueueOpts::default(),
-        &mut conn,
-    )
-    .await?;
+            cf_jobs::enqueue(
+                ResendUserConfirmationMailerJob {
+                    email: data.email,
+                    rogue: false,
+                },
+                EnqueueOpts::default(),
+                &mut conn,
+            )
+            .await?;
+        }
+
+        FormCheck::Expired => return spam::RESEND_CONFIRMATION.expired(&session, &ctx.config).await,
+        FormCheck::Rejected(reason) => spam::RESEND_CONFIRMATION.log_rejection(reason, ip),
+    }
 
     session
         .insert("flash", "Falls ein Benutzerkonto mit dieser Email existiert, wurde die Bestätigungsemail verschickt!")

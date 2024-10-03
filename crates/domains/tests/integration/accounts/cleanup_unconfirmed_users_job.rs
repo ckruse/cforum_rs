@@ -46,15 +46,15 @@ async fn run(db: &PgPool) {
 async fn marks_only_old_unconfirmed_users(db: PgPool) {
     let old = UserBuilder::new()
         .unconfirmed()
-        .created_at(days_ago(8))
+        .created_at(days_ago(3))
         .create(&db)
         .await;
     let young = UserBuilder::new()
         .unconfirmed()
-        .created_at(days_ago(6))
+        .created_at(days_ago(1))
         .create(&db)
         .await;
-    let confirmed = UserBuilder::new().created_at(days_ago(8)).create(&db).await;
+    let confirmed = UserBuilder::new().created_at(days_ago(3)).create(&db).await;
 
     run(&db).await;
 
@@ -68,7 +68,7 @@ async fn marks_only_old_unconfirmed_users(db: PgPool) {
 async fn second_run_does_not_enqueue_again(db: PgPool) {
     let old = UserBuilder::new()
         .unconfirmed()
-        .created_at(days_ago(8))
+        .created_at(days_ago(3))
         .create(&db)
         .await;
 

@@ -46,6 +46,7 @@ pub fn config() -> Config {
             sender: "forum@example.org".to_owned(),
             transport: MailTransport::Memory,
         },
+        trusted_proxies: vec![],
     }
 }
 

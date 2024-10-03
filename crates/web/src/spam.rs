@@ -1,0 +1,118 @@
+use std::net::IpAddr;
+
+use axum::http::Uri;
+use axum::response::{IntoResponse, Redirect, Response};
+use cf_core::config::Config;
+use jiff::{SignedDuration, Timestamp};
+use tower_cookies::cookie::SameSite;
+use tower_cookies::{Cookie, Cookies};
+use tower_sessions::Session;
+
+use crate::error::WebError;
+
+#[cfg(test)]
+mod tests;
+
+const SECOND: SignedDuration = SignedDuration::from_secs(1);
+const HOUR: SignedDuration = SignedDuration::from_secs(60 * 60);
+
+pub const EXPIRED_MESSAGE: &str = "Das Formular ist abgelaufen, bitte senden Sie es erneut ab.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormCheck {
+    Valid,
+    Expired,
+    Rejected(&'static str),
+}
+
+pub struct FormTimer {
+    name: &'static str,
+    cookie: &'static str,
+    url: fn(&Config) -> String,
+    min_age: SignedDuration,
+    max_age: SignedDuration,
+}
+
+pub const REGISTRATION: FormTimer = FormTimer {
+    name: "registration",
+    cookie: "cf_form_registration",
+    url: cf_paths::new_registration_url,
+    min_age: SECOND.saturating_mul(3),
+    max_age: HOUR.saturating_mul(4),
+};
+
+pub const RESEND_CONFIRMATION: FormTimer = FormTimer {
+    name: "resend_confirmation",
+    cookie: "cf_form_resend_confirmation",
+    url: cf_paths::resend_confirmation_url,
+    min_age: SECOND,
+    max_age: HOUR,
+};
+
+pub const PASSWORD_RESET: FormTimer = FormTimer {
+    name: "password_reset",
+    cookie: "cf_form_password_reset",
+    url: cf_paths::reset_password_url,
+    min_age: SECOND,
+    max_age: HOUR,
+};
+
+impl FormTimer {
+    pub fn url(&self, config: &Config) -> String {
+        (self.url)(config)
+    }
+
+    pub fn log_rejection(&self, reason: &'static str, ip: IpAddr) {
+        tracing::info!(form = self.name, reason, %ip, "spam rejected");
+    }
+
+    pub async fn expired(&self, session: &Session, config: &Config) -> Result<Response, WebError> {
+        session.insert("flash", EXPIRED_MESSAGE).await?;
+        Ok(Redirect::to(&self.url(config)).into_response())
+    }
+
+    pub fn start(&self, cookies: &Cookies, config: &Config) {
+        let url = self.url(config);
+        let path = url
+            .parse::<Uri>()
+            .map_or_else(|_| "/".to_owned(), |uri| uri.path().to_owned());
+
+        let mut cookie = Cookie::build((self.cookie, Timestamp::now().as_second().to_string()))
+            .path(path)
+            .http_only(true)
+            .same_site(SameSite::Lax)
+            .secure(config.secure_cookies);
+
+        if let Some(domain) = &config.cookie_domain {
+            cookie = cookie.domain(domain.clone());
+        }
+
+        cookies.signed(&config.cookie_key).add(cookie.build());
+    }
+
+    pub fn check(&self, cookies: &Cookies, config: &Config) -> FormCheck {
+        let started = cookies
+            .signed(&config.cookie_key)
+            .get(self.cookie)
+            .and_then(|cookie| cookie.value().parse::<i64>().ok())
+            .and_then(|secs| Timestamp::from_second(secs).ok());
+
+        self.classify(started, Timestamp::now())
+    }
+
+    fn classify(&self, started: Option<Timestamp>, now: Timestamp) -> FormCheck {
+        let Some(started) = started else {
+            return FormCheck::Rejected("no_form_cookie");
+        };
+
+        let age = now.duration_since(started);
+
+        if age < self.min_age {
+            FormCheck::Rejected("too_fast")
+        } else if age > self.max_age {
+            FormCheck::Expired
+        } else {
+            FormCheck::Valid
+        }
+    }
+}

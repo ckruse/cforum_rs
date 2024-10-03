@@ -1,5 +1,5 @@
 use std::env;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 
 use tower_cookies::cookie;
@@ -46,6 +46,8 @@ pub struct Config {
     pub cookie_key: cookie::Key,
 
     pub mail: MailConfig,
+
+    pub trusted_proxies: Vec<IpAddr>,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -61,6 +63,23 @@ pub enum ConfigError {
 
     #[error("could not parse SECURE_COOKIES: {0}")]
     SecureCookies(std::str::ParseBoolError),
+
+    #[error("could not parse TRUSTED_PROXIES entry {0:?}: {1}")]
+    TrustedProxies(String, std::net::AddrParseError),
+}
+
+fn parse_trusted_proxies(value: &str) -> Result<Vec<IpAddr>, ConfigError> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| {
+            entry
+                .parse::<IpAddr>()
+                .map(|ip| ip.to_canonical())
+                .map_err(|e| ConfigError::TrustedProxies(entry.to_owned(), e))
+        })
+        .collect()
 }
 
 pub fn from_env() -> Result<Config, ConfigError> {
@@ -94,6 +113,9 @@ pub fn from_env() -> Result<Config, ConfigError> {
         },
     };
 
+    let trusted_proxies =
+        parse_trusted_proxies(&env::var("TRUSTED_PROXIES").unwrap_or_else(|_| "127.0.0.1,::1".to_owned()))?;
+
     Ok(Config {
         db_url: env::var("DATABASE_URL")
             .ok()
@@ -116,6 +138,7 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .unwrap_or_else(|| "./static".into()),
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
         mail,
+        trusted_proxies,
     })
 }
 

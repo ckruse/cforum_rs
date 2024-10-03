@@ -1,15 +1,17 @@
+use std::time::Duration;
+
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::{AppState, accounts};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
-use crate::error::WebError;
+use crate::error::{self, WebError};
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 
@@ -64,9 +66,38 @@ pub async fn create(
         return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
     }
 
-    let (error, unconfirmed, email) = match accounts::authenticate_user(&data.login, &data.password, &state.pool).await
+    let user = accounts::find_user_for_login(&data.login, &state.pool).await?;
+
+    let attempt_key = match &user {
+        Some(user) => format!("user:{}", user.user_id),
+        None => format!("login:{}", data.login.to_lowercase()),
+    };
+
+    if let Err(retry_after) = state.limits.login_failures.hit(&attempt_key).await {
+        tracing::info!("login attempt limit exceeded");
+
+        let retry_after_header = [(header::RETRY_AFTER, error::retry_after(retry_after).to_string())];
+
+        return Ok((
+            StatusCode::TOO_MANY_REQUESTS,
+            retry_after_header,
+            New {
+                ctx,
+                title: "Anmelden",
+                data: &data,
+                unconfirmed: false,
+                error: Some(too_many_failures_message(retry_after)),
+                email: None,
+            },
+        )
+            .into_response());
+    }
+
+    let (error, unconfirmed, email) = match accounts::authenticate_loaded_user(user, &data.password, &state.pool).await
     {
         Ok(user) if user.is_confirmed() => {
+            state.limits.login_failures.reset(&attempt_key).await;
+
             session.insert("user_id", user.user_id).await?;
             session.insert("session_version", user.session_version).await?;
 
@@ -82,7 +113,12 @@ pub async fn create(
             return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
         }
 
-        Ok(user) => ("Ihr Benutzer wurde noch nicht bestätigt".to_owned(), true, user.email),
+        Ok(user) => {
+            // authenticated successfully, so this is no failed attempt
+            state.limits.login_failures.reset(&attempt_key).await;
+            ("Ihr Benutzer wurde noch nicht bestätigt".to_owned(), true, user.email)
+        }
+
         Err(e) => (e.to_string(), false, None),
     };
 
@@ -98,6 +134,13 @@ pub async fn create(
         },
     )
         .into_response())
+}
+
+fn too_many_failures_message(retry_after: Duration) -> String {
+    let minutes = retry_after.as_secs().div_ceil(60).max(1);
+    let unit = if minutes == 1 { "Minute" } else { "Minuten" };
+
+    format!("Zu viele fehlgeschlagene Anmeldeversuche. Bitte versuchen Sie es in {minutes} {unit} erneut.")
 }
 
 pub async fn logout(

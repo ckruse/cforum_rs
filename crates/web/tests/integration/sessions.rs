@@ -1,4 +1,4 @@
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use cf_core::config::Config;
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
@@ -185,4 +185,77 @@ async fn resend_offer_only_after_correct_password(pool: PgPool) {
         assert_eq!(offered, body.contains(r#"action="http://localhost:4001/register/resend""#), "{case}");
         assert_eq!(offered, body.contains(r#"name="email" value="leia@example.org""#), "{case}");
     }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    UserBuilder::new()
+        .username("luke")
+        .email("luke@example.org")
+        .password("secret")
+        .create(&pool)
+        .await;
+    UserBuilder::new()
+        .username("leia")
+        .password("secret")
+        .create(&pool)
+        .await;
+
+    for login in ["luke", "luke@example.org"].repeat(5) {
+        let response = cf_fixtures::post("/login")
+            .form(&[("login", login), ("password", "wrong")])
+            .send(&app.router)
+            .await;
+        assert_eq!(StatusCode::UNAUTHORIZED, response.status(), "{login}");
+    }
+
+    let blocked = cf_fixtures::post("/login")
+        .form(&[("login", " LUKE "), ("password", "secret")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, blocked.status());
+    assert!(blocked.headers().contains_key(header::RETRY_AFTER));
+    assert!(super::set_cookie(&blocked, SESSION_COOKIE).is_none());
+
+    let body = super::body_text(blocked).await;
+    assert!(body.contains("Zu viele fehlgeschlagene Anmeldeversuche"), "{body}");
+
+    let other = cf_fixtures::post("/login")
+        .form(&[("login", "leia"), ("password", "secret")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, other.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn successful_login_resets_attempt_counter(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    UserBuilder::new()
+        .username("luke")
+        .password("secret")
+        .create(&pool)
+        .await;
+
+    for _ in 0..9 {
+        let response = cf_fixtures::post("/login")
+            .form(&[("login", "luke"), ("password", "wrong")])
+            .send(&app.router)
+            .await;
+        assert_eq!(StatusCode::UNAUTHORIZED, response.status());
+    }
+
+    let success = cf_fixtures::post("/login")
+        .form(&[("login", "luke"), ("password", "secret")])
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, success.status());
+
+    let after = cf_fixtures::post("/login")
+        .form(&[("login", "luke"), ("password", "wrong")])
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::UNAUTHORIZED, after.status());
 }
