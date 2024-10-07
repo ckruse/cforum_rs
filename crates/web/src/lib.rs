@@ -97,6 +97,7 @@ where
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))
+        .layer(from_fn_with_state(state.clone(), middlewares::last_visit::update))
         .layer(from_fn_with_state(state.clone(), middlewares::context::load));
 
     let rewritten = ServiceBuilder::new()

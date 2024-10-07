@@ -60,6 +60,7 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
         avatar_updated_at: None,
         score: 0,
         activity: 0,
+        last_visit: None,
         session_version: 1,
         moderator,
         unconfirmed: false,

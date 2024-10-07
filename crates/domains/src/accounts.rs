@@ -2,6 +2,7 @@ use std::fmt::Debug;
 
 use async_trait::async_trait;
 use cf_core::CoreError;
+use jiff::SignedDuration;
 use jiff_sqlx::DateTime;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgExecutor, PgPool};
@@ -19,6 +20,8 @@ pub use registrations::*;
 pub use remember::*;
 
 use crate::groups::{self, Permission};
+
+pub const LAST_VISIT_UPDATE_INTERVAL: SignedDuration = SignedDuration::from_mins(10);
 
 // DO NOT DERIVE DEBUG! encrypted_password and the tokens should never be in the logs
 #[derive(Clone, sqlx::FromRow)]
@@ -114,6 +117,8 @@ pub struct SessionUser {
 
     pub score: i32,
     pub activity: i32,
+
+    pub last_visit: Option<DateTime>,
 
     pub session_version: i32,
     pub moderator: bool,
@@ -243,4 +248,21 @@ pub async fn get_active_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Op
         .fetch_optional(db)
         .await
         .map_err(CoreError::from)
+}
+
+pub async fn reset_last_visit(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<DateTime>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        UPDATE users SET last_visit = NOW() AT TIME ZONE 'utc'
+        WHERE
+            user_id = $1
+            AND (last_visit IS NULL OR last_visit < NOW() AT TIME ZONE 'utc' - make_interval(secs => $2))
+        RETURNING last_visit AS "last_visit!"
+        "#,
+        user_id,
+        LAST_VISIT_UPDATE_INTERVAL.as_secs_f64()
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
 }
