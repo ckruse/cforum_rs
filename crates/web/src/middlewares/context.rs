@@ -22,7 +22,7 @@ mod tests;
 pub struct Inner {
     pub view_all: bool,
     pub url_flags: Vec<(String, String)>,
-    pub current_user: Option<SessionUser>,
+    pub current_user: Option<Arc<SessionUser>>,
     pub current_forum: Option<Forum>,
     pub visible_forums: Vec<Forum>,
     pub original_path: String,
@@ -66,7 +66,12 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         state
             .users
             .entry(user_id)
-            .or_optionally_insert_with(async { accounts::get_session_user(user_id, &state.pool).await.unwrap_or(None) })
+            .or_optionally_insert_with(async {
+                accounts::get_session_user(user_id, &state.pool)
+                    .await
+                    .unwrap_or(None)
+                    .map(Arc::new)
+            })
             .await
             .map(|v| v.into_value())
     } else {
@@ -97,7 +102,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let visible_forums = state
         .forums()
         .iter()
-        .filter(|f| visible_forum(current_user.as_ref(), f, permissions))
+        .filter(|f| visible_forum(current_user.as_deref(), f, permissions))
         .cloned()
         .collect::<Vec<_>>();
 

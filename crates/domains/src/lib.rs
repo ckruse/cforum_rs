@@ -32,7 +32,7 @@ pub struct Inner {
     pub pool: PgPool,
     pub config: config::Config,
     forums: ArcSwap<Vec<Forum>>,
-    pub users: Cache<i64, SessionUser>,
+    pub users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
 }

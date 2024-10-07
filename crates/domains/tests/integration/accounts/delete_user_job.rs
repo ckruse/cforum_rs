@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use cf_domains::accounts::{self, DeleteUserJob};
 use cf_fixtures::UserBuilder;
 use cf_jobs::WorkerJob;
@@ -17,7 +19,7 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
 
     let session_user = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
-    state.users.insert(user.user_id, session_user).await;
+    state.users.insert(user.user_id, Arc::new(session_user)).await;
 
     let mut conn = db.acquire().await.unwrap();
     accounts::delete_user(user.user_id, &mut conn).await.unwrap();
