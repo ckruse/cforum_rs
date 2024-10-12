@@ -58,10 +58,7 @@ impl AppState {
     }
 
     pub async fn from_parts(pool: PgPool, config: config::Config) -> Result<Self, CoreError> {
-        let forums = {
-            let mut conn = pool.acquire().await?;
-            forums::list_forums(&mut conn).await?
-        };
+        let forums = forums::list_forums(&pool).await?;
 
         let forums = ArcSwap::from_pointee(forums);
 
@@ -86,10 +83,7 @@ impl AppState {
     }
 
     pub async fn reload_forums(&self) -> Result<(), CoreError> {
-        let forums = {
-            let mut conn = self.pool.acquire().await?;
-            forums::list_forums(&mut conn).await?
-        };
+        let forums = forums::list_forums(&self.pool).await?;
 
         self.forums.store(Arc::new(forums));
 

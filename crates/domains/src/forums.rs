@@ -1,6 +1,6 @@
 use cf_core::CoreError;
 use jiff_sqlx::DateTime;
-use sqlx::PgConnection;
+use sqlx::PgExecutor;
 
 use crate::groups::PermissionType;
 
@@ -28,7 +28,7 @@ pub struct Forum {
     pub updated_at: DateTime,
 }
 
-pub async fn list_forums(db: &mut PgConnection) -> Result<Vec<Forum>, CoreError> {
+pub async fn list_forums(db: impl PgExecutor<'_>) -> Result<Vec<Forum>, CoreError> {
     sqlx::query_as!(Forum, "SELECT * FROM forums")
         .fetch_all(db)
         .await
