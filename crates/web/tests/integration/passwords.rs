@@ -353,10 +353,7 @@ async fn change_fails_for_user_deactivated_after_login(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/passwords/change"), super::location(&response));
-    assert_eq!(
-        Some(json!("Das Passwort konnte nicht geändert werden!")),
-        super::flash(&app.store, &response).await
-    );
+    assert_eq!(Some(json!("Das Passwort konnte nicht geändert werden!")), super::flash(&app.store, &response).await);
 
     let encrypted_password: String = sqlx::query_scalar("SELECT encrypted_password FROM users WHERE user_id = $1")
         .bind(user.user_id)
@@ -395,8 +392,18 @@ async fn change_replaces_remember_me_token(pool: PgPool) {
     let new_token = super::signed_value(&app.state.config, cookie).expect("cookie should be signed");
     assert_ne!(old_token, new_token);
 
-    assert!(accounts::get_info_by_auth_token(&old_token, &pool).await.unwrap().is_none());
-    assert!(accounts::get_info_by_auth_token(&new_token, &pool).await.unwrap().is_some());
+    assert!(
+        accounts::get_info_by_auth_token(&old_token, &pool)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        accounts::get_info_by_auth_token(&new_token, &pool)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
