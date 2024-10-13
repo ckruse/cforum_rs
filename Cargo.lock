@@ -376,6 +376,8 @@ version = "0.1.0"
 dependencies = [
  "cf_jobs",
  "pretty_assertions",
+ "serde",
+ "serde_json",
  "sqlx",
  "thiserror",
  "tower-cookies",

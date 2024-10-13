@@ -1,4 +1,5 @@
 pub mod config;
+pub mod serde_tools;
 pub mod validations;
 
 #[derive(thiserror::Error, Debug)]

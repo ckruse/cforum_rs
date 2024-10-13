@@ -6,9 +6,11 @@ edition.workspace = true
 [dependencies]
 cf_jobs.workspace = true
 
+serde.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 tower-cookies.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
+serde_json.workspace = true
