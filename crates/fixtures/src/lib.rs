@@ -14,12 +14,14 @@ mod badges;
 mod forums;
 mod groups;
 mod requests;
+mod settings;
 
 pub use accounts::UserBuilder;
 pub use badges::{BadgeBuilder, BadgeUserBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
 pub use requests::{TestRequest, get, head, options, post};
+pub use settings::SettingsBuilder;
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 

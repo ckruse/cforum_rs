@@ -9,6 +9,7 @@ use cf_core::config::Config;
 use cf_domains::abilities::visible_forum;
 use cf_domains::accounts::SessionUser;
 use cf_domains::forums::Forum;
+use cf_domains::settings::Options;
 use cf_domains::{AppState, accounts};
 use tower_sessions::Session;
 
@@ -25,6 +26,7 @@ pub struct Inner {
     pub current_user: Option<Arc<SessionUser>>,
     pub current_forum: Option<Forum>,
     pub visible_forums: Vec<Forum>,
+    pub settings: Arc<Options>,
     pub original_path: String,
     pub config: Config,
     pub flash: Option<String>,
@@ -94,6 +96,13 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     };
 
     let current_forum = request.extensions().get::<Forum>().cloned();
+
+    let forum_settings = state.settings(current_forum.as_ref().map(|f| f.forum_id));
+    let settings = match current_user.as_ref().and_then(|user| user.settings.as_ref()) {
+        Some(user_settings) => Arc::new(user_settings.or(&forum_settings)),
+        None => forum_settings,
+    };
+
     let permissions = current_user
         .as_ref()
         .map(|u| u.permissions.as_slice())
@@ -114,6 +123,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         current_forum,
         visible_forums,
         config: state.config.clone(),
+        settings,
         original_path: request
             .extensions()
             .get::<OriginalPath>()

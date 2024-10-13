@@ -11,6 +11,7 @@ use crate::accounts::SessionUser;
 use crate::forums::Forum;
 use crate::mail::Outbox;
 use crate::rate_limit::RateLimits;
+use crate::settings::{Options, PreloadedSettings};
 
 pub mod abilities;
 pub mod accounts;
@@ -19,6 +20,7 @@ pub mod forums;
 pub mod groups;
 pub mod mail;
 pub mod rate_limit;
+pub mod settings;
 
 pub fn init() {
     accounts::init();
@@ -32,6 +34,7 @@ pub struct Inner {
     pub pool: PgPool,
     pub config: config::Config,
     forums: ArcSwap<Vec<Forum>>,
+    settings: ArcSwap<PreloadedSettings>,
     pub users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
@@ -59,8 +62,10 @@ impl AppState {
 
     pub async fn from_parts(pool: PgPool, config: config::Config) -> Result<Self, CoreError> {
         let forums = forums::list_forums(&pool).await?;
+        let settings = settings::load_settings(&pool).await?;
 
         let forums = ArcSwap::from_pointee(forums);
+        let settings = ArcSwap::from_pointee(PreloadedSettings::new(settings));
 
         let outbox =
             Outbox::new(&config.mail).map_err(|e| CoreError::General(format!("error creating mail outbox: {e}")))?;
@@ -69,6 +74,7 @@ impl AppState {
             pool,
             config,
             forums,
+            settings,
             users: CacheBuilder::new(1000)
                 .time_to_live(std::time::Duration::from_secs(30 * 60))
                 .time_to_idle(std::time::Duration::from_secs(5 * 60))
@@ -84,8 +90,18 @@ impl AppState {
 
     pub async fn reload_forums(&self) -> Result<(), CoreError> {
         let forums = forums::list_forums(&self.pool).await?;
-
         self.forums.store(Arc::new(forums));
+
+        Ok(())
+    }
+
+    pub fn settings(&self, forum_id: Option<i64>) -> Arc<Options> {
+        self.settings.load().get(forum_id)
+    }
+
+    pub async fn reload_settings(&self) -> Result<(), CoreError> {
+        let settings = settings::load_settings(&self.pool).await?;
+        self.settings.store(Arc::new(PreloadedSettings::new(settings)));
 
         Ok(())
     }

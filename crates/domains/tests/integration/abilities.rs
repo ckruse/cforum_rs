@@ -65,6 +65,7 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
         moderator,
         unconfirmed: false,
         permissions,
+        settings: None,
     }
 }
 

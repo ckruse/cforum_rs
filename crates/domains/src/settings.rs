@@ -1,0 +1,707 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use cf_core::CoreError;
+use serde::{Deserialize, Serialize};
+use sqlx::PgExecutor;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArchiveBy {
+    OldestMessage,
+    OldestThread,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Autosubscribe {
+    Yes,
+    No,
+    Own,
+    Root,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Notify {
+    No,
+    Yes,
+    Email,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuoteByDefault {
+    Yes,
+    No,
+    Button,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "varchar", rename_all = "snake_case")]
+pub enum OpenClose {
+    Open,
+    Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SortOrder {
+    Ascending,
+    Descending,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SortThreads {
+    Ascending,
+    Descending,
+    NewestFirst,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StandardView {
+    NestedView,
+    ThreadView,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Options {
+    /*
+     * user settings: profile
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub email: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub url: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub norelnofollow: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub description: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub jabber_id: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub twitter_handle: Option<String>,
+
+    /*
+     * user settings: writing messages
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub greeting: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub farewell: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub signature: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub quote_signature: Option<bool>,
+    pub quote_by_default: Option<QuoteByDefault>,
+    pub autosubscribe_on_post: Option<Autosubscribe>,
+
+    /*
+     * user settings: thread lists
+     */
+    pub standard_view: Option<StandardView>,
+    pub sort_threads: Option<SortThreads>,
+    pub sort_messages: Option<SortOrder>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub use_paging: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub autorefresh: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub hide_read_threads: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub hide_subjects_unchanged: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub hide_repeating_tags: Option<bool>,
+    pub open_close_default: Option<OpenClose>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub open_close_close_when_read: Option<bool>,
+
+    /*
+     * user settings: reading messages
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub fold_read_nested: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub fold_quotes: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub mark_nested_read_via_js: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub mark_suspicious: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub highlight_self: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::string_list")]
+    pub highlighted_users: Vec<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub target_blank_for_posting_links: Option<bool>,
+
+    /*
+     * user settings: date formats
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub date_format_default: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub date_format_index: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub date_format_post: Option<String>,
+
+    /*
+     * user settings: notifications
+     */
+    pub notify_on_new_thread: Option<Notify>,
+    pub notify_on_abonement_activity: Option<Notify>,
+    pub notify_on_mention: Option<Notify>,
+    pub notify_on_flagged: Option<Notify>,
+    pub notify_on_new_mail: Option<Notify>,
+
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub delete_read_notifications: Option<bool>,
+
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub show_unread_notifications_in_title: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub show_unread_pms_in_title: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub show_new_messages_since_last_visit_in_title: Option<bool>,
+
+    /*
+     * user settings: private messages
+     */
+    pub mail_thread_sort: Option<SortOrder>,
+
+    /*
+     * user settings: customization
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub own_css: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub own_css_file: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub own_js: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub own_js_file: Option<String>,
+
+    /*
+     * system settings: forum
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub locked: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub css_ressource: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub js_ressource: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub pagination: Option<i64>,
+
+    /*
+     * system settings: date formats
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub date_format_search: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub date_format_blog_index: Option<String>,
+
+    /*
+     * system settings: messages
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub min_message_length: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_message_length: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub min_tags_per_message: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_tags_per_message: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_image_filesize: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub editing_enabled: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub edit_until_has_answer: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_editable_age: Option<i64>,
+
+    /*
+     * system settings: spam protection
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_line_list")]
+    pub nick_black_list: Option<Vec<String>>,
+    #[serde(default, with = "cf_core::serde_tools::option_line_list")]
+    pub subject_black_list: Option<Vec<String>>,
+    #[serde(default, with = "cf_core::serde_tools::option_line_list")]
+    pub content_black_list: Option<Vec<String>>,
+    #[serde(default, with = "cf_core::serde_tools::option_line_list")]
+    pub url_black_list: Option<Vec<String>>,
+    #[serde(default, with = "cf_core::serde_tools::option_line_list")]
+    pub links_white_list: Option<Vec<String>>,
+
+    /*
+     * system settings: scores
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub vote_up_value: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub vote_down_value: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub accept_value: Option<i64>,
+
+    /*
+     * system settings: archive
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub archiver_active: Option<bool>,
+    pub archive_by: Option<ArchiveBy>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_threads: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_messages_per_thread: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_age_deleted: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub max_age_no_archive: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub cites_min_age_to_archive: Option<i64>,
+
+    /*
+     * system settings: search
+     */
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub search_forum_relevance: Option<f64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub search_cites_relevance: Option<f64>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            email: None,
+            url: None,
+            norelnofollow: Some(false),
+            description: None,
+            jabber_id: None,
+            twitter_handle: None,
+
+            greeting: None,
+            farewell: None,
+            signature: None,
+            quote_signature: Some(false),
+            quote_by_default: Some(QuoteByDefault::Button),
+            autosubscribe_on_post: Some(Autosubscribe::Yes),
+
+            standard_view: Some(StandardView::NestedView),
+            sort_threads: Some(SortThreads::NewestFirst),
+            sort_messages: Some(SortOrder::Ascending),
+            use_paging: Some(true),
+            autorefresh: None,
+            hide_read_threads: Some(false),
+            hide_subjects_unchanged: Some(true),
+            hide_repeating_tags: Some(true),
+            open_close_default: Some(OpenClose::Open),
+            open_close_close_when_read: Some(false),
+
+            fold_read_nested: Some(false),
+            fold_quotes: Some(false),
+            mark_nested_read_via_js: Some(false),
+            mark_suspicious: Some(true),
+            highlight_self: Some(true),
+            highlighted_users: Vec::new(),
+            target_blank_for_posting_links: Some(false),
+
+            date_format_default: Some("%d.%m.%Y %H:%M".to_string()),
+            date_format_index: Some("%d.%m.%Y %H:%M".to_string()),
+            date_format_post: Some("%d.%m.%Y %H:%M".to_string()),
+
+            notify_on_new_thread: Some(Notify::No),
+            notify_on_abonement_activity: Some(Notify::No),
+            notify_on_mention: Some(Notify::Yes),
+            notify_on_flagged: Some(Notify::No),
+            notify_on_new_mail: Some(Notify::No),
+
+            delete_read_notifications: Some(true),
+
+            show_unread_notifications_in_title: Some(false),
+            show_unread_pms_in_title: Some(false),
+            show_new_messages_since_last_visit_in_title: Some(false),
+
+            mail_thread_sort: Some(SortOrder::Ascending),
+
+            own_css: None,
+            own_css_file: None,
+            own_js: None,
+            own_js_file: None,
+
+            locked: Some(false),
+            css_ressource: None,
+            js_ressource: None,
+            pagination: Some(50),
+
+            date_format_search: Some("%d.%m.%Y".to_string()),
+            date_format_blog_index: Some("%d. %B %Y".to_string()),
+
+            min_message_length: Some(10),
+            max_message_length: Some(12_288),
+            min_tags_per_message: Some(1),
+            max_tags_per_message: Some(3),
+            max_image_filesize: Some(2),
+            editing_enabled: Some(true),
+            edit_until_has_answer: Some(true),
+            max_editable_age: Some(10),
+
+            nick_black_list: Some(Vec::new()),
+            subject_black_list: Some(Vec::new()),
+            content_black_list: Some(Vec::new()),
+            url_black_list: Some(Vec::new()),
+            links_white_list: Some(Vec::new()),
+
+            vote_up_value: Some(10),
+            vote_down_value: Some(-1),
+            accept_value: Some(15),
+
+            archiver_active: Some(true),
+            archive_by: Some(ArchiveBy::OldestMessage),
+            max_threads: Some(150),
+            max_messages_per_thread: Some(50),
+            max_age_deleted: Some(0),
+            max_age_no_archive: Some(0),
+            cites_min_age_to_archive: Some(2),
+
+            search_forum_relevance: Some(1.0),
+            search_cites_relevance: Some(0.9),
+        }
+    }
+}
+
+impl Options {
+    pub fn or(&self, fallback: &Self) -> Self {
+        Self {
+            email: self.email.as_ref().or(fallback.email.as_ref()).cloned(),
+            url: self.url.as_ref().or(fallback.url.as_ref()).cloned(),
+            norelnofollow: self.norelnofollow.or(fallback.norelnofollow),
+            description: self.description.as_ref().or(fallback.description.as_ref()).cloned(),
+            jabber_id: self.jabber_id.as_ref().or(fallback.jabber_id.as_ref()).cloned(),
+            twitter_handle: self
+                .twitter_handle
+                .as_ref()
+                .or(fallback.twitter_handle.as_ref())
+                .cloned(),
+
+            greeting: self.greeting.as_ref().or(fallback.greeting.as_ref()).cloned(),
+            farewell: self.farewell.as_ref().or(fallback.farewell.as_ref()).cloned(),
+            signature: self.signature.as_ref().or(fallback.signature.as_ref()).cloned(),
+            quote_signature: self.quote_signature.or(fallback.quote_signature),
+            quote_by_default: self.quote_by_default.or(fallback.quote_by_default),
+            autosubscribe_on_post: self.autosubscribe_on_post.or(fallback.autosubscribe_on_post),
+
+            standard_view: self.standard_view.or(fallback.standard_view),
+            sort_threads: self.sort_threads.or(fallback.sort_threads),
+            sort_messages: self.sort_messages.or(fallback.sort_messages),
+            use_paging: self.use_paging.or(fallback.use_paging),
+            autorefresh: self.autorefresh.or(fallback.autorefresh),
+            hide_read_threads: self.hide_read_threads.or(fallback.hide_read_threads),
+            hide_subjects_unchanged: self.hide_subjects_unchanged.or(fallback.hide_subjects_unchanged),
+            hide_repeating_tags: self.hide_repeating_tags.or(fallback.hide_repeating_tags),
+            open_close_default: self.open_close_default.or(fallback.open_close_default),
+            open_close_close_when_read: self.open_close_close_when_read.or(fallback.open_close_close_when_read),
+
+            fold_read_nested: self.fold_read_nested.or(fallback.fold_read_nested),
+            fold_quotes: self.fold_quotes.or(fallback.fold_quotes),
+            mark_nested_read_via_js: self.mark_nested_read_via_js.or(fallback.mark_nested_read_via_js),
+            mark_suspicious: self.mark_suspicious.or(fallback.mark_suspicious),
+            highlight_self: self.highlight_self.or(fallback.highlight_self),
+            highlighted_users: if self.highlighted_users.is_empty() {
+                fallback.highlighted_users.clone()
+            } else {
+                self.highlighted_users.clone()
+            },
+            target_blank_for_posting_links: self
+                .target_blank_for_posting_links
+                .or(fallback.target_blank_for_posting_links),
+
+            date_format_default: self
+                .date_format_default
+                .as_ref()
+                .or(fallback.date_format_default.as_ref())
+                .cloned(),
+            date_format_index: self
+                .date_format_index
+                .as_ref()
+                .or(fallback.date_format_index.as_ref())
+                .cloned(),
+            date_format_post: self
+                .date_format_post
+                .as_ref()
+                .or(fallback.date_format_post.as_ref())
+                .cloned(),
+
+            notify_on_new_thread: self.notify_on_new_thread.or(fallback.notify_on_new_thread),
+            notify_on_abonement_activity: self
+                .notify_on_abonement_activity
+                .or(fallback.notify_on_abonement_activity),
+            notify_on_mention: self.notify_on_mention.or(fallback.notify_on_mention),
+            notify_on_flagged: self.notify_on_flagged.or(fallback.notify_on_flagged),
+            notify_on_new_mail: self.notify_on_new_mail.or(fallback.notify_on_new_mail),
+
+            delete_read_notifications: self.delete_read_notifications.or(fallback.delete_read_notifications),
+
+            show_unread_notifications_in_title: self
+                .show_unread_notifications_in_title
+                .or(fallback.show_unread_notifications_in_title),
+            show_unread_pms_in_title: self.show_unread_pms_in_title.or(fallback.show_unread_pms_in_title),
+            show_new_messages_since_last_visit_in_title: self
+                .show_new_messages_since_last_visit_in_title
+                .or(fallback.show_new_messages_since_last_visit_in_title),
+
+            mail_thread_sort: self.mail_thread_sort.or(fallback.mail_thread_sort),
+
+            own_css: self.own_css.as_ref().or(fallback.own_css.as_ref()).cloned(),
+            own_css_file: self.own_css_file.as_ref().or(fallback.own_css_file.as_ref()).cloned(),
+            own_js: self.own_js.as_ref().or(fallback.own_js.as_ref()).cloned(),
+            own_js_file: self.own_js_file.as_ref().or(fallback.own_js_file.as_ref()).cloned(),
+
+            locked: self.locked.or(fallback.locked),
+            css_ressource: self.css_ressource.as_ref().or(fallback.css_ressource.as_ref()).cloned(),
+            js_ressource: self.js_ressource.as_ref().or(fallback.js_ressource.as_ref()).cloned(),
+            pagination: self.pagination.or(fallback.pagination),
+
+            date_format_search: self
+                .date_format_search
+                .as_ref()
+                .or(fallback.date_format_search.as_ref())
+                .cloned(),
+            date_format_blog_index: self
+                .date_format_blog_index
+                .as_ref()
+                .or(fallback.date_format_blog_index.as_ref())
+                .cloned(),
+
+            min_message_length: self.min_message_length.or(fallback.min_message_length),
+            max_message_length: self.max_message_length.or(fallback.max_message_length),
+            min_tags_per_message: self.min_tags_per_message.or(fallback.min_tags_per_message),
+            max_tags_per_message: self.max_tags_per_message.or(fallback.max_tags_per_message),
+            max_image_filesize: self.max_image_filesize.or(fallback.max_image_filesize),
+            editing_enabled: self.editing_enabled.or(fallback.editing_enabled),
+            edit_until_has_answer: self.edit_until_has_answer.or(fallback.edit_until_has_answer),
+            max_editable_age: self.max_editable_age.or(fallback.max_editable_age),
+
+            nick_black_list: self
+                .nick_black_list
+                .as_ref()
+                .or(fallback.nick_black_list.as_ref())
+                .cloned(),
+            subject_black_list: self
+                .subject_black_list
+                .as_ref()
+                .or(fallback.subject_black_list.as_ref())
+                .cloned(),
+            content_black_list: self
+                .content_black_list
+                .as_ref()
+                .or(fallback.content_black_list.as_ref())
+                .cloned(),
+            url_black_list: self
+                .url_black_list
+                .as_ref()
+                .or(fallback.url_black_list.as_ref())
+                .cloned(),
+            links_white_list: self
+                .links_white_list
+                .as_ref()
+                .or(fallback.links_white_list.as_ref())
+                .cloned(),
+
+            vote_up_value: self.vote_up_value.or(fallback.vote_up_value),
+            vote_down_value: self.vote_down_value.or(fallback.vote_down_value),
+            accept_value: self.accept_value.or(fallback.accept_value),
+
+            archiver_active: self.archiver_active.or(fallback.archiver_active),
+            archive_by: self.archive_by.or(fallback.archive_by),
+            max_threads: self.max_threads.or(fallback.max_threads),
+            max_messages_per_thread: self.max_messages_per_thread.or(fallback.max_messages_per_thread),
+            max_age_deleted: self.max_age_deleted.or(fallback.max_age_deleted),
+            max_age_no_archive: self.max_age_no_archive.or(fallback.max_age_no_archive),
+            cites_min_age_to_archive: self.cites_min_age_to_archive.or(fallback.cites_min_age_to_archive),
+
+            search_forum_relevance: self.search_forum_relevance.or(fallback.search_forum_relevance),
+            search_cites_relevance: self.search_cites_relevance.or(fallback.search_cites_relevance),
+        }
+    }
+
+    pub fn user_settings(self) -> Self {
+        Self {
+            email: self.email,
+            url: self.url,
+            norelnofollow: self.norelnofollow,
+            description: self.description,
+            jabber_id: self.jabber_id,
+            twitter_handle: self.twitter_handle,
+
+            greeting: self.greeting,
+            farewell: self.farewell,
+            signature: self.signature,
+            quote_signature: self.quote_signature,
+            quote_by_default: self.quote_by_default,
+            autosubscribe_on_post: self.autosubscribe_on_post,
+
+            standard_view: self.standard_view,
+            sort_threads: self.sort_threads,
+            sort_messages: self.sort_messages,
+            use_paging: self.use_paging,
+            autorefresh: self.autorefresh,
+            hide_read_threads: self.hide_read_threads,
+            hide_subjects_unchanged: self.hide_subjects_unchanged,
+            hide_repeating_tags: self.hide_repeating_tags,
+            open_close_default: self.open_close_default,
+            open_close_close_when_read: self.open_close_close_when_read,
+
+            fold_read_nested: self.fold_read_nested,
+            fold_quotes: self.fold_quotes,
+            mark_nested_read_via_js: self.mark_nested_read_via_js,
+            mark_suspicious: self.mark_suspicious,
+            highlight_self: self.highlight_self,
+            highlighted_users: self.highlighted_users,
+            target_blank_for_posting_links: self.target_blank_for_posting_links,
+
+            date_format_default: self.date_format_default,
+            date_format_index: self.date_format_index,
+            date_format_post: self.date_format_post,
+
+            notify_on_new_thread: self.notify_on_new_thread,
+            notify_on_abonement_activity: self.notify_on_abonement_activity,
+            notify_on_mention: self.notify_on_mention,
+            notify_on_flagged: self.notify_on_flagged,
+            notify_on_new_mail: self.notify_on_new_mail,
+
+            delete_read_notifications: self.delete_read_notifications,
+
+            show_unread_notifications_in_title: self.show_unread_notifications_in_title,
+            show_unread_pms_in_title: self.show_unread_pms_in_title,
+            show_new_messages_since_last_visit_in_title: self.show_new_messages_since_last_visit_in_title,
+
+            mail_thread_sort: self.mail_thread_sort,
+
+            own_css: self.own_css,
+            own_css_file: self.own_css_file,
+            own_js: self.own_js,
+            own_js_file: self.own_js_file,
+
+            locked: None,
+            css_ressource: None,
+            js_ressource: None,
+            pagination: None,
+
+            date_format_search: None,
+            date_format_blog_index: None,
+
+            min_message_length: None,
+            max_message_length: None,
+            min_tags_per_message: None,
+            max_tags_per_message: None,
+            max_image_filesize: None,
+            editing_enabled: None,
+            edit_until_has_answer: None,
+            max_editable_age: None,
+
+            nick_black_list: None,
+            subject_black_list: None,
+            content_black_list: None,
+            url_black_list: None,
+            links_white_list: None,
+
+            vote_up_value: None,
+            vote_down_value: None,
+            accept_value: None,
+
+            archiver_active: None,
+            archive_by: None,
+            max_threads: None,
+            max_messages_per_thread: None,
+            max_age_deleted: None,
+            max_age_no_archive: None,
+            cites_min_age_to_archive: None,
+
+            search_forum_relevance: None,
+            search_cites_relevance: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct PreloadedSettings {
+    global: Arc<Options>,
+    forums: HashMap<i64, Arc<Options>>,
+}
+
+impl PreloadedSettings {
+    pub fn new(settings: Vec<Settings>) -> Self {
+        let mut global = None;
+        let mut forums = Vec::new();
+
+        for setting in settings {
+            match setting.forum_id {
+                None => global = Some(setting.options.0),
+                Some(forum_id) => forums.push((forum_id, setting.options.0)),
+            }
+        }
+
+        let defaults = Options::default();
+        let global = match global {
+            Some(global) => global.or(&defaults),
+            None => defaults,
+        };
+
+        let forums = forums
+            .into_iter()
+            .map(|(forum_id, options)| (forum_id, Arc::new(options.or(&global))))
+            .collect();
+
+        Self {
+            global: Arc::new(global),
+            forums,
+        }
+    }
+
+    pub fn get(&self, forum_id: Option<i64>) -> Arc<Options> {
+        forum_id
+            .and_then(|forum_id| self.forums.get(&forum_id))
+            .unwrap_or(&self.global)
+            .clone()
+    }
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Settings {
+    pub setting_id: i64,
+    pub forum_id: Option<i64>,
+    pub user_id: Option<i64>,
+    pub options: sqlx::types::Json<Options>,
+}
+
+pub async fn load_forum_settings(forum_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Settings>, CoreError> {
+    sqlx::query_as!(Settings, "SELECT * FROM settings WHERE forum_id = $1", forum_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn load_user_settings(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Settings>, CoreError> {
+    sqlx::query_as!(Settings, "SELECT * FROM settings WHERE user_id = $1", user_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn load_global_settings(db: impl PgExecutor<'_>) -> Result<Option<Settings>, CoreError> {
+    sqlx::query_as!(Settings, "SELECT * FROM settings WHERE user_id IS NULL AND forum_id IS NULL")
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn load_settings(db: impl PgExecutor<'_>) -> Result<Vec<Settings>, CoreError> {
+    sqlx::query_as!(Settings, "SELECT * FROM settings WHERE user_id IS NULL")
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}

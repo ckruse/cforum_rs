@@ -1,0 +1,2 @@
+ALTER TABLE settings
+  ALTER COLUMN options DROP NOT NULL;

@@ -20,6 +20,7 @@ pub use registrations::*;
 pub use remember::*;
 
 use crate::groups::{self, Permission};
+use crate::settings::{self, Options};
 
 pub const LAST_VISIT_UPDATE_INTERVAL: SignedDuration = SignedDuration::from_mins(10);
 
@@ -126,6 +127,9 @@ pub struct SessionUser {
 
     #[sqlx(skip)]
     pub permissions: Vec<Permission>,
+
+    #[sqlx(skip)]
+    pub settings: Option<Options>,
 }
 
 #[async_trait]
@@ -223,6 +227,9 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
     };
 
     user.permissions = groups::permissions_for_user(user.user_id, db).await?;
+    user.settings = settings::load_user_settings(user.user_id, db)
+        .await?
+        .map(|s| s.options.0.user_settings());
 
     Ok(Some(user))
 }
