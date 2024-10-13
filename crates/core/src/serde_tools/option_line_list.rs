@@ -1,6 +1,13 @@
 use serde::{Deserialize, Deserializer, Serializer};
 
-use super::line_list::split_lines;
+fn split_lines(value: &str) -> Vec<String> {
+    value
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
+}
 
 pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
 where
