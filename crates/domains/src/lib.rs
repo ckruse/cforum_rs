@@ -19,6 +19,7 @@ pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod mail;
+pub mod paths;
 pub mod rate_limit;
 pub mod settings;
 

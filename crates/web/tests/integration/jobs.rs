@@ -1,4 +1,5 @@
 use cf_domains::accounts::{self, User};
+use cf_domains::paths;
 use cf_fixtures::UserBuilder;
 use cf_jobs::{WorkerError, WorkerJob};
 use cf_web::jobs::users::ResetPasswordMailerJob;
@@ -53,7 +54,7 @@ async fn sends_reset_mail_with_link(pool: PgPool) {
         .expect("mail should be sent");
 
     let sent = state.outbox.sent();
-    let url = cf_paths::password_reset_mail_url(&state.config, "abc123");
+    let url = paths::password_reset_mail_url(&state.config, "abc123");
 
     assert_eq!(1, sent.len());
     assert_eq!("luke@example.org", sent[0].to_email);

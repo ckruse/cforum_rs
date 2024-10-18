@@ -9,7 +9,7 @@
     <div class="cf-error cf-alert" role="alert">Uups, es ist etwas schief gegangen! Bitte überprüfen Sie die Fehler unten.</div>
   {% endif %}
 
-  <form class="cf-form" method="post" action="{{ cf_paths::new_registration_url(&ctx.config) }}" aria-labelledby="registration-title">
+  <form class="cf-form" method="post" action="{{ paths::new_registration_url(&ctx.config) }}" aria-labelledby="registration-title">
 
     {{ form::text_field("username", "Benutzername", username, "text", 255, "Regina Schlauklug", true, "", "autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"") }}
     {{ form::text_field("email", "E-Mail-Adresse", email, "email", 255, "regina@example.org", true, "An diese Adresse schicken wir den Link zum Bestätigen.", "autocomplete=\"email\"") }}

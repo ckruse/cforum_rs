@@ -7,7 +7,6 @@ edition.workspace = true
 cf_core.workspace = true
 cf_domains.workspace = true
 cf_jobs.workspace = true
-cf_paths.workspace = true
 
 askama.workspace = true
 askama_web.workspace = true

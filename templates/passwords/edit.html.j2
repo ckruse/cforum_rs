@@ -9,7 +9,7 @@
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
   {% endif %}
 
-  <form class="cf-form" method="post" action="{{ cf_paths::confirm_password_reset_url(ctx.config) }}" aria-labelledby="password-reset-title">
+  <form class="cf-form" method="post" action="{{ paths::confirm_password_reset_url(ctx.config) }}" aria-labelledby="password-reset-title">
     <input type="hidden" name="token" value="{{ token }}">
 
     {{ form::text_field("password", "neues Passwort", "", "password", 0, "", true, "mindestens 12 Zeichen", "autocomplete=\"new-password\" minlength=\"12\"") }}

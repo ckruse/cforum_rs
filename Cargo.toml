@@ -17,7 +17,6 @@ cf_domains = { path = "crates/domains" }
 cf_jobs = { path = "crates/jobs" }
 cf_query_builder = { path = "crates/query_builder" }
 cf_web = { path = "crates/web" }
-cf_paths = { path = "crates/paths" }
 
 anyhow = { version = "1.0.104", features = ["backtrace"] }
 arc-swap = "1.9.4"

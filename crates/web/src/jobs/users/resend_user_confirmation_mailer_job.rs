@@ -1,7 +1,7 @@
 use askama::Template;
 use cf_core::CoreError;
 use cf_domains::mail::{Mail, MailError};
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use cf_jobs::{Job, WorkerJob};
 use jiff::SignedDuration;
 use serde::{Deserialize, Serialize};
@@ -92,9 +92,9 @@ impl WorkerJob<AppState> for ResendUserConfirmationMailerJob {
         };
 
         let to_email = user.email.ok_or(JobError::NoMail(user.user_id))?;
-        let url = token.map(|t| cf_paths::confirm_registration_url(&state.config, &t));
-        let reset_url = cf_paths::reset_password_url(&state.config);
-        let root_url = cf_paths::root_url(&state.config);
+        let url = token.map(|t| paths::confirm_registration_url(&state.config, &t));
+        let reset_url = paths::reset_password_url(&state.config);
+        let root_url = paths::root_url(&state.config);
 
         let html = Html {
             username: &user.username,

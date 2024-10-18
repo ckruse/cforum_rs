@@ -1,7 +1,7 @@
 use askama::Template;
 use cf_core::CoreError;
 use cf_domains::mail::{Mail, MailError};
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
@@ -80,7 +80,7 @@ impl WorkerJob<AppState> for UserConfirmationMailerJob {
         };
 
         let to_email = user.email.ok_or(JobError::NoMail(self.user_id))?;
-        let url = cf_paths::confirm_registration_url(&state.config, &token);
+        let url = paths::confirm_registration_url(&state.config, &token);
 
         let html = Html {
             username: &user.username,

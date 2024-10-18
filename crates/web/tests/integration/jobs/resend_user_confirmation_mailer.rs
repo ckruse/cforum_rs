@@ -1,4 +1,4 @@
-use cf_domains::accounts;
+use cf_domains::{accounts, paths};
 use cf_fixtures::UserBuilder;
 use cf_jobs::{WorkerError, WorkerJob};
 use cf_web::jobs::users::ResendUserConfirmationMailerJob;
@@ -67,7 +67,7 @@ async fn confirmed_user_gets_reset_link_and_stays_confirmed(pool: PgPool) {
         .expect("mail should be sent");
 
     let sent = state.outbox.sent();
-    let reset_url = cf_paths::reset_password_url(&state.config);
+    let reset_url = paths::reset_password_url(&state.config);
 
     assert_eq!(1, sent.len());
     assert!(sent[0].text.contains(&reset_url), "{}", sent[0].text);

@@ -2,19 +2,19 @@
   <p class="brand">
     <a href="/" class="home">
       <picture>
-        <source media="(min-width: 35em)" srcset="{{ cf_paths::asset_url(ctx.config, "/images/selfhtml-forum.svg") }}">
-        <img src="{{ cf_paths::asset_url(ctx.config, "/images/selfhtml-forum-small.svg") }}" width="160" height="96" alt="SELFHTML Forum – Ergänzung zur Dokumentation">
+        <source media="(min-width: 35em)" srcset="{{ paths::asset_url(ctx.config, "/images/selfhtml-forum.svg") }}">
+        <img src="{{ paths::asset_url(ctx.config, "/images/selfhtml-forum-small.svg") }}" width="160" height="96" alt="SELFHTML Forum – Ergänzung zur Dokumentation">
       </picture>
     </a>
   </p>
-  <a href="{#{ cf_paths::atom_path(ctx.current_forum.as_ref()) }#}" class="atom">
-    <img src="{{ cf_paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed ({{ ctx.forum_name() }})">
+  <a href="{#{ paths::atom_path(ctx.current_forum.as_ref()) }#}" class="atom">
+    <img src="{{ paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed ({{ ctx.forum_name() }})">
   </a>
-  <a href="{#{ cf_paths::rss_path(ctx.current_forum.as_ref()) } #}" class="rss">
-    <img src="{{ cf_paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed ({{ ctx.forum_name() }})">
+  <a href="{#{ paths::rss_path(ctx.current_forum.as_ref()) } #}" class="rss">
+    <img src="{{ paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed ({{ ctx.forum_name() }})">
   </a>
   <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden" class="donate">
-    <img src="{{ cf_paths::asset_url(ctx.config, "/images/donate.svg") }}" width="60" height="15" alt="Spenden">
+    <img src="{{ paths::asset_url(ctx.config, "/images/donate.svg") }}" width="60" height="15" alt="Spenden">
   </a>
 </div>
 
@@ -28,24 +28,24 @@
         <ul class="menu" id="forum-menu">
           <li>
             <a href="{# TODO: #}">alle Foren</a>
-            <a class="stats" href="{# TODO: #}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ cf_paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für alle Foren</span></a>
+            <a class="stats" href="{# TODO: #}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für alle Foren</span></a>
           </li>
           {% for forum in ctx.visible_forums %}
             <li{#% if ctx.is_current_forum(forum) %} class="active"{% endif %#}>
               <a href="{# TODO: #}"{#% if ctx.is_current_forum(forum) %#} aria-current="page"{#% endif %#}>{{ forum.name }}</a>
-              <a class="stats" href="{# TODO: #}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ cf_paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für {{ forum.name }}</span></a>
+              <a class="stats" href="{# TODO: #}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für {{ forum.name }}</span></a>
             </li>
           {% endfor %}
         </ul>
       </details>
     </li>
 
-    <li><a href="{{ cf_paths::search_url(ctx.config) }}"{% if ctx.original_path == cf_paths::search_url(ctx.config) %} aria-current="page"{% endif %}>Suche</a></li>
-    <li><a href="{{ cf_paths::help_url(ctx.config) }}"{% if ctx.original_path == cf_paths::help_url(ctx.config) %} aria-current="page"{% endif %}>Hilfe</a></li>
+    <li><a href="{{ paths::search_url(ctx.config) }}"{% if ctx.original_path == paths::search_url(ctx.config) %} aria-current="page"{% endif %}>Suche</a></li>
+    <li><a href="{{ paths::help_url(ctx.config) }}"{% if ctx.original_path == paths::help_url(ctx.config) %} aria-current="page"{% endif %}>Hilfe</a></li>
 
-    {% if ctx.original_path != cf_paths::search_url(ctx.config) %}
+    {% if ctx.original_path != paths::search_url(ctx.config) %}
       <li class="search">
-        <form method="get" action="{{ cf_paths::search_url(ctx.config) }}" role="search">
+        <form method="get" action="{{ paths::search_url(ctx.config) }}" role="search">
           {#% for section in ctx.header_search_sections %}
             <input type="hidden" name="search[sections][]" value="{{ section }}">
             {% endfor %#}

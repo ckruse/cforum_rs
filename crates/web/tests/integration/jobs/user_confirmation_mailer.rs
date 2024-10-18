@@ -1,4 +1,4 @@
-use cf_domains::accounts;
+use cf_domains::{accounts, paths};
 use cf_fixtures::UserBuilder;
 use cf_jobs::{WorkerError, WorkerJob};
 use cf_web::jobs::users::UserConfirmationMailerJob;
@@ -23,7 +23,7 @@ async fn sends_mail_with_working_confirmation_link(pool: PgPool) {
     assert_eq!("leia", sent[0].to_name);
 
     let token = token_from(&sent[0].text);
-    let url = cf_paths::confirm_registration_url(&state.config, token);
+    let url = paths::confirm_registration_url(&state.config, token);
     assert!(sent[0].text.contains(&url), "{}", sent[0].text);
     assert!(sent[0].html.contains(&url), "{}", sent[0].html);
 

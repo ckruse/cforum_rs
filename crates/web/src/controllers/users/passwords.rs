@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -29,7 +29,7 @@ struct New {
 #[debug_handler]
 pub async fn new(ctx: Ctx, cookies: Cookies) -> Response {
     if ctx.current_user.is_some() {
-        return Redirect::to(&cf_paths::root_url(&ctx.config)).into_response();
+        return Redirect::to(&paths::root_url(&ctx.config)).into_response();
     }
 
     spam::PASSWORD_RESET.start(&cookies, &ctx.config);
@@ -57,7 +57,7 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     let form_check = spam::PASSWORD_RESET.check(&cookies, &ctx.config);
@@ -72,17 +72,17 @@ pub async fn create(
 
     if let FormCheck::Rejected(reason) = form_check {
         spam::PASSWORD_RESET.log_rejection(reason, ip);
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     let mut conn = state.pool.acquire().await?;
 
     let Some(user) = accounts::find_user_for_login(&data.login, &mut *conn).await? else {
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     let Some(token) = accounts::create_password_reset_token(user.user_id, &mut *conn).await? else {
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     cf_jobs::enqueue(
@@ -95,7 +95,7 @@ pub async fn create(
     )
     .await?;
 
-    Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+    Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
 }
 
 #[derive(Template, WebTemplate)]
@@ -131,14 +131,14 @@ pub async fn edit(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     let Some(_user) = accounts::get_user_by_reset_password_token(&data.token, &state.pool).await? else {
         session
             .insert("flash", "Das Reset-Token ist ungültig oder der User ist inaktiv!")
             .await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     Ok(Edit {
@@ -176,14 +176,14 @@ pub async fn update(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     let mut conn = state.pool.acquire().await?;
 
     let Some(user) = accounts::get_user_by_reset_password_token(&data.token, &mut *conn).await? else {
         session.insert("flash", "Das Reset-Token ist ungültig!").await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     let data: accounts::PasswordReset = data.into();
@@ -213,7 +213,7 @@ pub async fn update(
         Err(e) => return Err(e.into()),
     };
 
-    Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+    Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
 }
 
 #[derive(Template, WebTemplate)]
@@ -241,7 +241,7 @@ pub async fn show_change(session: Session, ctx: Ctx) -> Result<Response, WebErro
             .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
             .await?;
 
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     Ok(Change {
@@ -282,7 +282,7 @@ pub async fn change(
             .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
             .await?;
 
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     let data: accounts::PasswordChange = data.into();
@@ -312,7 +312,7 @@ pub async fn change(
                 .insert("flash", "Das Passwort wurde erfolgreich geändert!")
                 .await?;
 
-            Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+            Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
         }
 
         Ok(None) => {
@@ -320,7 +320,7 @@ pub async fn change(
                 .insert("flash", "Das Passwort konnte nicht geändert werden!")
                 .await?;
 
-            Ok(Redirect::to(&cf_paths::change_password_url(&ctx.config)).into_response())
+            Ok(Redirect::to(&paths::change_password_url(&ctx.config)).into_response())
         }
 
         Err(CoreError::Validation(errors)) => Ok((

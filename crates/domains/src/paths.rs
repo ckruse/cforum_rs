@@ -1,5 +1,5 @@
 use cf_core::config::Config;
-use url::form_urlencoded;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
 #[cfg(test)]
 mod tests;
@@ -73,7 +73,7 @@ pub fn confirm_password_reset_url(config: &Config) -> String {
 pub fn password_reset_mail_url(config: &Config, token: &str) -> String {
     let mut url = root_url_internal(config, 24);
     url.push_str("passwords/confirm?token=");
-    url.extend(form_urlencoded::byte_serialize(token.as_bytes()));
+    url.extend(utf8_percent_encode(token, NON_ALPHANUMERIC));
 
     url
 }
@@ -102,7 +102,7 @@ pub fn registration_successful_url(config: &Config) -> String {
 pub fn confirm_registration_url(config: &Config, token: &str) -> String {
     let mut url = root_url_internal(config, 23 + token.len());
     url.push_str("register/confirm?token=");
-    url.extend(form_urlencoded::byte_serialize(token.as_bytes()));
+    url.extend(utf8_percent_encode(token, NON_ALPHANUMERIC));
 
     url
 }

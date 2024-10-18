@@ -6,7 +6,7 @@ use axum::debug_handler;
 use axum::extract::{Form, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -39,7 +39,7 @@ struct New<'a> {
 pub async fn new(session: Session, ctx: Ctx) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::temporary(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::temporary(&paths::root_url(&ctx.config)).into_response());
     }
 
     Ok(New {
@@ -63,7 +63,7 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     }
 
     let user = accounts::find_user_for_login(&data.login, &state.pool).await?;
@@ -110,7 +110,7 @@ pub async fn create(
                 cookies.signed(&ctx.config.cookie_key).add(c);
             }
 
-            return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+            return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
         }
 
         Ok(user) => {
@@ -158,7 +158,7 @@ pub async fn logout(
     signed.remove(c);
 
     let Some(cookie) = cookie else {
-        return Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
     };
 
     let token = cookie.value();
@@ -167,5 +167,5 @@ pub async fn logout(
         tracing::error!(e = ?e, "error resetting auth tokens");
     }
 
-    Ok(Redirect::to(&cf_paths::root_url(&ctx.config)).into_response())
+    Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
 }

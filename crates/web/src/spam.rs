@@ -3,6 +3,7 @@ use std::net::IpAddr;
 use axum::http::Uri;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::config::Config;
+use cf_domains::paths;
 use jiff::{SignedDuration, Timestamp};
 use tower_cookies::cookie::SameSite;
 use tower_cookies::{Cookie, Cookies};
@@ -36,7 +37,7 @@ pub struct FormTimer {
 pub const REGISTRATION: FormTimer = FormTimer {
     name: "registration",
     cookie: "cf_form_registration",
-    url: cf_paths::new_registration_url,
+    url: paths::new_registration_url,
     min_age: SECOND.saturating_mul(3),
     max_age: HOUR.saturating_mul(4),
 };
@@ -44,7 +45,7 @@ pub const REGISTRATION: FormTimer = FormTimer {
 pub const RESEND_CONFIRMATION: FormTimer = FormTimer {
     name: "resend_confirmation",
     cookie: "cf_form_resend_confirmation",
-    url: cf_paths::resend_confirmation_url,
+    url: paths::resend_confirmation_url,
     min_age: SECOND,
     max_age: HOUR,
 };
@@ -52,7 +53,7 @@ pub const RESEND_CONFIRMATION: FormTimer = FormTimer {
 pub const PASSWORD_RESET: FormTimer = FormTimer {
     name: "password_reset",
     cookie: "cf_form_password_reset",
-    url: cf_paths::reset_password_url,
+    url: paths::reset_password_url,
     min_age: SECOND,
     max_age: HOUR,
 };

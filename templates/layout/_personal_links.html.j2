@@ -1,4 +1,4 @@
-{% macro icon(name) %}<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ cf_paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
+{% macro icon(name) %}<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
 
 <nav class="cf-personallinks" aria-label="Benutzer">
   <ul>
@@ -30,7 +30,7 @@
         </a>
       </li>
       <li id="optionen-logout">
-        <form action="{{ cf_paths::logout_url(ctx.config) }}" method="post">
+        <form action="{{ paths::logout_url(ctx.config) }}" method="post">
           <button class="btn-link" type="submit">
             {{ icon("svg-logout") }}<span class="desc">abmelden</span>
           </button>
@@ -38,9 +38,9 @@
       </li>
     {% when None %}
       <li id="user-not-signed-in">nicht angemeldet</li>
-      <li id="optionen-help"><a href="{{ cf_paths::help_url(ctx.config) }}">Hilfe</a></li>
-      <li id="optionen-my"><a href="{{ cf_paths::login_url(ctx.config) }} " rel="nofollow">anmelden</a></li>
-      <li id="optionen-myadmin"><a href="{{ cf_paths::new_registration_url(ctx.config) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
+      <li id="optionen-help"><a href="{{ paths::help_url(ctx.config) }}">Hilfe</a></li>
+      <li id="optionen-my"><a href="{{ paths::login_url(ctx.config) }} " rel="nofollow">anmelden</a></li>
+      <li id="optionen-myadmin"><a href="{{ paths::new_registration_url(ctx.config) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
     {% endmatch %}
   </ul>
 </nav>

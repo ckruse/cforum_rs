@@ -1,7 +1,7 @@
 use askama::Template;
 use cf_core::CoreError;
 use cf_domains::mail::{Mail, MailError};
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +67,7 @@ impl WorkerJob<AppState> for ResetPasswordMailerJob {
             .ok_or(JobError::UserNotFound(self.user_id))?;
 
         let to_email = user.email.ok_or(JobError::NoMail(self.user_id))?;
-        let url = cf_paths::password_reset_mail_url(&state.config, &self.token);
+        let url = paths::password_reset_mail_url(&state.config, &self.token);
 
         let html = Html {
             username: &user.username,

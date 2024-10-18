@@ -2,6 +2,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::response::IntoResponse;
+use cf_domains::paths;
 use tower_sessions::Session;
 
 use crate::middlewares::context::Ctx;
