@@ -43,6 +43,8 @@ pub fn config() -> Config {
         base_url: "http://localhost:4001".to_owned(),
         blog_base_url: "http://blog.localhost:4001".to_owned(),
         static_dir: "./static".into(),
+        uploads_dir: "./uploads".into(),
+        avatar_url: "/uploads/users/avatars".to_owned(),
         cookie_key: cookie::Key::from(&[0; 64]),
         mail: MailConfig {
             sender: "forum@example.org".to_owned(),

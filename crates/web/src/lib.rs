@@ -32,6 +32,8 @@ pub use session_store::PostgresStore;
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 
+const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
+
 pub fn routes<S>(state: AppState, store: S) -> Router
 where
     S: SessionStore + Clone,
@@ -50,7 +52,7 @@ where
         SetResponseHeader::overriding(
             ServeDir::new(state.config.static_dir.join(dir)),
             header::CACHE_CONTROL,
-            HeaderValue::from_static("public, max-age=31536000, immutable"),
+            CACHE_LONG,
         )
     };
 
@@ -109,6 +111,14 @@ where
         .nest_service("/assets/css", bundles("css"))
         .nest_service("/assets/js", bundles("js"))
         .nest_service("/assets", ServeDir::new(state.config.static_dir.clone()))
+        .nest_service(
+            "/uploads",
+            SetResponseHeader::overriding(
+                ServeDir::new(state.config.uploads_dir.clone()),
+                header::CACHE_CONTROL,
+                CACHE_LONG,
+            ),
+        )
         .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("images/favicon.ico")))
         .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
         .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))

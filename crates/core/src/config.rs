@@ -42,7 +42,9 @@ pub struct Config {
     pub cookie_domain: Option<String>,
     pub base_url: String,
     pub blog_base_url: String,
+    pub avatar_url: String,
     pub static_dir: PathBuf,
+    pub uploads_dir: PathBuf,
     pub cookie_key: cookie::Key,
 
     pub mail: MailConfig,
@@ -133,9 +135,13 @@ pub fn from_env() -> Result<Config, ConfigError> {
         cookie_domain: env::var("COOKIE_DOMAIN").ok().filter(|s| !s.is_empty()),
         base_url,
         blog_base_url: env::var("BLOG_BASE_URL").unwrap_or_else(|_| "https://blog.selfhtml.org".into()),
+        avatar_url: env::var("AVATAR_URL").unwrap_or_else(|_| "/uploads/users/avatars".to_owned()),
         static_dir: env::var_os("STATIC_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| "./static".into()),
+        uploads_dir: env::var_os("UPLOADS_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "./uploads".into()),
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
         mail,
         trusted_proxies,
