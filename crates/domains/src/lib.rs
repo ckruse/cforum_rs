@@ -19,9 +19,11 @@ pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod mail;
+pub mod messages;
 pub mod paths;
 pub mod rate_limit;
 pub mod settings;
+pub mod threads;
 
 pub fn init() {
     accounts::init();

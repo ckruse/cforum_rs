@@ -1,11 +1,6 @@
 use serde::{Deserialize, Deserializer, Serializer};
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum YesNo {
-    Bool(bool),
-    String(String),
-}
+use super::yes_no::YesNo;
 
 pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
 where
