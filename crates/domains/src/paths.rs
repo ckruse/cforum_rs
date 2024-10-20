@@ -1,5 +1,10 @@
 use cf_core::config::Config;
-use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use jiff::tz::TimeZone;
+use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, utf8_percent_encode};
+
+use crate::accounts::HasAvatar;
+use crate::forums::Forum;
+use crate::threads::Thread;
 
 #[cfg(test)]
 mod tests;
@@ -129,4 +134,110 @@ pub fn asset_url(config: &Config, file: impl AsRef<str>) -> String {
     url.push_str(file);
 
     url
+}
+
+pub fn forum_url(config: &Config, forum: Option<&Forum>) -> String {
+    let slug = forum.map(|f| f.slug.as_str()).unwrap_or("all");
+    let mut url = root_url_internal(config, slug.len());
+    url.push_str(slug);
+
+    url
+}
+
+pub fn forum_unread_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("?unread=yes");
+
+    url
+}
+
+pub fn unanswered_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/unanswered");
+
+    url
+}
+
+const MONTHS: [&str; 12] = [
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+];
+
+pub fn archive_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/archive");
+
+    url
+}
+
+pub fn archive_year_url(config: &Config, forum: Option<&Forum>, year: i16) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str(&format!("/{year}"));
+
+    url
+}
+
+pub fn archive_month_url(config: &Config, forum: Option<&Forum>, year: i16, month: u8) -> String {
+    let mut url = archive_year_url(config, forum, year);
+
+    match usize::from(month).checked_sub(1).and_then(|idx| MONTHS.get(idx)) {
+        Some(name) => url.push_str(&format!("/{name}")),
+        None => url.push_str(&format!("/{month}")),
+    }
+
+    url
+}
+
+pub fn thread_url(config: &Config, forum: &Forum, thread: &Thread) -> String {
+    let mut url = forum_url(config, Some(forum));
+    url.push_str(&thread.slug);
+
+    url
+}
+
+pub fn message_url(config: &Config, forum: &Forum, thread: &Thread, message_id: i64) -> String {
+    let mut url = thread_url(config, forum, thread);
+    url.push_str(&format!("/{message_id}#m{message_id}"));
+
+    url
+}
+
+const PATH_SEGMENT: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'%')
+    .add(b'/')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'`')
+    .add(b'{')
+    .add(b'}');
+
+pub fn avatar_url(config: &Config, user: Option<&impl HasAvatar>) -> Option<String> {
+    let user = user?;
+    let user_id = user.user_id();
+
+    let Some(file_name) = user.avatar_file_name() else {
+        return Some("/uploads/default_avatar/thumb/missing.png".to_owned());
+    };
+
+    let mut url = format!(
+        "{}/{}/thumb/{}",
+        config.avatar_url.trim_end_matches('/'),
+        id_partition(user_id),
+        utf8_percent_encode(file_name, PATH_SEGMENT)
+    );
+
+    if let Some(updated_at) = user.avatar_updated_at() {
+        let updated_at = TimeZone::UTC.to_timestamp(updated_at.to_jiff()).ok()?;
+        url.push_str(&format!("?{}", updated_at.as_second()));
+    }
+
+    Some(url)
+}
+
+fn id_partition(id: i64) -> String {
+    let padded = format!("{id:09}");
+    format!("{}/{}/{}", &padded[0..3], &padded[3..6], &padded[6..])
 }

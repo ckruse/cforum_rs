@@ -8,12 +8,14 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 mod authentication;
+mod authors;
 mod deletion;
 mod passwords;
 mod registrations;
 mod remember;
 
 pub use authentication::*;
+pub use authors::*;
 pub use deletion::*;
 pub use passwords::*;
 pub use registrations::*;
@@ -130,6 +132,20 @@ pub struct SessionUser {
 
     #[sqlx(skip)]
     pub settings: Option<Options>,
+}
+
+impl HasAvatar for SessionUser {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
 }
 
 #[async_trait]

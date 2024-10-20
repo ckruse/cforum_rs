@@ -6,7 +6,9 @@
     {% when Some with (user) %}
       <li id="user-info">
         <a id="username" href="{#{ cforum_domain::paths::user_path(user.user_id.clone()) }#}">
-          <img class="avatar" src="{#{ ctx.current_user_avatar() }#}" alt="" width="20" height="20">
+          {%- if let Some(avatar) = paths::avatar_url(ctx.config, ctx.current_user.as_deref()) %}
+          <img class="avatar" src="{{ avatar }}" alt="" width="20" height="20">
+          {%- endif %}
           <span class="desc">{{ user.username }}</span>
         </a>
         <span class="score">(<span class="visually-hidden">Punkte: </span><span id="user-score">{# TODO: score #}</span>)</span>
