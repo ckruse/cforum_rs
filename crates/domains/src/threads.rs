@@ -3,11 +3,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::OpenClose;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub struct Flags {
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
-    no_archive: bool,
+    pub no_archive: bool,
 }
 
 #[derive(Clone, Debug, sqlx::FromRow)]

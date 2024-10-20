@@ -21,27 +21,27 @@ pub enum Flag {
     Custom,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub struct Flags {
     #[serde(default)]
-    mentions: Vec<(String, i64, bool)>,
+    pub mentions: Vec<(String, i64, bool)>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "cf_core::serde_tools::option_yes_no"
     )]
-    no_answer_admin: Option<bool>,
+    pub no_answer_admin: Option<bool>,
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
-    no_answer: bool,
+    pub no_answer: bool,
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
-    accepted: bool,
-    flagged: Option<Flag>,
+    pub accepted: bool,
+    pub flagged: Option<Flag>,
     #[serde(rename = "flagged_dup_url")]
-    flagged_dup_url: Option<String>,
-    reason: Option<String>,
+    pub flagged_dup_url: Option<String>,
+    pub reason: Option<String>,
     #[serde(rename = "custom_reason")]
-    custom_reason: Option<String>,
+    pub custom_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, sqlx::FromRow)]
