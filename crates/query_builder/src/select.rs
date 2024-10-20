@@ -157,6 +157,25 @@ impl SelectStatement {
         Ok(self)
     }
 
+    pub fn cross_join_lateral(
+        mut self,
+        statement: SelectStatement,
+        alias: impl SqlSafeStr,
+    ) -> Result<Self, BoxDynError> {
+        if self.args_count != 0 {
+            return Err("cannot use cross_join_lateral when args are already set".into());
+        }
+
+        let alias = sql_string(alias);
+        self.joins
+            .push(format!("CROSS JOIN LATERAL ({}) {alias}", statement.build_string()));
+
+        self.args = statement.args;
+        self.args_count = statement.args_count;
+
+        Ok(self)
+    }
+
     pub fn and_where(self, cond: impl SqlSafeStr) -> Self {
         self.where_clause(JunctionType::And, cond)
     }
@@ -796,6 +815,64 @@ mod test {
              WHERE (name = $3 AND city = $4)"
         );
         assert_eq!(stmt.args_count, 4);
+    }
+
+    #[test]
+    fn cross_join_lateral() {
+        let sub_select = SelectStatement::new()
+            .select("t.*")
+            .from("threads t")
+            .and_where("t.forum_id = f.forum_id")
+            .order_by("t.latest_message DESC")
+            .limit(3);
+
+        let stmt = SelectStatement::new()
+            .select("t.*")
+            .from("forums f")
+            .cross_join_lateral(sub_select, "t")
+            .unwrap();
+
+        assert_eq!(
+            stmt.build().as_str(),
+            "SELECT t.* FROM forums f CROSS JOIN LATERAL (SELECT t.* FROM threads t WHERE (t.forum_id = f.forum_id) \
+             ORDER BY t.latest_message DESC LIMIT 3) t"
+        );
+    }
+
+    #[test]
+    fn with_args_after_cross_join_lateral_continues_counter() {
+        let sub_select = SelectStatement::new()
+            .select("t.*")
+            .from("threads t")
+            .and_where_with_args("t.forum_id = f.forum_id AND t.sticky = $n", vec![true])
+            .unwrap();
+
+        let stmt = SelectStatement::new()
+            .select("t.*")
+            .from("forums f")
+            .cross_join_lateral(sub_select, "t")
+            .unwrap()
+            .and_where_with_args("f.forum_id = ANY($n)", vec![vec![1_i64, 2]])
+            .unwrap();
+
+        assert_eq!(
+            stmt.build().as_str(),
+            "SELECT t.* FROM forums f CROSS JOIN LATERAL (SELECT t.* FROM threads t WHERE (t.forum_id = f.forum_id \
+             AND t.sticky = $1)) t WHERE (f.forum_id = ANY($2))"
+        );
+        assert_eq!(stmt.args_count, 2);
+    }
+
+    #[test]
+    fn cross_join_lateral_rejects_existing_args() {
+        let result = SelectStatement::new()
+            .select("*")
+            .from("forums f")
+            .and_where_with_args("f.forum_id = $n", vec![1_i64])
+            .unwrap()
+            .cross_join_lateral(SelectStatement::new().from("threads t"), "t");
+
+        assert!(result.is_err());
     }
 
     #[test]
