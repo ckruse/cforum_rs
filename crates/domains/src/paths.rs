@@ -187,14 +187,14 @@ pub fn archive_month_url(config: &Config, forum: Option<&Forum>, year: i16, mont
     url
 }
 
-pub fn thread_url(config: &Config, forum: &Forum, thread: &Thread) -> String {
-    let mut url = forum_url(config, Some(forum));
+pub fn thread_url(config: &Config, forum: Option<&Forum>, thread: &Thread) -> String {
+    let mut url = forum_url(config, forum);
     url.push_str(&thread.slug);
 
     url
 }
 
-pub fn message_url(config: &Config, forum: &Forum, thread: &Thread, message_id: i64) -> String {
+pub fn message_url(config: &Config, forum: Option<&Forum>, thread: &Thread, message_id: i64) -> String {
     let mut url = thread_url(config, forum, thread);
     url.push_str(&format!("/{message_id}#m{message_id}"));
 

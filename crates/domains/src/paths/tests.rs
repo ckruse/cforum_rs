@@ -52,6 +52,7 @@ fn thread(slug: &str) -> Thread {
         updated_at: now,
         latest_message: now,
         open_state: None,
+        messages: vec![],
     }
 }
 
@@ -138,11 +139,11 @@ fn message_url_appends_message_id_and_anchor() {
 
     assert_eq!(
         "https://host/forum/self/2023/nov/02/foo",
-        thread_url(&config, &forum("self"), &thread("/2023/nov/02/foo"))
+        thread_url(&config, Some(&forum("self")), &thread("/2023/nov/02/foo"))
     );
     assert_eq!(
         "https://host/forum/self/2023/nov/02/foo/42#m42",
-        message_url(&config, &forum("self"), &thread("/2023/nov/02/foo"), 42)
+        message_url(&config, Some(&forum("self")), &thread("/2023/nov/02/foo"), 42)
     );
 }
 
