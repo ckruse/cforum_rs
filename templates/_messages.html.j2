@@ -1,0 +1,7 @@
+{% macro message_header(thread, message) -%}
+<a class="posting{% if message.is_read %} visited{% endif %}" href="{{ helpers::message_url(ctx, thread, message) }}">
+  {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+  <span class="author">{{ message.author }}</span>: {% if message.draft %}<span class="draft">Entwurf: </span>{% endif %}<span class="subject">{{ message.subject }}</span>
+  {%- if message.is_read %}<span class="visually-hidden"> (gelesen)</span>{% endif -%}
+</a> <time datetime="{{ helpers::iso_datetime(message.created_at) }}">{{ helpers::posting_date(ctx, message.created_at) }}</time>
+{%- endmacro %}

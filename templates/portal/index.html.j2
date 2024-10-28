@@ -1,5 +1,54 @@
 {% extends "layout/app.html.j2" %}
+{%- import "_messages.html.j2" as messages -%}
+
+{% macro thread_entry(thread) %}
+  {% if let Some(root) = thread.root() %}
+  <li class="cf-portal-thread">
+    <p class="root">{{ messages::message_header(thread, root) }}<span class="replies">, {{ helpers::replies(thread.answer_count()) }}</span></p>
+    {% if thread.answer_count() > 0 %}
+      {% if let Some(latest) = thread.newest_message() %}
+        <p class="last-answer">letzter Beitrag <time datetime="{{ helpers::iso_datetime(latest.created_at) }}">vor {{ helpers::relative_time(latest.created_at) }}</time>: {{ messages::message_header(thread, latest) }}</p>
+      {% endif %}
+      {% if let Some(unread) = thread.first_unread() %}
+        {% if unread.message_id != thread.message_id %}
+          <p class="first-unread">erster ungelesener Beitrag <time datetime="{{ helpers::iso_datetime(unread.created_at) }}">vor {{ helpers::relative_time(unread.created_at) }}</time>: {{ messages::message_header(thread, unread) }}</p>
+        {% endif %}
+      {% endif %}
+    {% else %}
+      <p class="last-answer">Thread erstellt <time datetime="{{ helpers::iso_datetime(root.created_at) }}">vor {{ helpers::relative_time(root.created_at) }}</time></p>
+    {% endif %}
+  </li>
+  {% endif %}
+{% endmacro %}
 
 {% block content %}
+  <h1>{{ title }}</h1>
 
+  {% if let Some(total) = unread_total %}
+    <p class="cf-portal-unread-total">{{ helpers::unread_messages(total.messages) }} in {{ helpers::threads(total.threads) }}</p>
+  {% endif %}
+
+  <div class="cf-portal-forums">
+    {% for section in sections %}
+      <section class="cf-portal-section" aria-labelledby="{{ section.id }}">
+        <h2 id="{{ section.id }}"><a href="{{ section.path }}">{{ section.title }}</a></h2>
+
+        {% if let Some(unread) = section.unread %}
+          <p class="cf-portal-unread"><a href="{{ unread.path }}">{{ helpers::unread_messages(unread.messages) }}<span class="visually-hidden">{{ section.all_suffix }}</span></a></p>
+        {% endif %}
+
+        {% if section.threads.is_empty() %}
+          <p class="empty">Keine Threads vorhanden.</p>
+        {% else %}
+          <ol class="cf-portal-threads" role="list">
+            {% for thread in section.threads %}
+              {{ thread_entry(thread) }}
+            {% endfor %}
+          </ol>
+        {% endif %}
+
+        <p class="all-threads"><a href="{{ section.path }}">zeige alle Threads<span class="visually-hidden">{{ section.all_suffix }}</span></a></p>
+      </section>
+    {% endfor %}
+  </div>
 {% endblock %}

@@ -20,6 +20,7 @@ use tower_sessions::{CachingSessionStore, SessionManagerLayer, SessionStore};
 pub mod assets;
 mod controllers;
 mod error;
+mod helpers;
 pub mod jobs;
 mod middlewares;
 mod moka_store;

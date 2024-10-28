@@ -1,0 +1,80 @@
+.cf-portal-forums {
+  display: grid;
+  gap: 0 2em;
+}
+
+.cf-portal-section {
+  h2 {
+    border-top: 2px solid var(--border);
+    margin: 1em 0 0.5em;
+    padding-top: 0.7em;
+  }
+
+  .cf-portal-unread,
+  .all-threads,
+  .empty {
+    margin: 0 0 1em;
+  }
+
+  .empty {
+    color: var(--muted);
+  }
+}
+
+.cf-portal-threads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  .cf-portal-thread {
+    margin: 0 0 1.25em;
+    padding: 0.2em 0 0.2em 0.75em;
+    border-inline-start: 5px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+    padding-block: 0.15em;
+  }
+
+  .posting {
+    padding-block: 0.3em;
+  }
+
+  .subject {
+    font-weight: bold;
+  }
+
+  .avatar {
+    width: 1em;
+    height: 1em;
+    object-fit: cover;
+    margin-inline-end: 0.2em;
+  }
+
+  .posting.visited {
+    color: var(--muted);
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-portal-threads {
+    .last-answer,
+    .first-unread {
+      margin-inline-start: 2em;
+    }
+  }
+}
+
+@media (min-width: 70em) {
+  .cf-portal-forums {
+    grid-template-columns: repeat(auto-fit, minmax(30em, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-portal-threads .cf-portal-thread {
+    border-inline-start-color: CanvasText;
+  }
+}
