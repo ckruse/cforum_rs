@@ -394,6 +394,7 @@ dependencies = [
  "cf_core",
  "cf_fixtures",
  "cf_jobs",
+ "cf_query_builder",
  "jiff",
  "jiff-sqlx",
  "lettre",

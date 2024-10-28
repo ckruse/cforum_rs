@@ -21,4 +21,7 @@ pub enum CoreError {
 
     #[error("job error: {0}")]
     JobError(#[from] cf_jobs::JobError),
+
+    #[error("query builder error: {0}")]
+    QueryBuilder(#[from] sqlx::error::BoxDynError),
 }

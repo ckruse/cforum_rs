@@ -24,6 +24,7 @@ pub mod paths;
 pub mod rate_limit;
 pub mod settings;
 pub mod threads;
+pub mod visibility;
 
 pub fn init() {
     accounts::init();

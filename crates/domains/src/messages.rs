@@ -1,5 +1,14 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use cf_core::CoreError;
+use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
+use sqlx::PgExecutor;
+
+use crate::accounts::Author;
+use crate::visibility::Visibility;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
@@ -44,6 +53,12 @@ pub struct Flags {
     pub custom_reason: Option<String>,
 }
 
+impl Flags {
+    pub fn no_answer(&self) -> bool {
+        self.no_answer_admin.unwrap_or(self.no_answer)
+    }
+}
+
 #[derive(Clone, Debug, sqlx::FromRow)]
 pub struct Message {
     pub message_id: i64,
@@ -80,4 +95,105 @@ pub struct Message {
     pub thumbnail: Option<String>,
     pub thumbnail_alt: Option<String>,
     pub excerpt: Option<String>,
+
+    #[sqlx(default)]
+    pub is_read: bool,
+    #[sqlx(default)]
+    pub is_subscribed: bool,
+    #[sqlx(default)]
+    pub is_interesting: bool,
+
+    #[sqlx(skip)]
+    pub user: Option<Arc<Author>>,
+}
+
+pub async fn list_for_threads(
+    thread_ids: &[i64],
+    vis: &Visibility,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<Message>, CoreError> {
+    let query = sql::select()
+        .select("m.*")
+        .from("messages m")
+        .and_where_with_args("m.thread_id = ANY($n)", vec![thread_ids.to_vec()])?;
+
+    let query = match vis.user_id {
+        Some(user_id) => query
+            .select_with_args(
+                "(EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = m.message_id AND r.user_id = $n) OR \
+                 (m.deleted AND NULLIF(m.flags->>'reason', '') IS NOT NULL)) AS is_read",
+                vec![user_id],
+            )?
+            .select_with_args(
+                "EXISTS (SELECT 1 FROM subscriptions s WHERE s.message_id = m.message_id AND s.user_id = $n) AS \
+                 is_subscribed",
+                vec![user_id],
+            )?
+            .select_with_args(
+                "EXISTS (SELECT 1 FROM interesting_messages i WHERE i.message_id = m.message_id AND i.user_id = $n) \
+                 AS is_interesting",
+                vec![user_id],
+            )?,
+        None => query,
+    };
+
+    vis.restrict_messages(query, "m")?
+        .order_by("m.thread_id")
+        .order_by("m.created_at")
+        .order_by("m.message_id")
+        .into_query_as()
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UnreadCount {
+    pub threads: i64,
+    pub messages: i64,
+}
+
+pub async fn count_unread_by_forum(
+    vis: &Visibility,
+    db: impl PgExecutor<'_>,
+) -> Result<HashMap<i64, UnreadCount>, CoreError> {
+    let Some(user_id) = vis.user_id else {
+        return Ok(HashMap::new());
+    };
+
+    let rows = sqlx::query!(
+        r#"
+        SELECT
+            m.forum_id,
+            COUNT(DISTINCT m.thread_id) AS "threads!",
+            COUNT(*) AS "messages!"
+        FROM messages m
+        INNER JOIN threads t USING (thread_id)
+        WHERE
+            m.forum_id = ANY($2)
+            AND NOT m.deleted
+            AND NOT m.draft
+            AND NOT t.archived
+            AND NOT EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = m.message_id AND r.user_id = $1)
+            AND NOT EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $1)
+        GROUP BY m.forum_id
+        "#,
+        user_id,
+        &vis.forum_ids
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.forum_id,
+                UnreadCount {
+                    threads: row.threads,
+                    messages: row.messages,
+                },
+            )
+        })
+        .collect())
 }

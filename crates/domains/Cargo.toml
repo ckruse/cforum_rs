@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 cf_core.workspace = true
 cf_jobs.workspace = true
+cf_query_builder.workspace = true
 
 arc-swap.workspace = true
 argon2.workspace = true

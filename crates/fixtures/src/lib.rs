@@ -13,15 +13,19 @@ mod accounts;
 mod badges;
 mod forums;
 mod groups;
+mod messages;
 mod requests;
 mod settings;
+mod threads;
 
 pub use accounts::UserBuilder;
 pub use badges::{BadgeBuilder, BadgeUserBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
+pub use messages::{InterestingMessageBuilder, MessageBuilder, ReadMessageBuilder, SubscriptionBuilder};
 pub use requests::{TestRequest, get, head, options, post};
 pub use settings::SettingsBuilder;
+pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
