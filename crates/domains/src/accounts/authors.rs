@@ -1,4 +1,9 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use cf_core::CoreError;
 use jiff_sqlx::DateTime;
+use sqlx::PgExecutor;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Author {
@@ -29,4 +34,29 @@ impl HasAvatar for Author {
     fn avatar_updated_at(&self) -> Option<&DateTime> {
         self.avatar_updated_at.as_ref()
     }
+}
+
+pub async fn load_authors(user_ids: &[i64], db: impl PgExecutor<'_>) -> Result<HashMap<i64, Arc<Author>>, CoreError> {
+    if user_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let authors = sqlx::query_as!(
+        Author,
+        r#"
+        SELECT user_id, username, admin, active, score, avatar_file_name, avatar_updated_at
+        FROM users
+        WHERE
+            user_id = ANY($1)
+            AND NOT in_deletion
+        "#,
+        user_ids
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(authors
+        .into_iter()
+        .map(|author| (author.user_id, Arc::new(author)))
+        .collect())
 }

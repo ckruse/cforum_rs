@@ -1,6 +1,7 @@
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 
+mod authors;
 mod change_password;
 mod clean_tokens_job;
 mod cleanup_unconfirmed_users_job;
