@@ -1,5 +1,5 @@
 use cf_domains::accounts;
-use cf_fixtures::UserBuilder;
+use cf_fixtures::{NotificationBuilder, PrivMessageBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -51,4 +51,36 @@ async fn load_authors_with_empty_ids_returns_empty_map(db: PgPool) {
     let authors = accounts::load_authors(&[], &db).await.unwrap();
 
     assert!(authors.is_empty());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn count_infos_counts_unread_notifications_and_mails_of_user(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+
+    NotificationBuilder::new().recipient_id(user.user_id).create(&db).await;
+    NotificationBuilder::new().recipient_id(user.user_id).create(&db).await;
+    NotificationBuilder::new()
+        .recipient_id(user.user_id)
+        .read(true)
+        .create(&db)
+        .await;
+    NotificationBuilder::new().recipient_id(other.user_id).create(&db).await;
+
+    PrivMessageBuilder::new().owner_id(user.user_id).create(&db).await;
+    PrivMessageBuilder::new()
+        .owner_id(user.user_id)
+        .read(true)
+        .create(&db)
+        .await;
+    PrivMessageBuilder::new()
+        .owner_id(other.user_id)
+        .recipient_id(user.user_id)
+        .create(&db)
+        .await;
+
+    let counts = accounts::count_infos(user.user_id, &db).await.unwrap();
+
+    assert_eq!(2, counts.notifications);
+    assert_eq!(1, counts.mails);
 }

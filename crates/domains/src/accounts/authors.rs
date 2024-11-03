@@ -60,3 +60,24 @@ pub async fn load_authors(user_ids: &[i64], db: impl PgExecutor<'_>) -> Result<H
         .map(|author| (author.user_id, Arc::new(author)))
         .collect())
 }
+
+#[derive(Debug, Clone, Default)]
+pub struct ContextCount {
+    pub notifications: i64,
+    pub mails: i64,
+}
+
+pub async fn count_infos(user_id: i64, db: impl PgExecutor<'_>) -> Result<ContextCount, CoreError> {
+    sqlx::query_as!(
+        ContextCount,
+        r#"
+        SELECT
+            (SELECT COUNT(*) FROM notifications WHERE recipient_id = $1 AND is_read = false) AS "notifications!",
+            (SELECT COUNT(*) FROM priv_messages WHERE owner_id = $1 AND is_read = false) AS "mails!"
+        "#,
+        user_id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
