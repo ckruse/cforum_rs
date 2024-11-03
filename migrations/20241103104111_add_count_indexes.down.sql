@@ -1,0 +1,2 @@
+DROP INDEX priv_messages_owner_id_unread_idx;
+DROP INDEX notifications_recipient_id_unread_idx;
