@@ -5,7 +5,6 @@ use askama_web::WebTemplate;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_core::CoreError;
-use cf_domains::paths;
 
 use crate::middlewares::context::Ctx;
 

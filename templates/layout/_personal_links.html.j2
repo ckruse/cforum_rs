@@ -1,38 +1,38 @@
-{% macro icon(name) %}<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
+{% macro icon(name) %}<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
 
 <nav class="cf-personallinks" aria-label="Benutzer">
   <ul>
     {% match ctx.current_user %}
     {% when Some with (user) %}
       <li id="user-info">
-        <a id="username" href="{#{ cforum_domain::paths::user_path(user.user_id.clone()) }#}">
-          {%- if let Some(avatar) = paths::avatar_url(ctx.config, ctx.current_user.as_deref()) %}
+        <a id="username" href="{{ cf_domains::paths::user_url(ctx.config, user.user_id.clone()) }}">
+          {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, ctx.current_user.as_deref()) %}
           <img class="avatar" src="{{ avatar }}" alt="" width="20" height="20">
           {%- endif %}
           <span class="desc">{{ user.username }}</span>
         </a>
-        <span class="score">(<span class="visually-hidden">Punkte: </span><span id="user-score">{# TODO: score #}</span>)</span>
+        <span class="score">(<span class="visually-hidden">Punkte: </span><span id="user-score">{{ crate::helpers::number(user.score) }}</span>)</span>
       </li>
 
       <li id="optionen-myadmin">
-        <a href="{#{ cforum_domain::paths::edit_user_path(user.user_id.clone()) }#}">
+        <a href="{{ cf_domains::paths::edit_user_url(ctx.config, user.user_id.clone()) }}">
           {{ icon("svg-settings") }}<span class="desc">Einstellungen</span>
         </a>
       </li>
-      <li id="user-notifications"{#% if ctx.unread_notifications > 0 %} class="new"{% endif %#}>
-        <a href="{#{ cforum_domain::paths::notifications_path() }#}"{#% if ctx.original_path == cforum_domain::paths::notifications_path() %} aria-current="page"{% endif %#}>
+      <li id="user-notifications"{% if ctx.counts.notifications > 0 %} class="new"{% endif %}>
+        <a href="{{ cf_domains::paths::notifications_url(ctx.config) }}"{% if ctx.original_path == "/notifications" %} aria-current="page"{% endif %}>
           {{ icon("svg-notifications") }}<span class="desc">Benachrichtigungen</span>
-          <span class="count" id="notifications-display">({#{ ctx.unread_notifications }#}<span class="visually-hidden"> ungelesen</span>)</span>
+          <span class="count" id="notifications-display">({{ crate::helpers::number(ctx.counts.notifications) }}<span class="visually-hidden"> ungelesen</span>)</span>
         </a>
       </li>
-      <li id="post-link"{#% if ctx.unread_mails > 0 %} class="new"{% endif %#}>
-        <a href="{#{ cforum_domain::paths::mails_path() }#}"{#% if ctx.original_path == cforum_domain::paths::mails_path() %} aria-current="page"{% endif %#}>
+      <li id="post-link"{% if ctx.counts.mails > 0 %} class="new"{% endif %}>
+        <a href="{{ cf_domains::paths::mails_url(ctx.config) }}"{% if ctx.original_path == "/mails" %} aria-current="page"{% endif %}>
           {{ icon("svg-mail") }}<span class="desc">Post</span>
-          <span class="count" id="mails">({#{ ctx.unread_mails }#}<span class="visually-hidden"> ungelesen</span>)</span>
+          <span class="count" id="mails">({{ crate::helpers::number(ctx.counts.mails) }}<span class="visually-hidden"> ungelesen</span>)</span>
         </a>
       </li>
       <li id="optionen-logout">
-        <form action="{{ paths::logout_url(ctx.config) }}" method="post">
+        <form action="{{ cf_domains::paths::logout_url(ctx.config) }}" method="post">
           <button class="btn-link" type="submit">
             {{ icon("svg-logout") }}<span class="desc">abmelden</span>
           </button>
@@ -40,9 +40,9 @@
       </li>
     {% when None %}
       <li id="user-not-signed-in">nicht angemeldet</li>
-      <li id="optionen-help"><a href="{{ paths::help_url(ctx.config) }}">Hilfe</a></li>
-      <li id="optionen-my"><a href="{{ paths::login_url(ctx.config) }} " rel="nofollow">anmelden</a></li>
-      <li id="optionen-myadmin"><a href="{{ paths::new_registration_url(ctx.config) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
+      <li id="optionen-help"><a href="{{ cf_domains::paths::help_url(ctx.config) }}">Hilfe</a></li>
+      <li id="optionen-my"><a href="{{ cf_domains::paths::login_url(ctx.config) }} " rel="nofollow">anmelden</a></li>
+      <li id="optionen-myadmin"><a href="{{ cf_domains::paths::new_registration_url(ctx.config) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
     {% endmatch %}
   </ul>
 </nav>

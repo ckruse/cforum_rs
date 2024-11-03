@@ -7,7 +7,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use cf_core::config::Config;
 use cf_domains::abilities::visible_forum;
-use cf_domains::accounts::SessionUser;
+use cf_domains::accounts::{ContextCount, SessionUser};
 use cf_domains::forums::Forum;
 use cf_domains::settings::Options;
 use cf_domains::{AppState, accounts};
@@ -31,6 +31,7 @@ pub struct Inner {
     pub config: Config,
     pub flash: Option<String>,
     pub is_blog: bool,
+    pub counts: ContextCount,
 }
 
 #[derive(Debug, Clone)]
@@ -115,6 +116,15 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         .cloned()
         .collect::<Vec<_>>();
 
+    let counts = if let Some(current_user) = current_user.as_deref() {
+        accounts::count_infos(current_user.user_id, &state.pool)
+            .await
+            .inspect_err(|e| tracing::error!(e = ?e, user_id = current_user.user_id, "could not count"))
+            .ok()
+    } else {
+        None
+    };
+
     let ctx = Ctx(Arc::new(Inner {
         view_all: false, // TODO: set view_all
         url_flags: vec![],
@@ -124,6 +134,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         visible_forums,
         config: state.config.clone(),
         settings,
+        counts: counts.unwrap_or_default(),
         original_path: request
             .extensions()
             .get::<OriginalPath>()

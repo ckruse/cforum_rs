@@ -79,11 +79,12 @@ pub fn relative_time_at(value: &DateTime, now: Timestamp) -> String {
     }
 }
 
-pub fn number(value: &i64) -> String {
+pub fn number<T: Copy + Into<i64>>(value: &T) -> String {
+    let value: i64 = (*value).into();
     let digits = value.unsigned_abs().to_string();
     let mut result = String::with_capacity(digits.len() + digits.len() / 3 + 1);
 
-    if *value < 0 {
+    if value < 0 {
         result.push('-');
     }
 

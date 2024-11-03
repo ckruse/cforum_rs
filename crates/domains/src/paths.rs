@@ -241,3 +241,38 @@ fn id_partition(id: i64) -> String {
     let padded = format!("{id:09}");
     format!("{}/{}/{}", &padded[0..3], &padded[3..6], &padded[6..])
 }
+
+pub fn notifications_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 13);
+    url.push_str("notifications");
+
+    url
+}
+
+pub fn mails_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 5);
+    url.push_str("mails");
+
+    url
+}
+
+pub fn user_url(config: &Config, user_id: i64) -> String {
+    let user_id = user_id.to_string();
+
+    let mut url = root_url_internal(config, 6 + user_id.len());
+    url.push_str("users/");
+    url.push_str(user_id.as_str());
+
+    url
+}
+
+pub fn edit_user_url(config: &Config, user_id: i64) -> String {
+    let user_id = user_id.to_string();
+
+    let mut url = root_url_internal(config, 11 + user_id.len());
+    url.push_str("users/");
+    url.push_str(user_id.as_str());
+    url.push_str("/edit");
+
+    url
+}

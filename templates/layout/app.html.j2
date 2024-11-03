@@ -7,11 +7,11 @@
     <meta name="description" content="Das SELFHTML Forum als Ergänzung zu Wiki und Weblog">
     <meta name="application-name" content="SELFHTML | F">
 
-    <link rel="stylesheet" href="{{ paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
-    <script type="module" src="{{ paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>
+    <link rel="stylesheet" href="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
+    <script type="module" src="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>
 
-    <link rel="icon" href="{{ paths::asset_url(ctx.config, "favicon.svg") }}">
-    <link rel="apple-touch-icon" href="{{ paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
+    <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "favicon.svg") }}">
+    <link rel="apple-touch-icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
     <link rel="author" href="/humans.txt">
     <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#234a5c" media="(prefers-color-scheme: dark)">
