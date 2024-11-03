@@ -2,6 +2,8 @@ mod abilities;
 mod accounts;
 mod authentication;
 mod messages;
+mod notifications;
+mod priv_messages;
 mod settings;
 mod threads;
 mod visibility;

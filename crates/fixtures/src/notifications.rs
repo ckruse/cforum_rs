@@ -1,0 +1,115 @@
+use cf_domains::notifications::{Notification, ObjectType};
+use cf_query_builder::InsertStatement;
+use jiff_sqlx::DateTime;
+use sqlx::error::BoxDynError;
+use sqlx::{Acquire, Postgres};
+
+#[derive(Debug, Default)]
+pub struct NotificationBuilder {
+    recipient_id: Option<i64>,
+
+    subject: Option<String>,
+    description: Option<String>,
+
+    is_read: bool,
+    path: Option<String>,
+    icon: Option<String>,
+
+    oid: Option<i64>,
+    otype: Option<ObjectType>,
+
+    created_at: Option<DateTime>,
+    updated_at: Option<DateTime>,
+}
+
+impl NotificationBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn recipient_id(mut self, recipient_id: i64) -> Self {
+        self.recipient_id = Some(recipient_id);
+        self
+    }
+
+    pub fn subject(mut self, subject: impl Into<String>) -> Self {
+        self.subject = Some(subject.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    pub fn read(mut self, is_read: bool) -> Self {
+        self.is_read = is_read;
+        self
+    }
+
+    pub fn path(mut self, path: impl Into<String>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
+    pub fn icon(mut self, icon: impl Into<String>) -> Self {
+        self.icon = Some(icon.into());
+        self
+    }
+
+    pub fn oid(mut self, oid: i64) -> Self {
+        self.oid = Some(oid);
+        self
+    }
+
+    pub fn otype(mut self, otype: ObjectType) -> Self {
+        self.otype = Some(otype);
+        self
+    }
+
+    pub fn created_at(mut self, created_at: impl Into<DateTime>) -> Self {
+        self.created_at = Some(created_at.into());
+        self
+    }
+
+    pub fn updated_at(mut self, updated_at: impl Into<DateTime>) -> Self {
+        self.updated_at = Some(updated_at.into());
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> Notification
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+
+        self.into_query()
+            .expect("failed to build notification fixture")
+            .into_query_as::<Notification>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert notification fixture")
+    }
+
+    fn into_query(self) -> Result<InsertStatement, BoxDynError> {
+        let id = super::next_id();
+        let created_at = self.created_at.unwrap_or_else(super::now);
+        let updated_at = self.updated_at.unwrap_or(created_at);
+
+        let q = cf_query_builder::insert()
+            .table("notifications")
+            .set("recipient_id", self.recipient_id.expect("notification fixture needs a recipient"))?
+            .set("subject", self.subject.unwrap_or_else(|| format!("Notification {id}")))?
+            .set("description", self.description)?
+            .set("is_read", self.is_read)?
+            .set("path", self.path.unwrap_or_else(|| format!("/notifications/{id}")))?
+            .set("icon", self.icon)?
+            .set("oid", self.oid.unwrap_or(id as i64))?
+            .set("otype", self.otype.unwrap_or(ObjectType::Badge))?
+            .set("created_at", created_at)?
+            .set("updated_at", updated_at)?
+            .returning("*");
+
+        Ok(q)
+    }
+}

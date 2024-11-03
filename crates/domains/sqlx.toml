@@ -14,3 +14,6 @@
 
 [macros.table-overrides.'settings']
 'options' = "sqlx::types::Json<crate::settings::Options>"
+
+[macros.table-overrides.'notifications']
+'otype' = "crate::notifications::ObjectType"

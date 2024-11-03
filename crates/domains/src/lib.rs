@@ -20,11 +20,19 @@ pub mod forums;
 pub mod groups;
 pub mod mail;
 pub mod messages;
+pub mod notifications;
 pub mod paths;
+pub mod priv_messages;
 pub mod rate_limit;
 pub mod settings;
 pub mod threads;
 pub mod visibility;
+
+#[derive(Clone, Debug)]
+pub struct CountResult {
+    pub unread: i64,
+    pub read: i64,
+}
 
 pub fn init() {
     accounts::init();
