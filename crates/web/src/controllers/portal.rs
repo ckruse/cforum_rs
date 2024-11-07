@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -13,11 +14,12 @@ use cf_domains::visibility::{Deleted, Visibility};
 use cf_domains::{AppState, paths};
 
 use crate::error::WebError;
-use crate::helpers;
 use crate::middlewares::context::Ctx;
+use crate::{helpers, page_cache};
 
 const THREADS_PER_FORUM: i64 = 3;
 const UNANSWERED: i64 = 3;
+const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 struct Section {
     id: String,
@@ -111,13 +113,15 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         threads: unanswered,
     });
 
-    Ok(Index {
-        ctx,
+    let response = Index {
+        ctx: ctx.clone(),
         title: "Übersicht",
         unread_total,
         sections,
     }
-    .into_response())
+    .into_response();
+
+    Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
 }
 
 fn get_unread(forum: &Forum, unread: &HashMap<i64, UnreadCount>, config: &Config) -> Option<Unread> {

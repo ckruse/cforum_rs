@@ -10,6 +10,7 @@ use sqlx::postgres::PgPoolOptions;
 use crate::accounts::SessionUser;
 use crate::forums::Forum;
 use crate::mail::Outbox;
+use crate::page_cache::PageCache;
 use crate::rate_limit::RateLimits;
 use crate::settings::{Options, PreloadedSettings};
 
@@ -51,6 +52,7 @@ pub struct Inner {
     pub users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
+    pub page_cache: PageCache,
 }
 
 impl Deref for AppState {
@@ -83,6 +85,8 @@ impl AppState {
         let outbox =
             Outbox::new(&config.mail).map_err(|e| CoreError::General(format!("error creating mail outbox: {e}")))?;
 
+        let page_cache = PageCache::new(config.page_cache_dir.clone());
+
         Ok(Self(Arc::new(Inner {
             pool,
             config,
@@ -94,6 +98,7 @@ impl AppState {
                 .build(),
             outbox,
             limits: RateLimits::new(),
+            page_cache,
         })))
     }
 
@@ -104,6 +109,7 @@ impl AppState {
     pub async fn reload_forums(&self) -> Result<(), CoreError> {
         let forums = forums::list_forums(&self.pool).await?;
         self.forums.store(Arc::new(forums));
+        self.page_cache.invalidate_all().await;
 
         Ok(())
     }
@@ -115,6 +121,7 @@ impl AppState {
     pub async fn reload_settings(&self) -> Result<(), CoreError> {
         let settings = settings::load_settings(&self.pool).await?;
         self.settings.store(Arc::new(PreloadedSettings::new(settings)));
+        self.page_cache.invalidate_all().await;
 
         Ok(())
     }

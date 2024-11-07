@@ -12,9 +12,14 @@ use tower_sessions::Session;
 mod tests;
 
 pub const VALID_DAYS: i64 = 30;
+pub const COOKIE_NAME: &str = "remember_me";
 
 pub fn build_cookie(value: String, config: &Config, days: i64) -> Cookie<'static> {
-    let mut c = Cookie::build(("remember_me", value))
+    build_named_cookie(COOKIE_NAME, value, config, days)
+}
+
+pub fn build_named_cookie(name: &'static str, value: String, config: &Config, days: i64) -> Cookie<'static> {
+    let mut c = Cookie::build((name, value))
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
@@ -37,7 +42,7 @@ pub async fn sign_in(
 ) -> Response {
     let signed = cookies.signed(&state.config.cookie_key);
 
-    let Some(cookie) = signed.get("remember_me") else {
+    let Some(cookie) = signed.get(COOKIE_NAME) else {
         return next.run(request).await;
     };
 

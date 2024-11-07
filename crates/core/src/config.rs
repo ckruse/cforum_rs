@@ -50,6 +50,8 @@ pub struct Config {
     pub mail: MailConfig,
 
     pub trusted_proxies: Vec<IpAddr>,
+
+    pub page_cache_dir: PathBuf,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -143,6 +145,9 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .map(PathBuf::from)
             .unwrap_or_else(|| "./uploads".into()),
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
+        page_cache_dir: env::var_os("PAGE_CACHE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "./cache/pages".into()),
         mail,
         trusted_proxies,
     })

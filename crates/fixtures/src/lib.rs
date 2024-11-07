@@ -59,6 +59,7 @@ pub fn config() -> Config {
             transport: MailTransport::Memory,
         },
         trusted_proxies: vec![],
+        page_cache_dir: std::env::temp_dir().join(format!("cf-test-page-cache-{}-{}", std::process::id(), next_id())),
     }
 }
 

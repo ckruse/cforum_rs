@@ -24,8 +24,10 @@ mod helpers;
 pub mod jobs;
 mod middlewares;
 mod moka_store;
+mod page_cache;
 mod session_store;
 mod spam;
+mod view_options;
 
 pub use moka_store::MokaStore;
 pub use session_store::PostgresStore;
@@ -34,13 +36,14 @@ use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 
 const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
+pub(crate) const SESSION_COOKIE: &str = "cforum_session";
 
 pub fn routes<S>(state: AppState, store: S) -> Router
 where
     S: SessionStore + Clone,
 {
     let mut sessions = SessionManagerLayer::new(store)
-        .with_name("cforum_session")
+        .with_name(SESSION_COOKIE)
         .with_secure(state.config.secure_cookies)
         .with_http_only(true)
         .with_same_site(SameSite::Lax);
@@ -125,13 +128,15 @@ where
         .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
         .fallback_service(rewritten)
         .layer(from_fn_with_state(state.clone(), middlewares::remember_me::sign_in))
+        .layer(sessions)
+        .layer(tower_cookies::CookieManagerLayer::new())
+        .layer(from_fn_with_state(state.clone(), middlewares::page_cache::serve))
+        .layer(from_fn_with_state(state.clone(), middlewares::view_options::load))
         .layer(SetRequestIdLayer::new(header::HeaderName::from_static("x-request-id"), MakeRequestUuid))
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static("x-request-id")))
         .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
-        .layer(sessions)
-        .layer(tower_cookies::CookieManagerLayer::new())
         .layer(from_fn(middlewares::security_headers::set_headers))
 }
 

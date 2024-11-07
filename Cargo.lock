@@ -468,6 +468,7 @@ dependencies = [
  "cf_fixtures",
  "cf_jobs",
  "detrim",
+ "flate2",
  "jiff",
  "jiff-sqlx",
  "moka",

@@ -13,6 +13,7 @@ askama_web.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 detrim.workspace = true
+flate2.workspace = true
 jiff-sqlx.workspace = true
 jiff.workspace = true
 moka.workspace = true

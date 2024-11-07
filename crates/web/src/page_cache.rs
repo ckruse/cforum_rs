@@ -1,0 +1,103 @@
+use std::time::Duration;
+
+use axum::response::Response;
+use cf_domains::forums::Forum;
+
+use crate::middlewares::context::Ctx;
+use crate::view_options::{Dim, DimSet};
+
+const MONTHS: [&str; 12] = [
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageKind {
+    Portal,
+    ThreadList,
+    Unanswered,
+    Feed,
+    ArchiveYears,
+    ArchiveMonths,
+    ArchiveThreads,
+    Message,
+    Other,
+}
+
+impl PageKind {
+    pub fn classify(path: &str, forums: &[Forum], blog: bool) -> Self {
+        let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
+
+        if blog {
+            return match segments.as_slice() {
+                ["archive"] => PageKind::ArchiveYears,
+                [year, month] if is_year(year) && is_month(month) => PageKind::ArchiveThreads,
+                _ => PageKind::Other,
+            };
+        }
+
+        let [forum, rest @ ..] = segments.as_slice() else {
+            return PageKind::Other;
+        };
+
+        if forum.is_empty() && rest.is_empty() {
+            return PageKind::Portal;
+        }
+
+        if *forum != "all" && !forums.iter().any(|f| f.slug == *forum) {
+            return PageKind::Other;
+        }
+
+        match rest {
+            [] | [""] => PageKind::ThreadList,
+            ["unanswered"] => PageKind::Unanswered,
+            ["feeds", "atom" | "rss"] => PageKind::Feed,
+            ["archive"] => PageKind::ArchiveYears,
+            [year] if is_year(year) => PageKind::ArchiveMonths,
+            [year, month] if is_year(year) && is_month(month) => PageKind::ArchiveThreads,
+            [year, month, day, slug, mid]
+                if is_year(year) && is_month(month) && is_day(day) && !slug.is_empty() && is_number(mid) =>
+            {
+                PageKind::Message
+            }
+            _ => PageKind::Other,
+        }
+    }
+
+    pub fn dims(self) -> DimSet {
+        match self {
+            PageKind::ThreadList | PageKind::ArchiveThreads => DimSet::of(&[Dim::Order, Dim::Page]),
+            PageKind::Unanswered | PageKind::Feed => DimSet::of(&[Dim::Order]),
+            PageKind::Message => DimSet::of(&[Dim::Readmode]),
+            PageKind::Portal | PageKind::ArchiveYears | PageKind::ArchiveMonths | PageKind::Other => DimSet::EMPTY,
+        }
+    }
+}
+
+fn is_number(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn is_year(value: &str) -> bool {
+    value.len() == 4 && is_number(value)
+}
+
+fn is_month(value: &str) -> bool {
+    MONTHS.contains(&value)
+}
+
+fn is_day(value: &str) -> bool {
+    value.len() == 2 && is_number(value)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cacheable {
+    pub ttl: Option<Duration>,
+}
+
+pub fn cacheable(ctx: &Ctx, mut response: Response, ttl: Option<Duration>) -> Response {
+    if ctx.current_user.is_none() {
+        response.extensions_mut().insert(Cacheable { ttl });
+    }
+
+    response
+}
