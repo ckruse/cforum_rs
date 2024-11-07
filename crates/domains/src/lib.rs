@@ -21,6 +21,7 @@ pub mod groups;
 pub mod mail;
 pub mod messages;
 pub mod notifications;
+pub mod page_cache;
 pub mod paths;
 pub mod priv_messages;
 pub mod rate_limit;
