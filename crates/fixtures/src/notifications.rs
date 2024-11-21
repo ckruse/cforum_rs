@@ -1,8 +1,11 @@
+use cf_domains::accounts::User;
 use cf_domains::notifications::{Notification, ObjectType};
 use cf_query_builder::InsertStatement;
 use jiff_sqlx::DateTime;
 use sqlx::error::BoxDynError;
 use sqlx::{Acquire, Postgres};
+
+use crate::UserBuilder;
 
 #[derive(Debug, Default)]
 pub struct NotificationBuilder {
@@ -27,8 +30,8 @@ impl NotificationBuilder {
         Self::default()
     }
 
-    pub fn recipient_id(mut self, recipient_id: i64) -> Self {
-        self.recipient_id = Some(recipient_id);
+    pub fn recipient(mut self, recipient: &User) -> Self {
+        self.recipient_id = Some(recipient.user_id);
         self
     }
 
@@ -77,11 +80,15 @@ impl NotificationBuilder {
         self
     }
 
-    pub async fn create<'a, A>(self, db: A) -> Notification
+    pub async fn create<'a, A>(mut self, db: A) -> Notification
     where
         A: Acquire<'a, Database = Postgres>,
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
+
+        if self.recipient_id.is_none() {
+            self.recipient_id = Some(UserBuilder::new().create(&mut *conn).await.user_id);
+        }
 
         self.into_query()
             .expect("failed to build notification fixture")

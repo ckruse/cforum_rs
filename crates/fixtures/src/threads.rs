@@ -1,13 +1,15 @@
+use cf_domains::accounts::User;
+use cf_domains::forums::Forum;
 use cf_domains::settings::OpenClose;
 use cf_domains::threads::{Flags, Thread};
 use jiff_sqlx::DateTime;
 use sqlx::{Acquire, Postgres};
 
-use crate::MessageBuilder;
+use crate::{ForumBuilder, MessageBuilder, UserBuilder};
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ThreadBuilder {
-    forum_id: i64,
+    forum_id: Option<i64>,
     tid: Option<i64>,
     slug: Option<String>,
     archived: bool,
@@ -20,19 +22,13 @@ pub struct ThreadBuilder {
 }
 
 impl ThreadBuilder {
-    pub fn new(forum_id: i64) -> Self {
-        Self {
-            forum_id,
-            tid: None,
-            slug: None,
-            archived: false,
-            deleted: false,
-            sticky: false,
-            flags: None,
-            created_at: None,
-            updated_at: None,
-            message: MessageBuilder::new(),
-        }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn forum(mut self, forum: &Forum) -> Self {
+        self.forum_id = Some(forum.forum_id);
+        self
     }
 
     pub fn tid(mut self, tid: i64) -> Self {
@@ -89,6 +85,11 @@ impl ThreadBuilder {
         let created_at = self.created_at.unwrap_or_else(super::now);
         let updated_at = self.updated_at.unwrap_or(created_at);
 
+        let forum_id = match self.forum_id {
+            Some(fid) => fid,
+            None => ForumBuilder::new().create(&mut *tx).await.forum_id,
+        };
+
         let message_id: i64 = sqlx::query_scalar("SELECT nextval('messages_message_id_seq')")
             .fetch_one(&mut *tx)
             .await
@@ -96,7 +97,7 @@ impl ThreadBuilder {
 
         let thread_id: i64 = cf_query_builder::insert()
             .table("threads")
-            .set("forum_id", self.forum_id)
+            .set("forum_id", forum_id)
             .and_then(|q| q.set("tid", self.tid))
             .and_then(|q| q.set("message_id", message_id))
             .and_then(|q| q.set("slug", self.slug.unwrap_or_else(|| format!("thread-{id}"))))
@@ -115,11 +116,14 @@ impl ThreadBuilder {
             .expect("failed to insert thread fixture");
 
         self.message
-            .root_of(message_id, thread_id, self.forum_id, created_at)
-            .create(&mut *tx)
-            .await;
+            .root_of(message_id, thread_id, forum_id, created_at)
+            .into_query()
+            .expect("failed to build root message fixture")
+            .into_query()
+            .execute(&mut *tx)
+            .await
+            .expect("failed to insert root message fixture");
 
-        // the message insert trigger updates latest_message, so reload the thread
         let thread = sqlx::query_as::<_, Thread>("SELECT * FROM threads WHERE thread_id = $1")
             .bind(thread_id)
             .fetch_one(&mut *tx)
@@ -132,15 +136,25 @@ impl ThreadBuilder {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct InvisibleThreadBuilder {
-    user_id: i64,
-    thread_id: i64,
+    user_id: Option<i64>,
+    thread_id: Option<i64>,
 }
 
 impl InvisibleThreadBuilder {
-    pub fn new(user_id: i64, thread_id: i64) -> Self {
-        Self { user_id, thread_id }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn thread(mut self, thread: &Thread) -> Self {
+        self.thread_id = Some(thread.thread_id);
+        self
     }
 
     pub async fn create<'a, A>(self, db: A)
@@ -149,10 +163,20 @@ impl InvisibleThreadBuilder {
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let thread_id = match self.thread_id {
+            Some(tid) => tid,
+            None => ThreadBuilder::new().create(&mut *conn).await.thread_id,
+        };
+
         cf_query_builder::insert()
             .table("invisible_threads")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("thread_id", self.thread_id))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("thread_id", thread_id))
             .expect("failed to build invisible thread fixture")
             .into_query()
             .execute(&mut *conn)
@@ -161,20 +185,31 @@ impl InvisibleThreadBuilder {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct OpenedClosedThreadBuilder {
-    user_id: i64,
-    thread_id: i64,
-    state: OpenClose,
+    user_id: Option<i64>,
+    thread_id: Option<i64>,
+    state: Option<OpenClose>,
 }
 
 impl OpenedClosedThreadBuilder {
-    pub fn new(user_id: i64, thread_id: i64, state: OpenClose) -> Self {
-        Self {
-            user_id,
-            thread_id,
-            state,
-        }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn thread(mut self, thread: &Thread) -> Self {
+        self.thread_id = Some(thread.thread_id);
+        self
+    }
+
+    pub fn state(mut self, state: OpenClose) -> Self {
+        self.state = Some(state);
+        self
     }
 
     pub async fn create<'a, A>(self, db: A)
@@ -183,11 +218,21 @@ impl OpenedClosedThreadBuilder {
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let thread_id = match self.thread_id {
+            Some(tid) => tid,
+            None => ThreadBuilder::new().create(&mut *conn).await.thread_id,
+        };
+
         cf_query_builder::insert()
             .table("opened_closed_threads")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("thread_id", self.thread_id))
-            .and_then(|q| q.set("state", self.state))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("thread_id", thread_id))
+            .and_then(|q| q.set("state", self.state.unwrap_or(OpenClose::Closed)))
             .expect("failed to build opened/closed thread fixture")
             .into_query()
             .execute(&mut *conn)

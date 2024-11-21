@@ -27,20 +27,24 @@ async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let other_forum = ForumBuilder::new().create(&db).await;
 
-    ThreadBuilder::new(forum.forum_id).archived(true).create(&db).await;
-    let newest = ThreadBuilder::new(forum.forum_id)
+    ThreadBuilder::new().forum(&forum).archived(true).create(&db).await;
+    let newest = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(1))
         .create(&db)
         .await;
-    let older = ThreadBuilder::new(forum.forum_id)
+    let older = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(3))
         .create(&db)
         .await;
-    ThreadBuilder::new(forum.forum_id)
+    ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(5))
         .create(&db)
         .await;
-    let other = ThreadBuilder::new(other_forum.forum_id)
+    let other = ThreadBuilder::new()
+        .forum(&other_forum)
         .created_at(hours_ago(2))
         .create(&db)
         .await;
@@ -58,13 +62,18 @@ async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
 async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
-    let closed = ThreadBuilder::new(forum.forum_id).create(&db).await;
-    let invisible = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let closed = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let invisible = ThreadBuilder::new().forum(&forum).create(&db).await;
 
-    OpenedClosedThreadBuilder::new(user.user_id, closed.thread_id, OpenClose::Closed)
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&closed)
+        .state(OpenClose::Closed)
         .create(&db)
         .await;
-    InvisibleThreadBuilder::new(user.user_id, invisible.thread_id)
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&invisible)
         .create(&db)
         .await;
 
@@ -83,18 +92,21 @@ async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
 async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
 
-    let unanswered = ThreadBuilder::new(forum.forum_id)
+    let unanswered = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(1))
         .create(&db)
         .await;
 
-    let answered = ThreadBuilder::new(forum.forum_id)
+    let answered = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(2))
         .create(&db)
         .await;
     MessageBuilder::new().thread(&answered).create(&db).await;
 
-    let deleted_answer = ThreadBuilder::new(forum.forum_id)
+    let deleted_answer = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(3))
         .create(&db)
         .await;
@@ -104,7 +116,8 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
         .create(&db)
         .await;
 
-    ThreadBuilder::new(forum.forum_id)
+    ThreadBuilder::new()
+        .forum(&forum)
         .message(MessageBuilder::new().flags(Flags {
             no_answer: true,
             ..Default::default()
@@ -124,18 +137,20 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn list_by_tid_includes_archived_threads(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
-    let current = ThreadBuilder::new(forum.forum_id)
+    let current = ThreadBuilder::new()
+        .forum(&forum)
         .tid(4711)
         .created_at(hours_ago(1))
         .create(&db)
         .await;
-    let archived = ThreadBuilder::new(forum.forum_id)
+    let archived = ThreadBuilder::new()
+        .forum(&forum)
         .tid(4711)
         .archived(true)
         .created_at(hours_ago(2))
         .create(&db)
         .await;
-    ThreadBuilder::new(forum.forum_id).tid(4712).create(&db).await;
+    ThreadBuilder::new().forum(&forum).tid(4712).create(&db).await;
 
     let vis = Visibility {
         forum_ids: vec![forum.forum_id],
@@ -149,7 +164,7 @@ async fn list_by_tid_includes_archived_threads(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
     let answer = MessageBuilder::new().thread(&thread).create(&db).await;
     let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
 
@@ -171,7 +186,8 @@ async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
 async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
     let user = UserBuilder::new().username("alice").create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
-    let first = ThreadBuilder::new(forum.forum_id)
+    let first = ThreadBuilder::new()
+        .forum(&forum)
         .created_at(hours_ago(2))
         .create(&db)
         .await;
@@ -181,7 +197,7 @@ async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
         .created_at(hours_ago(1))
         .create(&db)
         .await;
-    let second = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let second = ThreadBuilder::new().forum(&forum).create(&db).await;
 
     let vis = Visibility {
         forum_ids: vec![forum.forum_id],

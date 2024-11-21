@@ -1,5 +1,8 @@
+use cf_domains::accounts::User;
 use cf_domains::badges::{Badge, BadgeMedalType, BadgeUser};
 use sqlx::{Acquire, Postgres};
+
+use crate::UserBuilder;
 
 #[derive(Debug, Default)]
 pub struct BadgeBuilder {
@@ -61,18 +64,34 @@ impl BadgeBuilder {
 
 #[derive(Debug)]
 pub struct BadgeUserBuilder {
-    user_id: i64,
-    badge_id: i32,
+    user_id: Option<i64>,
+    badge_id: Option<i32>,
     active: bool,
 }
 
-impl BadgeUserBuilder {
-    pub fn new(user_id: i64, badge_id: i32) -> Self {
+impl Default for BadgeUserBuilder {
+    fn default() -> Self {
         Self {
-            user_id,
-            badge_id,
+            user_id: None,
+            badge_id: None,
             active: true,
         }
+    }
+}
+
+impl BadgeUserBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn badge(mut self, badge: &Badge) -> Self {
+        self.badge_id = Some(badge.badge_id);
+        self
     }
 
     pub fn active(mut self, active: bool) -> Self {
@@ -87,10 +106,20 @@ impl BadgeUserBuilder {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
         let now = super::now();
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let badge_id = match self.badge_id {
+            Some(bid) => bid,
+            None => BadgeBuilder::new().create(&mut *conn).await.badge_id,
+        };
+
         cf_query_builder::insert()
             .table("badges_users")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("badge_id", i64::from(self.badge_id)))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("badge_id", i64::from(badge_id)))
             .and_then(|q| q.set("active", self.active))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))

@@ -1,7 +1,7 @@
 use cf_domains::messages::Flags;
 use cf_domains::threads::Thread;
 use cf_domains::visibility::{Deleted, Visibility};
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{MessageBuilder, ThreadBuilder, UserBuilder};
 use cf_query_builder as sql;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -31,8 +31,7 @@ fn deleted_with_reason() -> MessageBuilder {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn hides_deleted_messages_by_default(db: PgPool) {
-    let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
     MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
     deleted_with_reason().thread(&thread).create(&db).await;
 
@@ -43,9 +42,8 @@ async fn hides_deleted_messages_by_default(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
-    let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
-    let other_thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let other_thread = ThreadBuilder::new().create(&db).await;
     MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
     let with_reason = deleted_with_reason().thread(&thread).create(&db).await;
     deleted_with_reason().thread(&other_thread).create(&db).await;
@@ -63,8 +61,7 @@ async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
 async fn shows_only_own_drafts(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
-    let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
     let own_draft = MessageBuilder::new()
         .thread(&thread)
         .user_id(user.user_id)
@@ -89,8 +86,7 @@ async fn shows_only_own_drafts(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn view_all_shows_everything(db: PgPool) {
-    let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
     let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
     let draft = MessageBuilder::new().thread(&thread).draft(true).create(&db).await;
 

@@ -1,9 +1,12 @@
+use cf_domains::accounts::User;
 use cf_domains::messages::{Flags, Message, MessageFormat};
 use cf_domains::threads::Thread;
 use cf_query_builder::InsertStatement;
 use jiff_sqlx::DateTime;
 use sqlx::error::BoxDynError;
 use sqlx::{Acquire, Postgres};
+
+use crate::{ThreadBuilder, UserBuilder};
 
 #[derive(Debug, Default)]
 pub struct MessageBuilder {
@@ -171,11 +174,16 @@ impl MessageBuilder {
         self
     }
 
-    pub async fn create<'a, A>(self, db: A) -> Message
+    pub async fn create<'a, A>(mut self, db: A) -> Message
     where
         A: Acquire<'a, Database = Postgres>,
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
+
+        if self.thread_id.is_none() {
+            let thread = ThreadBuilder::new().create(&mut *conn).await;
+            self = self.thread(&thread);
+        }
 
         self.into_query()
             .expect("failed to build message fixture")
@@ -194,7 +202,7 @@ impl MessageBuilder {
         self
     }
 
-    fn into_query(self) -> Result<InsertStatement, BoxDynError> {
+    pub(crate) fn into_query(self) -> Result<InsertStatement, BoxDynError> {
         let id = super::next_id();
         let created_at = self.created_at.unwrap_or_else(super::now);
         let updated_at = self.updated_at.unwrap_or(created_at);
@@ -237,15 +245,30 @@ impl MessageBuilder {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ReadMessageBuilder {
-    user_id: i64,
-    message_id: i64,
+    user_id: Option<i64>,
+    message_id: Option<i64>,
 }
 
 impl ReadMessageBuilder {
-    pub fn new(user_id: i64, message_id: i64) -> Self {
-        Self { user_id, message_id }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn message(mut self, message: &Message) -> Self {
+        self.message_id = Some(message.message_id);
+        self
+    }
+
+    pub fn message_id(mut self, message_id: i64) -> Self {
+        self.message_id = Some(message_id);
+        self
     }
 
     pub async fn create<'a, A>(self, db: A)
@@ -254,10 +277,20 @@ impl ReadMessageBuilder {
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let message_id = match self.message_id {
+            Some(mid) => mid,
+            None => MessageBuilder::new().create(&mut *conn).await.message_id,
+        };
+
         cf_query_builder::insert()
             .table("read_messages")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("message_id", self.message_id))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("message_id", message_id))
             .expect("failed to build read message fixture")
             .into_query()
             .execute(&mut *conn)
@@ -266,15 +299,30 @@ impl ReadMessageBuilder {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct SubscriptionBuilder {
-    user_id: i64,
-    message_id: i64,
+    user_id: Option<i64>,
+    message_id: Option<i64>,
 }
 
 impl SubscriptionBuilder {
-    pub fn new(user_id: i64, message_id: i64) -> Self {
-        Self { user_id, message_id }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn message(mut self, message: &Message) -> Self {
+        self.message_id = Some(message.message_id);
+        self
+    }
+
+    pub fn message_id(mut self, message_id: i64) -> Self {
+        self.message_id = Some(message_id);
+        self
     }
 
     pub async fn create<'a, A>(self, db: A)
@@ -283,10 +331,20 @@ impl SubscriptionBuilder {
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let message_id = match self.message_id {
+            Some(mid) => mid,
+            None => MessageBuilder::new().create(&mut *conn).await.message_id,
+        };
+
         cf_query_builder::insert()
             .table("subscriptions")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("message_id", self.message_id))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("message_id", message_id))
             .expect("failed to build subscription fixture")
             .into_query()
             .execute(&mut *conn)
@@ -295,15 +353,30 @@ impl SubscriptionBuilder {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct InterestingMessageBuilder {
-    user_id: i64,
-    message_id: i64,
+    user_id: Option<i64>,
+    message_id: Option<i64>,
 }
 
 impl InterestingMessageBuilder {
-    pub fn new(user_id: i64, message_id: i64) -> Self {
-        Self { user_id, message_id }
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn user(mut self, user: &User) -> Self {
+        self.user_id = Some(user.user_id);
+        self
+    }
+
+    pub fn message(mut self, message: &Message) -> Self {
+        self.message_id = Some(message.message_id);
+        self
+    }
+
+    pub fn message_id(mut self, message_id: i64) -> Self {
+        self.message_id = Some(message_id);
+        self
     }
 
     pub async fn create<'a, A>(self, db: A)
@@ -313,10 +386,20 @@ impl InterestingMessageBuilder {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
         let now = super::now();
 
+        let user_id = match self.user_id {
+            Some(uid) => uid,
+            None => UserBuilder::new().create(&mut *conn).await.user_id,
+        };
+
+        let message_id = match self.message_id {
+            Some(mid) => mid,
+            None => MessageBuilder::new().create(&mut *conn).await.message_id,
+        };
+
         cf_query_builder::insert()
             .table("interesting_messages")
-            .set("user_id", self.user_id)
-            .and_then(|q| q.set("message_id", self.message_id))
+            .set("user_id", user_id)
+            .and_then(|q| q.set("message_id", message_id))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build interesting message fixture")

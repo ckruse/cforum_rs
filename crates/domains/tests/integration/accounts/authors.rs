@@ -56,28 +56,15 @@ async fn load_authors_with_empty_ids_returns_empty_map(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn count_infos_counts_unread_notifications_and_mails_of_user(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
-    let other = UserBuilder::new().create(&db).await;
 
-    NotificationBuilder::new().recipient_id(user.user_id).create(&db).await;
-    NotificationBuilder::new().recipient_id(user.user_id).create(&db).await;
-    NotificationBuilder::new()
-        .recipient_id(user.user_id)
-        .read(true)
-        .create(&db)
-        .await;
-    NotificationBuilder::new().recipient_id(other.user_id).create(&db).await;
+    NotificationBuilder::new().recipient(&user).create(&db).await;
+    NotificationBuilder::new().recipient(&user).create(&db).await;
+    NotificationBuilder::new().recipient(&user).read(true).create(&db).await;
+    NotificationBuilder::new().create(&db).await;
 
-    PrivMessageBuilder::new().owner_id(user.user_id).create(&db).await;
-    PrivMessageBuilder::new()
-        .owner_id(user.user_id)
-        .read(true)
-        .create(&db)
-        .await;
-    PrivMessageBuilder::new()
-        .owner_id(other.user_id)
-        .recipient_id(user.user_id)
-        .create(&db)
-        .await;
+    PrivMessageBuilder::new().owner(&user).create(&db).await;
+    PrivMessageBuilder::new().owner(&user).read(true).create(&db).await;
+    PrivMessageBuilder::new().recipient_id(user.user_id).create(&db).await;
 
     let counts = accounts::count_infos(user.user_id, &db).await.unwrap();
 

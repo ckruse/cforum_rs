@@ -1,8 +1,11 @@
+use cf_domains::accounts::User;
 use cf_domains::priv_messages::PrivMessage;
 use cf_query_builder::InsertStatement;
 use jiff_sqlx::DateTime;
 use sqlx::error::BoxDynError;
 use sqlx::{Acquire, Postgres};
+
+use crate::UserBuilder;
 
 #[derive(Debug, Default)]
 pub struct PrivMessageBuilder {
@@ -29,8 +32,8 @@ impl PrivMessageBuilder {
         Self::default()
     }
 
-    pub fn owner_id(mut self, owner_id: i64) -> Self {
-        self.owner_id = Some(owner_id);
+    pub fn owner(mut self, owner: &User) -> Self {
+        self.owner_id = Some(owner.user_id);
         self
     }
 
@@ -84,11 +87,15 @@ impl PrivMessageBuilder {
         self
     }
 
-    pub async fn create<'a, A>(self, db: A) -> PrivMessage
+    pub async fn create<'a, A>(mut self, db: A) -> PrivMessage
     where
         A: Acquire<'a, Database = Postgres>,
     {
         let mut conn = db.acquire().await.expect("failed to acquire connection");
+
+        if self.owner_id.is_none() {
+            self.owner_id = Some(UserBuilder::new().create(&mut *conn).await.user_id);
+        }
 
         self.into_query()
             .expect("failed to build priv message fixture")

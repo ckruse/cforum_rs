@@ -18,11 +18,13 @@ async fn shows_threads_of_visible_forums_only(pool: PgPool) {
         .standard_permission(PermissionType::Private)
         .create(&pool)
         .await;
-    ThreadBuilder::new(public.forum_id)
+    ThreadBuilder::new()
+        .forum(&public)
         .message(MessageBuilder::new().subject("Sichtbarer Thread"))
         .create(&pool)
         .await;
-    ThreadBuilder::new(private.forum_id)
+    ThreadBuilder::new()
+        .forum(&private)
         .message(MessageBuilder::new().subject("Geheimer Thread"))
         .create(&pool)
         .await;
@@ -46,9 +48,11 @@ async fn shows_unread_counts_for_logged_in_users(pool: PgPool) {
         .create(&pool)
         .await;
     let user = UserBuilder::new().create(&pool).await;
-    let thread = ThreadBuilder::new(forum.forum_id).create(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     MessageBuilder::new().thread(&thread).create(&pool).await;
-    ReadMessageBuilder::new(user.user_id, thread.message_id)
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
         .create(&pool)
         .await;
     let app = App::new(pool).await;

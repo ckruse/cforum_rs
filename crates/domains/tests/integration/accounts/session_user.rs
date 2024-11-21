@@ -1,4 +1,4 @@
-use cf_domains::accounts::{self, SessionUserTrait};
+use cf_domains::accounts::{self, SessionUserTrait, User};
 use cf_domains::groups::{Permission, PermissionType};
 use cf_fixtures::{
     BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
@@ -8,9 +8,11 @@ use jiff::{SignedDuration, Timestamp};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn give_moderator_badge(user_id: i64, active: bool, db: &PgPool) {
+async fn give_moderator_badge(user: &User, active: bool, db: &PgPool) {
     let badge = BadgeBuilder::new().badge_type("moderator_tools").create(db).await;
-    BadgeUserBuilder::new(user_id, badge.badge_id)
+    BadgeUserBuilder::new()
+        .user(user)
+        .badge(&badge)
         .active(active)
         .create(db)
         .await;
@@ -25,7 +27,7 @@ fn permission_ids(permissions: &[Permission]) -> Vec<i64> {
 #[sqlx::test(migrations = "../../migrations")]
 async fn session_user_is_moderator_with_active_badge(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
-    give_moderator_badge(user.user_id, true, &db).await;
+    give_moderator_badge(&user, true, &db).await;
 
     let su = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
     let mut conn = db.acquire().await.unwrap();
@@ -38,7 +40,7 @@ async fn session_user_is_moderator_with_active_badge(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn inactive_badge_does_not_make_moderator(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
-    give_moderator_badge(user.user_id, false, &db).await;
+    give_moderator_badge(&user, false, &db).await;
 
     let su = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
     let mut conn = db.acquire().await.unwrap();
@@ -54,18 +56,23 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
 
     let own_group = GroupBuilder::new().create(&db).await;
-    let other_group = GroupBuilder::new().create(&db).await;
-    GroupUserBuilder::new(own_group.group_id, user.user_id)
-        .create(&db)
-        .await;
+    GroupUserBuilder::new().group(&own_group).user(&user).create(&db).await;
 
-    let read = PermissionBuilder::new(own_group.group_id, forum.forum_id, PermissionType::Read)
+    let read = PermissionBuilder::new()
+        .group(&own_group)
+        .forum(&forum)
+        .permission(PermissionType::Read)
         .create(&db)
         .await;
-    let write = PermissionBuilder::new(own_group.group_id, forum.forum_id, PermissionType::Write)
+    let write = PermissionBuilder::new()
+        .group(&own_group)
+        .forum(&forum)
+        .permission(PermissionType::Write)
         .create(&db)
         .await;
-    PermissionBuilder::new(other_group.group_id, forum.forum_id, PermissionType::Moderate)
+    PermissionBuilder::new()
+        .forum(&forum)
+        .permission(PermissionType::Moderate)
         .create(&db)
         .await;
 

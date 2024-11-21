@@ -97,10 +97,11 @@ async fn visible_forums_depend_on_user(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let granted = UserBuilder::new().create(&pool).await;
     let group = GroupBuilder::new().create(&pool).await;
-    GroupUserBuilder::new(group.group_id, granted.user_id)
-        .create(&pool)
-        .await;
-    PermissionBuilder::new(group.group_id, private.forum_id, PermissionType::Read)
+    GroupUserBuilder::new().group(&group).user(&granted).create(&pool).await;
+    PermissionBuilder::new()
+        .group(&group)
+        .forum(&private)
+        .permission(PermissionType::Read)
         .create(&pool)
         .await;
 
