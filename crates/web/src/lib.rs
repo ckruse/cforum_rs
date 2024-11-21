@@ -29,6 +29,7 @@ mod paths;
 mod session_store;
 mod spam;
 mod view_options;
+mod views;
 
 pub use moka_store::MokaStore;
 pub use session_store::PostgresStore;
@@ -101,6 +102,7 @@ where
             get(controllers::users::passwords::edit)
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
+        .route("/all", get(controllers::threads::index))
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))

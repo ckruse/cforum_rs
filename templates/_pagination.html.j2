@@ -1,0 +1,27 @@
+{% macro link_text(link) -%}
+  {#- Small screens show the symbol, from 35em on the text; screen readers always get the text. -#}
+  {%- if let Some(short) = link.short -%}
+    <span class="short" aria-hidden="true">{{ short }}</span><span class="long">{{ link.label }}</span>
+  {%- else -%}
+    {{ link.label }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro pagination(links, label) -%}
+{%- if !links.is_empty() %}
+<nav class="cf-pages" aria-label="{{ label }}">
+  <ul>
+    {%- for link in links %}
+    <li>
+      {%- if let Some(url) = link.url -%}
+        <a href="{{ url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link_text(link) }}</a>
+      {%- else -%}
+        {#- Non-functional entries (ellipsis, first/previous on page 1) carry no information for screen readers. -#}
+        <span class="disabled" aria-hidden="true">{{ link_text(link) }}</span>
+      {%- endif -%}
+    </li>
+    {%- endfor %}
+  </ul>
+</nav>
+{%- endif %}
+{%- endmacro %}

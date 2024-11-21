@@ -1,0 +1,355 @@
+.cf-thread-list {
+  .cf-message-header {
+    min-block-size: 1.8rem;
+  }
+
+  .cf-thread > .cf-message-header {
+    padding: 0.25rem 0.6rem;
+    background: var(--thread-background);
+    border-radius: inherit;
+  }
+
+  .subject-heading {
+    margin: 0;
+    font-size: inherit;
+    font-weight: bold;
+  }
+
+  .message-link {
+    color: var(--thread-accent);
+    text-decoration: none;
+
+    &:hover .subject,
+    &:focus-visible .subject {
+      text-decoration: underline;
+    }
+  }
+
+  .subject {
+    font-weight: bold;
+  }
+
+  .author {
+    color: var(--thread-author);
+    font-weight: bold;
+  }
+
+  time {
+    color: inherit;
+  }
+
+  .votes,
+  .num-messages {
+    color: var(--thread-muted);
+    font-size: 0.8em;
+    white-space: nowrap;
+  }
+
+  .cf-thread-forum-plate {
+    background: var(--muted);
+    color: var(--plate-fg);
+    padding: 0.2em 0.6em 0.15em;
+    border-radius: var(--radius-small);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .avatar {
+    object-fit: cover;
+    vertical-align: middle;
+    margin-inline-end: 0.2rem;
+  }
+
+  .visited {
+    color: var(--muted);
+
+    & .message-link,
+    & .author {
+      color: inherit;
+    }
+  }
+
+  .deleted .subject,
+  .deleted time {
+    text-decoration: line-through;
+    color: var(--active-link);
+  }
+
+  .deleted .author {
+    text-decoration: line-through;
+    color: var(--thread-author);
+  }
+
+  .highlighted-self .author {
+    color: var(--thread-self);
+  }
+
+  .highlighted-user .author {
+    color: var(--thread-highlight);
+  }
+
+  .suspicious .author {
+    text-decoration: underline wavy;
+  }
+
+  .active {
+    & .message-link,
+    & .author,
+    & time {
+      color: var(--active-posting);
+    }
+
+    & .subject,
+    & .author,
+    & time {
+      font-weight: bold;
+    }
+  }
+
+  .message-icons,
+  .thread-icons {
+    display: inline-flex;
+    gap: 0.25rem;
+    color: var(--thread-accent);
+    white-space: nowrap;
+  }
+
+  .visited .message-icons,
+  .visited .thread-icons {
+    color: var(--muted);
+  }
+
+  .icon-button {
+    color: inherit;
+    padding: 0.15rem;
+    line-height: 1;
+  }
+
+  .cf-message-header,
+  .message-body {
+    display: block;
+  }
+
+  .message-main,
+  .message-link,
+  .subject-heading,
+  .subject {
+    display: inline;
+  }
+
+  .subject::after {
+    content: "\A" / "";
+    white-space: pre;
+  }
+
+  .details {
+    font-size: 0.9em;
+  }
+
+  .admin-infos {
+    font-size: 70%;
+  }
+
+  .cf-tag {
+    display: inline-block;
+    margin-inline-start: 0.2rem;
+  }
+
+  time + .cf-tag {
+    margin-inline-start: 0.75rem;
+  }
+
+  .votes::before {
+    content: "\A0·\A0" / "";
+  }
+
+  .num-messages::before {
+    content: "\A0|\A0" / "";
+  }
+
+  time {
+    white-space: nowrap;
+  }
+
+  .cf-thread-forum-plate {
+    margin-inline-end: 0.2rem;
+  }
+
+  .message-icons {
+    display: none;
+  }
+
+  .cf-single .message-icons {
+    display: inline-flex;
+  }
+
+  .cf-thread > .cf-message-header {
+    --thread-icons-count: 3;
+    --thread-icons-size: calc(
+      var(--thread-icons-count) * 2rem + (var(--thread-icons-count) - 1) *
+        0.25rem
+    );
+    position: relative;
+
+    &:has(.thread-icons > :last-child:nth-child(2)) {
+      --thread-icons-count: 2;
+    }
+
+    &:has(.thread-icons) .message-body::before {
+      content: "";
+      float: inline-end;
+      inline-size: var(--thread-icons-size);
+      block-size: 2rem;
+      margin-inline-start: 0.5rem;
+    }
+
+    & .thread-icons {
+      position: absolute;
+      inset-block-start: 0.25rem;
+      inset-inline-end: 0.6rem;
+    }
+  }
+
+  .icon-button {
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+
+    & svg {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-thread-list {
+    .cf-message-header {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.1rem 0.35rem;
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
+
+    .message-body {
+      display: contents;
+    }
+
+    .cf-thread-forum-plate {
+      order: 1;
+    }
+    .message-icons {
+      order: 2;
+    }
+    .votes {
+      order: 3;
+    }
+    .num-messages {
+      order: 4;
+    }
+    .message-main {
+      order: 5;
+    }
+    .thread-icons {
+      order: 6;
+    }
+
+    .cf-thread-forum-plate,
+    .votes,
+    .num-messages,
+    .message-icons,
+    .thread-icons {
+      flex-shrink: 0;
+    }
+
+    .message-main {
+      display: flex;
+      align-items: center;
+      gap: 0.1rem 0.3rem;
+      flex: 0 0 auto;
+      min-inline-size: 0;
+    }
+
+    .message-link {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.1rem 0.3rem;
+      min-inline-size: 0;
+    }
+
+    .subject-heading,
+    .message-link > .subject {
+      display: block;
+    }
+
+    .subject::after,
+    .votes::before {
+      content: none;
+    }
+
+    .num-messages::before {
+      content: "| " / "";
+    }
+
+    .details {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.2rem 0.3rem;
+      margin-inline-start: 0.3rem;
+      font-size: inherit;
+    }
+
+    .cf-tag,
+    .cf-thread-forum-plate {
+      margin-inline: 0;
+    }
+
+    .message-icons {
+      display: inline-flex;
+    }
+
+    .cf-thread > .cf-message-header {
+      position: static;
+
+      &:has(.thread-icons) .message-body::before {
+        content: none;
+      }
+
+      & .thread-icons {
+        position: static;
+      }
+    }
+
+    .thread-icons {
+      margin-inline-start: auto;
+      padding-inline-start: 1rem;
+    }
+
+    .icon-button {
+      min-inline-size: 1.5rem;
+      min-block-size: 1.5rem;
+
+      & svg {
+        width: 1rem;
+        height: 1rem;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-thread-list {
+    .active {
+      & .message-link,
+      & .author,
+      & time {
+        color: Highlight;
+      }
+    }
+  }
+}

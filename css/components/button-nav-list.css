@@ -1,0 +1,21 @@
+.cf-button-nav-list {
+  ul {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    list-style: none;
+    padding: 0;
+  }
+
+  a,
+  button {
+    display: inline-block;
+    font: inherit;
+    color: var(--nav-link);
+    background: transparent;
+    cursor: pointer;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--thread-border);
+    border-radius: var(--radius-small);
+  }
+}

@@ -1,0 +1,189 @@
+.cf-thread-list {
+  padding-block-start: 1rem;
+}
+
+.cf-thread-list {
+  .cf-thread {
+    position: relative;
+    margin-block: 0 1.2rem;
+    border: 1px solid var(--thread-border);
+    border-radius: var(--radius-box);
+    background: var(--background);
+  }
+
+  ol {
+    list-style: none;
+    margin: 0;
+    padding-inline-start: 0.5rem;
+  }
+
+  .cf-thread > ol {
+    padding: 0.25rem 0.5rem 0.5rem 1rem;
+  }
+
+  svg.new-svg {
+    width: 1em;
+    height: 1em;
+    margin-inline-start: 0.5em;
+    color: #df6c20;
+    fill: currentColor;
+    vertical-align: text-bottom;
+  }
+
+  .cf-thread.closed > ol {
+    display: none;
+  }
+
+  .cf-thread-hidden {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding: 0.4rem 0.6rem;
+    color: var(--muted);
+    border-style: dashed;
+  }
+
+  .cf-hidden-notice {
+    color: var(--muted);
+  }
+
+  li.cf-message-answers {
+    --connector-y: 0.9rem;
+    --connector-width: 0.6rem;
+    --arrow-size: 7px;
+    --line-y: round(var(--connector-y), 1px);
+    position: relative;
+    padding-inline-start: 0.9rem;
+  }
+
+  li.cf-message-answers:not(:last-child) {
+    border-inline-start: 1px dotted var(--thread-connector);
+  }
+
+  li.cf-message-answers::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    block-size: var(--line-y);
+    inline-size: calc(var(--connector-width) - var(--arrow-size) / 2);
+    border-inline-start: 1px dotted var(--thread-connector);
+    border-block-end: 1px dotted var(--thread-connector);
+    border-end-start-radius: 0.4rem;
+  }
+
+  li.cf-message-answers:not(:last-child)::before {
+    inset-inline-start: -1px;
+  }
+
+  li.cf-message-answers::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--line-y) - 0.5px - var(--arrow-size) / 2);
+    inset-inline-start: calc(var(--connector-width) - var(--arrow-size));
+    inline-size: var(--arrow-size);
+    block-size: var(--arrow-size);
+    background: var(--thread-connector);
+    mask: url("/assets/images/tree-arrow.svg") no-repeat center / 100% 100%;
+  }
+
+  li.cf-message-answers:not(:last-child)::after {
+    margin-inline-start: -1px;
+  }
+
+  li.cf-message-answers:only-child::before,
+  li.cf-message-answers:only-child::after {
+    content: none;
+  }
+
+  .thread-marker-icons {
+    position: absolute;
+    inset-block-start: -0.8rem;
+    inset-inline-start: 0.3rem;
+    display: flex;
+    gap: 0.3rem;
+    color: var(--muted);
+
+    & svg {
+      width: 1rem;
+      height: 1rem;
+      fill: currentColor;
+    }
+  }
+
+  .sticky .thread-marker-icons {
+    color: var(--sticky);
+  }
+}
+
+main #content:has(.cf-thread-list):not(:has(.cf-thread-message)) > h1 {
+  border: 0;
+  padding-block-start: 0;
+}
+
+.cf-thread-list {
+  li.cf-message-answers {
+    --connector-y: 1rem;
+    padding-block: 0.2rem;
+  }
+
+  ol ol ol ol ol ol ol {
+    padding-inline-start: 0;
+
+    & > li.cf-message-answers {
+      --connector-width: 0.3rem;
+      --arrow-size: 5px;
+      padding-inline-start: 0.4rem;
+    }
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-thread-list {
+    display: inline-grid;
+    grid-template-columns: minmax(max-content, 1fr);
+    min-inline-size: min(var(--content-width), 100%);
+    max-inline-size: calc(100% + 1rem);
+    overflow-x: auto;
+    padding: 1rem 0.5rem 0.5rem;
+    margin-inline: -0.5rem;
+  }
+
+  .cf-thread-list {
+    ol {
+      padding-inline-start: 1rem;
+    }
+
+    .cf-thread > ol {
+      padding: 0 0.6rem 0.5rem 4.5rem;
+    }
+
+    li.cf-message-answers {
+      --connector-y: 0.9rem;
+      --connector-width: 0.8rem;
+      padding-block: 0;
+      padding-inline-start: 1.1rem;
+    }
+
+    ol ol ol ol ol ol ol {
+      padding-inline-start: 1rem;
+
+      & > li.cf-message-answers {
+        --connector-width: 0.8rem;
+        --arrow-size: 7px;
+        padding-inline-start: 1.1rem;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-thread-list {
+    li.cf-message-answers::after {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+}

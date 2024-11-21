@@ -1,0 +1,80 @@
+.cf-pages {
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    list-style: none;
+    padding: 0;
+    margin-block: 1.5rem;
+  }
+
+  li + li {
+    margin-inline-start: -1px;
+  }
+
+  a,
+  .disabled {
+    display: block;
+    min-inline-size: 2.75rem;
+    padding: 0.45rem 0.7rem;
+    text-align: center;
+    border: 1px solid var(--thread-border);
+  }
+
+  li:first-child > * {
+    border-radius: 0 0 0 var(--corner-small);
+  }
+
+  li:last-child > * {
+    border-radius: 0 var(--corner-small) var(--corner-small) 0;
+  }
+
+  [aria-current="page"] {
+    color: white;
+    background: var(--primary);
+    border-color: var(--primary);
+    font-weight: bold;
+  }
+
+  .disabled {
+    color: var(--muted);
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-pages {
+    a,
+    .disabled {
+      padding: 0.55rem 1.1rem;
+    }
+  }
+}
+
+.cf-pages {
+  .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-pages {
+    .short {
+      display: none;
+    }
+
+    .long {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+    }
+  }
+}

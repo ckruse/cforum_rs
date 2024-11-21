@@ -24,6 +24,7 @@ mod security_headers;
 mod session_store;
 mod sessions;
 mod spam;
+mod threads;
 
 pub const SESSION_COOKIE: &str = "cforum_session";
 pub const REGISTRATION_FORM: &str = "cf_form_registration";

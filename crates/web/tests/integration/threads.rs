@@ -1,0 +1,392 @@
+use axum::http::StatusCode;
+use cf_domains::accounts::User;
+use cf_domains::forums::Forum;
+use cf_domains::groups::PermissionType;
+use cf_domains::messages::Flags;
+use cf_domains::settings::{OpenClose, Options};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, OpenedClosedThreadBuilder, ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder,
+    ThreadBuilder, UserBuilder,
+};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::DateTime;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+use super::App;
+
+fn hours_ago(hours: i64) -> DateTime {
+    (Timestamp::now() - SignedDuration::from_hours(hours))
+        .to_zoned(TimeZone::UTC)
+        .datetime()
+        .into()
+}
+
+async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
+    ForumBuilder::new()
+        .slug(slug)
+        .name(format!("Forum {slug}"))
+        .standard_permission(PermissionType::Read)
+        .create(pool)
+        .await
+}
+
+async fn get_body(app: &App, path: &str, user: Option<&User>) -> String {
+    let mut request = cf_fixtures::get(path);
+
+    if let Some(user) = user {
+        let session = super::logged_in_session(&app.store, user).await;
+        request = request.cookie(super::session_cookie(session));
+    }
+
+    let response = request.send(&app.router).await;
+    assert_eq!(StatusCode::OK, response.status());
+
+    super::body_text(response).await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn renders_message_tree(pool: PgPool) {
+    let forum = public_forum(&pool, "tree").await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Wurzel"))
+        .create(&pool)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .author("<script>alert(1)</script>")
+        .subject("Antwort <b>fett</b>")
+        .created_at(hours_ago(0))
+        .create(&pool)
+        .await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .parent(&answer)
+        .subject("Unterantwort")
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/all", None).await;
+
+    assert!(body.contains(&format!("id=\"t{}\"", thread.thread_id)));
+    assert!(body.contains(&format!("id=\"m{}\"", answer.message_id)));
+    assert_eq!(2, body.matches("<li class=\"cf-message-answers\">").count());
+    assert!(body.contains(&format!("<h2 class=\"subject-heading\" id=\"m{}-title\">", thread.message_id)));
+    assert!(body.contains(&format!("aria-labelledby=\"m{}-title\"", thread.message_id)));
+    assert!(body.contains("data-js=\"local-threads\""));
+    assert!(!body.contains("<form method=\"post\""));
+    assert!(body.contains("Unterantwort"));
+    assert!(body.contains("&#60;script&#62;alert(1)&#60;/script&#62;"));
+    assert!(body.contains("Antwort &#60;b&#62;fett&#60;/b&#62;"));
+    assert!(!body.contains("<script>alert(1)</script>"));
+    assert!(body.contains("<span class=\"num-messages\">3"));
+    assert!(body.contains("class=\"cf-thread-forum-plate\""));
+    assert!(body.contains("aufsteigend sortieren"));
+
+    let body = get_body(&app, "/tree", None).await;
+
+    assert!(body.contains(&format!("id=\"t{}\"", thread.thread_id)));
+    assert!(!body.contains("class=\"cf-thread-forum-plate\""));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn restricts_threads_to_current_forum(pool: PgPool) {
+    let forum = public_forum(&pool, "one").await;
+    let other = public_forum(&pool, "two").await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Thread in eins"))
+        .create(&pool)
+        .await;
+    ThreadBuilder::new()
+        .forum(&other)
+        .message(MessageBuilder::new().subject("Thread in zwei"))
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/one", None).await;
+
+    assert!(body.contains("Thread in eins"));
+    assert!(!body.contains("Thread in zwei"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn closed_threads_show_root_only(pool: PgPool) {
+    let forum = public_forum(&pool, "closed").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .subject("Versteckte Antwort")
+        .create(&pool)
+        .await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Closed)
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/all", Some(&user)).await;
+
+    assert!(body.contains("class=\"cf-thread threadlist closed\""));
+    assert!(body.contains("Thread zugeklappt, Antworten ausgeblendet"));
+    assert!(!body.contains("Versteckte Antwort"));
+    assert!(!body.contains("aufsteigend sortieren"));
+
+    let body = get_body(&app, "/all", None).await;
+
+    assert!(body.contains("Versteckte Antwort"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn paginates_threads(pool: PgPool) {
+    let forum = public_forum(&pool, "paged").await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(Options {
+            pagination: Some(2),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+
+    for hours in 1..=3 {
+        ThreadBuilder::new()
+            .forum(&forum)
+            .created_at(hours_ago(hours))
+            .message(MessageBuilder::new().subject(format!("Thread {hours}")))
+            .create(&pool)
+            .await;
+    }
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/paged", None).await;
+
+    assert!(body.contains("Thread 1"));
+    assert!(body.contains("Thread 2"));
+    assert!(!body.contains("Thread 3"));
+    assert!(body.contains("class=\"cf-pages\""));
+    assert!(body.contains("/paged?p=2"));
+    assert!(!body.contains("cf-older-entries-archive"));
+
+    let body = get_body(&app, "/paged?p=2", None).await;
+
+    assert!(!body.contains("Thread 1"));
+    assert!(body.contains("Thread 3"));
+    assert!(body.contains("cf-older-entries-archive"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn hides_read_threads(pool: PgPool) {
+    let forum = public_forum(&pool, "read").await;
+    let user = UserBuilder::new().create(&pool).await;
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(Options {
+            hide_read_threads: Some(true),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+    let read = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Gelesener Thread"))
+        .create(&pool)
+        .await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(read.message_id)
+        .create(&pool)
+        .await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Neuer Thread"))
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/all", Some(&user)).await;
+
+    assert!(body.contains("Neuer Thread"));
+    assert!(!body.contains("Gelesener Thread"));
+    assert!(body.contains("gelesene Threads anzeigen"));
+
+    let body = get_body(&app, "/all?srt=yes", Some(&user)).await;
+
+    assert!(body.contains("Neuer Thread"));
+    assert!(body.contains("Gelesener Thread"));
+    assert!(body.contains("gelesene Threads ausblenden"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn marks_messages_with_classes(pool: PgPool) {
+    let forum = public_forum(&pool, "classes").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().user_id(user.user_id))
+        .create(&pool)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .flags(Flags {
+            accepted: true,
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/all", Some(&user)).await;
+
+    assert!(body.contains(&format!(
+        "class=\"cf-message-header first highlighted-self has-accepted-answer\" id=\"m{}\"",
+        thread.message_id
+    )));
+    assert!(body.contains(&format!(
+        "class=\"cf-message-header highlighted-self accepted-answer\" id=\"m{}\"",
+        answer.message_id
+    )));
+    assert!(body.contains("<span class=\"author original-poster\">"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn renders_action_forms_for_users(pool: PgPool) {
+    let forum = public_forum(&pool, "actions").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/15/actions")
+        .create(&pool)
+        .await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let nested = MessageBuilder::new()
+        .thread(&thread)
+        .parent(&answer)
+        .create(&pool)
+        .await;
+    SubscriptionBuilder::new()
+        .user(&user)
+        .message(&answer)
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/actions?p=1", Some(&user)).await;
+    let base = "http://localhost:4001/actions/2023/nov/15/actions";
+
+    for action in ["close", "hide", "mark-read"] {
+        assert!(body.contains(&format!("<form method=\"post\" action=\"{base}/{action}\"")));
+    }
+
+    assert!(body.contains(&format!("action=\"{base}/{}/interesting\"", thread.message_id)));
+    assert!(body.contains(&format!("action=\"{base}/{}/subscribe\"", thread.message_id)));
+    assert!(body.contains(&format!("action=\"{base}/{}/unsubscribe\"", answer.message_id)));
+    assert!(body.contains(&format!("action=\"{base}/{}/interesting\"", nested.message_id)));
+    assert!(!body.contains(&format!("action=\"{base}/{}/subscribe\"", nested.message_id)));
+
+    assert!(body.contains("<input type=\"hidden\" name=\"f\" value=\"actions\">"));
+    assert!(body.contains("<input type=\"hidden\" name=\"p\" value=\"1\">"));
+    assert!(!body.contains("data-js=\"local-threads\""));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invalid_pages_are_not_found(pool: PgPool) {
+    let forum = public_forum(&pool, "pages").await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(Options {
+            pagination: Some(2),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+
+    for hours in 1..=3 {
+        ThreadBuilder::new()
+            .forum(&forum)
+            .created_at(hours_ago(hours))
+            .create(&pool)
+            .await;
+    }
+    let app = App::new(pool).await;
+
+    for path in [
+        "/pages?p=0",
+        "/pages?p=01",
+        "/pages?p=abc",
+        "/pages?p=",
+        "/pages?p=3",
+        "/pages?p=9223372036854775807",
+        "/pages?p=99999999999999999999",
+    ] {
+        let response = cf_fixtures::get(path).send(&app.router).await;
+        assert_eq!(StatusCode::NOT_FOUND, response.status(), "{path}");
+    }
+
+    for path in ["/pages", "/pages?p=1", "/pages?p=2"] {
+        let response = cf_fixtures::get(path).send(&app.router).await;
+        assert_eq!(StatusCode::OK, response.status(), "{path}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn url_flags_are_carried_along(pool: PgPool) {
+    let forum = public_forum(&pool, "flags").await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(Options {
+            pagination: Some(1),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(Options {
+            hide_read_threads: Some(true),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/15/flagged")
+        .created_at(hours_ago(1))
+        .create(&pool)
+        .await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(hours_ago(2))
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let base = "http://localhost:4001/flags";
+    let mid = thread.message_id;
+
+    let body = get_body(&app, "/flags?srt=yes", Some(&user)).await;
+
+    assert!(body.contains(&format!("href=\"{base}?srt=yes&#38;p=2\"")));
+    assert!(body.contains(&format!("href=\"{base}/2023/nov/15/flagged/{mid}?srt=yes#m{mid}\"")));
+    assert!(body.contains(&format!("href=\"{base}/archive?srt=yes\"")));
+    assert!(body.contains(&format!("action=\"{base}/2023/nov/15/flagged/close?srt=yes\"")));
+    assert!(body.contains(&format!("<a href=\"{base}\">gelesene Threads ausblenden</a>")));
+
+    let body = get_body(&app, "/flags", Some(&user)).await;
+
+    assert!(body.contains(&format!("<a href=\"{base}?srt=yes\">gelesene Threads anzeigen</a>")));
+    assert!(body.contains(&format!("href=\"{base}?p=2\"")));
+
+    let body = get_body(&app, "/flags?srt=yes", None).await;
+
+    assert!(!body.contains("srt=yes"));
+}

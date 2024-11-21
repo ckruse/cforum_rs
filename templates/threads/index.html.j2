@@ -1,0 +1,47 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block head %}
+  {%- if let Some(minutes) = refresh %}
+    <meta http-equiv="refresh" content="{{ minutes * 60 }}">
+  {%- endif %}
+    <link rel="alternate" type="application/atom+xml" title="Atom-Feed ({{ ctx.forum_name() }})" href="{{ paths::atom_url(ctx, ctx.current_forum.as_ref()) }}">
+    <link rel="alternate" type="application/rss+xml" title="RSS-Feed ({{ ctx.forum_name() }})" href="{{ paths::rss_url(ctx, ctx.current_forum.as_ref()) }}">
+{% endblock %}
+
+{% block subnav %}
+  <nav class="subnav cf-button-nav-list" aria-label="Thread-Liste">
+    <ul>
+      {%- for link in order_links %}
+      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
+      {%- endfor %}
+
+      {%- if let Some(toggle) = read_toggle %}
+      <li><a href="{{ toggle.url }}">{{ toggle.label }}</a></li>
+      {%- endif %}
+
+      <li><a href="{{ paths::archive_url(ctx, ctx.current_forum.as_ref()) }}">Archiv</a></li>
+    </ul>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <div class="cf-thread-list" tabindex="0" role="region" aria-label="Threads"{% if ctx.current_user.is_none() %} data-js="local-threads" data-icons="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}"{% endif %}>
+    {%- for thread in threads %}
+    {{ thread|safe }}
+    {%- endfor %}
+    {%- if threads.is_empty() %}
+    <p class="empty">Keine Threads vorhanden.</p>
+    {%- endif %}
+  </div>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+
+  {%- if show_archive_hint %}
+  <p class="cf-older-entries-archive">Ältere Threads findest du im <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_ref()) }}">Archiv</a>.</p>
+  {%- endif %}
+{% endblock %}

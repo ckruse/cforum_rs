@@ -1,0 +1,10 @@
+<ol>
+  {%- for header in nodes %}
+  <li class="cf-message-answers">
+    {{ header|safe }}
+    {%- if let Some(children) = header.children %}
+    {{ children|safe }}
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ol>

@@ -7,6 +7,11 @@
 @import "components/buttons.css" layer(components);
 @import "components/form.css" layer(components);
 @import "pages/portal.css" layer(pages);
+@import "components/thread-list.css" layer(components);
+@import "components/message-header.css" layer(components);
+@import "components/tags.css" layer(components);
+@import "components/paging.css" layer(components);
+@import "components/button-nav-list.css" layer(components);
 
 .visually-hidden {
   position: absolute;

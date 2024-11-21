@@ -1,0 +1,16 @@
+{% macro icon(name, label) -%}
+<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg><span class="visually-hidden">{{ label }}</span>
+{%- endmacro %}
+<article class="cf-thread threadlist {{ classes }}" id="t{{ thread.thread_id }}" aria-labelledby="m{{ thread.message_id }}-title">
+  {%- if thread.sticky || no_archive || interesting %}
+  <div class="thread-marker-icons">
+    {%- if thread.sticky %}{{ icon("svg-sticky", "angehefteter Thread") }}{% endif -%}
+    {%- if no_archive %}{{ icon("svg-no-archive", "Thread wird nicht archiviert") }}{% endif -%}
+    {%- if interesting %}{{ icon("has-interesting", "enthält interessante Nachrichten") }}{% endif -%}
+  </div>
+  {%- endif %}
+  {{ root|safe }}
+  {%- if let Some(children) = children %}
+  {{ children|safe }}
+  {%- endif %}
+</article>

@@ -1,0 +1,11 @@
+.cf-thread-list {
+  .cf-tag {
+    border: 1px solid var(--thread-tag-border);
+    border-radius: var(--radius-small);
+    padding: 0.15rem 0.35rem;
+    background: var(--thread-tag);
+    color: var(--thread-tag-fg);
+    font-size: 0.8em;
+    font-weight: normal;
+  }
+}

@@ -4,12 +4,114 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
 
-use crate::middlewares::context::Ctx;
+use crate::middlewares::context::{Ctx, UrlFlags};
 use crate::paths;
+
+#[cfg(test)]
+mod tests;
 
 const FALLBACK_DATE_FORMAT: &str = "%d.%m.%Y %H:%M";
 const SAME_DAY_FORMAT: &str = "%H:%M";
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
+const PAGINATION_DISTANCE: i64 = 3;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageLink {
+    pub label: String,
+    pub short: Option<&'static str>,
+    pub url: Option<String>,
+    pub current: bool,
+}
+
+impl PageLink {
+    fn new(label: &str, short: &'static str, url: Option<String>) -> Self {
+        Self {
+            label: label.to_owned(),
+            short: Some(short),
+            url,
+            current: false,
+        }
+    }
+
+    fn gap() -> Self {
+        Self {
+            label: "…".to_owned(),
+            short: None,
+            url: None,
+            current: false,
+        }
+    }
+}
+
+pub fn page_url(base_url: &str, flags: &UrlFlags, params: &[(&str, Option<&str>)], page: i64) -> String {
+    let page_param = page.to_string();
+    let mut params = params.to_vec();
+
+    if page > 1 {
+        params.push(("p", Some(page_param.as_str())));
+    } else {
+        params.push(("p", None));
+    }
+
+    paths::with_params(base_url, flags, &params)
+}
+
+pub fn pagination(
+    page: i64,
+    pages: i64,
+    base_url: &str,
+    flags: &UrlFlags,
+    params: &[(&str, Option<&str>)],
+) -> Vec<PageLink> {
+    if pages <= 1 {
+        return vec![];
+    }
+
+    let page = page.clamp(1, pages);
+    let start = (page - PAGINATION_DISTANCE).max(1);
+    let end = (page + PAGINATION_DISTANCE).min(pages);
+
+    let mut links = vec![
+        PageLink::new("erste Seite", "«", nav_url(base_url, flags, params, page, 1)),
+        PageLink::new("eine Seite zurück", "‹", nav_url(base_url, flags, params, page, (page - 1).max(1))),
+    ];
+
+    if start > 1 {
+        links.push(PageLink::gap());
+    }
+
+    for target in start..=end {
+        links.push(PageLink {
+            label: target.to_string(),
+            short: None,
+            url: Some(page_url(base_url, flags, params, target)),
+            current: target == page,
+        });
+    }
+
+    if end < pages {
+        links.push(PageLink::gap());
+    }
+
+    links.push(PageLink::new("eine Seite vor", "›", nav_url(base_url, flags, params, page, (page + 1).min(pages))));
+    links.push(PageLink::new("letzte Seite", "»", nav_url(base_url, flags, params, page, pages)));
+
+    links
+}
+
+fn nav_url(
+    base_url: &str,
+    flags: &UrlFlags,
+    params: &[(&str, Option<&str>)],
+    page: i64,
+    target: i64,
+) -> Option<String> {
+    if target == page {
+        return None;
+    }
+
+    Some(page_url(base_url, flags, params, target))
+}
 
 pub fn message_url(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
     let forum = ctx.visible_forums.iter().find(|f| f.forum_id == thread.forum_id);
