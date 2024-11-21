@@ -148,6 +148,20 @@ fn message_url_appends_message_id_and_anchor() {
 }
 
 #[test]
+fn action_urls() {
+    let config = config("https://host/forum");
+
+    assert_eq!(
+        "https://host/forum/self/2023/nov/02/foo/close",
+        thread_action_url(&config, Some(&forum("self")), &thread("/2023/nov/02/foo"), "close")
+    );
+    assert_eq!(
+        "https://host/forum/all/2023/nov/02/foo/42/interesting",
+        message_action_url(&config, None, &thread("/2023/nov/02/foo"), 42, "interesting")
+    );
+}
+
+#[test]
 fn avatar_url_partitions_user_id() {
     let config = Config {
         avatar_url: "/uploads/users/avatars/".to_owned(),

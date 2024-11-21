@@ -158,6 +158,20 @@ pub fn unanswered_url(config: &Config, forum: Option<&Forum>) -> String {
     url
 }
 
+pub fn atom_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/feeds/atom");
+
+    url
+}
+
+pub fn rss_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/feeds/rss");
+
+    url
+}
+
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -190,6 +204,27 @@ pub fn archive_month_url(config: &Config, forum: Option<&Forum>, year: i16, mont
 pub fn thread_url(config: &Config, forum: Option<&Forum>, thread: &Thread) -> String {
     let mut url = forum_url(config, forum);
     url.push_str(&thread.slug);
+
+    url
+}
+
+pub fn thread_action_url(config: &Config, forum: Option<&Forum>, thread: &Thread, action: &str) -> String {
+    let mut url = thread_url(config, forum, thread);
+    url.push('/');
+    url.push_str(action);
+
+    url
+}
+
+pub fn message_action_url(
+    config: &Config,
+    forum: Option<&Forum>,
+    thread: &Thread,
+    message_id: i64,
+    action: &str,
+) -> String {
+    let mut url = thread_url(config, forum, thread);
+    url.push_str(&format!("/{message_id}/{action}"));
 
     url
 }
@@ -273,6 +308,27 @@ pub fn edit_user_url(config: &Config, user_id: i64) -> String {
     url.push_str("users/");
     url.push_str(user_id.as_str());
     url.push_str("/edit");
+
+    url
+}
+
+pub fn badges_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 6);
+    url.push_str("badges");
+
+    url
+}
+
+pub fn events_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 6);
+    url.push_str("events");
+
+    url
+}
+
+pub fn admin_path(config: &Config) -> String {
+    let mut url = root_url_internal(config, 5);
+    url.push_str("admin");
 
     url
 }

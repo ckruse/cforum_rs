@@ -115,12 +115,12 @@ pub async fn list_for_threads(
     vis: &Visibility,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<Message>, CoreError> {
-    let query = sql::select()
+    let mut query = sql::select()
         .select("m.*")
         .from("messages m")
         .and_where_with_args("m.thread_id = ANY($n)", vec![thread_ids.to_vec()])?;
 
-    let query = match vis.user_id {
+    query = match vis.user_id {
         Some(user_id) => query
             .select_with_args(
                 "(EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = m.message_id AND r.user_id = $n) OR \
