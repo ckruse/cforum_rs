@@ -67,6 +67,9 @@ pub struct Inner {
 #[derive(Debug, Clone)]
 pub struct Ctx(Arc<Inner>);
 
+#[derive(Debug, Clone, Copy)]
+pub struct Anonymous;
+
 impl Deref for Ctx {
     type Target = Inner;
 
@@ -184,7 +187,13 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
 
     request.extensions_mut().insert(ctx);
 
-    next.run(request).await
+    let mut response = next.run(request).await;
+
+    if anonymous {
+        response.extensions_mut().insert(Anonymous);
+    }
+
+    response
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Ctx {

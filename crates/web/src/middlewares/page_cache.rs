@@ -13,6 +13,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 
 use crate::SESSION_COOKIE;
+use crate::middlewares::context::Anonymous;
 use crate::middlewares::remember_me;
 use crate::middlewares::url_rewrite::is_blog_host;
 use crate::page_cache::{Cacheable, PageKind};
@@ -110,6 +111,8 @@ fn respond(page: CachedPage, gzip: bool) -> Option<Response> {
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, content_type);
     headers.insert(header::VARY, VARY);
+
+    response.extensions_mut().insert(Anonymous);
 
     Some(response)
 }

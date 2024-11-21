@@ -6,6 +6,7 @@ use cf_core::config::Config;
 use cf_domains::AppState;
 use tower_cookies::Cookie;
 
+use crate::middlewares::context::Anonymous;
 use crate::middlewares::remember_me::build_named_cookie;
 use crate::view_options::{ORDER_COOKIE, READMODE_COOKIE, ViewOptions, cookie, order_str, readmode_str};
 
@@ -17,6 +18,10 @@ pub async fn load(State(state): State<AppState>, mut request: Request, next: Nex
 
     request.extensions_mut().insert(options);
     let mut response = next.run(request).await;
+
+    if response.extensions().get::<Anonymous>().is_none() {
+        return response;
+    }
 
     for cookie in cookies {
         match HeaderValue::from_str(&cookie.to_string()) {

@@ -7,6 +7,7 @@ use axum::http::{HeaderMap, header};
 use cf_domains::settings::{SortThreads, StandardView};
 
 use crate::error::WebError;
+use crate::middlewares::context::Ctx;
 
 pub const ORDER_COOKIE: &str = "cf_order";
 pub const READMODE_COOKIE: &str = "cf_readmode";
@@ -46,13 +47,13 @@ impl DimSet {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Source<T> {
+enum Source<T> {
     Query(T),
     Cookie(T),
 }
 
 impl<T: Copy> Source<T> {
-    pub fn value(self) -> T {
+    fn value(self) -> T {
         match self {
             Source::Query(value) | Source::Cookie(value) => value,
         }
@@ -64,6 +65,13 @@ impl<T: Copy> Source<T> {
             Source::Cookie(_) => None,
         }
     }
+
+    fn for_ctx(self, ctx: &Ctx) -> Option<T> {
+        match self {
+            Source::Query(value) => Some(value),
+            Source::Cookie(value) => ctx.current_user.is_none().then_some(value),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +81,7 @@ pub struct InvalidPage;
 pub struct ViewOptions {
     order: Option<Source<SortThreads>>,
     readmode: Option<Source<StandardView>>,
-    page: Result<Option<u32>, InvalidPage>,
+    page: Result<Option<i64>, InvalidPage>,
     unknown_params: bool,
     read: Arc<AtomicU8>,
 }
@@ -123,17 +131,17 @@ impl ViewOptions {
         }
     }
 
-    pub fn order(&self) -> Option<Source<SortThreads>> {
+    pub fn order(&self, ctx: &Ctx) -> Option<SortThreads> {
         self.mark(Dim::Order);
-        self.order
+        self.order.and_then(|order| order.for_ctx(ctx))
     }
 
-    pub fn readmode(&self) -> Option<Source<StandardView>> {
+    pub fn readmode(&self, ctx: &Ctx) -> Option<StandardView> {
         self.mark(Dim::Readmode);
-        self.readmode
+        self.readmode.and_then(|readmode| readmode.for_ctx(ctx))
     }
 
-    pub fn page(&self) -> Result<Option<u32>, InvalidPage> {
+    pub fn page(&self) -> Result<Option<i64>, InvalidPage> {
         self.mark(Dim::Page);
         self.page
     }
@@ -241,12 +249,12 @@ fn parse_readmode(value: &str) -> StandardView {
     }
 }
 
-fn parse_page(value: &str) -> Result<Option<u32>, InvalidPage> {
+fn parse_page(value: &str) -> Result<Option<i64>, InvalidPage> {
     if value.is_empty() || value.starts_with('0') || !value.bytes().all(|b| b.is_ascii_digit()) {
         return Err(InvalidPage);
     }
 
-    match value.parse::<u32>() {
+    match value.parse::<i64>() {
         Ok(1) => Ok(None),
         Ok(page) => Ok(Some(page)),
         Err(_) => Err(InvalidPage),
