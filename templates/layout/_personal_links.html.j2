@@ -5,7 +5,7 @@
     {% match ctx.current_user %}
     {% when Some with (user) %}
       <li id="user-info">
-        <a id="username" href="{{ cf_domains::paths::user_url(ctx.config, user.user_id.clone()) }}">
+        <a id="username" href="{{ crate::paths::user_url(ctx, user.user_id.clone()) }}">
           {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, ctx.current_user.as_deref()) %}
           <img class="avatar" src="{{ avatar }}" alt="" width="20" height="20">
           {%- endif %}
@@ -15,24 +15,24 @@
       </li>
 
       <li id="optionen-myadmin">
-        <a href="{{ cf_domains::paths::edit_user_url(ctx.config, user.user_id.clone()) }}">
+        <a href="{{ crate::paths::edit_user_url(ctx, user.user_id.clone()) }}">
           {{ icon("svg-settings") }}<span class="desc">Einstellungen</span>
         </a>
       </li>
       <li id="user-notifications"{% if ctx.counts.notifications > 0 %} class="new"{% endif %}>
-        <a href="{{ cf_domains::paths::notifications_url(ctx.config) }}"{% if ctx.original_path == "/notifications" %} aria-current="page"{% endif %}>
+        <a href="{{ crate::paths::notifications_url(ctx) }}"{% if ctx.original_path == "/notifications" %} aria-current="page"{% endif %}>
           {{ icon("svg-notifications") }}<span class="desc">Benachrichtigungen</span>
           <span class="count" id="notifications-display">({{ crate::helpers::number(ctx.counts.notifications) }}<span class="visually-hidden"> ungelesen</span>)</span>
         </a>
       </li>
       <li id="post-link"{% if ctx.counts.mails > 0 %} class="new"{% endif %}>
-        <a href="{{ cf_domains::paths::mails_url(ctx.config) }}"{% if ctx.original_path == "/mails" %} aria-current="page"{% endif %}>
+        <a href="{{ crate::paths::mails_url(ctx) }}"{% if ctx.original_path == "/mails" %} aria-current="page"{% endif %}>
           {{ icon("svg-mail") }}<span class="desc">Post</span>
           <span class="count" id="mails">({{ crate::helpers::number(ctx.counts.mails) }}<span class="visually-hidden"> ungelesen</span>)</span>
         </a>
       </li>
       <li id="optionen-logout">
-        <form action="{{ cf_domains::paths::logout_url(ctx.config) }}" method="post">
+        <form action="{{ crate::paths::logout_url(ctx) }}" method="post">
           <button class="btn-link" type="submit">
             {{ icon("svg-logout") }}<span class="desc">abmelden</span>
           </button>
@@ -40,9 +40,9 @@
       </li>
     {% when None %}
       <li id="user-not-signed-in">nicht angemeldet</li>
-      <li id="optionen-help"><a href="{{ cf_domains::paths::help_url(ctx.config) }}">Hilfe</a></li>
-      <li id="optionen-my"><a href="{{ cf_domains::paths::login_url(ctx.config) }} " rel="nofollow">anmelden</a></li>
-      <li id="optionen-myadmin"><a href="{{ cf_domains::paths::new_registration_url(ctx.config) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
+      <li id="optionen-help"><a href="{{ crate::paths::help_url(ctx) }}">Hilfe</a></li>
+      <li id="optionen-my"><a href="{{ crate::paths::login_url(ctx) }} " rel="nofollow">anmelden</a></li>
+      <li id="optionen-myadmin"><a href="{{ crate::paths::new_registration_url(ctx) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
     {% endmatch %}
   </ul>
 </nav>

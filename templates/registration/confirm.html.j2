@@ -3,7 +3,7 @@
 {% block content %}
   <h1 id="confirm-title">{{ title }}</h1>
 
-  <form class="cf-form" method="post" action="{{ paths::confirm_registration_url_wo_token(&ctx.config) }}" aria-labelledby="confirm-title">
+  <form class="cf-form" method="post" action="{{ paths::confirm_registration_url_wo_token(ctx) }}" aria-labelledby="confirm-title">
     <input type="hidden" name="token" value="{{ token }}">
 
     <p class="form-actions">
@@ -11,5 +11,5 @@
     </p>
   </form>
 
-  <p><a href="{{ paths::root_url(ctx.config) }}">zurück zum Forum</a></p>
+  <p><a href="{{ paths::root_url(ctx) }}">zurück zum Forum</a></p>
 {% endblock %}

@@ -19,10 +19,40 @@ use crate::middlewares::url_rewrite::OriginalPath;
 #[cfg(test)]
 mod tests;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UrlFlags {
+    pub view_all: bool,
+    pub show_read: bool,
+}
+
+impl UrlFlags {
+    pub fn pairs(&self) -> Vec<(&'static str, &'static str)> {
+        let mut pairs = Vec::with_capacity(2);
+
+        if self.view_all {
+            pairs.push(("view_all", "yes"));
+        }
+
+        if self.show_read {
+            pairs.push(("srt", "yes"));
+        }
+
+        pairs
+    }
+}
+
+pub fn url_flags(query: Option<&str>, signed_in: bool) -> UrlFlags {
+    let params = serde_urlencoded::from_str::<Vec<(String, String)>>(query.unwrap_or_default()).unwrap_or_default();
+
+    UrlFlags {
+        view_all: params.iter().any(|(name, _)| name == "view_all"),
+        show_read: signed_in && params.iter().any(|(name, _)| name == "srt"),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Inner {
-    pub view_all: bool,
-    pub url_flags: Vec<(String, String)>,
+    pub url_flags: UrlFlags,
     pub current_user: Option<Arc<SessionUser>>,
     pub current_forum: Option<Forum>,
     pub visible_forums: Vec<Forum>,
@@ -60,6 +90,14 @@ impl Ctx {
 
     pub fn forum_name(&self) -> &str {
         self.current_forum.as_ref().map_or("alle Foren", |f| f.name.as_str())
+    }
+
+    pub fn view_all(&self) -> bool {
+        self.url_flags.view_all
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.current_user.as_ref().is_some_and(|u| u.admin)
     }
 }
 
@@ -125,9 +163,10 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         None
     };
 
+    let anonymous = current_user.is_none();
+
     let ctx = Ctx(Arc::new(Inner {
-        view_all: false, // TODO: set view_all
-        url_flags: vec![],
+        url_flags: url_flags(request.uri().query(), !anonymous),
         flash: session.remove("flash").await.ok().flatten(),
         current_user,
         current_forum,

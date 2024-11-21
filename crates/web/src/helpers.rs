@@ -1,11 +1,11 @@
 use cf_domains::messages::Message;
-use cf_domains::paths;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
 
 use crate::middlewares::context::Ctx;
+use crate::paths;
 
 const FALLBACK_DATE_FORMAT: &str = "%d.%m.%Y %H:%M";
 const SAME_DAY_FORMAT: &str = "%H:%M";
@@ -13,7 +13,7 @@ const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 
 pub fn message_url(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
     let forum = ctx.visible_forums.iter().find(|f| f.forum_id == thread.forum_id);
-    paths::message_url(&ctx.config, forum, thread, message.message_id)
+    paths::message_url(ctx, forum, thread, message.message_id)
 }
 
 pub fn posting_date(ctx: &Ctx, value: &DateTime) -> String {

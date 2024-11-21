@@ -25,6 +25,7 @@ pub mod jobs;
 mod middlewares;
 mod moka_store;
 mod page_cache;
+mod paths;
 mod session_store;
 mod spam;
 mod view_options;

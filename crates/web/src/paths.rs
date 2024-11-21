@@ -1,0 +1,155 @@
+use cf_core::config::Config;
+use cf_domains::forums::Forum;
+use cf_domains::paths as domain;
+pub use cf_domains::paths::{asset_url, avatar_url};
+use cf_domains::threads::Thread;
+
+use crate::middlewares::context::{Ctx, UrlFlags};
+
+#[cfg(test)]
+mod tests;
+
+pub fn with_params(url: &str, flags: &UrlFlags, params: &[(&str, Option<&str>)]) -> String {
+    let (base, fragment) = match url.split_once('#') {
+        Some((base, fragment)) => (base, Some(fragment)),
+        None => (url, None),
+    };
+
+    let mut pairs = flags.pairs();
+
+    for (name, value) in params {
+        pairs.retain(|(existing, _)| existing != name);
+
+        if let Some(value) = value {
+            pairs.push((name, value));
+        }
+    }
+
+    let query = serde_urlencoded::to_string(&pairs).unwrap_or_default();
+    let mut result = base.to_owned();
+
+    if !query.is_empty() {
+        result.push(if base.contains('?') { '&' } else { '?' });
+        result.push_str(&query);
+    }
+
+    if let Some(fragment) = fragment {
+        result.push('#');
+        result.push_str(fragment);
+    }
+
+    result
+}
+
+pub fn root_url(ctx: &Ctx) -> String {
+    with_params(&domain::root_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn help_url(ctx: &Ctx) -> String {
+    with_params(&domain::help_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn search_url(ctx: &Ctx) -> String {
+    with_params(&domain::search_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn login_url(ctx: &Ctx) -> String {
+    with_params(&domain::login_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn logout_url(ctx: &Ctx) -> String {
+    with_params(&domain::logout_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn reset_password_url(ctx: &Ctx) -> String {
+    with_params(&domain::reset_password_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn confirm_password_reset_url(ctx: &Ctx) -> String {
+    with_params(&domain::confirm_password_reset_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn change_password_url(ctx: &Ctx) -> String {
+    with_params(&domain::change_password_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn new_registration_url(ctx: &Ctx) -> String {
+    with_params(&domain::new_registration_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn registration_successful_url(ctx: &Ctx) -> String {
+    with_params(&domain::registration_successful_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn confirm_registration_url_wo_token(ctx: &Ctx) -> String {
+    with_params(&domain::confirm_registration_url_wo_token(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn resend_confirmation_url(ctx: &Ctx) -> String {
+    with_params(&domain::resend_confirmation_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn forum_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::forum_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn forum_unread_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::forum_unread_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn unanswered_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::unanswered_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn atom_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::atom_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn rss_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::rss_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn archive_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
+    with_params(&domain::archive_url(&ctx.config, forum), &ctx.url_flags, &[])
+}
+
+pub fn message_url(ctx: &Ctx, forum: Option<&Forum>, thread: &Thread, message_id: i64) -> String {
+    with_params(&domain::message_url(&ctx.config, forum, thread, message_id), &ctx.url_flags, &[])
+}
+
+pub fn thread_action_url(
+    config: &Config,
+    flags: &UrlFlags,
+    forum: Option<&Forum>,
+    thread: &Thread,
+    action: &str,
+) -> String {
+    with_params(&domain::thread_action_url(config, forum, thread, action), flags, &[])
+}
+
+pub fn message_action_url(
+    config: &Config,
+    flags: &UrlFlags,
+    forum: Option<&Forum>,
+    thread: &Thread,
+    message_id: i64,
+    action: &str,
+) -> String {
+    with_params(&domain::message_action_url(config, forum, thread, message_id, action), flags, &[])
+}
+
+pub fn notifications_url(ctx: &Ctx) -> String {
+    with_params(&domain::notifications_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn mails_url(ctx: &Ctx) -> String {
+    with_params(&domain::mails_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn user_url(ctx: &Ctx, user_id: i64) -> String {
+    with_params(&domain::user_url(&ctx.config, user_id), &ctx.url_flags, &[])
+}
+
+pub fn edit_user_url(ctx: &Ctx, user_id: i64) -> String {
+    with_params(&domain::edit_user_url(&ctx.config, user_id), &ctx.url_flags, &[])
+}

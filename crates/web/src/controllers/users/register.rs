@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::{AppState, accounts, paths};
+use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -16,6 +16,7 @@ use crate::error::WebError;
 use crate::jobs::users::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
+use crate::paths;
 use crate::spam::{self, FormCheck};
 
 #[derive(Template, WebTemplate)]
@@ -42,7 +43,7 @@ impl New {
 pub async fn new(ctx: Ctx, session: Session, cookies: Cookies) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
     }
 
     spam::REGISTRATION.start(&cookies, &ctx.config);
@@ -91,12 +92,12 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
     }
 
     if !data.homepage.is_empty() {
         spam::REGISTRATION.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&paths::registration_successful_url(&ctx.config)).into_response());
+        return Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response());
     }
 
     match spam::REGISTRATION.check(&cookies, &ctx.config) {
@@ -105,7 +106,7 @@ pub async fn create(
 
         FormCheck::Rejected(reason) => {
             spam::REGISTRATION.log_rejection(reason, ip);
-            return Ok(Redirect::to(&paths::registration_successful_url(&ctx.config)).into_response());
+            return Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response());
         }
     }
 
@@ -119,7 +120,7 @@ pub async fn create(
 
             conn.commit().await?;
 
-            Ok(Redirect::to(&paths::registration_successful_url(&ctx.config)).into_response())
+            Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response())
         }
 
         Ok(accounts::Create::EmailTaken) => {
@@ -135,7 +136,7 @@ pub async fn create(
 
             conn.commit().await?;
 
-            Ok(Redirect::to(&paths::registration_successful_url(&ctx.config)).into_response())
+            Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response())
         }
 
         Err(CoreError::Validation(errors)) => Ok((
@@ -219,7 +220,7 @@ pub async fn confirm(
         .insert("flash", "Das Benutzerkonto wurde erfolgreich bestätigt, Sie können sich jetzt anmelden!")
         .await?;
 
-    Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
+    Ok(Redirect::to(&paths::root_url(&ctx)).into_response())
 }
 
 #[derive(Template, WebTemplate)]
@@ -279,5 +280,5 @@ pub async fn resend(
         .insert("flash", "Falls ein Benutzerkonto mit dieser Email existiert, wurde die Bestätigungsemail verschickt!")
         .await?;
 
-    Ok(Redirect::to(&paths::root_url(&ctx.config)).into_response())
+    Ok(Redirect::to(&paths::root_url(&ctx)).into_response())
 }

@@ -7,7 +7,7 @@
     <div id="login-error" class="cf-error cf-alert" role="alert">{{ error }}</div>
   {% endif %}
 
-  <form class="cf-form" aria-labelledby="login-title" action="{{ paths::login_url(ctx.config) }}" method="post">
+  <form class="cf-form" aria-labelledby="login-title" action="{{ paths::login_url(ctx) }}" method="post">
     <div class="cf-cgroup">
       <label for="user_login">Benutzername oder E-Mail-Adresse</label>
       <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ data.login }}" required{% if error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>
@@ -32,7 +32,7 @@
 
   {% if unconfirmed %}
     {% if let Some(email) = email %}
-      <form class="cf-form cf-resend-confirmation" aria-labelledby="resend-title" action="{{ paths::resend_confirmation_url(ctx.config) }}" method="post">
+      <form class="cf-form cf-resend-confirmation" aria-labelledby="resend-title" action="{{ paths::resend_confirmation_url(ctx) }}" method="post">
         <input type="hidden" name="email" value="{{ email }}">
 
         <h2 id="resend-title">Keine Bestätigungs-E-Mail erhalten?</h2>
@@ -45,7 +45,7 @@
   {% endif %}
 
   <ul class="cf-session-links">
-    <li><a href="{{ paths::reset_password_url(ctx.config) }}" rel="nofollow">Passwort vergessen?</a></li>
-    <li><a href="{{ paths::new_registration_url(ctx.config) }}" rel="nofollow">Neues Benutzerkonto registrieren</a></li>
+    <li><a href="{{ paths::reset_password_url(ctx) }}" rel="nofollow">Passwort vergessen?</a></li>
+    <li><a href="{{ paths::new_registration_url(ctx) }}" rel="nofollow">Neues Benutzerkonto registrieren</a></li>
   </ul>
 {% endblock %}

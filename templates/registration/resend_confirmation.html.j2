@@ -3,7 +3,7 @@
 {% block content %}
   <h1 id="resend-title">{{ title }}</h1>
 
-  <form class="cf-form" method="post" action="{{ paths::resend_confirmation_url(&ctx.config) }}" aria-labelledby="resend-title">
+  <form class="cf-form" method="post" action="{{ paths::resend_confirmation_url(ctx) }}" aria-labelledby="resend-title">
 
     <div class="cf-cgroup">
       <label for="email">E-Mail-Adresse</label>

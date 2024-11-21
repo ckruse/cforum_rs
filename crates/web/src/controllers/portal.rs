@@ -6,16 +6,15 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use cf_core::config::Config;
+use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{self, UnreadCount};
 use cf_domains::threads::{self, Thread};
 use cf_domains::visibility::{Deleted, Visibility};
-use cf_domains::{AppState, paths};
 
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
-use crate::{helpers, page_cache};
+use crate::{helpers, page_cache, paths};
 
 const THREADS_PER_FORUM: i64 = 3;
 const UNANSWERED: i64 = 3;
@@ -54,7 +53,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         forum_ids,
         user_id,
         deleted: Deleted::Hide,
-        view_all: ctx.view_all,
+        view_all: ctx.view_all(),
     };
 
     let (mut latest, mut unanswered, unread) = tokio::try_join!(
@@ -73,16 +72,15 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         messages: unread.values().map(|u| u.messages).sum(),
     });
 
-    let config = &ctx.config;
     let mut sections = Vec::with_capacity(forums.len() + 2);
 
     sections.push(Section {
         id: "portal-all".to_owned(),
         title: "alle Foren".to_owned(),
-        path: paths::forum_url(config, None),
+        path: paths::forum_url(&ctx, None),
         all_suffix: " in allen Foren".to_owned(),
         unread: unread_total.filter(|u| u.messages > 0).map(|u| Unread {
-            path: paths::forum_unread_url(config, None),
+            path: paths::forum_unread_url(&ctx, None),
             messages: u.messages,
         }),
         threads: latest.first().cloned().into_iter().collect(),
@@ -97,9 +95,9 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         sections.push(Section {
             id: format!("portal-forum-{}", forum.forum_id),
             title: forum.name.clone(),
-            path: paths::forum_url(config, Some(forum)),
+            path: paths::forum_url(&ctx, Some(forum)),
             all_suffix: format!(" in {}", forum.name),
-            unread: get_unread(forum, &unread, &ctx.config),
+            unread: get_unread(forum, &unread, &ctx),
             threads: by_forum.remove(&forum.forum_id).unwrap_or_default(),
         });
     }
@@ -107,7 +105,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     sections.push(Section {
         id: "portal-unanswered".to_owned(),
         title: "Threads ohne Antwort".to_owned(),
-        path: paths::unanswered_url(config, None),
+        path: paths::unanswered_url(&ctx, None),
         all_suffix: " ohne Antwort".to_owned(),
         unread: None,
         threads: unanswered,
@@ -124,14 +122,14 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
 }
 
-fn get_unread(forum: &Forum, unread: &HashMap<i64, UnreadCount>, config: &Config) -> Option<Unread> {
+fn get_unread(forum: &Forum, unread: &HashMap<i64, UnreadCount>, ctx: &Ctx) -> Option<Unread> {
     let u = unread.get(&forum.forum_id)?;
     if u.messages <= 0 {
         return None;
     }
 
     Some(Unread {
-        path: paths::forum_unread_url(config, Some(forum)),
+        path: paths::forum_unread_url(ctx, Some(forum)),
         messages: u.messages,
     })
 }

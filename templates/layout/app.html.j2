@@ -30,12 +30,24 @@
       {% include "layout/_page_header.html.j2" %}
 
       {% block subnav %}
-        {#% if ctx.current_forum.is_some() || ctx.is_admin() || ctx.original_path == "/" %}
+        {% if ctx.current_forum.is_some() || ctx.is_admin() || ctx.original_path == "/" %}
           <nav class="subnav cf-button-nav-list" aria-label="Unternavigation">
             <ul>
+              {% if let Some(forum) = ctx.current_forum -%}
+              <li><a href="{{ crate::paths::forum_url(ctx, Some(forum)) }}" aria-current="page">{{ forum.name }}</a></li>
+              {%- endif %}
+
+              {% if ctx.original_path == "/" %}
+                <li><a href="{{ cf_domains::paths::badges_url(ctx.config) }}">Medaillen</a></li>
+                <li><a href="{{ cf_domains::paths::events_url(ctx.config) }}">Termine</a></li>
+              {% endif %}
+
+              {% if ctx.is_admin() %}
+                <li><a href="{{ cf_domains::paths::admin_url(ctx.config) }}"{% if ctx.original_path == "/admin" %} aria-current="page"{% endif %}>Administration</a></li>
+              {% endif %}
             </ul>
           </nav>
-        {% endif %#}
+        {% endif %}
       {% endblock %}
     </header>
 
