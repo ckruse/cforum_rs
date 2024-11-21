@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
 
 use crate::accounts::Author;
+use crate::tags::Tag;
 use crate::visibility::Visibility;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
@@ -105,6 +106,8 @@ pub struct Message {
 
     #[sqlx(skip)]
     pub user: Option<Arc<Author>>,
+    #[sqlx(skip)]
+    pub tags: Vec<Tag>,
 }
 
 pub async fn list_for_threads(

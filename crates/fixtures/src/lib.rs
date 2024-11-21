@@ -18,6 +18,7 @@ mod notifications;
 mod priv_messages;
 mod requests;
 mod settings;
+mod tags;
 mod threads;
 
 pub use accounts::UserBuilder;
@@ -29,6 +30,7 @@ pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
 pub use requests::{TestRequest, get, head, options, post};
 pub use settings::SettingsBuilder;
+pub use tags::{MessageTagBuilder, TagBuilder};
 pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
