@@ -50,6 +50,26 @@ pub async fn index(
     vopts: ViewOptions,
     Query(params): Query<Params>,
 ) -> Result<Response, WebError> {
+    list_threads(state, ctx, vopts, params, false).await
+}
+
+#[debug_handler]
+pub async fn unanswered(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Query(params): Query<Params>,
+) -> Result<Response, WebError> {
+    list_threads(state, ctx, vopts, params, true).await
+}
+
+async fn list_threads(
+    state: AppState,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    params: Params,
+    unanswered: bool,
+) -> Result<Response, WebError> {
     let order = vopts.order(&ctx).or(ctx.settings.sort_threads);
     let Ok(page) = vopts.page() else {
         return Err(WebError::NotFound);
@@ -71,6 +91,7 @@ pub async fn index(
 
     let opts = threads::ListOptions {
         hide_read: user_id.is_some() && (params.unread || (hide_read_setting && !ctx.url_flags.show_read)),
+        unanswered,
         page,
         order,
         per_page: ctx.settings.pagination,
@@ -95,7 +116,11 @@ pub async fn index(
         .filter_map(|thread| builder.thread(thread))
         .collect();
 
-    let base_url = domain_paths::forum_url(&ctx.config, ctx.current_forum.as_ref());
+    let base_url = if unanswered {
+        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_ref())
+    } else {
+        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_ref())
+    };
     let flags = &ctx.url_flags;
 
     let order_links = if user_id.is_none() {
@@ -131,11 +156,13 @@ pub async fn index(
         }
     });
 
-    let title = match (params.unread, ctx.current_forum.as_ref().map(|f| f.name.as_str())) {
-        (true, Some(name)) => format!("ungelesene Threads – {name}"),
-        (true, None) => "ungelesene Threads".to_owned(),
-        (false, Some(name)) => name.to_owned(),
-        (false, None) => "Alle Foren".to_owned(),
+    let title = match (unanswered, params.unread, ctx.current_forum.as_ref().map(|f| f.name.as_str())) {
+        (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
+        (true, _, None) => "unbeantwortete Threads".to_owned(),
+        (false, true, Some(name)) => format!("ungelesene Threads – {name}"),
+        (false, true, None) => "ungelesene Threads".to_owned(),
+        (false, false, Some(name)) => name.to_owned(),
+        (false, false, None) => "Alle Foren".to_owned(),
     };
 
     let response = ListTpl {

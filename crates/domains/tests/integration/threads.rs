@@ -221,6 +221,7 @@ async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
 fn list_options(vis: Visibility) -> ListOptions {
     ListOptions {
         hide_read: false,
+        unanswered: false,
         page: None,
         per_page: Some(3),
         use_paging: true,

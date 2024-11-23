@@ -103,6 +103,7 @@ where
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
         .route("/all", get(controllers::threads::index))
+        .route("/all/unanswered", get(controllers::threads::unanswered))
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))

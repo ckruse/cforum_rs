@@ -123,8 +123,21 @@ pub async fn latest_per_forum(
 }
 
 pub async fn unanswered(vis: &Visibility, limit: i64, db: impl PgExecutor<'_>) -> Result<Vec<Thread>, CoreError> {
-    let query = visible_threads(vis)?
-        .and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?
+    let query = visible_threads(vis)?.and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+    filter_unanswered(query, vis)?
+        .order_by("t.sticky DESC")
+        .order_by("t.created_at DESC")
+        .order_by("t.thread_id DESC")
+        .limit(limit)
+        .into_query_as()
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+fn filter_unanswered(query: sql::SelectStatement, vis: &Visibility) -> Result<sql::SelectStatement, CoreError> {
+    let query = query
         .and_where("NOT root.deleted")
         .and_where(
             r#"
@@ -180,15 +193,7 @@ pub async fn unanswered(vis: &Visibility, limit: i64, db: impl PgExecutor<'_>) -
         ),
     };
 
-    query
-        .order_by("t.sticky DESC")
-        .order_by("t.created_at DESC")
-        .order_by("t.thread_id DESC")
-        .limit(limit)
-        .into_query_as()
-        .fetch_all(db)
-        .await
-        .map_err(CoreError::from)
+    Ok(query)
 }
 
 pub async fn list_by_tid(tid: i64, vis: &Visibility, db: impl PgExecutor<'_>) -> Result<Vec<Thread>, CoreError> {
@@ -246,6 +251,7 @@ pub async fn load_messages(threads: &mut [Thread], vis: &Visibility, db: &PgPool
 #[derive(Debug, Clone)]
 pub struct ListOptions {
     pub hide_read: bool,
+    pub unanswered: bool,
 
     pub page: Option<i64>,
     pub per_page: Option<i64>,
@@ -267,7 +273,11 @@ const DEFAULT_THREADS_LIMIT: i64 = 50;
 
 fn list_query(opts: &ListOptions) -> Result<sql::SelectStatement, CoreError> {
     let vis = &opts.visibility;
-    let query = visible_threads(vis)?.and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+    let mut query = visible_threads(vis)?.and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+    if opts.unanswered {
+        query = filter_unanswered(query, vis)?;
+    }
 
     if !opts.hide_read || vis.view_all {
         return Ok(query);
