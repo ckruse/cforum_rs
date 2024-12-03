@@ -6,8 +6,7 @@
   </a>
   {%- else -%}
   <form method="post" action="{{ action.url }}" class="cf-inline-form">
-    <input type="hidden" name="p" value="{{ page }}">
-    <input type="hidden" name="f" value="{{ forum_slug }}">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
     <button type="submit" class="icon-button" title="{{ action.label }}"{% if show_subject %} aria-describedby="m{{ message.message_id }}-subject"{% endif %}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
       <span class="visually-hidden">{{ action.label }}</span>

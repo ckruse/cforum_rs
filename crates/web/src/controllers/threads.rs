@@ -109,19 +109,22 @@ async fn list_threads(
     };
 
     let page = page.unwrap_or(1);
-    let builder = ThreadListBuilder::new(&ctx, page);
-    let thread_views = thread_page
-        .threads
-        .iter()
-        .filter_map(|thread| builder.thread(thread))
-        .collect();
-
     let base_url = if unanswered {
         domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_ref())
     } else {
         domain_paths::forum_url(&ctx.config, ctx.current_forum.as_ref())
     };
     let flags = &ctx.url_flags;
+
+    let unread_param = if params.unread { Some("yes") } else { None };
+    let current_url = helpers::page_url(&base_url, flags, &[("unread", unread_param)], page);
+
+    let builder = ThreadListBuilder::new(&ctx, &current_url);
+    let thread_views = thread_page
+        .threads
+        .iter()
+        .filter_map(|thread| builder.thread(thread))
+        .collect();
 
     let order_links = if user_id.is_none() {
         let current = order.unwrap_or(SortThreads::NewestFirst);

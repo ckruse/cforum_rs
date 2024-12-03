@@ -26,6 +26,7 @@ mod middlewares;
 mod moka_store;
 mod page_cache;
 mod paths;
+mod return_url;
 mod session_store;
 mod spam;
 mod view_options;

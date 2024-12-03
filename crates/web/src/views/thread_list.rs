@@ -77,8 +77,7 @@ pub struct Header<'a> {
     forum_plate: Option<&'a Forum>,
     message_actions: Vec<Action>,
     thread_actions: Vec<Action>,
-    page: i64,
-    forum_slug: &'a str,
+    return_to: &'a str,
     children: Option<MessageTree<'a>>,
 }
 
@@ -91,15 +90,12 @@ struct HeaderContext<'a> {
 
 pub struct ThreadListBuilder<'a> {
     ctx: &'a Ctx,
-    page: i64,
-    forum_slug: &'a str,
+    return_to: &'a str,
 }
 
 impl<'a> ThreadListBuilder<'a> {
-    pub fn new(ctx: &'a Ctx, page: i64) -> Self {
-        let forum_slug = ctx.current_forum.as_ref().map_or("all", |f| f.slug.as_str());
-
-        Self { ctx, page, forum_slug }
+    pub fn new(ctx: &'a Ctx, return_to: &'a str) -> Self {
+        Self { ctx, return_to }
     }
 
     pub fn thread(&self, thread: &'a Thread) -> Option<ThreadView<'a>> {
@@ -221,8 +217,7 @@ impl<'a> ThreadListBuilder<'a> {
             forum_plate: None,
             message_actions,
             thread_actions: vec![],
-            page: self.page,
-            forum_slug: self.forum_slug,
+            return_to: self.return_to,
             children,
         }
     }

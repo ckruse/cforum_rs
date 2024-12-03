@@ -292,8 +292,7 @@ async fn renders_action_forms_for_users(pool: PgPool) {
     assert!(body.contains(&format!("action=\"{base}/{}/interesting\"", nested.message_id)));
     assert!(!body.contains(&format!("action=\"{base}/{}/subscribe\"", nested.message_id)));
 
-    assert!(body.contains("<input type=\"hidden\" name=\"f\" value=\"actions\">"));
-    assert!(body.contains("<input type=\"hidden\" name=\"p\" value=\"1\">"));
+    assert!(body.contains("<input type=\"hidden\" name=\"return_to\" value=\"http://localhost:4001/actions\">"));
     assert!(!body.contains("data-js=\"local-threads\""));
 }
 
