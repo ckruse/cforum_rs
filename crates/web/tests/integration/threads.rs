@@ -5,8 +5,8 @@ use cf_domains::groups::PermissionType;
 use cf_domains::messages::Flags;
 use cf_domains::settings::{OpenClose, Options};
 use cf_fixtures::{
-    ForumBuilder, MessageBuilder, OpenedClosedThreadBuilder, ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder,
-    ThreadBuilder, UserBuilder,
+    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OpenedClosedThreadBuilder, ReadMessageBuilder,
+    SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
 };
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -398,7 +398,7 @@ async fn read_count(pool: &PgPool, user: &User) -> i64 {
         .unwrap()
 }
 
-async fn mark_read(
+async fn post_form(
     app: &App,
     path: &str,
     user: Option<&User>,
@@ -429,7 +429,7 @@ async fn mark_read_marks_thread_and_redirects_back(pool: PgPool) {
 
     let return_to = "http://localhost:4001/all/unanswered?p=2";
     let response =
-        mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", return_to)]).await;
+        post_form(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", return_to)]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
@@ -452,7 +452,7 @@ async fn mark_read_ignores_foreign_return_to(pool: PgPool) {
     let app = App::new(pool).await;
 
     let response =
-        mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", "https://evil.example/")])
+        post_form(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", "https://evil.example/")])
             .await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
@@ -470,7 +470,7 @@ async fn mark_read_requires_login(pool: PgPool) {
         .await;
     let app = App::new(pool.clone()).await;
 
-    let response = mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", None, &[]).await;
+    let response = post_form(&app, "/all/2023/nov/17/mark-read/mark-read", None, &[]).await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert_eq!(0, read_count(&pool, &user).await);
@@ -481,7 +481,7 @@ async fn mark_read_unknown_thread_is_not_found(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
 
-    let response = mark_read(&app, "/all/2023/nov/17/unknown/mark-read", Some(&user), &[]).await;
+    let response = post_form(&app, "/all/2023/nov/17/unknown/mark-read", Some(&user), &[]).await;
 
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
@@ -566,4 +566,79 @@ async fn close_and_open_unread_thread_with_default_open(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(None, stored_open_state(&pool, &user).await);
+}
+
+async fn is_hidden(pool: &PgPool, user: &User) -> bool {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invisible_threads WHERE user_id = $1)")
+        .bind(user.user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_shows_thread_again_and_redirects_back(pool: PgPool) {
+    let forum = public_forum(&pool, "unhide").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/unhide")
+        .create(&pool)
+        .await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let thread_anchor = format!("id=\"t{}\"", thread.thread_id);
+    let body = get_body(&app, "/all", Some(&user)).await;
+    assert!(!body.contains(&thread_anchor));
+
+    let return_to = "http://localhost:4001/all?p=2";
+    let response = post_form(&app, "/all/2023/nov/17/unhide/unhide", Some(&user), &[("return_to", return_to)]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Der Thread wurde erfolgreich wieder eingeblendet.")),
+        super::flash(&app.store, &response).await
+    );
+    assert!(!is_hidden(&pool, &user).await);
+
+    let body = get_body(&app, "/all", Some(&user)).await;
+    assert!(body.contains(&thread_anchor));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_requires_login(pool: PgPool) {
+    let forum = public_forum(&pool, "unhide").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/unhide")
+        .create(&pool)
+        .await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_form(&app, "/all/2023/nov/17/unhide/unhide", None, &[]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert!(is_hidden(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_unknown_thread_is_not_found(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = post_form(&app, "/all/2023/nov/17/unknown/unhide", Some(&user), &[]).await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
 }

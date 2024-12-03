@@ -111,6 +111,7 @@ where
                 .route("/open", post(controllers::threads::open))
                 .route("/close", post(controllers::threads::close))
                 .route("/hide", post(controllers::threads::hide))
+                .route("/unhide", post(controllers::threads::unhide))
                 .route("/mark-read", post(controllers::threads::mark_read)),
         )
         .fallback(not_found)

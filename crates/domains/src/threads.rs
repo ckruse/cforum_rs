@@ -220,3 +220,15 @@ pub async fn hide_thread(thread_id: i64, user_id: i64, db: impl PgExecutor<'_>) 
 
     Ok(())
 }
+
+pub async fn unhide_thread(thread_id: i64, user_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        "DELETE FROM invisible_threads WHERE user_id = $1 AND thread_id = $2",
+        user_id,
+        thread_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}

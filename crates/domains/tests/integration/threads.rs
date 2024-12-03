@@ -973,3 +973,83 @@ async fn close_thread_overwrites_existing_state(db: PgPool) {
 
     assert_eq!(Some(OpenClose::Closed), stored_open_state(&thread, user.user_id, &db).await);
 }
+
+async fn is_hidden(thread: &Thread, user_id: i64, db: &PgPool) -> bool {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invisible_threads WHERE thread_id = $1 AND user_id = $2)")
+        .bind(thread.thread_id)
+        .bind(user_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_thread_makes_thread_visible_again(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/unhide")
+        .create(&db)
+        .await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&db)
+        .await;
+
+    threads::unhide_thread(thread.thread_id, user.user_id, &db)
+        .await
+        .unwrap();
+
+    assert!(!is_hidden(&thread, user.user_id, &db).await);
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let found = ThreadQuery::new()
+        .visibility(vis)
+        .slug("/2023/nov/17/unhide")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert_eq!(Some(thread.thread_id), found.map(|t| t.thread_id));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_thread_only_affects_given_user(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&db)
+        .await;
+    InvisibleThreadBuilder::new()
+        .user(&other)
+        .thread(&thread)
+        .create(&db)
+        .await;
+
+    threads::unhide_thread(thread.thread_id, user.user_id, &db)
+        .await
+        .unwrap();
+
+    assert!(!is_hidden(&thread, user.user_id, &db).await);
+    assert!(is_hidden(&thread, other.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unhide_thread_without_hidden_state_is_noop(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+
+    threads::unhide_thread(thread.thread_id, user.user_id, &db)
+        .await
+        .unwrap();
+
+    assert!(!is_hidden(&thread, user.user_id, &db).await);
+}

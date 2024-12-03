@@ -312,6 +312,37 @@ pub async fn hide(
 }
 
 #[debug_handler]
+pub async fn unhide(
+    CurrentUser(current_user): CurrentUser,
+    State(state): State<AppState>,
+    session: Session,
+    headers: HeaderMap,
+    ctx: Ctx,
+    ThreadSlug(slug): ThreadSlug,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let thread = base_query(&ctx)
+        .slug(slug)
+        .hide_invisible(false)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    threads::unhide_thread(thread.thread_id, current_user.user_id, &state.pool).await?;
+
+    session
+        .insert("flash", "Der Thread wurde erfolgreich wieder eingeblendet.")
+        .await?;
+
+    let anchor = format!("t{}", thread.thread_id);
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
+
+    Ok(Redirect::to(&url).into_response())
+}
+
+
+#[debug_handler]
 pub async fn mark_read(
     CurrentUser(current_user): CurrentUser,
     State(state): State<AppState>,
