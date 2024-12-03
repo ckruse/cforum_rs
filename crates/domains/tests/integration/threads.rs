@@ -775,3 +775,201 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
         .unwrap();
     assert_eq!(Some(without_reason.thread_id), found.map(|t| t.thread_id));
 }
+
+async fn load_by_slug(vis: &Visibility, slug: &str, db: &PgPool) -> Thread {
+    ThreadQuery::new()
+        .visibility(vis.clone())
+        .slug(slug)
+        .with_messages(true)
+        .fetch_optional(db)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_thread_read_marks_all_visible_messages(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&db)
+        .await;
+    let read = MessageBuilder::new().thread(&thread).create(&db).await;
+    let unread = MessageBuilder::new().thread(&thread).create(&db).await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(read.message_id)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let loaded = load_by_slug(&vis, "/2023/nov/17/mark-read", &db).await;
+
+    let mut marked = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();
+    marked.sort_unstable();
+
+    let mut expected = vec![thread.message_id, unread.message_id];
+    expected.sort_unstable();
+    assert_eq!(expected, marked);
+
+    let reloaded = load_by_slug(&vis, "/2023/nov/17/mark-read", &db).await;
+    assert!(reloaded.first_unread().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_thread_read_skips_invisible_messages(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read-deleted")
+        .create(&db)
+        .await;
+    MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let loaded = load_by_slug(&vis, "/2023/nov/17/mark-read-deleted", &db).await;
+
+    let marked = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();
+
+    assert_eq!(vec![thread.message_id], marked);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_thread_read_is_idempotent(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read-twice")
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let loaded = load_by_slug(&vis, "/2023/nov/17/mark-read-twice", &db).await;
+
+    let first = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();
+    assert_eq!(vec![thread.message_id], first);
+
+    let second = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();
+    assert!(second.is_empty());
+}
+
+async fn stored_open_state(thread: &Thread, user_id: i64, db: &PgPool) -> Option<OpenClose> {
+    sqlx::query_scalar("SELECT state FROM opened_closed_threads WHERE thread_id = $1 AND user_id = $2")
+        .bind(thread.thread_id)
+        .bind(user_id)
+        .fetch_optional(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn open_thread_deletes_state_when_auto_is_open(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Closed)
+        .create(&db)
+        .await;
+
+    threads::open_thread(thread.thread_id, user.user_id, OpenClose::Open, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(None, stored_open_state(&thread, user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn open_thread_stores_state_when_auto_is_closed(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+
+    threads::open_thread(thread.thread_id, user.user_id, OpenClose::Closed, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(Some(OpenClose::Open), stored_open_state(&thread, user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn open_thread_overwrites_existing_state(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Closed)
+        .create(&db)
+        .await;
+
+    threads::open_thread(thread.thread_id, user.user_id, OpenClose::Closed, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(Some(OpenClose::Open), stored_open_state(&thread, user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn close_thread_deletes_state_when_auto_is_closed(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Open)
+        .create(&db)
+        .await;
+
+    threads::close_thread(thread.thread_id, user.user_id, OpenClose::Closed, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(None, stored_open_state(&thread, user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn close_thread_stores_state_when_auto_is_open(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+
+    threads::close_thread(thread.thread_id, user.user_id, OpenClose::Open, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(Some(OpenClose::Closed), stored_open_state(&thread, user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn close_thread_overwrites_existing_state(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Open)
+        .create(&db)
+        .await;
+
+    threads::close_thread(thread.thread_id, user.user_id, OpenClose::Open, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(Some(OpenClose::Closed), stored_open_state(&thread, user.user_id, &db).await);
+}

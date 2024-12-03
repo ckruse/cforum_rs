@@ -115,3 +115,108 @@ pub async fn load_tags(threads: &mut [Thread], db: impl PgExecutor<'_>) -> Resul
 
     Ok(())
 }
+
+pub async fn mark_thread_read(thread: &Thread, user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    let message_ids = thread
+        .messages
+        .iter()
+        .filter(|m| !m.is_read)
+        .map(|m| m.message_id)
+        .collect::<Vec<_>>();
+
+    if message_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_scalar!(
+        r#"
+        INSERT INTO read_messages (user_id, message_id)
+        SELECT $1, UNNEST($2::bigint[])
+        ON CONFLICT (message_id, user_id) DO NOTHING
+        RETURNING message_id
+        "#,
+        user_id,
+        &message_ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn open_thread(
+    thread_id: i64,
+    user_id: i64,
+    auto: OpenClose,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    match auto {
+        OpenClose::Open => {
+            sqlx::query!("DELETE FROM opened_closed_threads WHERE thread_id = $1 AND user_id = $2", thread_id, user_id)
+                .execute(db)
+                .await?;
+        }
+
+        OpenClose::Closed => {
+            sqlx::query!(
+                r#"
+                INSERT INTO opened_closed_threads (thread_id, user_id, state)
+                VALUES ($1, $2, 'open')
+                ON CONFLICT (thread_id, user_id) DO UPDATE SET state = 'open'
+                "#,
+                thread_id,
+                user_id
+            )
+            .execute(db)
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+pub async fn close_thread(
+    thread_id: i64,
+    user_id: i64,
+    auto: OpenClose,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    match auto {
+        OpenClose::Open => {
+            sqlx::query!(
+                r#"
+                INSERT INTO opened_closed_threads (thread_id, user_id, state)
+                VALUES ($1, $2, 'closed')
+                ON CONFLICT (thread_id, user_id) DO UPDATE SET state = 'closed'
+                "#,
+                thread_id,
+                user_id
+            )
+            .execute(db)
+            .await?;
+        }
+
+        OpenClose::Closed => {
+            sqlx::query!("DELETE FROM opened_closed_threads WHERE thread_id = $1 AND user_id = $2", thread_id, user_id)
+                .execute(db)
+                .await?;
+        }
+    }
+
+    Ok(())
+}
+
+pub async fn hide_thread(thread_id: i64, user_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        INSERT INTO invisible_threads (user_id, thread_id)
+        VALUES ($1, $2)
+        ON CONFLICT (user_id, thread_id) DO NOTHING
+        "#,
+        user_id,
+        thread_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
