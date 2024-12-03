@@ -3,17 +3,22 @@ use std::time::Duration;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Query, State};
-use axum::response::{IntoResponse, Response};
-use cf_domains::settings::SortThreads;
-use cf_domains::threads::ThreadQuery;
+use axum::extract::{Form, Query, State};
+use axum::http::HeaderMap;
+use axum::response::{IntoResponse, Redirect, Response};
+use cf_domains::settings::{OpenClose, SortOrder, SortThreads};
+use cf_domains::threads::{Thread, ThreadQuery, tree};
 use cf_domains::visibility::Deleted;
 use cf_domains::{AppState, paths as domain_paths, threads};
 use serde::Deserialize;
+use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
+use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
+use crate::middlewares::thread_slug::ThreadSlug;
+use crate::return_url::{ReturnTo, return_url};
 use crate::view_options::{ViewOptions, order_str};
 use crate::views::thread_list::{ThreadListBuilder, ThreadView};
 use crate::{page_cache, paths};
@@ -80,6 +85,18 @@ fn base_query(ctx: &Ctx) -> ThreadQuery {
         .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
         .view_all(ctx.view_all())
         .deleted(Deleted::ShowWithReason)
+}
+
+fn auto_open_state(ctx: &Ctx, thread: &Thread) -> OpenClose {
+    let settings = &ctx.settings;
+    let all_read = thread
+        .tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))
+        .is_some_and(|t| t.all_read());
+
+    let open =
+        tree::is_open(None, settings.open_close_default, settings.open_close_close_when_read == Some(true), all_read);
+
+    if open { OpenClose::Open } else { OpenClose::Closed }
 }
 
 async fn list_threads(
@@ -200,4 +217,127 @@ async fn list_threads(
     .into_response();
 
     Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
+}
+
+#[debug_handler]
+pub async fn open(
+    CurrentUser(current_user): CurrentUser,
+    State(state): State<AppState>,
+    session: Session,
+    headers: HeaderMap,
+    ctx: Ctx,
+    ThreadSlug(slug): ThreadSlug,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let thread = base_query(&ctx)
+        .slug(slug)
+        .hide_invisible(false)
+        .with_messages(true)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    threads::open_thread(thread.thread_id, current_user.user_id, auto_open_state(&ctx, &thread), &state.pool).await?;
+
+    session
+        .insert("flash", "Der Thread wurde erfolgreich wieder geöffnet.")
+        .await?;
+
+    let anchor = format!("t{}", thread.thread_id);
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
+
+    Ok(Redirect::to(&url).into_response())
+}
+
+#[debug_handler]
+pub async fn close(
+    CurrentUser(current_user): CurrentUser,
+    State(state): State<AppState>,
+    session: Session,
+    headers: HeaderMap,
+    ctx: Ctx,
+    ThreadSlug(slug): ThreadSlug,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let thread = base_query(&ctx)
+        .slug(slug)
+        .hide_invisible(false)
+        .with_messages(true)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    threads::close_thread(thread.thread_id, current_user.user_id, auto_open_state(&ctx, &thread), &state.pool).await?;
+
+    session
+        .insert("flash", "Der Thread wurde erfolgreich geschlossen.")
+        .await?;
+
+    let anchor = format!("t{}", thread.thread_id);
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
+
+    Ok(Redirect::to(&url).into_response())
+}
+
+#[debug_handler]
+pub async fn hide(
+    CurrentUser(current_user): CurrentUser,
+    State(state): State<AppState>,
+    session: Session,
+    headers: HeaderMap,
+    ctx: Ctx,
+    ThreadSlug(slug): ThreadSlug,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let thread = base_query(&ctx)
+        .slug(slug)
+        .hide_invisible(false)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    threads::hide_thread(thread.thread_id, current_user.user_id, &state.pool).await?;
+
+    session
+        .insert("flash", "Der Thread wurde erfolgreich ausgeblendet.")
+        .await?;
+
+    let anchor = format!("t{}", thread.thread_id);
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
+
+    Ok(Redirect::to(&url).into_response())
+}
+
+#[debug_handler]
+pub async fn mark_read(
+    CurrentUser(current_user): CurrentUser,
+    State(state): State<AppState>,
+    session: Session,
+    headers: HeaderMap,
+    ctx: Ctx,
+    ThreadSlug(slug): ThreadSlug,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let thread = base_query(&ctx)
+        .slug(slug)
+        .hide_invisible(false)
+        .with_messages(true)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    threads::mark_thread_read(&thread, current_user.user_id, &state.pool).await?;
+
+    session
+        .insert("flash", "Der Thread wurde erfolgreich als gelesen markiert.")
+        .await?;
+
+    let anchor = format!("t{}", thread.thread_id);
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
+
+    Ok(Redirect::to(&url).into_response())
 }

@@ -389,3 +389,181 @@ async fn url_flags_are_carried_along(pool: PgPool) {
 
     assert!(!body.contains("srt=yes"));
 }
+
+async fn read_count(pool: &PgPool, user: &User) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM read_messages WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn mark_read(
+    app: &App,
+    path: &str,
+    user: Option<&User>,
+    form: &[(&str, &str)],
+) -> axum::http::Response<axum::body::Body> {
+    let mut request = cf_fixtures::post(path).form(form);
+
+    if let Some(user) = user {
+        let session = super::logged_in_session(&app.store, user).await;
+        request = request.cookie(super::session_cookie(session));
+    }
+
+    request.send(&app.router).await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_marks_thread_and_redirects_back(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&pool)
+        .await;
+    MessageBuilder::new().thread(&thread).create(&pool).await;
+    MessageBuilder::new().thread(&thread).deleted(true).create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let return_to = "http://localhost:4001/all/unanswered?p=2";
+    let response =
+        mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", return_to)]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Der Thread wurde erfolgreich als gelesen markiert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(2, read_count(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_ignores_foreign_return_to(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let response =
+        mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[("return_to", "https://evil.example/")])
+            .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("http://localhost:4001/all#t{}", thread.thread_id).as_str()), super::location(&response));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_requires_login(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = mark_read(&app, "/all/2023/nov/17/mark-read/mark-read", None, &[]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(0, read_count(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_unknown_thread_is_not_found(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = mark_read(&app, "/all/2023/nov/17/unknown/mark-read", Some(&user), &[]).await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+}
+
+async fn post_action(app: &App, path: &str, user: &User) -> axum::http::Response<axum::body::Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+
+    cf_fixtures::post(path)
+        .form(&[])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn stored_open_state(pool: &PgPool, user: &User) -> Option<OpenClose> {
+    sqlx::query_scalar("SELECT state FROM opened_closed_threads WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn open_and_close_read_thread_with_close_when_read(pool: PgPool) {
+    let forum = public_forum(&pool, "closewhenread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(Options {
+            open_close_close_when_read: Some(true),
+            ..Default::default()
+        })
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/close-when-read")
+        .create(&pool)
+        .await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let body = get_body(&app, "/all", Some(&user)).await;
+    assert!(body.contains("class=\"cf-thread threadlist closed\""));
+
+    let response = post_action(&app, "/all/2023/nov/17/close-when-read/open", &user).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(OpenClose::Open), stored_open_state(&pool, &user).await);
+    let body = get_body(&app, "/all", Some(&user)).await;
+    assert!(!body.contains("class=\"cf-thread threadlist closed\""));
+
+    let response = post_action(&app, "/all/2023/nov/17/close-when-read/close", &user).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(None, stored_open_state(&pool, &user).await);
+    let body = get_body(&app, "/all", Some(&user)).await;
+    assert!(body.contains("class=\"cf-thread threadlist closed\""));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn close_and_open_unread_thread_with_default_open(pool: PgPool) {
+    let forum = public_forum(&pool, "defaultopen").await;
+    let user = UserBuilder::new().create(&pool).await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/default-open")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_action(&app, "/all/2023/nov/17/default-open/close", &user).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(OpenClose::Closed), stored_open_state(&pool, &user).await);
+
+    let response = post_action(&app, "/all/2023/nov/17/default-open/open", &user).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(None, stored_open_state(&pool, &user).await);
+}

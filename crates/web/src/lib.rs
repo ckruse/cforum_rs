@@ -105,6 +105,14 @@ where
         )
         .route("/all", get(controllers::threads::index))
         .route("/all/unanswered", get(controllers::threads::unanswered))
+        .nest(
+            "/all/{year}/{month}/{day}/{slug}",
+            Router::new()
+                .route("/open", post(controllers::threads::open))
+                .route("/close", post(controllers::threads::close))
+                .route("/hide", post(controllers::threads::hide))
+                .route("/mark-read", post(controllers::threads::mark_read)),
+        )
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))

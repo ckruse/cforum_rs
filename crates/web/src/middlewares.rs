@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod client_ip;
 pub mod context;
 pub mod csrf;
@@ -6,5 +7,6 @@ pub mod page_cache;
 pub mod rate_limit;
 pub mod remember_me;
 pub mod security_headers;
+pub mod thread_slug;
 pub mod url_rewrite;
 pub mod view_options;
