@@ -1,7 +1,7 @@
 use cf_domains::messages::Flags;
 use cf_domains::settings::{OpenClose, SortThreads};
-use cf_domains::threads::{self, ListOptions, Thread};
-use cf_domains::visibility::Visibility;
+use cf_domains::threads::{self, Thread, ThreadQuery};
+use cf_domains::visibility::{Deleted, Visibility};
 use cf_fixtures::{
     ForumBuilder, InvisibleThreadBuilder, MessageBuilder, MessageTagBuilder, OpenedClosedThreadBuilder,
     ReadMessageBuilder, TagBuilder, ThreadBuilder, UserBuilder,
@@ -54,7 +54,12 @@ async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
         forum_ids: vec![forum.forum_id, other_forum.forum_id],
         ..Default::default()
     };
-    let threads = threads::latest_per_forum(&vis, 2, &db).await.unwrap();
+    let threads = ThreadQuery::new()
+        .visibility(vis)
+        .include_archived(false)
+        .fetch_latest_per_forum(2, &db)
+        .await
+        .unwrap();
 
     assert_eq!(vec![newest.thread_id, other.thread_id, older.thread_id], thread_ids(&threads));
 }
@@ -83,7 +88,12 @@ async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
         user_id: Some(user.user_id),
         ..Default::default()
     };
-    let threads = threads::latest_per_forum(&vis, 10, &db).await.unwrap();
+    let threads = ThreadQuery::new()
+        .visibility(vis)
+        .include_archived(false)
+        .fetch_latest_per_forum(10, &db)
+        .await
+        .unwrap();
 
     assert_eq!(vec![closed.thread_id], thread_ids(&threads));
     assert_eq!(Some(OpenClose::Closed), threads[0].open_state);
@@ -130,7 +140,16 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
         forum_ids: vec![forum.forum_id],
         ..Default::default()
     };
-    let threads = threads::unanswered(&vis, 10, &db).await.unwrap();
+    let threads = ThreadQuery::new()
+        .visibility(vis)
+        .include_archived(false)
+        .unanswered(true)
+        .sticky_first(true)
+        .order(SortThreads::Descending)
+        .limit(10)
+        .fetch_all(&db)
+        .await
+        .unwrap();
 
     assert_eq!(vec![unanswered.thread_id, deleted_answer.thread_id], thread_ids(&threads));
 }
@@ -157,7 +176,13 @@ async fn list_by_tid_includes_archived_threads(db: PgPool) {
         forum_ids: vec![forum.forum_id],
         ..Default::default()
     };
-    let threads = threads::list_by_tid(4711, &vis, &db).await.unwrap();
+    let threads = ThreadQuery::new()
+        .visibility(vis)
+        .tid(4711)
+        .order(SortThreads::Descending)
+        .fetch_all(&db)
+        .await
+        .unwrap();
 
     assert_eq!(vec![current.thread_id, archived.thread_id], thread_ids(&threads));
 }
@@ -174,10 +199,18 @@ async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
         ..Default::default()
     };
 
-    let found = threads::find_by_message_id(answer.message_id, &vis, &db).await.unwrap();
+    let found = ThreadQuery::new()
+        .visibility(vis.clone())
+        .message_id(answer.message_id)
+        .fetch_optional(&db)
+        .await
+        .unwrap();
     assert_eq!(Some(thread.thread_id), found.map(|t| t.thread_id));
 
-    let found = threads::find_by_message_id(deleted.message_id, &vis, &db)
+    let found = ThreadQuery::new()
+        .visibility(vis.clone())
+        .message_id(deleted.message_id)
+        .fetch_optional(&db)
         .await
         .unwrap();
     assert!(found.is_none());
@@ -218,16 +251,12 @@ async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
     assert_eq!(0, threads[1].answer_count());
 }
 
-fn list_options(vis: Visibility) -> ListOptions {
-    ListOptions {
-        hide_read: false,
-        unanswered: false,
-        page: None,
-        per_page: Some(3),
-        use_paging: true,
-        order: Some(SortThreads::Descending),
-        visibility: vis,
-    }
+fn list_query(vis: Visibility) -> ThreadQuery {
+    ThreadQuery::new()
+        .visibility(vis)
+        .include_archived(false)
+        .order(SortThreads::Descending)
+        .with_tags(true)
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -255,35 +284,26 @@ async fn list_threads_shows_sticky_threads_on_every_page(db: PgPool) {
         ..Default::default()
     };
 
-    let first = threads::list_threads(list_options(vis.clone()), &db)
+    let first = list_query(vis.clone())
+        .fetch_page(None, Some(3), &db)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(vec![sticky.thread_id, normal[0], normal[1]], thread_ids(&first.threads));
     assert_eq!((5, 3, 2), (first.total, first.pages, first.per_page));
 
-    let second = threads::list_threads(
-        ListOptions {
-            page: Some(2),
-            ..list_options(vis.clone())
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let second = list_query(vis.clone())
+        .fetch_page(Some(2), Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(vec![sticky.thread_id, normal[2], normal[3]], thread_ids(&second.threads));
 
-    let third = threads::list_threads(
-        ListOptions {
-            page: Some(3),
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let third = list_query(vis)
+        .fetch_page(Some(3), Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(vec![sticky.thread_id, normal[4]], thread_ids(&third.threads));
 }
 
@@ -304,16 +324,7 @@ async fn list_threads_without_paging_returns_all_threads(db: PgPool) {
         ..Default::default()
     };
 
-    let page = threads::list_threads(
-        ListOptions {
-            use_paging: false,
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let page = list_query(vis).fetch_page(None, None, &db).await.unwrap().unwrap();
 
     assert_eq!(5, page.threads.len());
     assert_eq!((5, 1), (page.total, page.pages));
@@ -332,7 +343,7 @@ async fn list_threads_restricts_to_forums(db: PgPool) {
         forum_ids: vec![forum.forum_id],
         ..Default::default()
     };
-    let page = threads::list_threads(list_options(vis), &db).await.unwrap().unwrap();
+    let page = list_query(vis).fetch_page(None, Some(3), &db).await.unwrap().unwrap();
 
     assert_eq!(vec![thread.thread_id], thread_ids(&page.threads));
     assert_eq!(1, page.total);
@@ -375,22 +386,19 @@ async fn list_threads_hides_read_threads(db: PgPool) {
         ..Default::default()
     };
 
-    let all = threads::list_threads(list_options(vis.clone()), &db)
+    let all = list_query(vis.clone())
+        .fetch_page(None, Some(3), &db)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(vec![read.thread_id, unread.thread_id], thread_ids(&all.threads));
 
-    let page = threads::list_threads(
-        ListOptions {
-            hide_read: true,
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let page = list_query(vis)
+        .hide_read(true)
+        .fetch_page(None, Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
 
     assert_eq!(vec![unread.thread_id], thread_ids(&page.threads));
     assert_eq!(1, page.total);
@@ -418,7 +426,7 @@ async fn list_threads_loads_tags(db: PgPool) {
         forum_ids: vec![forum.forum_id],
         ..Default::default()
     };
-    let page = threads::list_threads(list_options(vis), &db).await.unwrap().unwrap();
+    let page = list_query(vis).fetch_page(None, Some(3), &db).await.unwrap().unwrap();
 
     assert_eq!(vec![css, html], page.threads[0].root().unwrap().tags);
 }
@@ -470,31 +478,22 @@ async fn list_threads_with_view_all_shows_everything_but_keeps_paging(db: PgPool
         ..Default::default()
     };
 
-    let page = threads::list_threads(
-        ListOptions {
-            hide_read: true,
-            ..list_options(vis.clone())
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let page = list_query(vis.clone())
+        .hide_read(true)
+        .fetch_page(None, Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
 
     assert_eq!(vec![read.thread_id, invisible.thread_id, deleted.thread_id], thread_ids(&page.threads));
     assert_eq!((4, 2), (page.total, page.pages));
 
-    let second = threads::list_threads(
-        ListOptions {
-            hide_read: true,
-            page: Some(2),
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let second = list_query(vis)
+        .hide_read(true)
+        .fetch_page(Some(2), Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
 
     assert_eq!(vec![paged_out.thread_id], thread_ids(&second.threads));
 }
@@ -517,41 +516,22 @@ async fn list_threads_returns_none_for_pages_past_the_end(db: PgPool) {
     };
 
     for page in [3, 4, i64::MAX] {
-        let result = threads::list_threads(
-            ListOptions {
-                page: Some(page),
-                ..list_options(vis.clone())
-            },
-            &db,
-        )
-        .await
-        .unwrap();
+        let result = list_query(vis.clone())
+            .fetch_page(Some(page), Some(3), &db)
+            .await
+            .unwrap();
 
         assert!(result.is_none(), "page {page} should not exist");
     }
 
-    let last = threads::list_threads(
-        ListOptions {
-            page: Some(2),
-            ..list_options(vis.clone())
-        },
-        &db,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let last = list_query(vis.clone())
+        .fetch_page(Some(2), Some(3), &db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(1, last.threads.len());
 
-    let without_paging = threads::list_threads(
-        ListOptions {
-            page: Some(2),
-            use_paging: false,
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap();
+    let without_paging = list_query(vis).fetch_page(Some(2), None, &db).await.unwrap();
     assert!(without_paging.is_none());
 }
 
@@ -563,21 +543,235 @@ async fn list_threads_has_one_page_for_empty_forums(db: PgPool) {
         ..Default::default()
     };
 
-    let first = threads::list_threads(list_options(vis.clone()), &db)
+    let first = list_query(vis.clone())
+        .fetch_page(None, Some(3), &db)
         .await
         .unwrap()
         .unwrap();
     assert!(first.threads.is_empty());
     assert_eq!((0, 1), (first.total, first.pages));
 
-    let second = threads::list_threads(
-        ListOptions {
-            page: Some(2),
-            ..list_options(vis)
-        },
-        &db,
-    )
-    .await
-    .unwrap();
+    let second = list_query(vis).fetch_page(Some(2), Some(3), &db).await.unwrap();
     assert!(second.is_none());
+}
+
+fn slug_query(vis: Visibility, slug: &str) -> ThreadQuery {
+    ThreadQuery::new()
+        .visibility(vis)
+        .slug(slug)
+        .hide_invisible(false)
+        .with_tags(true)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_loads_thread_with_messages_and_tags(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/some-thread")
+        .create(&db)
+        .await;
+    ThreadBuilder::new().forum(&forum).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+    let css = TagBuilder::new().tag_name("css").create(&db).await;
+    MessageTagBuilder::new()
+        .message_id(thread.message_id)
+        .tag(&css)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        ..Default::default()
+    };
+    let found = slug_query(vis, "/2023/nov/17/some-thread")
+        .fetch_optional(&db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(thread.thread_id, found.thread_id);
+    assert_eq!(Some(answer.message_id), found.newest_message().map(|m| m.message_id));
+    assert_eq!(vec![css], found.root().unwrap().tags);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_restricts_to_forums(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let other_forum = ForumBuilder::new().create(&db).await;
+    ThreadBuilder::new()
+        .forum(&other_forum)
+        .slug("/2023/nov/17/other-forum")
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        ..Default::default()
+    };
+    let found = slug_query(vis, "/2023/nov/17/other-forum")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+
+    assert!(found.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_finds_invisible_threads_when_not_hidden(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/invisible")
+        .create(&db)
+        .await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+
+    let found = slug_query(vis.clone(), "/2023/nov/17/invisible")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert_eq!(Some(thread.thread_id), found.map(|t| t.thread_id));
+
+    let hidden = slug_query(vis, "/2023/nov/17/invisible")
+        .hide_invisible(true)
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert!(hidden.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_finds_read_threads(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/read")
+        .create(&db)
+        .await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
+        .create(&db)
+        .await;
+    OpenedClosedThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .state(OpenClose::Closed)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let found = slug_query(vis, "/2023/nov/17/read")
+        .fetch_optional(&db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(Some(OpenClose::Closed), found.open_state);
+    assert!(found.root().unwrap().is_read);
+    assert!(found.first_unread().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_respects_include_archived(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/archived")
+        .archived(true)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        ..Default::default()
+    };
+
+    let found = slug_query(vis.clone(), "/2023/nov/17/archived")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert_eq!(Some(thread.thread_id), found.map(|t| t.thread_id));
+
+    let excluded = slug_query(vis, "/2023/nov/17/archived")
+        .include_archived(false)
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert!(excluded.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_query_respects_deleted_setting(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let with_reason = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/with-reason")
+        .message(MessageBuilder::new().deleted(true).flags(Flags {
+            reason: Some("spam".to_owned()),
+            ..Default::default()
+        }))
+        .create(&db)
+        .await;
+    let without_reason = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/without-reason")
+        .message(MessageBuilder::new().deleted(true))
+        .create(&db)
+        .await;
+
+    let hide = Visibility {
+        forum_ids: vec![forum.forum_id],
+        deleted: Deleted::Hide,
+        ..Default::default()
+    };
+    let show = Visibility {
+        deleted: Deleted::ShowWithReason,
+        ..hide.clone()
+    };
+    let view_all = Visibility {
+        view_all: true,
+        ..hide.clone()
+    };
+
+    let found = slug_query(hide.clone(), "/2023/nov/17/with-reason")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert!(found.is_none());
+
+    let found = slug_query(show.clone(), "/2023/nov/17/with-reason")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert_eq!(Some(with_reason.thread_id), found.map(|t| t.thread_id));
+
+    let found = slug_query(show, "/2023/nov/17/without-reason")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert!(found.is_none());
+
+    let found = slug_query(view_all, "/2023/nov/17/without-reason")
+        .fetch_optional(&db)
+        .await
+        .unwrap();
+    assert_eq!(Some(without_reason.thread_id), found.map(|t| t.thread_id));
 }

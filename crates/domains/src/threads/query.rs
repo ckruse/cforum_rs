@@ -1,0 +1,427 @@
+use cf_core::CoreError;
+use cf_query_builder as sql;
+use sqlx::PgPool;
+
+use super::{DEFAULT_THREADS_LIMIT, Thread, ThreadPage, load_messages, load_tags};
+use crate::settings::SortThreads;
+use crate::visibility::{Deleted, Visibility};
+
+#[derive(Debug, Clone)]
+pub struct ThreadQuery {
+    visibility: Visibility,
+    slug: Option<String>,
+    tid: Option<i64>,
+    message_id: Option<i64>,
+    include_archived: bool,
+    hide_invisible: bool,
+    hide_read: bool,
+    unanswered: bool,
+    sticky: Option<bool>,
+    order: SortThreads,
+    sticky_first: bool,
+    limit: Option<i64>,
+    with_messages: bool,
+    with_tags: bool,
+}
+
+impl Default for ThreadQuery {
+    fn default() -> Self {
+        Self {
+            visibility: Visibility::default(),
+            slug: None,
+            tid: None,
+            message_id: None,
+            include_archived: true,
+            hide_invisible: true,
+            hide_read: false,
+            unanswered: false,
+            sticky: None,
+            order: SortThreads::NewestFirst,
+            sticky_first: false,
+            limit: None,
+            with_messages: false,
+            with_tags: false,
+        }
+    }
+}
+
+impl ThreadQuery {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn visibility(mut self, visibility: Visibility) -> Self {
+        self.visibility = visibility;
+        self
+    }
+
+    pub fn forums(mut self, forum_ids: Vec<i64>) -> Self {
+        self.visibility.forum_ids = forum_ids;
+        self
+    }
+
+    pub fn user_id(mut self, user_id: Option<i64>) -> Self {
+        self.visibility.user_id = user_id;
+        self
+    }
+
+    pub fn view_all(mut self, view_all: bool) -> Self {
+        self.visibility.view_all = view_all;
+        self
+    }
+
+    pub fn deleted(mut self, deleted: Deleted) -> Self {
+        self.visibility.deleted = deleted;
+        self
+    }
+
+    pub fn slug(mut self, slug: impl Into<String>) -> Self {
+        self.slug = Some(slug.into());
+        self
+    }
+
+    pub fn tid(mut self, tid: i64) -> Self {
+        self.tid = Some(tid);
+        self
+    }
+
+    pub fn message_id(mut self, message_id: i64) -> Self {
+        self.message_id = Some(message_id);
+        self
+    }
+
+    pub fn include_archived(mut self, include_archived: bool) -> Self {
+        self.include_archived = include_archived;
+        self
+    }
+
+    pub fn hide_invisible(mut self, hide_invisible: bool) -> Self {
+        self.hide_invisible = hide_invisible;
+        self
+    }
+
+    pub fn hide_read(mut self, hide_read: bool) -> Self {
+        self.hide_read = hide_read;
+        self
+    }
+
+    pub fn unanswered(mut self, unanswered: bool) -> Self {
+        self.unanswered = unanswered;
+        self
+    }
+
+    pub fn order(mut self, order: SortThreads) -> Self {
+        self.order = order;
+        self
+    }
+
+    pub fn sticky_first(mut self, sticky_first: bool) -> Self {
+        self.sticky_first = sticky_first;
+        self
+    }
+
+    pub fn limit(mut self, limit: i64) -> Self {
+        self.limit = Some(limit);
+        self
+    }
+
+    pub fn with_messages(mut self, with_messages: bool) -> Self {
+        self.with_messages = with_messages;
+        self
+    }
+
+    pub fn with_tags(mut self, with_tags: bool) -> Self {
+        self.with_tags = with_tags;
+        self
+    }
+
+    pub fn build(&self) -> Result<sql::SelectStatement, CoreError> {
+        let mut query = self.build_filtered()?;
+
+        if self.sticky_first {
+            query = query.order_by("t.sticky DESC");
+        }
+
+        query = match self.order {
+            SortThreads::Ascending => query.order_by("t.created_at ASC").order_by("t.thread_id ASC"),
+            SortThreads::Descending => query.order_by("t.created_at DESC").order_by("t.thread_id DESC"),
+            SortThreads::NewestFirst => query.order_by("t.latest_message DESC").order_by("t.thread_id DESC"),
+        };
+
+        if let Some(limit) = self.limit {
+            query = query.limit(limit);
+        }
+
+        Ok(query)
+    }
+
+    fn build_filtered(&self) -> Result<sql::SelectStatement, CoreError> {
+        let vis = &self.visibility;
+
+        let query = sql::select()
+            .select("t.*")
+            .from("threads t")
+            .inner_join("messages root", "root.message_id = t.message_id");
+
+        let mut query = vis
+            .restrict_messages(query, "root")?
+            .and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+        if let Some(user_id) = vis.user_id {
+            query = query.select_with_args(
+                "(SELECT o.state FROM opened_closed_threads o WHERE o.thread_id = t.thread_id AND o.user_id = $n) AS \
+                 open_state",
+                vec![user_id],
+            )?;
+
+            if self.hide_invisible && !vis.view_all {
+                query = query.and_where_with_args(
+                    "NOT EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n)",
+                    vec![user_id],
+                )?;
+            }
+        }
+
+        if !self.include_archived {
+            query = query.and_where("NOT t.archived");
+        }
+
+        if let Some(slug) = &self.slug {
+            query = query.and_where_with_args("t.slug = $n", vec![slug.clone()])?;
+        }
+
+        if let Some(tid) = self.tid {
+            query = query.and_where_with_args("t.tid = $n", vec![tid])?;
+        }
+
+        if let Some(message_id) = self.message_id {
+            query = query
+                .inner_join("messages m", "m.thread_id = t.thread_id")
+                .and_where_with_args("m.message_id = $n", vec![message_id])?;
+            query = vis.restrict_messages(query, "m")?;
+        }
+
+        if self.unanswered {
+            query = self.filter_unanswered(query)?;
+        }
+
+        if self.hide_read {
+            query = self.filter_read(query)?;
+        }
+
+        match self.sticky {
+            Some(true) => query = query.and_where("t.sticky"),
+            Some(false) => query = query.and_where("NOT t.sticky"),
+            None => {}
+        }
+
+        Ok(query)
+    }
+
+    fn filter_unanswered(&self, query: sql::SelectStatement) -> Result<sql::SelectStatement, CoreError> {
+        let vis = &self.visibility;
+
+        let query = query.and_where("NOT root.deleted").and_where(
+            r#"
+            NOT (
+                CASE
+                WHEN root.flags ? 'no-answer-admin' THEN root.flags->>'no-answer-admin' = 'yes'
+                ELSE COALESCE(root.flags->>'no-answer' = 'yes', false)
+                END
+            )
+            "#,
+        );
+
+        let query = match (vis.view_all, vis.user_id) {
+            (true, _) => query.and_where(
+                r#"
+                NOT EXISTS (
+                    SELECT 1
+                    FROM messages a
+                    WHERE
+                        a.thread_id = t.thread_id
+                        AND a.parent_id IS NOT NULL
+                )
+                "#,
+            ),
+
+            (false, Some(user_id)) => query.and_where_with_args(
+                r#"
+                NOT EXISTS (
+                    SELECT 1
+                    FROM messages a
+                    WHERE
+                        a.thread_id = t.thread_id
+                        AND a.parent_id IS NOT NULL
+                        AND NOT a.deleted
+                        AND (NOT a.draft OR a.user_id = $n)
+                    )
+                "#,
+                vec![user_id],
+            )?,
+
+            (false, None) => query.and_where(
+                r#"
+                NOT EXISTS (
+                    SELECT 1
+                    FROM messages a
+                    WHERE
+                        a.thread_id = t.thread_id
+                        AND a.parent_id IS NOT NULL
+                        AND NOT a.deleted
+                        AND NOT a.draft
+                )
+                "#,
+            ),
+        };
+
+        Ok(query)
+    }
+
+    fn filter_read(&self, query: sql::SelectStatement) -> Result<sql::SelectStatement, CoreError> {
+        let vis = &self.visibility;
+
+        if vis.view_all {
+            return Ok(query);
+        }
+
+        let Some(user_id) = vis.user_id else {
+            return Ok(query);
+        };
+
+        Ok(query.and_where_with_args(
+            r#"
+            EXISTS (
+                SELECT 1
+                FROM messages um
+                WHERE
+                    um.thread_id = t.thread_id
+                    AND NOT um.deleted
+                    AND (NOT um.draft OR um.user_id = $n)
+                    AND NOT EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = um.message_id AND r.user_id = $n)
+            )
+            "#,
+            vec![user_id, user_id],
+        )?)
+    }
+
+    pub async fn fetch_optional(&self, db: &PgPool) -> Result<Option<Thread>, CoreError> {
+        let thread: Option<Thread> = self.build()?.into_query_as().fetch_optional(db).await?;
+
+        let Some(thread) = thread else {
+            return Ok(None);
+        };
+
+        let mut threads = [thread];
+        self.load_relations(&mut threads, db).await?;
+
+        let [thread] = threads;
+        Ok(Some(thread))
+    }
+
+    pub async fn fetch_all(&self, db: &PgPool) -> Result<Vec<Thread>, CoreError> {
+        let mut threads: Vec<Thread> = self.build()?.into_query_as().fetch_all(db).await?;
+        self.load_relations(&mut threads, db).await?;
+
+        Ok(threads)
+    }
+
+    pub async fn fetch_page(
+        &self,
+        page: Option<i64>,
+        per_page: Option<i64>,
+        db: &PgPool,
+    ) -> Result<Option<ThreadPage>, CoreError> {
+        let mut sticky_query = self.clone();
+        sticky_query.sticky = Some(true);
+        sticky_query.limit = None;
+
+        let mut normal_query = self.clone();
+        normal_query.sticky = Some(false);
+        normal_query.limit = None;
+
+        let sticky_threads: Vec<Thread> = sticky_query.build()?.into_query_as().fetch_all(db).await?;
+
+        let page = page.unwrap_or(1);
+        let mut q = normal_query.build()?;
+
+        let (total, pages, per_page) = if let Some(per_page) = per_page {
+            let mut limit = per_page - sticky_threads.len() as i64;
+            if limit <= 0 {
+                limit = DEFAULT_THREADS_LIMIT;
+            }
+
+            let total: i64 = sql::select()
+                .with_cte("base", normal_query.build_filtered()?)?
+                .select("COUNT(*)")
+                .from("base")
+                .into_query_scalar()
+                .fetch_one(db)
+                .await?;
+
+            let pages = ((total + limit - 1) / limit).max(1);
+            if page > pages {
+                return Ok(None);
+            }
+
+            q = q.limit(limit).offset((page - 1) * limit);
+
+            (Some(total), pages, Some(limit))
+        } else {
+            if page > 1 {
+                return Ok(None);
+            }
+
+            (None, 1, None)
+        };
+
+        let threads: Vec<Thread> = q.into_query_as().fetch_all(db).await?;
+        let total = total.unwrap_or(threads.len() as i64);
+        let per_page = per_page.unwrap_or(total);
+
+        let mut threads = [sticky_threads, threads].concat();
+        self.load_relations(&mut threads, db).await?;
+
+        Ok(Some(ThreadPage {
+            threads,
+            total,
+            pages,
+            per_page,
+        }))
+    }
+
+    pub async fn fetch_latest_per_forum(&self, per_forum: i64, db: &PgPool) -> Result<Vec<Thread>, CoreError> {
+        let inner = self
+            .clone()
+            .limit(per_forum)
+            .build()?
+            .and_where("t.forum_id = f.forum_id");
+
+        let mut threads: Vec<Thread> = sql::select()
+            .select("t.*")
+            .from("forums f")
+            .cross_join_lateral(inner, "t")?
+            .and_where_with_args("f.forum_id = ANY($n)", vec![self.visibility.forum_ids.clone()])?
+            .order_by("t.latest_message DESC")
+            .order_by("t.thread_id DESC")
+            .into_query_as()
+            .fetch_all(db)
+            .await?;
+
+        self.load_relations(&mut threads, db).await?;
+
+        Ok(threads)
+    }
+
+    async fn load_relations(&self, threads: &mut [Thread], db: &PgPool) -> Result<(), CoreError> {
+        if self.with_messages || self.with_tags {
+            load_messages(threads, &self.visibility, db).await?;
+        }
+
+        if self.with_tags {
+            load_tags(threads, db).await?;
+        }
+
+        Ok(())
+    }
+}

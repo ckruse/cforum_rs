@@ -6,7 +6,8 @@ use axum::debug_handler;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use cf_domains::settings::SortThreads;
-use cf_domains::visibility::{Deleted, Visibility};
+use cf_domains::threads::ThreadQuery;
+use cf_domains::visibility::Deleted;
 use cf_domains::{AppState, paths as domain_paths, threads};
 use serde::Deserialize;
 
@@ -63,6 +64,24 @@ pub async fn unanswered(
     list_threads(state, ctx, vopts, params, true).await
 }
 
+fn base_query(ctx: &Ctx) -> ThreadQuery {
+    let forum_ids = if let Some(forum) = ctx.current_forum.as_ref() {
+        vec![forum.forum_id]
+    } else {
+        ctx.visible_forums
+            .iter()
+            .filter(|f| f.visible)
+            .map(|f| f.forum_id)
+            .collect()
+    };
+
+    ThreadQuery::new()
+        .forums(forum_ids)
+        .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
+        .view_all(ctx.view_all())
+        .deleted(Deleted::ShowWithReason)
+}
+
 async fn list_threads(
     state: AppState,
     ctx: Ctx,
@@ -75,36 +94,26 @@ async fn list_threads(
         return Err(WebError::NotFound);
     };
 
-    let forum_ids = if let Some(forum) = ctx.current_forum.as_ref() {
-        vec![forum.forum_id]
-    } else {
-        ctx.visible_forums
-            .iter()
-            .filter(|f| f.visible)
-            .map(|f| f.forum_id)
-            .collect()
-    };
-
     let user_id = ctx.current_user.as_ref().map(|u| u.user_id);
-    let hide_read_setting = ctx.settings.hide_read_threads == Some(true);
+    let hide_read_setting = ctx.settings.hide_read_threads.unwrap_or_default();
     let use_paging = ctx.settings.use_paging.unwrap_or(true);
 
-    let opts = threads::ListOptions {
-        hide_read: user_id.is_some() && (params.unread || (hide_read_setting && !ctx.url_flags.show_read)),
-        unanswered,
-        page,
-        order,
-        per_page: ctx.settings.pagination,
-        use_paging,
-        visibility: Visibility {
-            user_id,
-            forum_ids,
-            view_all: ctx.view_all(),
-            deleted: Deleted::ShowWithReason,
-        },
+    let per_page = if use_paging {
+        Some(ctx.settings.pagination.unwrap_or(threads::DEFAULT_THREADS_LIMIT))
+    } else {
+        None
     };
 
-    let Some(thread_page) = threads::list_threads(opts, &state.pool).await? else {
+    let thread_page = base_query(&ctx)
+        .include_archived(false)
+        .hide_read(user_id.is_some() && (params.unread || (hide_read_setting && !ctx.url_flags.show_read)))
+        .unanswered(unanswered)
+        .order(order.unwrap_or(SortThreads::NewestFirst))
+        .with_tags(true)
+        .fetch_page(page, per_page, &state.pool)
+        .await?;
+
+    let Some(thread_page) = thread_page else {
         return Err(WebError::NotFound);
     };
 

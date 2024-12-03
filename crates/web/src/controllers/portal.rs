@@ -9,7 +9,8 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{self, UnreadCount};
-use cf_domains::threads::{self, Thread};
+use cf_domains::settings::SortThreads;
+use cf_domains::threads::{Thread, ThreadQuery};
 use cf_domains::visibility::{Deleted, Visibility};
 
 use crate::error::WebError;
@@ -56,15 +57,21 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         view_all: ctx.view_all(),
     };
 
-    let (mut latest, mut unanswered, unread) = tokio::try_join!(
-        threads::latest_per_forum(&visibility, THREADS_PER_FORUM, &state.pool),
-        threads::unanswered(&visibility, UNANSWERED, &state.pool),
-        messages::count_unread_by_forum(&visibility, &state.pool),
-    )?;
+    let query = ThreadQuery::new()
+        .visibility(visibility.clone())
+        .include_archived(false)
+        .with_messages(true);
+    let unanswered_query = query
+        .clone()
+        .unanswered(true)
+        .sticky_first(true)
+        .order(SortThreads::Descending)
+        .limit(UNANSWERED);
 
-    tokio::try_join!(
-        threads::load_messages(&mut latest, &visibility, &state.pool),
-        threads::load_messages(&mut unanswered, &visibility, &state.pool),
+    let (latest, unanswered, unread) = tokio::try_join!(
+        query.fetch_latest_per_forum(THREADS_PER_FORUM, &state.pool),
+        unanswered_query.fetch_all(&state.pool),
+        messages::count_unread_by_forum(&visibility, &state.pool),
     )?;
 
     let unread_total = user_id.map(|_| UnreadCount {
