@@ -172,6 +172,28 @@ pub fn rss_url(config: &Config, forum: Option<&Forum>) -> String {
     url
 }
 
+pub fn thread_atom_url(config: &Config, forum: Option<&Forum>, thread: &Thread) -> String {
+    format!("{}/{}", atom_url(config, forum), thread.thread_id)
+}
+
+pub fn thread_rss_url(config: &Config, forum: Option<&Forum>, thread: &Thread) -> String {
+    format!("{}/{}", rss_url(config, forum), thread.thread_id)
+}
+
+pub fn forum_stats_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/stats");
+
+    url
+}
+
+pub fn mark_all_read_url(config: &Config, forum: Option<&Forum>) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str("/mark-all-read");
+
+    url
+}
+
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -287,6 +309,27 @@ pub fn notifications_url(config: &Config) -> String {
 pub fn mails_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("mails");
+
+    url
+}
+
+pub fn interesting_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 11);
+    url.push_str("interesting");
+
+    url
+}
+
+pub fn subscriptions_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 13);
+    url.push_str("subscriptions");
+
+    url
+}
+
+pub fn invisible_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 9);
+    url.push_str("invisible");
 
     url
 }

@@ -182,3 +182,31 @@ async fn count_unread_by_forum_is_empty_for_anonymous_users(db: PgPool) {
 
     assert!(counts.is_empty());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_messages_read_returns_only_newly_marked_ids(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let read = MessageBuilder::new().thread(&thread).create(&db).await;
+    let unread = MessageBuilder::new().thread(&thread).create(&db).await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(read.message_id)
+        .create(&db)
+        .await;
+
+    let marked = messages::mark_messages_read(&[read.message_id, unread.message_id], user.user_id, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(vec![unread.message_id], marked);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_messages_read_with_empty_list_marks_nothing(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    let marked = messages::mark_messages_read(&[], user.user_id, &db).await.unwrap();
+
+    assert!(marked.is_empty());
+}

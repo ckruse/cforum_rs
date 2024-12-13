@@ -156,6 +156,30 @@ pub async fn list_for_threads(
         .map_err(CoreError::from)
 }
 
+pub async fn mark_messages_read(
+    message_ids: &[i64],
+    user_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<i64>, CoreError> {
+    if message_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_scalar!(
+        r#"
+        INSERT INTO read_messages (user_id, message_id)
+        SELECT $1, UNNEST($2::bigint[])
+        ON CONFLICT (message_id, user_id) DO NOTHING
+        RETURNING message_id
+        "#,
+        user_id,
+        message_ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct UnreadCount {
     pub threads: i64,

@@ -59,3 +59,25 @@ pub async fn count_notifications(user_id: i64, db: impl PgExecutor<'_>) -> Resul
     .await
     .map_err(CoreError::from)
 }
+
+pub async fn delete_for_objects(
+    user_id: i64,
+    oids: &[i64],
+    otypes: &[ObjectType],
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    if oids.is_empty() || otypes.is_empty() {
+        return Ok(0);
+    }
+
+    let result = sqlx::query!(
+        "DELETE FROM notifications WHERE recipient_id = $1 AND oid = ANY($2) AND otype = ANY($3::varchar[])",
+        user_id,
+        oids,
+        otypes as _
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}

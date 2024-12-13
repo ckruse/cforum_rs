@@ -117,30 +117,8 @@ pub async fn load_tags(threads: &mut [Thread], db: impl PgExecutor<'_>) -> Resul
 }
 
 pub async fn mark_thread_read(thread: &Thread, user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
-    let message_ids = thread
-        .messages
-        .iter()
-        .filter(|m| !m.is_read)
-        .map(|m| m.message_id)
-        .collect::<Vec<_>>();
-
-    if message_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    sqlx::query_scalar!(
-        r#"
-        INSERT INTO read_messages (user_id, message_id)
-        SELECT $1, UNNEST($2::bigint[])
-        ON CONFLICT (message_id, user_id) DO NOTHING
-        RETURNING message_id
-        "#,
-        user_id,
-        &message_ids
-    )
-    .fetch_all(db)
-    .await
-    .map_err(CoreError::from)
+    let message_ids = thread.messages.iter().map(|m| m.message_id).collect::<Vec<_>>();
+    messages::mark_messages_read(&message_ids, user_id, db).await
 }
 
 pub async fn open_thread(

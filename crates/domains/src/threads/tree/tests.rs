@@ -122,3 +122,34 @@ fn is_open_uses_default() {
     assert!(is_open(None, Some(OpenClose::Open), false, false));
     assert!(!is_open(None, Some(OpenClose::Closed), false, false));
 }
+
+#[test]
+fn find_returns_nested_node() {
+    let messages = vec![message(1, None, 0), message(2, Some(1), 1), message(3, Some(2), 2)];
+    let root = build(&messages, 1, SortOrder::Ascending).unwrap();
+
+    assert_eq!(Some(3), root.find(3).map(|n| n.message.message_id));
+    assert_eq!(Some(1), root.find(1).map(|n| n.message.message_id));
+}
+
+#[test]
+fn find_ignores_unreachable_messages() {
+    let messages = vec![message(1, None, 0), message(2, Some(1), 1), message(3, Some(99), 2)];
+    let root = build(&messages, 1, SortOrder::Ascending).unwrap();
+
+    assert!(root.find(3).is_none());
+}
+
+#[test]
+fn message_ids_lists_reachable_messages_depth_first() {
+    let messages = vec![
+        message(1, None, 0),
+        message(2, Some(1), 1),
+        message(3, Some(2), 2),
+        message(4, Some(1), 3),
+        message(5, Some(99), 4),
+    ];
+    let root = build(&messages, 1, SortOrder::Ascending).unwrap();
+
+    assert_eq!(vec![1, 2, 3, 4], root.message_ids());
+}

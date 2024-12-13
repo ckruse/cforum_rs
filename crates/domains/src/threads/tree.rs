@@ -12,7 +12,25 @@ pub struct Node<'a> {
     pub children: Vec<Node<'a>>,
 }
 
-impl Node<'_> {
+impl<'a> Node<'a> {
+    pub fn find(&self, message_id: i64) -> Option<&Node<'a>> {
+        if self.message.message_id == message_id {
+            return Some(self);
+        }
+
+        self.children.iter().find_map(|child| child.find(message_id))
+    }
+
+    pub fn message_ids(&self) -> Vec<i64> {
+        let mut ids = vec![self.message.message_id];
+
+        for child in &self.children {
+            ids.extend(child.message_ids());
+        }
+
+        ids
+    }
+
     pub fn count(&self) -> usize {
         1 + self.children.iter().map(Node::count).sum::<usize>()
     }

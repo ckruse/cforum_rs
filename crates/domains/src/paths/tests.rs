@@ -198,3 +198,25 @@ fn avatar_url_without_file_or_user() {
     );
     assert_eq!(None, avatar_url(&cf_fixtures::config(), None::<&Author>));
 }
+
+#[test]
+fn thread_feed_urls() {
+    let config = config("http://localhost:4001/");
+    let mut thread = thread("/2023/nov/02/foo");
+    thread.thread_id = 42;
+
+    assert_eq!("http://localhost:4001/self/feeds/atom/42", thread_atom_url(&config, Some(&forum("self")), &thread));
+    assert_eq!("http://localhost:4001/all/feeds/rss/42", thread_rss_url(&config, None, &thread));
+}
+
+#[test]
+fn personal_list_urls() {
+    let config = config("http://localhost:4001/");
+
+    assert_eq!("http://localhost:4001/all/stats", forum_stats_url(&config, None));
+    assert_eq!("http://localhost:4001/self/stats", forum_stats_url(&config, Some(&forum("self"))));
+    assert_eq!("http://localhost:4001/self/mark-all-read", mark_all_read_url(&config, Some(&forum("self"))));
+    assert_eq!("http://localhost:4001/interesting", interesting_url(&config));
+    assert_eq!("http://localhost:4001/subscriptions", subscriptions_url(&config));
+    assert_eq!("http://localhost:4001/invisible", invisible_url(&config));
+}
