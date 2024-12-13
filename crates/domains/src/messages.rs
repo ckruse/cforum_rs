@@ -110,6 +110,12 @@ pub struct Message {
     pub tags: Vec<Tag>,
 }
 
+impl Message {
+    pub fn is_open(&self) -> bool {
+        !self.deleted && !self.flags.no_answer()
+    }
+}
+
 pub async fn list_for_threads(
     thread_ids: &[i64],
     vis: &Visibility,

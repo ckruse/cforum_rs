@@ -13,6 +13,9 @@ pub enum CoreError {
     #[error("Authentication failed!")]
     AuthenticationFailed,
 
+    #[error("forbidden")]
+    Forbidden,
+
     #[error("general error: {0}")]
     General(String),
 

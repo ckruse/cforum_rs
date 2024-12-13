@@ -44,7 +44,9 @@ impl WebError {
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
-            Self::Forbidden | Self::Core(CoreError::AuthenticationFailed) => StatusCode::FORBIDDEN,
+            Self::Forbidden | Self::Core(CoreError::Forbidden) | Self::Core(CoreError::AuthenticationFailed) => {
+                StatusCode::FORBIDDEN
+            }
             Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal(_)
             | Self::Core(CoreError::Config(_))
@@ -59,7 +61,7 @@ impl WebError {
     fn title(&self) -> String {
         match self {
             Self::NotFound => "Seite konnte nicht gefunden werden",
-            Self::Forbidden => "Zugriff verboten",
+            Self::Forbidden | Self::Core(CoreError::Forbidden) => "Zugriff verboten",
             Self::Internal(_) => "Allgemeiner Fehler",
             Self::TooManyRequests(_) => "Zu viele Anfragen",
             Self::Core(CoreError::AuthenticationFailed) => "Autentifizierung ist fehlgeschlagen",
