@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use crate::accounts::SessionUserTrait;
+use crate::accounts::{SessionUser, SessionUserTrait};
 use crate::forums::Forum;
 use crate::groups::{Permission, PermissionType};
 
@@ -35,31 +35,42 @@ pub async fn access_forum<T: SessionUserTrait>(
         return true;
     }
 
-    let granted: Vec<PermissionType> = if let Some(user) = user {
-        let Ok(permissions) = user.permissions(db).await else {
-            return false;
-        };
-
-        permissions
-            .iter()
-            .filter(|p| p.forum_id == forum.forum_id)
-            .map(|p| p.permission)
-            .collect()
-    } else {
-        vec![]
+    let Some(user) = user else {
+        return decide(forum, access, false, false, &[]);
     };
 
+    let Ok(permissions) = user.permissions(db).await else {
+        return false;
+    };
+
+    let moderator = user.is_moderator(db).await.unwrap_or(false);
+
+    decide(forum, access, true, moderator, &granted(forum, &permissions))
+}
+
+pub fn session_access_forum(user: Option<&SessionUser>, forum: &Forum, access: Access) -> bool {
+    match user {
+        Some(user) if user.admin => true,
+        Some(user) => decide(forum, access, true, user.moderator, &granted(forum, &user.permissions)),
+        None => decide(forum, access, false, false, &[]),
+    }
+}
+
+fn granted(forum: &Forum, permissions: &[Permission]) -> Vec<PermissionType> {
+    permissions
+        .iter()
+        .filter(|p| p.forum_id == forum.forum_id)
+        .map(|p| p.permission)
+        .collect()
+}
+
+fn decide(forum: &Forum, access: Access, signed_in: bool, user_is_moderator: bool, granted: &[PermissionType]) -> bool {
     let public =
         matches!(forum.standard_permission, PermissionType::Read | PermissionType::Write | PermissionType::Answer);
 
     let known =
-        user.is_some() && matches!(forum.standard_permission, PermissionType::KnownRead | PermissionType::KnownWrite);
+        signed_in && matches!(forum.standard_permission, PermissionType::KnownRead | PermissionType::KnownWrite);
 
-    let user_is_moderator = if let Some(user) = user {
-        user.is_moderator(db).await.unwrap_or(false)
-    } else {
-        false
-    };
     let moderator = user_is_moderator && (public || known || !granted.is_empty());
 
     match access {
@@ -67,7 +78,7 @@ pub async fn access_forum<T: SessionUserTrait>(
 
         Access::Answer => {
             matches!(forum.standard_permission, PermissionType::Answer | PermissionType::Write)
-                || (user.is_some() && forum.standard_permission == PermissionType::KnownWrite)
+                || (signed_in && forum.standard_permission == PermissionType::KnownWrite)
                 || moderator
                 || granted
                     .iter()
@@ -76,7 +87,7 @@ pub async fn access_forum<T: SessionUserTrait>(
 
         Access::Write => {
             forum.standard_permission == PermissionType::Write
-                || (user.is_some() && forum.standard_permission == PermissionType::KnownWrite)
+                || (signed_in && forum.standard_permission == PermissionType::KnownWrite)
                 || moderator
                 || granted
                     .iter()

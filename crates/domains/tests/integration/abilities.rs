@@ -208,3 +208,56 @@ async fn denies_access_when_user_data_cannot_be_loaded(db: PgPool) {
     };
     assert_eq!(READ, accesses(Some(&user), &forum, &mut conn).await);
 }
+
+fn session_accesses(user: Option<&SessionUser>, forum: &Forum) -> [bool; 4] {
+    [
+        abilities::session_access_forum(user, forum, Access::Read),
+        abilities::session_access_forum(user, forum, Access::Answer),
+        abilities::session_access_forum(user, forum, Access::Write),
+        abilities::session_access_forum(user, forum, Access::Moderate),
+    ]
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn session_access_matches_access_forum(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+
+    let standard_permissions = [
+        PermissionType::Read,
+        PermissionType::Answer,
+        PermissionType::Write,
+        PermissionType::KnownRead,
+        PermissionType::KnownWrite,
+        PermissionType::Private,
+    ];
+
+    let users = [
+        user(true, false, vec![]),
+        user(false, false, vec![]),
+        user(false, true, vec![]),
+        user(false, false, vec![grant(1, PermissionType::Read)]),
+        user(false, false, vec![grant(1, PermissionType::Answer)]),
+        user(false, false, vec![grant(1, PermissionType::Write)]),
+        user(false, false, vec![grant(1, PermissionType::Moderate)]),
+        user(false, false, vec![grant(2, PermissionType::Moderate)]),
+        user(false, true, vec![grant(1, PermissionType::Read)]),
+    ];
+
+    for standard_permission in standard_permissions {
+        let forum = forum(1, standard_permission);
+
+        assert_eq!(
+            accesses(None::<&SessionUser>, &forum, &mut conn).await,
+            session_accesses(None, &forum),
+            "anonymous, {standard_permission:?}"
+        );
+
+        for (i, user) in users.iter().enumerate() {
+            assert_eq!(
+                accesses(Some(user), &forum, &mut conn).await,
+                session_accesses(Some(user), &forum),
+                "user {i}, {standard_permission:?}"
+            );
+        }
+    }
+}
