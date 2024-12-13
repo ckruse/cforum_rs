@@ -21,6 +21,7 @@ pub use passwords::*;
 pub use registrations::*;
 pub use remember::*;
 
+use crate::badges::BadgeType;
 use crate::groups::{self, Permission};
 use crate::settings::{self, Options};
 
@@ -124,14 +125,24 @@ pub struct SessionUser {
     pub last_visit: Option<DateTime>,
 
     pub session_version: i32,
-    pub moderator: bool,
     pub unconfirmed: bool,
+
+    pub badges: Vec<BadgeType>,
+
+    #[sqlx(skip)]
+    pub moderator: bool,
 
     #[sqlx(skip)]
     pub permissions: Vec<Permission>,
 
     #[sqlx(skip)]
     pub settings: Option<Options>,
+}
+
+impl SessionUser {
+    pub fn has_badge(&self, badge: BadgeType) -> bool {
+        self.badges.contains(&badge)
+    }
 }
 
 impl HasAvatar for SessionUser {
@@ -220,12 +231,12 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
         r#"
             SELECT
                 *,
-                EXISTS(
-                    SELECT 1
+                ARRAY(
+                    SELECT b.badge_type
                     FROM badges_users bu
                     JOIN badges b USING(badge_id)
-                    WHERE bu.user_id = u.user_id AND bu.active AND b.badge_type = 'moderator_tools'
-                ) AS "moderator",
+                    WHERE bu.user_id = u.user_id AND bu.active
+                ) AS "badges",
                 (confirmed_at IS NULL) AS "unconfirmed"
             FROM users u
             WHERE
@@ -242,6 +253,7 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
         return Ok(None);
     };
 
+    user.moderator = user.has_badge(BadgeType::ModeratorTools);
     user.permissions = groups::permissions_for_user(user.user_id, db).await?;
     user.settings = settings::load_user_settings(user.user_id, db)
         .await?

@@ -62,8 +62,9 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
         activity: 0,
         last_visit: None,
         session_version: 1,
-        moderator,
         unconfirmed: false,
+        badges: Vec::new(),
+        moderator,
         permissions,
         settings: None,
     }

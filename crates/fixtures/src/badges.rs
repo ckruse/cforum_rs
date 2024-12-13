@@ -1,5 +1,5 @@
 use cf_domains::accounts::User;
-use cf_domains::badges::{Badge, BadgeMedalType, BadgeUser};
+use cf_domains::badges::{Badge, BadgeMedalType, BadgeType, BadgeUser};
 use sqlx::{Acquire, Postgres};
 
 use crate::UserBuilder;
@@ -8,7 +8,7 @@ use crate::UserBuilder;
 pub struct BadgeBuilder {
     name: Option<String>,
     slug: Option<String>,
-    badge_type: Option<String>,
+    badge_type: Option<BadgeType>,
     medal_type: Option<BadgeMedalType>,
 }
 
@@ -27,8 +27,8 @@ impl BadgeBuilder {
         self
     }
 
-    pub fn badge_type(mut self, badge_type: impl Into<String>) -> Self {
-        self.badge_type = Some(badge_type.into());
+    pub fn badge_type(mut self, badge_type: BadgeType) -> Self {
+        self.badge_type = Some(badge_type);
         self
     }
 
@@ -49,7 +49,7 @@ impl BadgeBuilder {
             .table("badges")
             .set("name", self.name.unwrap_or_else(|| format!("Badge {id}")))
             .and_then(|q| q.set("slug", self.slug.unwrap_or_else(|| format!("badge-{id}"))))
-            .and_then(|q| q.set("badge_type", self.badge_type.unwrap_or_else(|| "custom".to_owned())))
+            .and_then(|q| q.set("badge_type", self.badge_type.unwrap_or(BadgeType::Custom)))
             .and_then(|q| q.set("badge_medal_type", self.medal_type.unwrap_or(BadgeMedalType::Bronze)))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))

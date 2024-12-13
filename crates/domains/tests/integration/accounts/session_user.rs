@@ -1,4 +1,5 @@
 use cf_domains::accounts::{self, SessionUserTrait, User};
+use cf_domains::badges::BadgeType;
 use cf_domains::groups::{Permission, PermissionType};
 use cf_fixtures::{
     BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
@@ -9,7 +10,10 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 async fn give_moderator_badge(user: &User, active: bool, db: &PgPool) {
-    let badge = BadgeBuilder::new().badge_type("moderator_tools").create(db).await;
+    let badge = BadgeBuilder::new()
+        .badge_type(BadgeType::ModeratorTools)
+        .create(db)
+        .await;
     BadgeUserBuilder::new()
         .user(user)
         .badge(&badge)
@@ -48,6 +52,27 @@ async fn inactive_badge_does_not_make_moderator(db: PgPool) {
     assert!(!su.moderator);
     assert!(!su.is_moderator(&mut conn).await.unwrap());
     assert!(!user.is_moderator(&mut conn).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn session_user_has_active_badges_only(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let upvote = BadgeBuilder::new().badge_type(BadgeType::Upvote).create(&db).await;
+    let retag = BadgeBuilder::new().badge_type(BadgeType::Retag).create(&db).await;
+    BadgeUserBuilder::new().user(&user).badge(&upvote).create(&db).await;
+    BadgeUserBuilder::new()
+        .user(&user)
+        .badge(&retag)
+        .active(false)
+        .create(&db)
+        .await;
+
+    let su = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
+
+    assert_eq!(vec![BadgeType::Upvote], su.badges);
+    assert!(su.has_badge(BadgeType::Upvote));
+    assert!(!su.has_badge(BadgeType::Retag));
+    assert!(!su.moderator);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
