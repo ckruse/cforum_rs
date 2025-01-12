@@ -9,6 +9,7 @@ use cf_core::config::Config;
 use cf_domains::abilities::visible_forum;
 use cf_domains::accounts::{ContextCount, SessionUser};
 use cf_domains::forums::Forum;
+use cf_domains::policies::{Actor, ModerateForum, Policy};
 use cf_domains::settings::Options;
 use cf_domains::{AppState, accounts};
 use tower_sessions::Session;
@@ -16,22 +17,27 @@ use tower_sessions::Session;
 use crate::error::WebError;
 use crate::middlewares::url_rewrite::OriginalPath;
 use crate::url_flags::{UrlFlags, url_flags};
+use crate::view_options::cookie;
 
 #[cfg(test)]
 mod tests;
+
+pub const ANONYMOUS_COOKIE: &str = "cforum_user";
 
 #[derive(Clone, Debug)]
 pub struct Inner {
     pub url_flags: UrlFlags,
     pub current_user: Option<Arc<SessionUser>>,
-    pub current_forum: Option<Forum>,
-    pub visible_forums: Vec<Forum>,
+    pub current_forum: Option<Arc<Forum>>,
+    pub visible_forums: Vec<Arc<Forum>>,
     pub settings: Arc<Options>,
     pub original_path: String,
     pub config: Config,
     pub flash: Option<String>,
     pub is_blog: bool,
     pub counts: ContextCount,
+    pub can_moderate: bool,
+    pub anonymous_uuid: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -62,7 +68,7 @@ impl Ctx {
     }
 
     pub fn forum_name(&self) -> &str {
-        self.current_forum.as_ref().map_or("alle Foren", |f| f.name.as_str())
+        self.current_forum.as_deref().map_or("alle Foren", |f| f.name.as_str())
     }
 
     pub fn view_all(&self) -> bool {
@@ -72,98 +78,146 @@ impl Ctx {
     pub fn is_admin(&self) -> bool {
         self.current_user.as_ref().is_some_and(|u| u.admin)
     }
+
+    pub fn actor(&self) -> Actor<'_> {
+        Actor::new(self.current_user.as_deref(), self.anonymous_uuid.as_deref())
+    }
+
+    pub fn is_current_forum(&self, forum: &Forum) -> bool {
+        self.current_forum
+            .as_ref()
+            .is_some_and(|f| f.forum_id == forum.forum_id)
+    }
+
+    pub fn is_forum_index(&self, forum: Option<&Forum>) -> bool {
+        match forum {
+            Some(forum) => self.original_path == format!("/{}", forum.slug),
+            None => self.original_path == "/all",
+        }
+    }
 }
 
 pub async fn load(State(state): State<AppState>, session: Session, mut request: Request, next: Next) -> Response {
-    let user_id: Option<i64> = session.get("user_id").await.unwrap_or(None);
-    let current_user = if let Some(user_id) = user_id {
-        state
-            .users
-            .entry(user_id)
-            .or_optionally_insert_with(async {
-                accounts::get_session_user(user_id, &state.pool)
-                    .await
-                    .unwrap_or(None)
-                    .map(Arc::new)
-            })
-            .await
-            .map(|v| v.into_value())
-    } else {
-        None
-    };
+    let current_user = session_user(&state, &session).await;
+    let visible_forums = visible_forums(&state, current_user.as_deref());
 
-    let current_user = match current_user {
-        Some(user) => {
-            let version: Option<i32> = session.get("session_version").await.unwrap_or(None);
-
-            if version == Some(user.session_version) {
-                Some(user)
-            } else {
-                let _ = session.flush().await;
-                None
-            }
-        }
-
-        None => None,
-    };
-
-    let current_forum = request.extensions().get::<Forum>().cloned();
-
-    let forum_settings = state.settings(current_forum.as_ref().map(|f| f.forum_id));
-    let settings = match current_user.as_ref().and_then(|user| user.settings.as_ref()) {
-        Some(user_settings) => Arc::new(user_settings.or(&forum_settings)),
-        None => forum_settings,
-    };
-
-    let permissions = current_user
+    let requested_forum = request.extensions().get::<Arc<Forum>>().cloned();
+    let hidden_forum = requested_forum
         .as_ref()
-        .map(|u| u.permissions.as_slice())
-        .unwrap_or_default();
-
-    let visible_forums = state
-        .forums()
-        .iter()
-        .filter(|f| visible_forum(current_user.as_deref(), f, permissions))
-        .cloned()
-        .collect::<Vec<_>>();
-
-    let counts = if let Some(current_user) = current_user.as_deref() {
-        accounts::count_infos(current_user.user_id, &state.pool)
-            .await
-            .inspect_err(|e| tracing::error!(e = ?e, user_id = current_user.user_id, "could not count"))
-            .ok()
-    } else {
-        None
-    };
+        .is_some_and(|forum| !visible_forums.iter().any(|f| f.forum_id == forum.forum_id));
+    let current_forum = if hidden_forum { None } else { requested_forum };
 
     let anonymous = current_user.is_none();
 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous),
+        settings: user_settings(&state, current_user.as_deref(), current_forum.as_deref()),
+        counts: counts(&state, current_user.as_deref()).await,
         flash: session.remove("flash").await.ok().flatten(),
+        can_moderate: can_moderate(current_user.as_deref(), current_forum.as_deref()),
+        anonymous_uuid: anonymous_uuid(&request, !anonymous),
+        original_path: original_path(&request),
+        is_blog: request.uri().path().starts_with("/__blog"),
+        config: state.config.clone(),
         current_user,
         current_forum,
         visible_forums,
-        config: state.config.clone(),
-        settings,
-        counts: counts.unwrap_or_default(),
-        original_path: request
-            .extensions()
-            .get::<OriginalPath>()
-            .map(|OriginalPath(s)| s.clone())
-            .unwrap_or_default(),
-        is_blog: request.uri().path().starts_with("/__blog"),
     }));
 
-    request.extensions_mut().insert(ctx);
-
-    let mut response = next.run(request).await;
+    let mut response = if hidden_forum {
+        WebError::NotFound.response(ctx)
+    } else {
+        request.extensions_mut().insert(ctx);
+        next.run(request).await
+    };
 
     if anonymous {
         response.extensions_mut().insert(Anonymous);
     }
 
     response
+}
+
+async fn session_user(state: &AppState, session: &Session) -> Option<Arc<SessionUser>> {
+    let user_id: i64 = session.get("user_id").await.unwrap_or(None)?;
+
+    let user = state
+        .users
+        .entry(user_id)
+        .or_optionally_insert_with(async {
+            accounts::get_session_user(user_id, &state.pool)
+                .await
+                .unwrap_or(None)
+                .map(Arc::new)
+        })
+        .await
+        .map(|v| v.into_value())?;
+
+    let version: Option<i32> = session.get("session_version").await.unwrap_or(None);
+
+    if version == Some(user.session_version) {
+        Some(user)
+    } else {
+        let _ = session.flush().await;
+        None
+    }
+}
+
+fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum>> {
+    let permissions = user.map(|u| u.permissions.as_slice()).unwrap_or_default();
+
+    state
+        .forums()
+        .iter()
+        .filter(|f| visible_forum(user, f, permissions))
+        .cloned()
+        .collect()
+}
+
+fn user_settings(state: &AppState, user: Option<&SessionUser>, forum: Option<&Forum>) -> Arc<Options> {
+    let forum_settings = state.settings(forum.map(|f| f.forum_id));
+
+    match user.and_then(|user| user.settings.as_ref()) {
+        Some(user_settings) => Arc::new(user_settings.or(&forum_settings)),
+        None => forum_settings,
+    }
+}
+
+async fn counts(state: &AppState, user: Option<&SessionUser>) -> ContextCount {
+    let Some(user) = user else {
+        return ContextCount::default();
+    };
+
+    accounts::count_infos(user.user_id, &state.pool)
+        .await
+        .inspect_err(|e| tracing::error!(e = ?e, user_id = user.user_id, "could not count"))
+        .unwrap_or_default()
+}
+
+fn can_moderate(user: Option<&SessionUser>, forum: Option<&Forum>) -> bool {
+    match (user, forum) {
+        (Some(user), Some(forum)) => ModerateForum::new(Actor::new(Some(user), None), forum).allowed(),
+        (Some(user), None) => user.admin || user.moderator,
+        (None, _) => false,
+    }
+}
+
+fn anonymous_uuid(request: &Request, signed_in: bool) -> Option<String> {
+    if signed_in {
+        return None;
+    }
+
+    cookie(request.headers(), ANONYMOUS_COOKIE)
+        .filter(|uuid| !uuid.is_empty())
+        .map(str::to_owned)
+}
+
+fn original_path(request: &Request) -> String {
+    request
+        .extensions()
+        .get::<OriginalPath>()
+        .map(|OriginalPath(s)| s.clone())
+        .unwrap_or_default()
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Ctx {

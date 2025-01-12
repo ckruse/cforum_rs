@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
@@ -115,7 +117,11 @@ fn nav_url(
 }
 
 pub fn message_url(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
-    let forum = ctx.visible_forums.iter().find(|f| f.forum_id == thread.forum_id);
+    let forum = ctx
+        .visible_forums
+        .iter()
+        .map(Arc::as_ref)
+        .find(|f| f.forum_id == thread.forum_id);
     paths::message_url(ctx, forum, thread, message.message_id)
 }
 

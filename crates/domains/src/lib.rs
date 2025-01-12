@@ -49,7 +49,7 @@ pub struct AppState(Arc<Inner>);
 pub struct Inner {
     pub pool: PgPool,
     pub config: config::Config,
-    forums: ArcSwap<Vec<Forum>>,
+    forums: ArcSwap<Vec<Arc<Forum>>>,
     settings: ArcSwap<PreloadedSettings>,
     pub users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
@@ -78,7 +78,11 @@ impl AppState {
     }
 
     pub async fn from_parts(pool: PgPool, config: config::Config) -> Result<Self, CoreError> {
-        let forums = forums::list_forums(&pool).await?;
+        let forums = forums::list_forums(&pool)
+            .await?
+            .into_iter()
+            .map(Arc::new)
+            .collect::<Vec<_>>();
         let settings = settings::load_settings(&pool).await?;
 
         let forums = ArcSwap::from_pointee(forums);
@@ -104,12 +108,16 @@ impl AppState {
         })))
     }
 
-    pub fn forums(&self) -> Arc<Vec<Forum>> {
+    pub fn forums(&self) -> Arc<Vec<Arc<Forum>>> {
         self.forums.load_full()
     }
 
     pub async fn reload_forums(&self) -> Result<(), CoreError> {
-        let forums = forums::list_forums(&self.pool).await?;
+        let forums = forums::list_forums(&self.pool)
+            .await?
+            .into_iter()
+            .map(Arc::new)
+            .collect::<Vec<_>>();
         self.forums.store(Arc::new(forums));
         self.page_cache.invalidate_all().await;
 

@@ -1,5 +1,6 @@
 use axum::http::{StatusCode, header};
 use cf_domains::forums::ForumType;
+use cf_domains::groups::PermissionType;
 use cf_fixtures::ForumBuilder;
 use pretty_assertions::{assert_eq, assert_ne};
 use sqlx::PgPool;
@@ -42,6 +43,7 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
+        .standard_permission(PermissionType::Read)
         .create(&pool)
         .await;
     let app = App::new(pool).await;

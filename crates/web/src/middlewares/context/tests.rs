@@ -28,7 +28,7 @@ async fn echo(ctx: Ctx) -> Json<Value> {
     Json(json!({
         "visible_forums": visible,
         "flash": ctx.flash,
-        "current_forum": ctx.current_forum.as_ref().map(|forum| forum.slug.as_str()),
+        "current_forum": ctx.current_forum.as_deref().map(|forum| forum.slug.as_str()),
         "original_path": ctx.original_path,
         "is_blog": ctx.is_blog,
     }))
@@ -137,10 +137,15 @@ async fn flash_is_shown_once(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn context_describes_request(pool: PgPool) {
-    ForumBuilder::new().slug("self").create(&pool).await;
+    ForumBuilder::new()
+        .slug("self")
+        .standard_permission(PermissionType::Read)
+        .create(&pool)
+        .await;
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
+        .standard_permission(PermissionType::Read)
         .create(&pool)
         .await;
     let state = cf_fixtures::app_state(pool).await;

@@ -70,14 +70,10 @@ pub async fn unanswered(
 }
 
 fn base_query(ctx: &Ctx) -> ThreadQuery {
-    let forum_ids = if let Some(forum) = ctx.current_forum.as_ref() {
+    let forum_ids = if let Some(forum) = ctx.current_forum.as_deref() {
         vec![forum.forum_id]
     } else {
-        ctx.visible_forums
-            .iter()
-            .filter(|f| f.visible)
-            .map(|f| f.forum_id)
-            .collect()
+        ctx.visible_forums.iter().map(|f| f.forum_id).collect()
     };
 
     ThreadQuery::new()
@@ -85,6 +81,18 @@ fn base_query(ctx: &Ctx) -> ThreadQuery {
         .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
         .view_all(ctx.view_all())
         .deleted(Deleted::ShowWithReason)
+}
+
+fn list_forum_ids(ctx: &Ctx) -> Vec<i64> {
+    if let Some(forum) = ctx.current_forum.as_deref() {
+        vec![forum.forum_id]
+    } else {
+        ctx.visible_forums
+            .iter()
+            .filter(|f| f.visible)
+            .map(|f| f.forum_id)
+            .collect()
+    }
 }
 
 fn auto_open_state(ctx: &Ctx, thread: &Thread) -> OpenClose {
@@ -122,6 +130,7 @@ async fn list_threads(
     };
 
     let thread_page = base_query(&ctx)
+        .forums(list_forum_ids(&ctx))
         .include_archived(false)
         .hide_read(user_id.is_some() && (params.unread || (hide_read_setting && !ctx.url_flags.show_read)))
         .unanswered(unanswered)
@@ -136,9 +145,9 @@ async fn list_threads(
 
     let page = page.unwrap_or(1);
     let base_url = if unanswered {
-        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_ref())
+        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_deref())
     } else {
-        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_ref())
+        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_deref())
     };
     let flags = &ctx.url_flags;
 
@@ -185,7 +194,7 @@ async fn list_threads(
         }
     });
 
-    let title = match (unanswered, params.unread, ctx.current_forum.as_ref().map(|f| f.name.as_str())) {
+    let title = match (unanswered, params.unread, ctx.current_forum.as_deref().map(|f| f.name.as_str())) {
         (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
         (true, _, None) => "unbeantwortete Threads".to_owned(),
         (false, true, Some(name)) => format!("ungelesene Threads – {name}"),
@@ -244,7 +253,7 @@ pub async fn open(
         .await?;
 
     let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())
@@ -275,7 +284,7 @@ pub async fn close(
         .await?;
 
     let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())
@@ -305,7 +314,7 @@ pub async fn hide(
         .await?;
 
     let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())
@@ -335,7 +344,7 @@ pub async fn unhide(
         .await?;
 
     let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())
@@ -367,7 +376,7 @@ pub async fn mark_read(
         .await?;
 
     let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_ref());
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())

@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::response::Response;
@@ -24,7 +25,7 @@ pub enum PageKind {
 }
 
 impl PageKind {
-    pub fn classify(path: &str, forums: &[Forum], blog: bool) -> Self {
+    pub fn classify(path: &str, forums: &[Arc<Forum>], blog: bool) -> Self {
         let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
 
         if blog {
@@ -95,7 +96,7 @@ pub struct Cacheable {
 }
 
 pub fn cacheable(ctx: &Ctx, mut response: Response, ttl: Option<Duration>) -> Response {
-    if ctx.current_user.is_none() {
+    if ctx.current_user.is_none() && ctx.anonymous_uuid.is_none() {
         response.extensions_mut().insert(Cacheable { ttl });
     }
 

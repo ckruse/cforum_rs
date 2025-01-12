@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use axum::middleware::from_fn_with_state;
 use axum::{Json, Router};
 use cf_domains::forums::Forum;
@@ -14,7 +16,7 @@ const BLOG_HOST: &str = "blog.localhost:4001";
 async fn echo(request: Request) -> Json<Value> {
     Json(json!({
         "uri": request.uri().to_string(),
-        "forum": request.extensions().get::<Forum>().map(|forum| forum.slug.clone()),
+        "forum": request.extensions().get::<Arc<Forum>>().map(|forum| forum.slug.clone()),
         "original_path": request.extensions().get::<OriginalPath>().map(|OriginalPath(path)| path.clone()),
     }))
 }

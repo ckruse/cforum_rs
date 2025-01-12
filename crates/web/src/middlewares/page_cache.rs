@@ -13,7 +13,7 @@ use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 
 use crate::SESSION_COOKIE;
-use crate::middlewares::context::Anonymous;
+use crate::middlewares::context::{ANONYMOUS_COOKIE, Anonymous};
 use crate::middlewares::remember_me;
 use crate::middlewares::url_rewrite::is_blog_host;
 use crate::page_cache::{Cacheable, PageKind};
@@ -64,7 +64,10 @@ fn cache_key(state: &AppState, request: &Request) -> Option<(CacheKey, PageKind,
 
     let headers = request.headers();
 
-    if cookie(headers, SESSION_COOKIE).is_some() || cookie(headers, remember_me::COOKIE_NAME).is_some() {
+    if cookie(headers, SESSION_COOKIE).is_some()
+        || cookie(headers, remember_me::COOKIE_NAME).is_some()
+        || cookie(headers, ANONYMOUS_COOKIE).is_some()
+    {
         return None;
     }
 

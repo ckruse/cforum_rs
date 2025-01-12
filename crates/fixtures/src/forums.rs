@@ -8,6 +8,7 @@ pub struct ForumBuilder {
     name: Option<String>,
     standard_permission: Option<PermissionType>,
     forum_type: Option<ForumType>,
+    visible: Option<bool>,
 }
 
 impl ForumBuilder {
@@ -35,6 +36,11 @@ impl ForumBuilder {
         self
     }
 
+    pub fn visible(mut self, visible: bool) -> Self {
+        self.visible = Some(visible);
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Forum
     where
         A: Acquire<'a, Database = Postgres>,
@@ -51,6 +57,7 @@ impl ForumBuilder {
             .and_then(|q| q.set("name", name))
             .and_then(|q| q.set("standard_permission", self.standard_permission.unwrap_or(PermissionType::Private)))
             .and_then(|q| q.set("type", self.forum_type.unwrap_or(ForumType::Forum)))
+            .and_then(|q| q.set("visible", self.visible.unwrap_or(true)))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build forum fixture")

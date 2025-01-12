@@ -642,3 +642,94 @@ async fn unhide_unknown_thread_is_not_found(pool: PgPool) {
 
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn forum_menu_links_forums_and_marks_the_current_one(pool: PgPool) {
+    public_forum(&pool, "menuone").await;
+    public_forum(&pool, "menutwo").await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/menuone", None).await;
+    let start = body.find("id=\"forum-menu\"").unwrap();
+    let menu = &body[start..start + body[start..].find("</ul>").unwrap()];
+
+    assert!(menu.contains("<a href=\"http://localhost:4001/all\">alle Foren</a>"));
+    assert!(menu.contains("href=\"http://localhost:4001/all/stats\""));
+    assert!(menu.contains("<li class=\"active\">"));
+    assert!(menu.contains("<a href=\"http://localhost:4001/menuone\" aria-current=\"page\">Forum menuone</a>"));
+    assert!(menu.contains("<a href=\"http://localhost:4001/menutwo\">Forum menutwo</a>"));
+    assert!(menu.contains("href=\"http://localhost:4001/menutwo/stats\""));
+    assert_eq!(1, menu.matches("aria-current").count());
+
+    let body = get_body(&app, "/all", None).await;
+    let start = body.find("id=\"forum-menu\"").unwrap();
+    let menu = &body[start..start + body[start..].find("</ul>").unwrap()];
+
+    assert!(menu.contains("<a href=\"http://localhost:4001/all\" aria-current=\"page\">alle Foren</a>"));
+    assert!(!menu.contains("class=\"active\""));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unlisted_forum_is_left_out_of_all(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .slug("unlisted")
+        .standard_permission(PermissionType::Read)
+        .visible(false)
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let app = App::new(pool).await;
+    let anchor = format!("id=\"t{}\"", thread.thread_id);
+
+    assert!(!get_body(&app, "/all", None).await.contains(&anchor));
+    assert!(get_body(&app, "/unlisted", None).await.contains(&anchor));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unreadable_forum_list_is_not_found(pool: PgPool) {
+    let private = ForumBuilder::new()
+        .slug("private")
+        .standard_permission(PermissionType::Private)
+        .create(&pool)
+        .await;
+    ThreadBuilder::new().forum(&private).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let app = App::new(pool).await;
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get("/private")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    get_body(&app, "/private", Some(&admin)).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn hide_in_unreadable_forum_is_not_found(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .slug("private")
+        .standard_permission(PermissionType::Private)
+        .create(&pool)
+        .await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/private")
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_form(&app, "/private/2023/nov/17/private/hide", Some(&user), &[]).await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let hidden: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM invisible_threads WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(0, hidden);
+}

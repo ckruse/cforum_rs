@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use askama::Template;
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
@@ -114,7 +116,12 @@ impl<'a> ThreadListBuilder<'a> {
 
         let hctx = HeaderContext {
             thread,
-            forum: self.ctx.visible_forums.iter().find(|f| f.forum_id == thread.forum_id),
+            forum: self
+                .ctx
+                .visible_forums
+                .iter()
+                .map(Arc::as_ref)
+                .find(|f| f.forum_id == thread.forum_id),
             root: tree.message,
             has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
         };

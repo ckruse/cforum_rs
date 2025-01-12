@@ -5,8 +5,8 @@
   {%- if let Some(minutes) = refresh %}
     <meta http-equiv="refresh" content="{{ minutes * 60 }}">
   {%- endif %}
-    <link rel="alternate" type="application/atom+xml" title="Atom-Feed ({{ ctx.forum_name() }})" href="{{ paths::atom_url(ctx, ctx.current_forum.as_ref()) }}">
-    <link rel="alternate" type="application/rss+xml" title="RSS-Feed ({{ ctx.forum_name() }})" href="{{ paths::rss_url(ctx, ctx.current_forum.as_ref()) }}">
+    <link rel="alternate" type="application/atom+xml" title="Atom-Feed ({{ ctx.forum_name() }})" href="{{ paths::atom_url(ctx, ctx.current_forum.as_deref()) }}">
+    <link rel="alternate" type="application/rss+xml" title="RSS-Feed ({{ ctx.forum_name() }})" href="{{ paths::rss_url(ctx, ctx.current_forum.as_deref()) }}">
 {% endblock %}
 
 {% block subnav %}
@@ -20,7 +20,7 @@
       <li><a href="{{ toggle.url }}">{{ toggle.label }}</a></li>
       {%- endif %}
 
-      <li><a href="{{ paths::archive_url(ctx, ctx.current_forum.as_ref()) }}">Archiv</a></li>
+      <li><a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">Archiv</a></li>
     </ul>
   </nav>
 {% endblock %}
@@ -42,6 +42,6 @@
   {{ pager::pagination(page_links, "Seiten unten") }}
 
   {%- if show_archive_hint %}
-  <p class="cf-older-entries-archive">Ältere Threads findest du im <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_ref()) }}">Archiv</a>.</p>
+  <p class="cf-older-entries-archive">Ältere Threads findest du im <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">Archiv</a>.</p>
   {%- endif %}
 {% endblock %}
