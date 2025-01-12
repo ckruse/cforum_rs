@@ -4,7 +4,8 @@ use cf_domains::paths as domain;
 pub use cf_domains::paths::{asset_url, avatar_url};
 use cf_domains::threads::Thread;
 
-use crate::middlewares::context::{Ctx, UrlFlags};
+use crate::middlewares::context::Ctx;
+use crate::url_flags::UrlFlags;
 
 #[cfg(test)]
 mod tests;

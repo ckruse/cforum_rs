@@ -7,7 +7,8 @@ use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::{self, Node};
 
-use crate::middlewares::context::{Ctx, UrlFlags};
+use crate::middlewares::context::Ctx;
+use crate::url_flags::UrlFlags;
 use crate::{helpers, paths};
 
 #[cfg(test)]

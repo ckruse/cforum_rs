@@ -4,8 +4,9 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
 
-use crate::middlewares::context::{Ctx, UrlFlags};
+use crate::middlewares::context::Ctx;
 use crate::paths;
+use crate::url_flags::UrlFlags;
 
 #[cfg(test)]
 mod tests;

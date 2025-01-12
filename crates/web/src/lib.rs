@@ -29,6 +29,7 @@ mod paths;
 mod return_url;
 mod session_store;
 mod spam;
+mod url_flags;
 mod view_options;
 mod views;
 
