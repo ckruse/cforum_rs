@@ -643,6 +643,36 @@ async fn unhide_unknown_thread_is_not_found(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
+fn subnav(body: &str) -> &str {
+    let start = body.find("class=\"subnav cf-button-nav-list\"").expect("subnav");
+    let end = start + body[start..].find("</nav>").expect("end of subnav");
+
+    &body[start..end]
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subnav_of_thread_list(pool: PgPool) {
+    let forum = public_forum(&pool, "navlist").await;
+    let user = UserBuilder::new().create(&pool).await;
+    ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/navlist", None).await;
+    assert!(subnav(&body).contains("aria-current=\"page\">Forum navlist</a>"));
+    assert!(body.contains("/navlist/archive\">archivierte Beiträge</a>"));
+    assert!(!body.contains("markiere alle Beiträge als gelesen"));
+    assert!(!body.contains("ausgeblendete Threads"));
+
+    let body = get_body(&app, "/navlist", Some(&user)).await;
+    assert!(body.contains("action=\"http://localhost:4001/navlist/mark-all-read\""));
+    assert!(body.contains("<input type=\"hidden\" name=\"p\" value=\"1\">"));
+    assert!(body.contains("markiere alle Beiträge als gelesen"));
+    assert!(body.contains("ausgeblendete Threads"));
+
+    let body = get_body(&app, "/navlist/unanswered", None).await;
+    assert!(!subnav(&body).contains("aria-current"));
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn forum_menu_links_forums_and_marks_the_current_one(pool: PgPool) {
     public_forum(&pool, "menuone").await;

@@ -10,19 +10,7 @@
 {% endblock %}
 
 {% block subnav %}
-  <nav class="subnav cf-button-nav-list" aria-label="Thread-Liste">
-    <ul>
-      {%- for link in order_links %}
-      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
-      {%- endfor %}
-
-      {%- if let Some(toggle) = read_toggle %}
-      <li><a href="{{ toggle.url }}">{{ toggle.label }}</a></li>
-      {%- endif %}
-
-      <li><a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">Archiv</a></li>
-    </ul>
-  </nav>
+  {{ subnav|safe }}
 {% endblock %}
 
 {% block content %}

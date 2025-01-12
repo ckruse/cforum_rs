@@ -1,0 +1,19 @@
+{%- if !items.is_empty() %}
+<nav class="subnav cf-button-nav-list" aria-label="Unternavigation">
+  <ul>
+    {%- for item in items %}
+    {%- match item %}
+    {%- when SubnavItem::Link { label, url, current, nofollow } %}
+    <li><a href="{{ url }}"{% if *current %} aria-current="page"{% endif %}{% if *nofollow %} rel="nofollow"{% endif %}>{{ label }}</a></li>
+    {%- when SubnavItem::Button { label, url, page } %}
+    <li>
+      <form method="post" action="{{ url }}" class="cf-inline-form">
+        <input type="hidden" name="p" value="{{ page }}">
+        <button type="submit">{{ label }}</button>
+      </form>
+    </li>
+    {%- endmatch %}
+    {%- endfor %}
+  </ul>
+</nav>
+{%- endif %}

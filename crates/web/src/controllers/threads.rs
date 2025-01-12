@@ -19,7 +19,9 @@ use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::ThreadSlug;
 use crate::return_url::{ReturnTo, return_url};
+use crate::url_flags::UrlFlags;
 use crate::view_options::{ViewOptions, order_str};
+use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::thread_list::{ThreadListBuilder, ThreadView};
 use crate::{page_cache, paths};
 
@@ -45,8 +47,7 @@ struct ListTpl<'a> {
     page_links: Vec<PageLink>,
     show_archive_hint: bool,
     refresh: Option<i64>,
-    order_links: Vec<NavLink>,
-    read_toggle: Option<NavLink>,
+    subnav: Subnav,
 }
 
 #[debug_handler]
@@ -171,28 +172,46 @@ async fn list_threads(
         ]
         .into_iter()
         .filter(|(order, _)| *order != current)
-        .map(|(order, label)| NavLink {
-            label,
-            url: helpers::page_url(&base_url, flags, &[("order", Some(order_str(order)))], page),
+        .map(|(order, label)| {
+            subnav::NavLink::new(label, helpers::page_url(&base_url, flags, &[("order", Some(order_str(order)))], page))
         })
         .collect()
     } else {
         vec![]
     };
 
-    let read_toggle = (user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all()).then(|| {
+    let read_toggle = if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all() {
         if flags.show_read {
-            NavLink {
-                label: "gelesene Threads ausblenden",
-                url: paths::with_params(&base_url, flags, &[("srt", None)]),
-            }
+            Some(subnav::NavLink::new(
+                "gelesene Threads ausblenden",
+                paths::with_params(&base_url, flags, &[("srt", None)]),
+            ))
         } else {
-            NavLink {
-                label: "gelesene Threads anzeigen",
-                url: paths::with_params(&base_url, flags, &[("srt", Some("yes"))]),
-            }
+            Some(subnav::NavLink::new(
+                "gelesene Threads anzeigen",
+                paths::with_params(&base_url, flags, &[("srt", Some("yes"))]),
+            ))
         }
-    });
+    } else {
+        None
+    };
+
+    let subnav = Subnav::build(
+        &ctx,
+        PageNav {
+            forum_current: !unanswered && !params.unread,
+            sort_links: order_links,
+            view_all_base: Some(helpers::page_url(&base_url, &UrlFlags::default(), &[("unread", unread_param)], page)),
+            archive: true,
+            mark_all_read: if user_id.is_some() && !thread_page.threads.is_empty() {
+                Some(page)
+            } else {
+                None
+            },
+            read_toggle,
+            ..PageNav::default()
+        },
+    );
 
     let title = match (unanswered, params.unread, ctx.current_forum.as_deref().map(|f| f.name.as_str())) {
         (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
@@ -220,8 +239,7 @@ async fn list_threads(
         },
         show_archive_hint: !use_paging || page >= thread_page.pages,
         refresh: ctx.settings.autorefresh.filter(|minutes| *minutes > 0),
-        order_links,
-        read_toggle,
+        subnav,
     }
     .into_response();
 
