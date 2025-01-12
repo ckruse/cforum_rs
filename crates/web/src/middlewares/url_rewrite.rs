@@ -1,9 +1,10 @@
-use axum::extract::{Request, State};
+use axum::extract::{Query, Request, State};
 use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 use cf_domains::forums::ForumType;
+use serde::Deserialize;
 
 use crate::error::WebError;
 
@@ -73,18 +74,34 @@ pub(crate) fn is_blog_host(state: &AppState, request: &Request) -> bool {
     }
 }
 
-pub async fn shortcut(State(_state): State<AppState>, request: Request, next: Next) -> Response {
-    let path = request.uri().path().to_owned();
+#[derive(Debug, Deserialize)]
+struct OldIds {
+    t: i64,
+    m: i64,
+}
 
-    if !path.starts_with("/m") {
-        return next.run(request).await;
-    }
+pub async fn legacy(mut request: Request, next: Next) -> Response {
+    let path = request.uri().path();
 
-    let Ok(mid) = path[2..].parse::<i64>() else {
-        return next.run(request).await;
+    let rewritten = if let Some(id) = path
+        .strip_prefix("/m")
+        .filter(|id| id.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|id| id.parse::<i64>().ok())
+    {
+        Some(format!("/__rewrite/m/{id}"))
+    } else if matches!(path, "/" | "/my" | "/my/") {
+        Query::<OldIds>::try_from_uri(request.uri())
+            .ok()
+            .map(|Query(ids)| format!("/__rewrite/t/{}/m/{}", ids.t, ids.m))
+    } else {
+        None
     };
 
-    dbg!(mid);
+    if let Some(rewritten) = rewritten
+        && let Err(response) = set_path(&mut request, &rewritten)
+    {
+        return *response;
+    }
 
-    todo!("redirect to message")
+    next.run(request).await
 }

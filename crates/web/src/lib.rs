@@ -104,6 +104,12 @@ where
             get(controllers::users::passwords::edit)
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
+        .route("/__rewrite/m/{id}", get(controllers::url_rewrite::message))
+        .route("/__rewrite/t/{tid}/m/{mid}", get(controllers::url_rewrite::old_message))
+        .route("/archiv", get(controllers::url_rewrite::archive))
+        .route("/archiv/{year}", get(controllers::url_rewrite::archive_year))
+        .route("/archiv/{year}/{part}", get(controllers::url_rewrite::archive_year_part))
+        .route("/archiv/{year}/{month}/{thread}", get(controllers::url_rewrite::archive_month_thread))
         .route("/all", get(controllers::threads::index))
         .route("/all/unanswered", get(controllers::threads::unanswered))
         .nest(
@@ -124,8 +130,8 @@ where
         .layer(from_fn_with_state(state.clone(), middlewares::context::load));
 
     let rewritten = ServiceBuilder::new()
-        .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::shortcut))
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::forum_slug))
+        .layer(from_fn(middlewares::url_rewrite::legacy))
         .service(app);
 
     Router::new()

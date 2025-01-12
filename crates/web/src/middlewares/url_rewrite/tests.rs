@@ -89,3 +89,36 @@ async fn blog_host_maps_to_blog_forum(pool: PgPool) {
         rewrite(&state, FORUM_HOST, "/2024/post").await
     );
 }
+
+async fn rewrite_legacy(uri: &str) -> String {
+    let router = Router::new().fallback(echo).layer(axum::middleware::from_fn(legacy));
+
+    let response = cf_fixtures::get(uri)
+        .header(header::HOST, FORUM_HOST)
+        .send(&router)
+        .await;
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let value: Value = serde_json::from_slice(&body).unwrap();
+
+    value["uri"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn rewrites_message_shortcut() {
+    assert_eq!("/__rewrite/m/123", rewrite_legacy("/m123").await);
+
+    for uri in ["/m12x", "/mail", "/m", "/m+12", "/m123/foo"] {
+        assert_eq!(uri, rewrite_legacy(uri).await, "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn rewrites_old_thread_and_message_ids() {
+    for uri in ["/?t=1&m=2", "/my/?t=1&m=2", "/my?t=1&m=2", "/?m=2&t=1&foo=bar"] {
+        assert!(rewrite_legacy(uri).await.starts_with("/__rewrite/t/1/m/2?"), "{uri}");
+    }
+
+    for uri in ["/?t=1", "/?t=a&m=2", "/login?t=1&m=2", "/self/?t=1&m=2"] {
+        assert_eq!(uri, rewrite_legacy(uri).await, "{uri}");
+    }
+}

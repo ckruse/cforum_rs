@@ -15,6 +15,7 @@ pub struct MessageBuilder {
     forum_id: Option<i64>,
     parent_id: Option<i64>,
     user_id: Option<i64>,
+    mid: Option<i64>,
 
     upvotes: i32,
     downvotes: i32,
@@ -66,6 +67,11 @@ impl MessageBuilder {
 
     pub fn user_id(mut self, user_id: i64) -> Self {
         self.user_id = Some(user_id);
+        self
+    }
+
+    pub fn mid(mut self, mid: i64) -> Self {
+        self.mid = Some(mid);
         self
     }
 
@@ -218,6 +224,7 @@ impl MessageBuilder {
             .set("forum_id", self.forum_id.expect("message fixture needs a forum"))?
             .set("parent_id", self.parent_id)?
             .set("user_id", self.user_id)?
+            .set("mid", self.mid)?
             .set("upvotes", self.upvotes)?
             .set("downvotes", self.downvotes)?
             .set("draft", self.draft)?

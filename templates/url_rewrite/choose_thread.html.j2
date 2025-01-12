@@ -1,0 +1,18 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_messages.html.j2" as messages -%}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <p>Aus historischen Gründen ist die Thread-ID des alten Archivs nicht eindeutig. Folgende Threads haben dieselbe ID:</p>
+
+  <ol class="cf-portal-threads" role="list">
+    {% for thread in threads %}
+      {% if let Some(root) = thread.root() %}
+        <li class="cf-portal-thread">
+          <p class="root">{{ messages::message_header(thread, root) }}</p>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ol>
+{% endblock %}
