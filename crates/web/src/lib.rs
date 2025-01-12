@@ -109,6 +109,8 @@ where
         .nest(
             "/all/{year}/{month}/{day}/{slug}",
             Router::new()
+                .route("/", get(controllers::threads::show_thread))
+                .route("/{mid}", get(controllers::threads::show))
                 .route("/open", post(controllers::threads::open))
                 .route("/close", post(controllers::threads::close))
                 .route("/hide", post(controllers::threads::hide))

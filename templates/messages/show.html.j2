@@ -1,0 +1,42 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="page-title"><span class="author">{{ heading_author }}:</span> <span class="title">{{ heading_title }}</span></h1>
+
+  <nav class="cf-skip-links" aria-label="Sprunglinks">
+    <ul>
+      {%- for link in skip_links %}
+      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+
+  {%- if archived %}
+  <p class="cf-archived-notice">Dieser Thread ist archiviert.</p>
+  {%- endif %}
+
+  {%- if thread_view %}
+  <h2 class="cf-heading">Beitrag lesen</h2>
+  {{ posting|safe }}
+  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1">
+    <h2 class="visually-hidden" id="thread-tree-label">Thread-Übersicht</h2>
+    {{ tree|safe }}
+  </nav>
+  {%- else %}
+  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1">
+    <h2 class="visually-hidden" id="thread-tree-label">Thread-Übersicht</h2>
+    {{ tree|safe }}
+  </nav>
+  <div class="cf-thread-nested" id="postings" tabindex="-1">
+    {{ posting|safe }}
+    {%- if let Some(answers) = answers %}
+    {{ answers|safe }}
+    {%- endif %}
+  </div>
+  {%- endif %}
+{% endblock %}
+

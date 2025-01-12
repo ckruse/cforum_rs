@@ -1,13 +1,13 @@
 {% macro action_form(action) -%}
   {%- if action.get -%}
-  <a class="icon-button" href="{{ action.url }}" title="{{ action.label }}"{% if show_subject %} aria-describedby="m{{ message.message_id }}-subject"{% endif %}>
+  <a class="icon-button" href="{{ action.url }}" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
     <svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
     <span class="visually-hidden">{{ action.label }}</span>
   </a>
   {%- else -%}
   <form method="post" action="{{ action.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
-    <button type="submit" class="icon-button" title="{{ action.label }}"{% if show_subject %} aria-describedby="m{{ message.message_id }}-subject"{% endif %}>
+    <button type="submit" class="icon-button" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
       <svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
       <span class="visually-hidden">{{ action.label }}</span>
     </button>
@@ -15,7 +15,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{% if first %}<header{% else %}<div{% endif %} class="cf-message-header {{ classes }}" id="m{{ message.message_id }}">
+{% if first %}<header{% else %}<div{% endif %} class="cf-message-header {{ classes }}" id="{{ id_prefix }}m{{ message.message_id }}">
   <div class="message-body">
     {%- if let Some(forum) = forum_plate %}
     <a class="cf-thread-forum-plate" href="{{ paths::forum_url(ctx, Some(forum)) }}">{{ forum.short_name }}</a>
@@ -30,9 +30,9 @@
     {%- endif %}
 
     <div class="message-main">
-      <a class="message-link" href="{{ helpers::message_url(ctx, thread, message) }}">
+      <a class="message-link" href="{{ url }}"{% if let Some(current) = current %} aria-current="{{ current }}"{% endif %}>
         {%- if show_subject -%}
-          {% if first %}<h2 class="subject-heading" id="m{{ message.message_id }}-title">{% endif %}<span class="subject" id="m{{ message.message_id }}-subject">{% if message.draft %}Entwurf: {% endif %}{{ message.subject }}</span>{% if first %}</h2>{% endif %}
+          {% if first %}<h{{ heading_level }} class="subject-heading" id="{{ id_prefix }}m{{ message.message_id }}-title">{% endif %}<span class="subject" id="{{ id_prefix }}m{{ message.message_id }}-subject">{% if message.draft %}Entwurf: {% endif %}{{ message.subject }}</span>{% if first %}</h{{ heading_level }}>{% endif %}
         {%- endif %}
         <span class="details">
           {#- the space goes before each tag, none trails the date -#}

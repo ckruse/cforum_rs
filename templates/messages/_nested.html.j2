@@ -1,0 +1,10 @@
+<ol class="answers" role="list">
+  {%- for item in items %}
+  <li>
+    {{ item.posting|safe }}
+    {%- if let Some(children) = item.children %}
+    {{ children|safe }}
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ol>

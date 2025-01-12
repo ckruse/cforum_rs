@@ -1,0 +1,651 @@
+use std::sync::Arc;
+
+use askama::Template;
+use cf_domains::forums::Forum;
+use cf_domains::messages::Message;
+use cf_domains::paths as domain_paths;
+use cf_domains::policies::{
+    AcceptMessage, Actor, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
+};
+use cf_domains::settings::QuoteByDefault;
+use cf_domains::tags::Tag;
+use cf_domains::threads::Thread;
+use cf_domains::threads::tree::Node;
+use jiff::Timestamp;
+
+use crate::middlewares::context::Ctx;
+use crate::views::thread_list::{is_original_poster, message_classes, score_str, score_title};
+use crate::{helpers, paths};
+
+#[cfg(test)]
+mod tests;
+
+const VOTING_RULES_URL: &str = "https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Bewertungsregeln";
+const FLAG_MAIL: &str = "mailto:projekt@selfhtml.org";
+
+#[derive(Template)]
+#[template(path = "messages/_posting.html.j2")]
+pub struct Posting<'a> {
+    ctx: &'a Ctx,
+    message: &'a Message,
+    level: u8,
+    heading: String,
+    heading_visible: bool,
+    classes: String,
+    status: String,
+    original_poster: bool,
+    forum_plate: Option<ForumPlate<'a>>,
+    tags: &'a [Tag],
+    score: String,
+    score_title: String,
+    email: Option<&'a str>,
+    homepage: Option<&'a str>,
+    date: String,
+    versions_url: Option<String>,
+    moderation: Option<String>,
+    problematic_site: Option<&'a str>,
+    excerpt: Option<String>,
+    content: Option<String>,
+    permalink: String,
+    current: bool,
+    write_links: Vec<Control>,
+    user_actions: Vec<Control>,
+    voting: Voting,
+    admin_actions: Vec<Control>,
+    forum_links: Vec<ForumLink>,
+    return_to: &'a str,
+    voting_rules_url: &'static str,
+}
+
+pub struct ForumPlate<'a> {
+    name: &'a str,
+    url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForumLink {
+    pub label: String,
+    pub url: String,
+    pub nofollow: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Control {
+    pub label: &'static str,
+    pub url: String,
+    pub post: bool,
+    pub confirm: bool,
+}
+
+impl Control {
+    fn link(label: &'static str, url: String) -> Self {
+        Self {
+            label,
+            url,
+            post: false,
+            confirm: false,
+        }
+    }
+
+    fn post(label: &'static str, url: String) -> Self {
+        Self {
+            label,
+            url,
+            post: true,
+            confirm: false,
+        }
+    }
+
+    fn confirmed(mut self) -> Self {
+        self.confirm = true;
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoteButton {
+    pub label: &'static str,
+    pub url: String,
+    pub class: &'static str,
+    pub pressed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Voting {
+    pub accept: Option<VoteButton>,
+    pub accepted_marker: bool,
+    pub down: Option<VoteButton>,
+    pub up: Option<VoteButton>,
+}
+
+#[derive(Template)]
+#[template(path = "messages/_nested.html.j2")]
+pub struct NestedList<'a> {
+    items: Vec<NestedItem<'a>>,
+}
+
+pub struct NestedItem<'a> {
+    posting: Posting<'a>,
+    children: Option<NestedList<'a>>,
+}
+
+pub struct PostingBuilder<'a> {
+    ctx: &'a Ctx,
+    thread: &'a Thread,
+    forum: Option<&'a Forum>,
+    root: &'a Message,
+    has_accepted: bool,
+    active: i64,
+    return_to: &'a str,
+    actor: Actor<'a>,
+    now: Timestamp,
+}
+
+impl<'a> PostingBuilder<'a> {
+    pub fn new(ctx: &'a Ctx, thread: &'a Thread, root: &'a Message, active: i64, return_to: &'a str) -> Self {
+        Self {
+            ctx,
+            thread,
+            forum: ctx
+                .visible_forums
+                .iter()
+                .map(Arc::as_ref)
+                .find(|f| f.forum_id == thread.forum_id),
+            root,
+            has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
+            active,
+            return_to,
+            actor: ctx.actor(),
+            now: Timestamp::now(),
+        }
+    }
+
+    pub fn posting(
+        &self,
+        message: &'a Message,
+        parent: Option<&'a Message>,
+        level: u8,
+        with_plate: bool,
+    ) -> Posting<'a> {
+        let first = parent.is_none();
+        let deleted = message.deleted;
+        let show_body = !deleted || self.ctx.view_all();
+
+        let heading_visible = !(self.ctx.settings.hide_subjects_unchanged == Some(true)
+            && parent.is_some_and(|p| p.subject == message.subject));
+        let heading = if heading_visible {
+            message.subject.clone()
+        } else {
+            format!("Antwort von {}", message.author)
+        };
+
+        let original_poster = !first && is_original_poster(self.root, message);
+        let (mut classes, mut status) =
+            message_classes(self.ctx, message, first, original_poster, first && self.has_accepted);
+
+        if message.message_id == self.active {
+            classes.push("active");
+        }
+
+        if self.thread.archived {
+            classes.push("archived");
+        }
+
+        status.retain(|s| *s != "gelöscht");
+
+        let email = if self.thread.archived || deleted {
+            None
+        } else {
+            message.email.as_deref().filter(|e| !e.is_empty())
+        };
+
+        let forum_plate = match self.forum {
+            Some(forum) if with_plate => Some(ForumPlate {
+                name: &forum.short_name,
+                url: paths::forum_url(self.ctx, Some(forum)),
+            }),
+            _ => None,
+        };
+
+        let versions_url = if message.edit_author.as_deref().is_some_and(|a| !a.is_empty()) {
+            Some(self.message_action(message, "versions"))
+        } else {
+            None
+        };
+
+        Posting {
+            ctx: self.ctx,
+            message,
+            level,
+            heading,
+            heading_visible,
+            classes: classes.join(" "),
+            status: status.join(", "),
+            original_poster,
+            forum_plate,
+            tags: &message.tags,
+            score: score_str(message),
+            score_title: score_title(message),
+            email,
+            homepage: message.homepage.as_deref().and_then(web_url),
+            date: helpers::posting_date_post(self.ctx, &message.created_at),
+            versions_url,
+            moderation: moderation_text(message),
+            problematic_site: if show_body {
+                message.problematic_site.as_deref().and_then(web_url)
+            } else {
+                None
+            },
+            excerpt: if show_body {
+                message.excerpt.as_deref().filter(|e| !e.is_empty()).map(render_content)
+            } else {
+                None
+            },
+            content: if show_body {
+                Some(render_content(&message.content))
+            } else {
+                None
+            },
+            permalink: paths::message_url(self.ctx, self.forum, self.thread, message.message_id),
+            current: message.message_id == self.active,
+            write_links: self.write_links(message),
+            user_actions: self.user_actions(message),
+            voting: self.voting(message),
+            admin_actions: self.admin_actions(message),
+            forum_links: self.forum_links(message),
+            return_to: self.return_to,
+            voting_rules_url: VOTING_RULES_URL,
+        }
+    }
+
+    pub fn answers(&self, node: &Node<'a>) -> Option<NestedList<'a>> {
+        if node.children.is_empty() {
+            return None;
+        }
+
+        Some(NestedList {
+            items: node
+                .children
+                .iter()
+                .map(|child| NestedItem {
+                    posting: self.posting(child.message, Some(node.message), 3, false),
+                    children: self.answers(child),
+                })
+                .collect(),
+        })
+    }
+
+    fn message_action(&self, message: &Message, action: &str) -> String {
+        paths::message_action_url(
+            &self.ctx.config,
+            &self.ctx.url_flags,
+            self.forum,
+            self.thread,
+            message.message_id,
+            action,
+        )
+    }
+
+    fn thread_action(&self, action: &str) -> String {
+        paths::thread_action_url(&self.ctx.config, &self.ctx.url_flags, self.forum, self.thread, action)
+    }
+
+    fn signed_in(&self) -> bool {
+        self.ctx.current_user.is_some()
+    }
+
+    fn owns(&self, message: &Message) -> bool {
+        self.actor.owns(message)
+    }
+
+    fn parent_subscribed(&self, message: &Message) -> bool {
+        let mut parent_id = message.parent_id;
+
+        while let Some(id) = parent_id {
+            let Some(parent) = self.thread.messages.iter().find(|m| m.message_id == id) else {
+                return false;
+            };
+
+            if parent.is_subscribed {
+                return true;
+            }
+
+            parent_id = parent.parent_id;
+        }
+
+        false
+    }
+
+    fn may_answer(&self, message: &Message) -> bool {
+        self.forum
+            .is_some_and(|f| AnswerMessage::new(self.actor, f, self.thread, message).allowed())
+    }
+
+    fn may_edit(&self, message: &Message) -> bool {
+        self.forum.is_some_and(|f| {
+            EditMessage::new(self.actor, f, self.thread, message, &self.ctx.settings)
+                .now(self.now)
+                .allowed()
+        })
+    }
+
+    fn may_retag(&self, message: &Message) -> bool {
+        self.forum.is_some_and(|f| {
+            RetagMessage::new(self.actor, f, self.thread, message, &self.ctx.settings)
+                .now(self.now)
+                .allowed()
+        })
+    }
+
+    fn may_vote(&self, message: &Message, vote_type: VoteType) -> bool {
+        self.forum
+            .is_some_and(|f| VoteMessage::new(self.actor, f, self.thread, message, vote_type).allowed())
+    }
+
+    fn may_accept(&self, message: &Message) -> bool {
+        self.forum
+            .is_some_and(|f| AcceptMessage::new(self.actor, f, self.thread, message).allowed())
+    }
+
+    fn may_moderate(&self) -> bool {
+        self.forum.is_some_and(|f| ModerateForum::new(self.actor, f).allowed())
+    }
+
+    fn write_links(&self, message: &Message) -> Vec<Control> {
+        let mut links = Vec::new();
+
+        if self.may_answer(message) {
+            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")));
+
+            if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
+                links.push(Control::link(
+                    "Antwort mit Zitat verfassen",
+                    paths::with_params(
+                        &domain_paths::message_action_url(
+                            &self.ctx.config,
+                            self.forum,
+                            self.thread,
+                            message.message_id,
+                            "new",
+                        ),
+                        &self.ctx.url_flags,
+                        &[("with_quote", Some("yes"))],
+                    ),
+                ));
+            }
+        }
+
+        if self.may_edit(message) {
+            links.push(Control::link("Beitrag bearbeiten", self.message_action(message, "edit")));
+        }
+
+        if self.signed_in() && message.user_id.is_some() && !self.owns(message) {
+            links.push(Control::link("Nachricht an den Autor", paths::new_mail_url(self.ctx, message.message_id)));
+        }
+
+        if self.may_retag(message) {
+            links.push(Control::link("Tags neu vergeben", self.message_action(message, "retag")));
+        }
+
+        let flag_url = if self.thread.archived {
+            FLAG_MAIL.to_owned()
+        } else {
+            self.message_action(message, "flag")
+        };
+        links.push(Control::link("Beitrag melden", flag_url));
+
+        links
+    }
+
+    fn user_actions(&self, message: &Message) -> Vec<Control> {
+        if !self.signed_in() {
+            return Vec::new();
+        }
+
+        let mut actions = vec![Control::post(
+            "markiere Beitrag als ungelesen",
+            self.message_action(message, "unread"),
+        )];
+
+        if message.is_interesting {
+            actions.push(Control::post("Interessant-Markierung entfernen", self.message_action(message, "boring")));
+        } else {
+            actions
+                .push(Control::post("Beitrag als interessant markieren", self.message_action(message, "interesting")));
+        }
+
+        if !self.parent_subscribed(message) {
+            if message.is_subscribed {
+                actions.push(Control::post("Baum deabonnieren", self.message_action(message, "unsubscribe")));
+            } else {
+                actions.push(Control::post("Baum abonnieren", self.message_action(message, "subscribe")));
+            }
+        }
+
+        actions
+    }
+
+    fn voting(&self, message: &Message) -> Voting {
+        let accept = if self.may_accept(message) {
+            if message.flags.accepted {
+                Some(VoteButton {
+                    label: "Beitrag nicht länger als Lösung akzeptieren",
+                    url: self.message_action(message, "unaccept"),
+                    class: "accept",
+                    pressed: true,
+                })
+            } else {
+                Some(VoteButton {
+                    label: "Antwort akzeptieren",
+                    url: self.message_action(message, "accept"),
+                    class: "accept",
+                    pressed: false,
+                })
+            }
+        } else {
+            None
+        };
+
+        let down = if self.may_vote(message, VoteType::Down) {
+            Some(VoteButton {
+                label: "negativ bewerten",
+                url: self.message_action(message, "downvote"),
+                class: "vote-down",
+                pressed: false,
+            })
+        } else {
+            None
+        };
+
+        let up = if self.may_vote(message, VoteType::Up) {
+            Some(VoteButton {
+                label: "positiv bewerten",
+                url: self.message_action(message, "upvote"),
+                class: "vote-up",
+                pressed: false,
+            })
+        } else {
+            None
+        };
+
+        Voting {
+            accepted_marker: accept.is_none() && message.flags.accepted,
+            accept,
+            down,
+            up,
+        }
+    }
+
+    fn admin_actions(&self, message: &Message) -> Vec<Control> {
+        if !self.ctx.view_all() || !self.may_moderate() {
+            return Vec::new();
+        }
+
+        let mut actions = Vec::new();
+
+        if message.parent_id.is_none() {
+            if self.thread.sticky {
+                actions.push(Control::post("Thread lösen", self.thread_action("unsticky")));
+            } else {
+                actions.push(Control::post("Thread anpinnen", self.thread_action("sticky")));
+            }
+
+            actions.push(Control::link("Thread verschieben", self.thread_action("move")));
+
+            if self.thread.flags.no_archive {
+                actions.push(Control::post("Thread archivieren", self.thread_action("do-archive")));
+            } else {
+                actions.push(Control::post("Thread nicht archivieren", self.thread_action("no-archive")));
+            }
+        }
+
+        if message.deleted {
+            actions.push(
+                Control::post("diesen Beitrag wiederherstellen", self.message_action(message, "restore")).confirmed(),
+            );
+        }
+
+        actions.push(Control::post("diesen Beitrag löschen", self.message_action(message, "delete")).confirmed());
+
+        if message.flags.no_answer() {
+            actions.push(
+                Control::post("antworten auf diesen Beitrag erlauben", self.message_action(message, "answer"))
+                    .confirmed(),
+            );
+        } else {
+            actions.push(
+                Control::post("antworten auf diesen Beitrag verbieten", self.message_action(message, "no-answer"))
+                    .confirmed(),
+            );
+        }
+
+        if message.parent_id.is_some() {
+            actions.push(Control::link("Thread teilen", self.message_action(message, "split")));
+        }
+
+        actions
+    }
+
+    fn forum_links(&self, message: &Message) -> Vec<ForumLink> {
+        let ctx = self.ctx;
+        let mut links = vec![
+            ForumLink {
+                label: "Übersicht".to_owned(),
+                url: paths::root_url(ctx),
+                nofollow: false,
+            },
+            ForumLink {
+                label: "alle Foren".to_owned(),
+                url: paths::forum_url(ctx, None),
+                nofollow: false,
+            },
+        ];
+
+        if let Some(forum) = self.forum {
+            links.push(ForumLink {
+                label: forum.name.clone(),
+                url: paths::forum_url(ctx, Some(forum)),
+                nofollow: false,
+            });
+        }
+
+        if !self.signed_in() {
+            links.push(ForumLink {
+                label: "anmelden".to_owned(),
+                url: paths::login_url(ctx),
+                nofollow: true,
+            });
+            links.push(ForumLink {
+                label: "Benutzerkonto erstellen".to_owned(),
+                url: paths::new_registration_url(ctx),
+                nofollow: true,
+            });
+        }
+
+        if self.may_moderate() {
+            let message_url = domain_paths::message_url(&ctx.config, self.forum, self.thread, message.message_id);
+
+            let link = if ctx.view_all() {
+                // a deleted message is gone in the normal view
+                let url = if message.deleted {
+                    paths::with_params(
+                        &domain_paths::forum_url(&ctx.config, self.forum),
+                        &ctx.url_flags,
+                        &[("view_all", None)],
+                    )
+                } else {
+                    paths::with_params(&message_url, &ctx.url_flags, &[("view_all", None)])
+                };
+
+                ForumLink {
+                    label: "Administrator-Ansicht deaktivieren".to_owned(),
+                    url,
+                    nofollow: true,
+                }
+            } else {
+                ForumLink {
+                    label: "Administrator-Ansicht".to_owned(),
+                    url: paths::with_params(&message_url, &ctx.url_flags, &[("view_all", Some("yes"))]),
+                    nofollow: true,
+                }
+            };
+
+            links.push(link);
+        }
+
+        links
+    }
+}
+
+pub fn render_content(text: &str) -> String {
+    format!("<pre class=\"legacy-format\">{}</pre>", escape_html(text))
+}
+
+fn escape_html(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+
+    for c in text.chars() {
+        match c {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#39;"),
+            c => escaped.push(c),
+        }
+    }
+
+    escaped
+}
+
+fn web_url(url: &str) -> Option<&str> {
+    let url = url.trim();
+    let lower = url.to_ascii_lowercase();
+
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        Some(url)
+    } else {
+        None
+    }
+}
+
+fn moderation_text(message: &Message) -> Option<String> {
+    let reason = message.flags.reason.as_deref().filter(|r| !r.is_empty())?;
+
+    let reason = match reason {
+        "off-topic" => "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.",
+        "not-constructive" => {
+            "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei."
+        }
+        "illegal" => "Beitrag ist rechtlich problematisch.",
+        "duplicate" => "Der Beitrag ist ein Duplikat eines anderen Beitrags.",
+        "spam" => "Beitrag ist Spam.",
+        custom => custom,
+    };
+
+    if message.deleted {
+        Some(format!("Dieser Beitrag wurde gelöscht: {reason}"))
+    } else {
+        Some(format!("Dieser Beitrag wurde gesperrt: {reason}"))
+    }
+}

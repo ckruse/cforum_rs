@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
@@ -17,6 +20,23 @@ const FALLBACK_DATE_FORMAT: &str = "%d.%m.%Y %H:%M";
 const SAME_DAY_FORMAT: &str = "%H:%M";
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 const PAGINATION_DISTANCE: i64 = 3;
+
+pub fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
+    ctx.visible_forums
+        .iter()
+        .map(Arc::as_ref)
+        .find(|f| f.forum_id == thread.forum_id)
+}
+
+pub fn redirect(status: StatusCode, url: &str) -> Response {
+    (status, [(header::LOCATION, url)]).into_response()
+}
+
+pub fn redirect_to_message(ctx: &Ctx, thread: &Thread, message_id: i64, status: StatusCode) -> Response {
+    let url = paths::message_url(ctx, thread_forum(ctx, thread), thread, message_id);
+
+    redirect(status, &url)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageLink {
@@ -127,6 +147,18 @@ pub fn message_url(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
 
 pub fn posting_date(ctx: &Ctx, value: &DateTime) -> String {
     format_posting_date(value, ctx.settings.date_format_index.as_deref(), Timestamp::now())
+}
+
+pub fn posting_date_post(ctx: &Ctx, value: &DateTime) -> String {
+    format_date(value, ctx.settings.date_format_post.as_deref())
+}
+
+pub fn format_date(value: &DateTime, format: Option<&str>) -> String {
+    let zoned = local(value);
+
+    jiff::fmt::strtime::format(get_date_format(format), &zoned)
+        .or_else(|_| jiff::fmt::strtime::format(FALLBACK_DATE_FORMAT, &zoned))
+        .unwrap_or_default()
 }
 
 fn get_date_format(format: Option<&str>) -> &str {

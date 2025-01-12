@@ -16,6 +16,7 @@ use tower_sessions::session::{Id, Record};
 
 mod csrf;
 mod jobs;
+mod messages;
 mod passwords;
 mod portal;
 mod registrations;

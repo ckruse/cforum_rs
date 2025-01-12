@@ -62,3 +62,19 @@ fn pagination_carries_flags_and_params() {
     assert_eq!(Some("/all?srt=yes&unread=yes".to_owned()), links[2].url);
     assert_eq!(Some("/all?srt=yes&unread=yes&p=2".to_owned()), links[3].url);
 }
+
+#[test]
+fn format_date_uses_given_format_in_local_time() {
+    let value = jiff::civil::date(2025, 1, 1).at(12, 30, 0, 0).into();
+
+    assert_eq!("01.01.2025 13:30", format_date(&value, Some("%d.%m.%Y %H:%M")));
+    assert_eq!("2025-01-01", format_date(&value, Some("%Y-%m-%d")));
+}
+
+#[test]
+fn format_date_falls_back_on_missing_format() {
+    let value = jiff::civil::date(2025, 1, 1).at(12, 30, 0, 0).into();
+
+    assert_eq!("01.01.2025 13:30", format_date(&value, None));
+    assert_eq!("01.01.2025 13:30", format_date(&value, Some("")));
+}

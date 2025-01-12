@@ -1,0 +1,138 @@
+.cf-voting-area {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--muted);
+  white-space: nowrap;
+
+  .cf-inline-form {
+    display: inline-flex;
+  }
+
+  .vote-button,
+  .infos {
+    display: inline-block;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent no-repeat center / contain;
+    cursor: pointer;
+  }
+
+  .infos {
+    overflow: hidden;
+    color: transparent;
+    font-size: 0;
+    background-image: url("/assets/images/voting-area-icons.svg#info-standard");
+
+    &:hover,
+    &:focus-visible {
+      background-image: url("/assets/images/voting-area-icons.svg#info-red");
+    }
+  }
+
+  .vote-up {
+    background-image: url("/assets/images/voting-area-icons.svg#vote-up-inactive");
+
+    &:hover,
+    &:focus-visible {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-up-inactive-hover");
+    }
+
+    &[aria-pressed="true"] {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-up-active");
+    }
+
+    &[aria-pressed="true"]:hover,
+    &[aria-pressed="true"]:focus-visible {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-up-active-hover");
+    }
+  }
+
+  .vote-down {
+    background-image: url("/assets/images/voting-area-icons.svg#vote-down-inactive");
+
+    &:hover,
+    &:focus-visible {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-down-inactive-hover");
+    }
+
+    &[aria-pressed="true"] {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-down-active");
+    }
+
+    &[aria-pressed="true"]:hover,
+    &[aria-pressed="true"]:focus-visible {
+      background-image: url("/assets/images/voting-area-icons.svg#vote-down-active-hover");
+    }
+  }
+
+  .vote-up.unavailable {
+    background-image: url("/assets/images/voting-area-icons.svg#vote-up-disabled");
+    cursor: default;
+  }
+
+  .vote-down.unavailable {
+    background-image: url("/assets/images/voting-area-icons.svg#vote-down-disabled");
+    cursor: default;
+  }
+
+  .accept {
+    background-image: url("/assets/images/voting-area-icons.svg#accept-inactive");
+
+    &:hover,
+    &:focus-visible,
+    &[aria-pressed="true"] {
+      background-image: url("/assets/images/voting-area-icons.svg#accept-active");
+    }
+  }
+
+  .accept.accepted-answer {
+    background-image: url("/assets/images/voting-area-icons.svg#accept-active");
+    cursor: default;
+  }
+}
+
+@media (pointer: coarse) {
+  .cf-voting-area {
+    .vote-button,
+    .infos {
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      background-size: 1.5rem;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-voting-area {
+    .vote-button {
+      inline-size: auto;
+      block-size: auto;
+      border: 1px solid ButtonText;
+      font-size: 1rem;
+
+      & .visually-hidden {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        clip-path: none;
+        white-space: normal;
+      }
+    }
+
+    .infos {
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      color: LinkText;
+      font-size: 1rem;
+      background-image: none;
+    }
+  }
+}

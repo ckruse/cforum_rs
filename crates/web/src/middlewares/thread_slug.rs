@@ -29,6 +29,30 @@ impl<S: Send + Sync> FromRequestParts<S> for ThreadSlug {
     }
 }
 
+#[derive(Deserialize)]
+struct MessageIdParams {
+    mid: String,
+}
+
+pub struct MessageId(pub i64);
+
+impl<S: Send + Sync> FromRequestParts<S> for MessageId {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let Path(MessageIdParams { mid }) = Path::from_request_parts(parts, state).await.map_err(|e| match e {
+            PathRejection::FailedToDeserializePathParams(_) => WebError::NotFound,
+            other => WebError::Internal(other.body_text()),
+        })?;
+
+        if mid.is_empty() || !mid.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(WebError::NotFound);
+        }
+
+        mid.parse().map(MessageId).map_err(|_| WebError::NotFound)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use axum::Router;
@@ -78,6 +102,28 @@ mod tests {
         let (status, _) = call("/all/2023/nov/15/%FF/mark-read").await;
 
         assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    async fn echo_mid(MessageId(mid): MessageId) -> String {
+        mid.to_string()
+    }
+
+    async fn call_mid(uri: &str) -> StatusCode {
+        let router = Router::new().route("/all/{year}/{month}/{day}/{slug}/{mid}", get(echo_mid));
+        let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        router.oneshot(request).await.unwrap().status()
+    }
+
+    #[tokio::test]
+    async fn parses_message_id() {
+        assert_eq!(call_mid("/all/2023/nov/15/some-thread/42").await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn non_numeric_message_id_is_not_found() {
+        assert_eq!(call_mid("/all/2023/nov/15/some-thread/abc").await, StatusCode::NOT_FOUND);
+        assert_eq!(call_mid("/all/2023/nov/15/some-thread/+42").await, StatusCode::NOT_FOUND);
+        assert_eq!(call_mid("/all/2023/nov/15/some-thread/99999999999999999999").await, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

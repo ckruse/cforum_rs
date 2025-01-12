@@ -101,10 +101,15 @@ fn original_poster_by_uuid() {
 
 #[test]
 fn score_titles() {
-    assert_eq!("Bewertung: –", score_title(&message(None, None, 0, 0)));
-    assert_eq!("Bewertung: ±0", score_title(&message(None, None, 2, 2)));
     assert_eq!("Bewertung: +3", score_title(&message(None, None, 4, 1)));
-    assert_eq!("Bewertung: −2", score_title(&message(None, None, 1, 3)));
+}
+
+#[test]
+fn score_strs() {
+    assert_eq!("–", score_str(&message(None, None, 0, 0)));
+    assert_eq!("±0", score_str(&message(None, None, 2, 2)));
+    assert_eq!("+3", score_str(&message(None, None, 4, 1)));
+    assert_eq!("−2", score_str(&message(None, None, 1, 3)));
 }
 
 #[test]
@@ -112,7 +117,7 @@ fn thread_actions_for_open_and_closed_threads() {
     let config = cf_fixtures::config();
     let thread = thread(false, false);
 
-    let open = thread_actions(&config, &UrlFlags::default(), None, &thread, true);
+    let open = thread_actions(&config, &UrlFlags::default(), None, &thread, Some(true));
     assert_eq!(
         vec![
             "http://localhost:4001/all/2024/jan/01/foo/close",
@@ -123,10 +128,25 @@ fn thread_actions_for_open_and_closed_threads() {
     );
     assert_eq!("svg-folder-open", open[0].icon);
 
-    let closed = thread_actions(&config, &UrlFlags::default(), None, &thread, false);
+    let closed = thread_actions(&config, &UrlFlags::default(), None, &thread, Some(false));
     assert!(closed[0].url.ends_with("/open"));
     assert_eq!("svg-folder-closed", closed[0].icon);
     assert_eq!(vec![false, false, false], gets(&closed));
+}
+
+#[test]
+fn thread_actions_without_toggle() {
+    let config = cf_fixtures::config();
+    let thread = thread(false, false);
+
+    let actions = thread_actions(&config, &UrlFlags::default(), None, &thread, None);
+    assert_eq!(
+        vec![
+            "http://localhost:4001/all/2024/jan/01/foo/hide",
+            "http://localhost:4001/all/2024/jan/01/foo/mark-read",
+        ],
+        urls(&actions)
+    );
 }
 
 #[test]
@@ -210,7 +230,7 @@ fn action_urls_carry_url_flags() {
         show_read: true,
     };
 
-    let actions = thread_actions(&config, &flags, None, &thread, true);
+    let actions = thread_actions(&config, &flags, None, &thread, Some(true));
     assert_eq!("http://localhost:4001/all/2024/jan/01/foo/close?srt=yes", actions[0].url);
 
     let actions = message_actions(&config, &flags, None, &thread, &message(None, None, 0, 0), false);

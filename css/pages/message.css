@@ -1,0 +1,81 @@
+.cf-skip-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-skip-links a:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cf-heading {
+  margin-block: 1em;
+  padding-block-start: 0.7em;
+  border-block-start: 2px solid var(--border);
+  font-size: 1.25em;
+}
+
+.cf-archived-notice {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.cf-thread-nested {
+  .answers {
+    margin: 0;
+    padding-inline-start: 1em;
+    list-style: none;
+  }
+
+  .answers .answers .answers .answers .answers .answers {
+    padding-inline-start: 0.25rem;
+  }
+
+  .cf-thread-message.active {
+    border-color: var(--focus);
+    box-shadow:
+      0 1px 1px rgb(0 0 0 / 0.075) inset,
+      0 0 8px color-mix(in srgb, var(--focus) 60%, transparent);
+  }
+}
+
+.cf-thread-message:target,
+.cf-message-header:target,
+.cf-posting-content :is(.footnote-item, .footnote-ref > a):target {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cf-thread-nested .cf-thread-message.active,
+  .cf-thread-message:target,
+  .cf-message-header:target,
+  .cf-posting-content :is(.footnote-item, .footnote-ref > a):target {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.legacy-format {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+}
+
+@media (min-width: 35em) {
+  .cf-thread-nested .answers {
+    padding-inline-start: 2em;
+  }
+
+  .cf-thread-nested .answers .answers .answers .answers .answers .answers {
+    padding-inline-start: 0.25rem;
+  }
+}

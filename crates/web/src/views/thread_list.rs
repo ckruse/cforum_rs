@@ -4,13 +4,15 @@ use askama::Template;
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::settings::SortOrder;
+use cf_domains::paths as domain_paths;
+use cf_domains::settings::{SortOrder, StandardView};
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::{self, Node};
 
 use crate::middlewares::context::Ctx;
 use crate::url_flags::UrlFlags;
+use crate::view_options::readmode_str;
 use crate::{helpers, paths};
 
 #[cfg(test)]
@@ -50,6 +52,7 @@ pub struct ThreadView<'a> {
     ctx: &'a Ctx,
     thread: &'a Thread,
     classes: String,
+    id_prefix: &'static str,
     no_archive: bool,
     interesting: bool,
     root: Header<'a>,
@@ -66,9 +69,12 @@ pub struct MessageTree<'a> {
 #[template(path = "threads/_header.html.j2")]
 pub struct Header<'a> {
     ctx: &'a Ctx,
-    thread: &'a Thread,
     message: &'a Message,
     first: bool,
+    id_prefix: &'static str,
+    heading_level: u8,
+    current: Option<&'static str>,
+    url: String,
     classes: String,
     status: String,
     show_subject: bool,
@@ -89,6 +95,18 @@ struct HeaderContext<'a> {
     forum: Option<&'a Forum>,
     root: &'a Message,
     has_accepted: bool,
+    id_prefix: &'static str,
+    heading_level: u8,
+    active: Option<i64>,
+    current: Option<&'static str>,
+    link_rm: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct TreeOptions {
+    pub active: i64,
+    pub mode: StandardView,
+    pub rm: Option<StandardView>,
 }
 
 pub struct ThreadListBuilder<'a> {
@@ -102,6 +120,14 @@ impl<'a> ThreadListBuilder<'a> {
     }
 
     pub fn thread(&self, thread: &'a Thread) -> Option<ThreadView<'a>> {
+        self.build(thread, None)
+    }
+
+    pub fn message_tree(&self, thread: &'a Thread, opts: TreeOptions) -> Option<ThreadView<'a>> {
+        self.build(thread, Some(opts))
+    }
+
+    fn build(&self, thread: &'a Thread, opts: Option<TreeOptions>) -> Option<ThreadView<'a>> {
         let settings = &self.ctx.settings;
         let tree = thread.tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))?;
 
@@ -113,6 +139,7 @@ impl<'a> ThreadListBuilder<'a> {
                 settings.open_close_close_when_read == Some(true),
                 tree.all_read(),
             );
+        let show_children = open || opts.is_some();
 
         let hctx = HeaderContext {
             thread,
@@ -124,9 +151,17 @@ impl<'a> ThreadListBuilder<'a> {
                 .find(|f| f.forum_id == thread.forum_id),
             root: tree.message,
             has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
+            id_prefix: if opts.is_some() { "tree-" } else { "" },
+            heading_level: if opts.is_some() { 3 } else { 2 },
+            active: opts.map(|o| o.active),
+            current: opts.map(|o| match o.mode {
+                StandardView::ThreadView => "page",
+                StandardView::NestedView => "true",
+            }),
+            link_rm: opts.and_then(|o| o.rm).map(readmode_str),
         };
 
-        let mut root = self.header(&hctx, &tree, None, false, open);
+        let mut root = self.header(&hctx, &tree, None, false, show_children);
         root.count = Some(tree.count());
 
         if self.ctx.current_forum.is_none() {
@@ -136,7 +171,13 @@ impl<'a> ThreadListBuilder<'a> {
         if self.ctx.view_all() {
             root.thread_actions = admin_thread_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, thread);
         } else if self.ctx.current_user.is_some() {
-            root.thread_actions = thread_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, thread, open);
+            let toggle = if opts.is_some_and(|o| o.mode == StandardView::ThreadView) {
+                None
+            } else {
+                Some(open)
+            };
+
+            root.thread_actions = thread_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, thread, toggle);
         }
 
         let mut classes = Vec::new();
@@ -146,11 +187,11 @@ impl<'a> ThreadListBuilder<'a> {
         if thread.flags.no_archive {
             classes.push("no-archive");
         }
-        if !open {
+        if !show_children {
             classes.push("closed");
         }
 
-        if !open && !tree.children.is_empty() {
+        if !show_children && !tree.children.is_empty() {
             if !root.status.is_empty() {
                 root.status.push_str(", ");
             }
@@ -162,6 +203,7 @@ impl<'a> ThreadListBuilder<'a> {
             ctx: self.ctx,
             thread,
             classes: classes.join(" "),
+            id_prefix: hctx.id_prefix,
             no_archive: thread.flags.no_archive,
             interesting: thread.messages.iter().any(|m| m.is_interesting),
             children: root.children.take(),
@@ -207,15 +249,30 @@ impl<'a> ThreadListBuilder<'a> {
         };
 
         let original_poster = !first && is_original_poster(hctx.root, message);
-        let (classes, status) = self.classes(hctx, message, first, original_poster);
+        let active = hctx.active == Some(message.message_id);
+        let (mut classes, status) =
+            message_classes(self.ctx, message, first, original_poster, first && hctx.has_accepted);
+
+        if active {
+            classes.push("active");
+        }
+
+        let url = paths::with_params(
+            &domain_paths::message_url(&self.ctx.config, hctx.forum, hctx.thread, message.message_id),
+            &self.ctx.url_flags,
+            &[("rm", hctx.link_rm)],
+        );
 
         Header {
             ctx: self.ctx,
-            thread: hctx.thread,
             message,
             first,
-            classes,
-            status,
+            id_prefix: hctx.id_prefix,
+            heading_level: hctx.heading_level,
+            current: if active { hctx.current } else { None },
+            url,
+            classes: classes.join(" "),
+            status: status.join(", "),
             show_subject,
             original_poster,
             tags,
@@ -229,80 +286,80 @@ impl<'a> ThreadListBuilder<'a> {
             children,
         }
     }
+}
 
-    fn classes(
-        &self,
-        hctx: &HeaderContext<'a>,
-        message: &Message,
-        first: bool,
-        original_poster: bool,
-    ) -> (String, String) {
-        let settings = &self.ctx.settings;
-        let mut classes = Vec::new();
-        let mut status = Vec::new();
+pub(crate) fn message_classes(
+    ctx: &Ctx,
+    message: &Message,
+    first: bool,
+    original_poster: bool,
+    has_accepted: bool,
+) -> (Vec<&'static str>, Vec<&'static str>) {
+    let settings = &ctx.settings;
+    let mut classes = Vec::new();
+    let mut status = Vec::new();
 
-        if first {
-            classes.push("first");
-        }
-
-        if message.deleted {
-            classes.push("deleted");
-            status.push("gelöscht");
-        }
-
-        if message.is_read {
-            classes.push("visited");
-            status.push("gelesen");
-        }
-
-        if message.is_subscribed {
-            classes.push("subscribed");
-            status.push("abonniert");
-        }
-
-        if message.is_interesting {
-            classes.push("interesting");
-            status.push("als interessant markiert");
-        }
-
-        if settings.mark_suspicious == Some(true) && is_suspicious(&message.author) {
-            classes.push("suspicious");
-            status.push("Name enthält ungewöhnliche Zeichen");
-        }
-
-        if settings.highlight_self == Some(true)
-            && let Some(user) = self.ctx.current_user.as_ref()
-            && message.user_id == Some(user.user_id)
-        {
-            classes.push("highlighted-self");
-            status.push("eigener Beitrag");
-        }
-
-        let author = message.author.trim().to_lowercase();
-        if settings
-            .highlighted_users
-            .iter()
-            .any(|u| u.trim().to_lowercase() == author)
-        {
-            classes.push("highlighted-user");
-            status.push("hervorgehobener Autor");
-        }
-
-        if original_poster {
-            status.push("vom Thread-Ersteller");
-        }
-
-        if first && hctx.has_accepted {
-            classes.push("has-accepted-answer");
-        }
-
-        if message.flags.accepted {
-            classes.push("accepted-answer");
-            status.push("akzeptierte Antwort");
-        }
-
-        (classes.join(" "), status.join(", "))
+    if first {
+        classes.push("first");
     }
+
+    if message.deleted {
+        classes.push("deleted");
+        status.push("gelöscht");
+    }
+
+    if message.is_read {
+        classes.push("visited");
+        status.push("gelesen");
+    }
+
+    if message.is_subscribed {
+        classes.push("subscribed");
+        status.push("abonniert");
+    }
+
+    if message.is_interesting {
+        classes.push("interesting");
+        status.push("als interessant markiert");
+    }
+
+    if settings.mark_suspicious == Some(true) && is_suspicious(&message.author) {
+        classes.push("suspicious");
+        status.push("Name enthält ungewöhnliche Zeichen");
+    }
+
+    if settings.highlight_self == Some(true)
+        && let Some(user) = ctx.current_user.as_ref()
+        && message.user_id == Some(user.user_id)
+    {
+        classes.push("highlighted-self");
+        status.push("eigener Beitrag");
+    }
+
+    let author = message.author.trim().to_lowercase();
+    if settings
+        .highlighted_users
+        .iter()
+        .any(|u| u.trim().to_lowercase() == author)
+    {
+        classes.push("highlighted-user");
+        status.push("hervorgehobener Autor");
+    }
+
+    if original_poster {
+        status.push("vom Thread-Ersteller");
+    }
+
+    if has_accepted {
+        classes.push("has-accepted-answer");
+    }
+
+    if message.flags.accepted {
+        classes.push("accepted-answer");
+        status.push("akzeptierte Antwort");
+    }
+
+    (classes, status)
 }
 
 pub fn thread_actions(
@@ -310,29 +367,36 @@ pub fn thread_actions(
     flags: &UrlFlags,
     forum: Option<&Forum>,
     thread: &Thread,
-    open: bool,
+    toggle: Option<bool>,
 ) -> Vec<Action> {
-    vec![
-        if open {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "close"),
-                "Thread schließen",
-                "svg-folder-open",
-            )
-        } else {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "open"),
-                "Thread öffnen",
-                "svg-folder-closed",
-            )
-        },
-        Action::post(paths::thread_action_url(config, flags, forum, thread, "hide"), "Thread ausblenden", "svg-remove"),
-        Action::post(
-            paths::thread_action_url(config, flags, forum, thread, "mark-read"),
-            "Thread gelesen markieren",
-            "svg-check-mark",
-        ),
-    ]
+    let mut actions = Vec::with_capacity(3);
+
+    match toggle {
+        Some(true) => actions.push(Action::post(
+            paths::thread_action_url(config, flags, forum, thread, "close"),
+            "Thread schließen",
+            "svg-folder-open",
+        )),
+        Some(false) => actions.push(Action::post(
+            paths::thread_action_url(config, flags, forum, thread, "open"),
+            "Thread öffnen",
+            "svg-folder-closed",
+        )),
+        None => {}
+    }
+
+    actions.push(Action::post(
+        paths::thread_action_url(config, flags, forum, thread, "hide"),
+        "Thread ausblenden",
+        "svg-remove",
+    ));
+    actions.push(Action::post(
+        paths::thread_action_url(config, flags, forum, thread, "mark-read"),
+        "Thread gelesen markieren",
+        "svg-check-mark",
+    ));
+
+    actions
 }
 
 pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Forum>, thread: &Thread) -> Vec<Action> {
@@ -464,7 +528,7 @@ fn is_suspicious(author: &str) -> bool {
     author.chars().any(|c| !('\u{20}'..='\u{ff}').contains(&c))
 }
 
-fn is_original_poster(root: &Message, message: &Message) -> bool {
+pub(crate) fn is_original_poster(root: &Message, message: &Message) -> bool {
     match (root.user_id, message.user_id) {
         (Some(root_id), Some(id)) => root_id == id,
         (None, None) => root
@@ -475,16 +539,20 @@ fn is_original_poster(root: &Message, message: &Message) -> bool {
     }
 }
 
-fn score_title(message: &Message) -> String {
+pub(crate) fn score_title(message: &Message) -> String {
+    format!("Bewertung: {}", score_str(message))
+}
+
+pub(crate) fn score_str(message: &Message) -> String {
     let score = message.upvotes - message.downvotes;
 
     if message.upvotes + message.downvotes == 0 {
-        "Bewertung: –".to_owned()
+        "–".to_owned()
     } else if score == 0 {
-        "Bewertung: ±0".to_owned()
+        "±0".to_owned()
     } else if score > 0 {
-        format!("Bewertung: +{score}")
+        format!("+{score}")
     } else {
-        format!("Bewertung: −{}", score.unsigned_abs())
+        format!("−{}", score.unsigned_abs())
     }
 }

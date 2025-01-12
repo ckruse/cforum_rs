@@ -1,0 +1,153 @@
+{%- macro control(action) -%}
+  {%- if action.post -%}
+  <form method="post" action="{{ action.url }}" class="cf-inline-form">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    <button type="submit" class="cf-btn" aria-describedby="m{{ message.message_id }}-title"{% if action.confirm %} data-confirm="Sind Sie sicher?"{% endif %}>{{ action.label }}</button>
+  </form>
+  {%- else -%}
+  <a class="cf-btn" href="{{ action.url }}" rel="nofollow" aria-describedby="m{{ message.message_id }}-title">{{ action.label }}</a>
+  {%- endif -%}
+{%- endmacro -%}
+
+{%- macro vote_button(button) -%}
+  <form method="post" action="{{ button.url }}" class="cf-inline-form">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    <button type="submit" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="m{{ message.message_id }}-title" title="{{ button.label }}">
+      <span class="visually-hidden">{{ button.label }}</span>
+    </button>
+  </form>
+{%- endmacro -%}
+
+<article class="cf-thread-message {{ classes }}" id="m{{ message.message_id }}" aria-labelledby="m{{ message.message_id }}-title">
+  <header class="posting-header">
+    <div class="posting-head">
+      {%- if let Some(plate) = forum_plate %}
+      <a class="cf-thread-forum-plate" href="{{ plate.url }}">{{ plate.name }}</a>
+      {%- endif %}
+      {%- if heading_visible %}
+      <h{{ level }} class="subject" id="m{{ message.message_id }}-title"><a href="{{ permalink }}">{% if message.draft %}Entwurf: {% endif %}{{ heading }}</a></h{{ level }}>
+      {%- else %}
+      <h{{ level }} class="visually-hidden" id="m{{ message.message_id }}-title">{% if message.draft %}Entwurf: {% endif %}{{ heading }}</h{{ level }}>
+      {%- endif %}
+
+      <div class="details">
+        {%- if message.deleted %}
+        <span class="cf-posting-state">gelöscht</span>
+        {%- endif %}
+
+        <span class="author{% if original_poster %} original-poster{% endif %}">
+          {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+          {{ message.author }}
+          {%- if original_poster %}<span class="visually-hidden"> (Thread-Ersteller)</span>{% endif -%}
+        </span>
+
+        {%- if let Some(email) = email %}
+        <a class="author-email" href="mailto:{{ email }}" title="E-Mail an {{ message.author }}"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-email"></use></svg><span class="visually-hidden">E-Mail an {{ message.author }}</span></a>
+        {%- endif %}
+        {%- if let Some(homepage) = homepage %}
+        <a class="author-homepage" href="{{ homepage }}" rel="nofollow noopener" title="Homepage von {{ message.author }}"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-link"></use></svg><span class="visually-hidden">Homepage von {{ message.author }}</span></a>
+        {%- endif %}
+
+        <span class="date">
+          <a class="permalink" href="{{ permalink }}"{% if current %} aria-current="true"{% endif %}><time datetime="{{ helpers::iso_datetime(message.created_at) }}">{{ date }}</time></a>
+          {%- if let Some(url) = versions_url %} <span class="versions">(<a href="{{ url }}" rel="nofollow">Versionen</a>)</span>{% endif -%}
+        </span>
+        {%- if !status.is_empty() %} <span class="visually-hidden">({{ status }})</span>{% endif %}
+
+        {%- if !tags.is_empty() %}
+        <ul class="cf-tags-list" aria-label="Schlagworte">
+          {%- for tag in tags %}<li class="cf-tag">{{ tag.tag_name }}</li>{% endfor -%}
+        </ul>
+        {%- endif %}
+      </div>
+    </div>
+
+    {#- repeats the score from the footer for sighted users only #}
+    <div class="cf-voting-area top" aria-hidden="true">
+      <span class="votes">{{ score }}</span>
+      <a href="{{ voting_rules_url }}" class="infos" tabindex="-1">Bewertungsregeln</a>
+    </div>
+  </header>
+
+  {%- if let Some(moderation) = moderation %}
+  <p class="cf-moderation-text">{{ moderation }}</p>
+  {%- endif %}
+
+  {%- if let Some(site) = problematic_site %}
+  <p class="cf-problematic-site">
+    <svg aria-hidden="true" focusable="false" class="problematic-site-icon" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-problematic-site"></use></svg>
+    <a href="{{ site }}" rel="nofollow noopener noreferrer">Problematische Seite</a>
+  </p>
+  {%- endif %}
+
+  {%- if excerpt.is_some() || content.is_some() %}
+  <div class="cf-posting-content{% if message.deleted %} deleted{% endif %}">
+    {%- if let Some(excerpt) = excerpt %}
+    {{ excerpt|safe }}
+    {%- endif %}
+    {%- if let Some(content) = content %}
+    {{ content|safe }}
+    {%- endif %}
+  </div>
+  {%- endif %}
+
+  <footer class="posting-footer">
+    <div class="button-container">
+      <div class="message-links">
+        <div class="controls">
+          {%- for link in write_links %}
+          {{ control(link) }}
+          {%- endfor %}
+        </div>
+
+        {%- if !user_actions.is_empty() %}
+        <div class="controls">
+          {%- for action in user_actions %}
+          {{ control(action) }}
+          {%- endfor %}
+        </div>
+        {%- endif %}
+      </div>
+
+      <div class="cf-voting-area bottom" role="group" aria-labelledby="m{{ message.message_id }}-votes-label">
+        <span class="visually-hidden" id="m{{ message.message_id }}-votes-label">Bewertung von „{{ heading }}“</span>
+        {%- if let Some(button) = voting.accept %}
+        {{ vote_button(button) }}
+        {%- elif voting.accepted_marker %}
+        <span class="vote-button accept accepted-answer" title="akzeptierte Antwort"><span class="visually-hidden">akzeptierte Antwort</span></span>
+        {%- endif %}
+        {%- if let Some(button) = voting.down %}
+        {{ vote_button(button) }}
+        {%- else %}
+        <span class="vote-button vote-down unavailable" aria-hidden="true"></span>
+        {%- endif %}
+        <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+        {%- if let Some(button) = voting.up %}
+        {{ vote_button(button) }}
+        {%- else %}
+        <span class="vote-button vote-up unavailable" aria-hidden="true"></span>
+        {%- endif %}
+        <a href="{{ voting_rules_url }}" class="infos">Informationen zu den Bewertungsregeln</a>
+      </div>
+    </div>
+
+    {%- if !admin_actions.is_empty() %}
+    <div class="admin-links" role="group" aria-labelledby="m{{ message.message_id }}-admin-label">
+      <span class="visually-hidden" id="m{{ message.message_id }}-admin-label">Moderation</span>
+      {%- for action in admin_actions %}
+      {{ control(action) }}
+      {%- endfor %}
+    </div>
+    {%- endif %}
+
+    <nav class="forum-links" aria-labelledby="m{{ message.message_id }}-links-label m{{ message.message_id }}-title">
+      <span class="visually-hidden" id="m{{ message.message_id }}-links-label">Navigation zu</span>
+      <ul>
+        {%- for link in forum_links %}
+        <li><a href="{{ link.url }}"{% if link.nofollow %} rel="nofollow"{% endif %}>{{ link.label }}</a></li>
+        {%- endfor %}
+        <li><a href="#tree-m{{ message.message_id }}">Beitrag im Thread-Baum</a></li>
+      </ul>
+    </nav>
+  </footer>
+</article>

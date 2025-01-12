@@ -1,0 +1,177 @@
+.cf-posting-content {
+  margin-block: 0.5rem;
+  padding: 0.8rem 0.5rem 1rem;
+  border: 1px solid var(--posting-border);
+  border-radius: var(--radius-box);
+  background: var(--posting-background);
+  color: var(--posting-fg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+
+  &.deleted {
+    color: var(--deleted);
+    text-decoration: line-through;
+  }
+
+  & > :first-child {
+    margin-block-start: 0;
+  }
+
+  & > :last-child {
+    margin-block-end: 0;
+  }
+
+  a {
+    text-decoration: underline;
+  }
+
+  a.mention {
+    font-weight: bold;
+    text-decoration: none;
+    color: inherit;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+
+    &.highlighted-user {
+      color: var(--thread-highlight);
+    }
+
+    &.highlighted-self {
+      color: var(--thread-self);
+    }
+  }
+
+  img {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  ul,
+  ol {
+    padding-inline-start: 2em;
+  }
+
+  ol {
+    list-style-type: decimal;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin-block: 0.8em;
+    font-weight: bold;
+  }
+
+  h3 {
+    font-size: 1.3em;
+  }
+
+  h4 {
+    font-size: 1.1em;
+  }
+
+  h5,
+  h6 {
+    font-size: 1em;
+  }
+
+  .table-scroll {
+    margin-block: 1em;
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    border-collapse: collapse;
+    margin-block: 1em;
+  }
+
+  .table-scroll table {
+    margin-block: 0;
+  }
+
+  th,
+  td {
+    border: 1px solid;
+    padding: 0.1em 0.3em;
+  }
+
+  dt {
+    font-weight: bold;
+  }
+
+  sup {
+    position: relative;
+    inset-block-start: -0.4em;
+    vertical-align: baseline;
+  }
+
+  blockquote {
+    margin-inline: 0 0.25rem;
+    padding-inline-start: 0.5rem;
+    border-inline-start: 0.3em solid var(--thread-border);
+    color: var(--quote);
+  }
+
+  blockquote blockquote {
+    border-inline-start-width: 0.25em;
+  }
+
+  hr {
+    border: none;
+    block-size: 1px;
+    background: var(--code-border);
+  }
+
+  .signature {
+    color: var(--quote);
+  }
+
+  .footnotes {
+    font-size: 0.9em;
+  }
+}
+
+.cf-problematic-site {
+  margin-block: 0.5rem -0.5rem;
+  padding: 0.8rem 0.5rem 1rem;
+  border: 1px solid var(--posting-border);
+  border-block-end: none;
+  border-radius: 0 var(--corner-box) 0 0;
+  background: var(--posting-background);
+  font-size: 0.9em;
+
+  svg {
+    inline-size: 1em;
+    block-size: 1em;
+    vertical-align: middle;
+    fill: var(--active-link);
+  }
+
+  & + .cf-posting-content {
+    border-start-end-radius: 0;
+  }
+}
+
+.archived .cf-posting-content {
+  padding-block-start: 30px;
+  background-image: url("/assets/images/archived.svg");
+  background-position: top right;
+  background-repeat: no-repeat;
+}
+
+@media (min-width: 35em) {
+  .cf-posting-content {
+    padding-inline: 1rem;
+    hyphens: manual;
+  }
+
+  .cf-problematic-site {
+    padding-inline: 1rem;
+  }
+}

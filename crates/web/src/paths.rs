@@ -155,6 +155,11 @@ pub fn edit_user_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::edit_user_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }
 
+pub fn new_mail_url(ctx: &Ctx, message_id: i64) -> String {
+    let id = message_id.to_string();
+    with_params(&format!("{}/new", domain::mails_url(&ctx.config)), &ctx.url_flags, &[("message_id", Some(&id))])
+}
+
 pub fn forum_stats_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
     with_params(&domain::forum_stats_url(&ctx.config, forum), &ctx.url_flags, &[])
 }
