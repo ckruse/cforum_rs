@@ -206,6 +206,33 @@ async fn unknown_or_invisible_messages_are_not_found(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn view_all_is_restricted_to_moderators(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&pool).await;
+    let draft = MessageBuilder::new().thread(&thread).draft(true).create(&pool).await;
+    let moderator_tools = badge(&pool, BadgeType::ModeratorTools).await;
+    let moderator = user_with_badges(&pool, 0, &[&moderator_tools]).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let reader = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    for message_id in [deleted.message_id, draft.message_id] {
+        let path = format!("{}?view_all=yes", message_path(&forum, message_id));
+
+        for user in [None, Some(&reader)] {
+            let response = get(&app, &path, user, None).await;
+            assert_eq!(StatusCode::NOT_FOUND, response.status(), "{path}");
+        }
+
+        for user in [&moderator, &admin] {
+            let response = get(&app, &path, Some(user), None).await;
+            assert_eq!(StatusCode::OK, response.status(), "{path}");
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;

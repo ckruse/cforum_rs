@@ -108,13 +108,14 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let current_forum = if hidden_forum { None } else { requested_forum };
 
     let anonymous = current_user.is_none();
+    let can_moderate = can_moderate(current_user.as_deref(), current_forum.as_deref());
 
     let ctx = Ctx(Arc::new(Inner {
-        url_flags: url_flags(request.uri().query(), !anonymous),
+        url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
         settings: user_settings(&state, current_user.as_deref(), current_forum.as_deref()),
         counts: counts(&state, current_user.as_deref()).await,
         flash: session.remove("flash").await.ok().flatten(),
-        can_moderate: can_moderate(current_user.as_deref(), current_forum.as_deref()),
+        can_moderate,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
         original_path: original_path(&request),
         is_blog: request.uri().path().starts_with("/__blog"),
