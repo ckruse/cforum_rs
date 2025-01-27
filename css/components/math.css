@@ -1,0 +1,6 @@
+.cf-posting-content .formula {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}

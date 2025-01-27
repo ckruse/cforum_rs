@@ -12,7 +12,12 @@
     "fmt:check": "oxfmt --check js vite.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",
     "test": "vitest run --passWithNoTests"
   },
+  "dependencies": {
+    "prismjs": "1.30.0",
+    "temml": "0.14.0"
+  },
   "devDependencies": {
+    "@types/prismjs": "1.26.5",
     "browserslist": "4.29.5",
     "happy-dom": "21.0.4",
     "lightningcss": "1.33.0",

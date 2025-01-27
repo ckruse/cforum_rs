@@ -12,6 +12,8 @@
 @import "components/message-header.css" layer(components);
 @import "components/thread-message.css" layer(components);
 @import "components/posting-content.css" layer(components);
+@import "components/code.css" layer(components);
+@import "components/math.css" layer(components);
 @import "components/voting-area.css" layer(components);
 @import "components/tags.css" layer(components);
 @import "components/paging.css" layer(components);

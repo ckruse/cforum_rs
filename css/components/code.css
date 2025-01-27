@@ -1,0 +1,101 @@
+code,
+kbd {
+  padding: 0 0.3em;
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: var(--code-fg);
+  font-family: var(--monospace);
+  tab-size: 4;
+  hyphens: none;
+  white-space: pre-wrap;
+}
+
+pre.code-block {
+  font-family: var(--monospace);
+  margin-block: 0.4em;
+  border-inline-start: 0.3em solid var(--code-border);
+  border-radius: 0 var(--corner-box) var(--corner-box) 0;
+  background: var(--code-background);
+  overflow-x: auto;
+}
+
+code.block {
+  display: block;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  padding: 0.3em 0.4em 0.3em 0.5em;
+  border: none;
+  border-radius: 0;
+  background: none;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+blockquote pre.code-block {
+  border-inline-start-width: 1px;
+}
+
+code.good {
+  color: var(--good-fg);
+  background: var(--good-background);
+}
+
+code.bad {
+  color: var(--bad-fg);
+  background: var(--bad-background);
+}
+
+:is(code, pre) {
+  .token:is(.comment, .prolog, .doctype, .cdata) {
+    color: var(--tok-comment);
+  }
+
+  .token.punctuation {
+    color: var(--tok-punctuation);
+  }
+
+  .namespace {
+    opacity: 0.8;
+  }
+
+  .token:is(.property, .tag, .boolean, .number, .constant, .symbol, .deleted) {
+    color: var(--tok-property);
+  }
+
+  .token:is(.selector, .attr-name, .string, .char, .builtin, .inserted) {
+    color: var(--tok-selector);
+  }
+
+  .token:is(.operator, .entity, .url),
+  .language-css .token.string,
+  .style .token.string {
+    color: var(--tok-operator);
+  }
+
+  .token:is(.atrule, .attr-value, .keyword) {
+    color: var(--tok-keyword);
+  }
+
+  .token:is(.function, .class-name) {
+    color: var(--tok-function);
+  }
+
+  .token:is(.regex, .important, .variable) {
+    color: var(--tok-regex);
+  }
+
+  .token:is(.important, .bold) {
+    font-weight: bold;
+  }
+
+  .token.italic {
+    font-style: italic;
+  }
+}
+
+@media (forced-colors: active) {
+  pre.code-block {
+    border-inline-start-color: CanvasText;
+  }
+}

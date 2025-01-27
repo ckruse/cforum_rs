@@ -1,17 +1,57 @@
+/// <reference types="node" />
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
+
 import browserslist from "browserslist";
 import { browserslistToTargets } from "lightningcss";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
-// Only `vite build` is used (see the justfile): the pages come from the server, so there is no
-// dev server. The bundles land in static/js and static/css (both git-ignored) and are served
-// below /assets/ by the server; it finds the hashed file names via static/js/manifest.json.
-//
-// emptyOutDir must stay off, static/ also holds fonts and images. `just assets` removes stale
-// bundles before building.
+interface PrismComponents {
+  languages: Record<string, { require?: string | string[]; alias?: string | string[] }>;
+}
+
+const list = (value: string | string[] | undefined): string[] => [value ?? []].flat();
+
+const prismLanguages = (): Plugin => {
+  const id = "virtual:prism-languages";
+  const resolved = `\0${id}`;
+
+  return {
+    name: "prism-languages",
+    resolveId: (source) => (source === id ? resolved : undefined),
+    load(source) {
+      if (source !== resolved) {
+        return undefined;
+      }
+
+      const path = new URL("node_modules/prismjs/components.json", import.meta.url);
+      const { languages } = JSON.parse(readFileSync(path, "utf8")) as PrismComponents;
+      const ids = Object.keys(languages).filter((language) => language !== "meta");
+
+      const order = (language: string, seen: string[] = []): string[] => {
+        if (seen.includes(language)) {
+          return [];
+        }
+        seen.push(language);
+        return [...list(languages[language]?.require).flatMap((dep) => order(dep, seen)), language];
+      };
+
+      const load = Object.fromEntries(ids.map((language) => [language, order(language)]));
+      const aliases = Object.fromEntries(
+        ids.flatMap((language) =>
+          list(languages[language]?.alias).map((alias) => [alias, language]),
+        ),
+      );
+
+      return `export const load = ${JSON.stringify(load)};\nexport const aliases = ${JSON.stringify(aliases)};\n`;
+    },
+  };
+};
+
 export default defineConfig({
   base: "/assets/",
   publicDir: false,
+  plugins: [prismLanguages()],
   css: {
     transformer: "lightningcss",
     lightningcss: {
