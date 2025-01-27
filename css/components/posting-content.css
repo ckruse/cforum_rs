@@ -43,6 +43,10 @@
     &.highlighted-self {
       color: var(--thread-self);
     }
+
+    &.suspicious {
+      text-decoration: underline wavy;
+    }
   }
 
   img {

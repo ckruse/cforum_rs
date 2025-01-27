@@ -4,7 +4,7 @@ use cf_domains::accounts::User;
 use cf_domains::badges::{Badge, BadgeType};
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
-use cf_domains::messages::Flags;
+use cf_domains::messages::{Flags, MessageFormat};
 use cf_domains::notifications::ObjectType;
 use cf_domains::settings::{Options, StandardView};
 use cf_domains::threads::Thread;
@@ -133,6 +133,109 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
     assert!(body.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert!(!body.contains("<script>alert(1)</script>"));
     assert!(body.contains("Inhalt der Wurzel"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn renders_markdown_content(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Antwort")
+        .content("# Titel\n\n*betont* und [Link](https://example.org/)[^1]\n\n[^1]: Fußnote\n-- \nSignatur")
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, answer.message_id), None).await;
+    let id = answer.message_id;
+
+    assert!(body.contains("<h4>Titel</h4>"), "{body}");
+    assert!(body.contains("<em>betont</em>"));
+    assert!(body.contains("<a href=\"https://example.org/\" rel=\"nofollow noopener noreferrer\">Link</a>"));
+    assert!(body.contains(&format!("<li id=\"fn-m{id}-1\" class=\"footnote-item\">")));
+    assert!(body.contains("<div class=\"signature\">-- <br>\nSignatur\n</div>"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn renders_mentions(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let mentioned = UserBuilder::new().username("Gerda").create(&pool).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Antwort")
+        .content("Hallo @Gerda!")
+        .flags(Flags {
+            mentions: vec![("Gerda".to_owned(), mentioned.user_id, false)],
+            ..Flags::default()
+        })
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, answer.message_id), None).await;
+
+    assert!(body.contains(&format!("<a href=\"/users/{}\" class=\"mention registered-user\"", mentioned.user_id)));
+    assert!(!body.contains("hervorgehobener Autor"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn renders_highlighted_mentions_with_status(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let mentioned = UserBuilder::new().username("Gerda").create(&pool).await;
+    let viewer = user_with(
+        &pool,
+        Options {
+            highlighted_users: vec!["gerda".to_owned()],
+            ..Options::default()
+        },
+    )
+    .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Antwort")
+        .content("Hallo @Gerda!")
+        .flags(Flags {
+            mentions: vec![("Gerda".to_owned(), mentioned.user_id, false)],
+            ..Flags::default()
+        })
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, answer.message_id), Some(&viewer)).await;
+
+    assert!(body.contains("class=\"mention registered-user highlighted-user\""), "{body}");
+    assert!(body.contains("@Gerda<span class=\"visually-hidden\"> (hervorgehobener Autor)</span></a>"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn outputs_html_postings_unchanged_and_legacy_postings_as_text(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let html = MessageBuilder::new()
+        .thread(&thread)
+        .subject("HTML")
+        .format(MessageFormat::Html)
+        .content("<p class=\"html-posting\">*kein Markdown*</p>")
+        .create(&pool)
+        .await;
+    let legacy = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Alt")
+        .format(MessageFormat::Cforum)
+        .content("<b>*alt*</b>")
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, html.message_id), None).await;
+    assert!(body.contains("<p class=\"html-posting\">*kein Markdown*</p>"));
+
+    let body = get_body(&app, &message_path(&forum, legacy.message_id), None).await;
+    assert!(body.contains("<pre class=\"legacy-format\">&lt;b&gt;*alt*&lt;/b&gt;</pre>"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

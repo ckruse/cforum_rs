@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use askama::Template;
 use cf_domains::forums::Forum;
-use cf_domains::messages::Message;
+use cf_domains::messages::{Message, MessageFormat};
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{
     AcceptMessage, Actor, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
@@ -12,9 +12,10 @@ use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::Node;
 use jiff::Timestamp;
+use url::Url;
 
 use crate::middlewares::context::Ctx;
-use crate::views::thread_list::{is_original_poster, message_classes, score_str, score_title};
+use crate::views::thread_list::{author_highlights, is_original_poster, message_classes, score_str, score_title};
 use crate::{helpers, paths};
 
 #[cfg(test)]
@@ -139,6 +140,7 @@ pub struct PostingBuilder<'a> {
     return_to: &'a str,
     actor: Actor<'a>,
     now: Timestamp,
+    markdown: cf_markdown::Config,
 }
 
 impl<'a> PostingBuilder<'a> {
@@ -157,6 +159,43 @@ impl<'a> PostingBuilder<'a> {
             return_to,
             actor: ctx.actor(),
             now: Timestamp::now(),
+            markdown: markdown_config(ctx),
+        }
+    }
+
+    fn render_body(&self, message: &Message, text: &str, level: u8, doc_id: &str) -> String {
+        match message.format {
+            MessageFormat::Html => text.to_owned(),
+            MessageFormat::Cforum => render_legacy(text),
+            MessageFormat::Markdown | MessageFormat::MarkdownBlog => {
+                let config = cf_markdown::Config {
+                    html: message.format == MessageFormat::MarkdownBlog,
+                    header_start_index: level + 1,
+                    ..self.markdown.clone()
+                };
+
+                let highlights = message
+                    .flags
+                    .mentions
+                    .iter()
+                    .map(|(name, user_id, _)| mention_highlights(self.ctx, *user_id, name))
+                    .collect::<Vec<_>>();
+
+                let mentions = message
+                    .flags
+                    .mentions
+                    .iter()
+                    .zip(&highlights)
+                    .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
+                        name,
+                        user_id: *user_id,
+                        classes,
+                        status,
+                    })
+                    .collect::<Vec<_>>();
+
+                cf_markdown::render(text, &config, Some(doc_id), &mentions)
+            }
         }
     }
 
@@ -237,12 +276,16 @@ impl<'a> PostingBuilder<'a> {
                 None
             },
             excerpt: if show_body {
-                message.excerpt.as_deref().filter(|e| !e.is_empty()).map(render_content)
+                message
+                    .excerpt
+                    .as_deref()
+                    .filter(|e| !e.is_empty())
+                    .map(|excerpt| self.render_body(message, excerpt, level, &format!("m{}-e", message.message_id)))
             } else {
                 None
             },
             content: if show_body {
-                Some(render_content(&message.content))
+                Some(self.render_body(message, &message.content, level, &format!("m{}", message.message_id)))
             } else {
                 None
             },
@@ -597,7 +640,42 @@ impl<'a> PostingBuilder<'a> {
     }
 }
 
-pub fn render_content(text: &str) -> String {
+fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
+    let base = Url::parse(&ctx.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
+
+    cf_markdown::Config {
+        follow_whitelist: cf_markdown::whitelist(ctx.settings.links_white_list.as_deref().unwrap_or_default()),
+        link_target_blank: ctx.settings.target_blank_for_posting_links == Some(true),
+        base,
+        html: false,
+        header_start_index: 3,
+    }
+}
+
+fn mention_highlights(ctx: &Ctx, user_id: i64, name: &str) -> (String, String) {
+    let highlights = author_highlights(ctx, Some(user_id), name);
+    let mut classes = vec![];
+    let mut status = vec![];
+
+    if highlights.own {
+        classes.push(".highlighted-self");
+        status.push("du selbst");
+    }
+
+    if highlights.highlighted {
+        classes.push(".highlighted-user");
+        status.push("hervorgehobener Autor");
+    }
+
+    if highlights.suspicious {
+        classes.push(".suspicious");
+        status.push("Name enthält ungewöhnliche Zeichen");
+    }
+
+    (classes.join(" "), status.join(", "))
+}
+
+pub fn render_legacy(text: &str) -> String {
     format!("<pre class=\"legacy-format\">{}</pre>", escape_html(text))
 }
 

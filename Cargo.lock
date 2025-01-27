@@ -488,6 +488,7 @@ dependencies = [
  "cf_domains",
  "cf_fixtures",
  "cf_jobs",
+ "cf_markdown",
  "detrim",
  "flate2",
  "jiff",
@@ -507,6 +508,7 @@ dependencies = [
  "tower-sessions",
  "tower-sessions-core",
  "tracing",
+ "url",
 ]
 
 [[package]]

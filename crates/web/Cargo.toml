@@ -7,6 +7,7 @@ edition.workspace = true
 cf_core.workspace = true
 cf_domains.workspace = true
 cf_jobs.workspace = true
+cf_markdown.workspace = true
 
 askama.workspace = true
 askama_web.workspace = true
@@ -30,6 +31,7 @@ tower-sessions-core.workspace = true
 tower-sessions.workspace = true
 tower.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 cf_fixtures.workspace = true

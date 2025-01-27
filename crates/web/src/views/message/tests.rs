@@ -47,10 +47,10 @@ fn message(deleted: bool, reason: Option<&str>) -> Message {
 }
 
 #[test]
-fn render_content_escapes_html() {
+fn render_legacy_escapes_html() {
     assert_eq!(
         "<pre class=\"legacy-format\">&lt;script&gt;alert(&quot;x&quot;) &amp; &#39;y&#39;&lt;/script&gt;</pre>",
-        render_content("<script>alert(\"x\") & 'y'</script>")
+        render_legacy("<script>alert(\"x\") & 'y'</script>")
     );
 }
 
