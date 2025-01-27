@@ -1,0 +1,320 @@
+use std::sync::LazyLock;
+
+use comrak::nodes::{AstNode, Attributes, NodeValue};
+use comrak::{Arena, Node};
+use regex::Regex;
+
+static IAL_ITEM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?:^|\s+)(?:(\.[0-9A-Za-z_][0-9A-Za-z_.-]*)|(#[0-9A-Za-z_][0-9A-Za-z_-]*)|(@[0-9A-Za-z_][0-9A-Za-z_-]+)|([0-9A-Za-z_][0-9A-Za-z_-]+)=([0-9A-Za-z_][0-9A-Za-z_-]*|"[^"]+"|'[^']+'))"#,
+    )
+    .unwrap()
+});
+static INLINE_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{:([^}]+)\}").unwrap());
+static BLOCK_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\{:([^}]+)\}\s*$").unwrap());
+
+type Pairs = Vec<(String, String)>;
+
+pub fn postprocess<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
+    merge_texts(root);
+    block_ials(root);
+    inline_ials(arena, root);
+    hard_breaks(arena, root);
+    fence_classes(root);
+}
+
+pub fn pairs(node: Node<'_>) -> Pairs {
+    node.data().attrs.as_ref().map(|a| a.pairs.clone()).unwrap_or_default()
+}
+
+pub fn add_class(node: Node<'_>, class: &str) {
+    let mut pairs = pairs(node);
+    add_class_to(&mut pairs, class);
+    set_pairs(node, pairs);
+}
+
+fn set_pairs(node: Node<'_>, pairs: Pairs) {
+    let mut attrs = Attributes::default();
+    attrs.pairs = pairs;
+    node.data_mut().attrs = Some(Box::new(attrs));
+}
+
+fn add_class_to(pairs: &mut Pairs, class: &str) {
+    let index = if let Some(index) = pairs.iter().position(|(k, _)| k == "class") {
+        index
+    } else {
+        pairs.push(("class".to_owned(), String::new()));
+        pairs.len() - 1
+    };
+
+    let mut classes = pairs[index].1.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    if pairs[index].1.is_empty() || pairs[index].1.starts_with(char::is_whitespace) {
+        classes.insert(0, String::new());
+    }
+    classes.push(class.trim_start().trim_start_matches('.').to_owned());
+
+    let mut unique: Vec<String> = vec![];
+    for class in classes {
+        if !unique.contains(&class) {
+            unique.push(class);
+        }
+    }
+
+    pairs[index].1 = unique.join(" ").trim().to_owned();
+}
+
+fn parse_ial(ial: &str) -> Pairs {
+    let mut pairs: Pairs = vec![];
+
+    for captures in IAL_ITEM.captures_iter(ial) {
+        let (key, value) = if let Some(class) = captures.get(1) {
+            let classes = class.as_str().replace('.', " ").trim().to_owned();
+            let existing = pairs.iter().find(|(k, _)| k == "class").map(|(_, v)| v.clone());
+            let value = format!("{} {}", existing.unwrap_or_default(), classes)
+                .trim_start()
+                .to_owned();
+            ("class", value)
+        } else if let Some(id) = captures.get(2) {
+            ("id", id.as_str()[1..].to_owned())
+        } else if let Some(lang) = captures.get(3) {
+            ("lang", lang.as_str()[1..].to_owned())
+        } else {
+            continue;
+        };
+
+        if let Some(pair) = pairs.iter_mut().find(|(k, _)| k == key) {
+            pair.1 = value;
+        } else {
+            pairs.push((key.to_owned(), value));
+        }
+    }
+
+    pairs
+}
+
+fn merge_ial(node: Node<'_>, ial: &Pairs) {
+    let mut pairs = pairs(node);
+
+    for (key, value) in ial {
+        if key == "class" {
+            add_class_to(&mut pairs, value);
+        } else {
+            pairs.push((key.clone(), value.clone()));
+        }
+    }
+
+    set_pairs(node, pairs);
+}
+
+fn text_of(node: Node<'_>) -> Option<String> {
+    match &node.data().value {
+        NodeValue::Text(text) => Some(text.to_string()),
+        _ => None,
+    }
+}
+
+fn merge_texts(root: Node<'_>) {
+    for node in root.descendants() {
+        let Some(text) = text_of(node) else {
+            continue;
+        };
+        if node.parent().is_none() {
+            continue;
+        }
+
+        let mut merged = text;
+        let mut changed = false;
+        while let Some(next) = node.next_sibling()
+            && let Some(next_text) = text_of(next)
+        {
+            merged.push_str(&next_text);
+            next.detach();
+            changed = true;
+        }
+
+        if changed {
+            node.data_mut().value = NodeValue::Text(merged.into());
+        }
+    }
+}
+
+fn block_ials(root: Node<'_>) {
+    let paragraphs = root
+        .descendants()
+        .filter(|n| matches!(n.data().value, NodeValue::Paragraph))
+        .collect::<Vec<_>>();
+
+    for paragraph in paragraphs {
+        let Some(first) = paragraph.first_child() else {
+            continue;
+        };
+        let Some(text) = text_of(first) else {
+            continue;
+        };
+        let next = first.next_sibling();
+        if next.is_some_and(|n| !matches!(n.data().value, NodeValue::SoftBreak)) {
+            continue;
+        }
+        let Some(captures) = BLOCK_IAL.captures(&text) else {
+            continue;
+        };
+
+        let ial = parse_ial(&captures[1]);
+        let target = paragraph.previous_sibling().or_else(|| {
+            paragraph
+                .parent()
+                .filter(|p| !matches!(p.data().value, NodeValue::Document))
+        });
+        if let Some(target) = target {
+            merge_ial(target, &ial);
+        }
+
+        first.detach();
+        if let Some(next) = next {
+            next.detach();
+        }
+        if paragraph.first_child().is_none() {
+            paragraph.detach();
+        }
+    }
+}
+
+fn inline_ials<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
+    let texts = root.descendants().filter(|n| text_of(n).is_some()).collect::<Vec<_>>();
+
+    for node in texts {
+        let text = text_of(node).unwrap_or_default();
+        let matches = INLINE_IAL
+            .captures_iter(&text)
+            .filter(|c| !c[1].trim().is_empty())
+            .map(|c| {
+                let whole = c.get(0).unwrap();
+                (whole.start(), whole.end(), parse_ial(c[1].trim()))
+            })
+            .collect::<Vec<_>>();
+
+        if matches.is_empty() {
+            continue;
+        }
+
+        // Split the text at the IALs; each IAL applies to the element before it.
+        let mut current = node;
+        let mut last = 0;
+        for (index, (start, end, ial)) in matches.into_iter().enumerate() {
+            // Text directly before the IAL doesn't matter, markdown-it skips text when looking
+            // for the target. A further IAL in the same text finds the previous IAL first and has
+            // no effect.
+            set_text(current, &text[last..start]);
+            if index == 0 {
+                apply_inline_ial(current, &ial);
+            }
+
+            let rest = arena.alloc(AstNode::from(NodeValue::Text(String::new().into())));
+            current.insert_after(rest);
+            current = rest;
+            last = end;
+        }
+        set_text(current, &text[last..]);
+
+        // remove the empty pieces
+        let mut sibling = node.parent().and_then(|p| p.first_child());
+        while let Some(n) = sibling {
+            sibling = n.next_sibling();
+            if text_of(n).is_some_and(|t| t.is_empty()) {
+                n.detach();
+            }
+        }
+    }
+}
+
+fn is_text(node: Node<'_>) -> bool {
+    matches!(node.data().value, NodeValue::Text(_) | NodeValue::Escaped)
+}
+
+fn set_text(node: Node<'_>, text: &str) {
+    node.data_mut().value = NodeValue::Text(text.to_owned().into());
+}
+
+fn apply_inline_ial(at: Node<'_>, ial: &Pairs) {
+    let mut sibling = at.previous_sibling();
+    while let Some(node) = sibling {
+        if !is_text(node) {
+            if !matches!(node.data().value, NodeValue::SoftBreak | NodeValue::LineBreak) {
+                merge_ial(node, ial);
+            }
+            return;
+        }
+        sibling = node.previous_sibling();
+    }
+
+    if let Some(parent) = at.parent()
+        && is_inline_container(parent)
+    {
+        merge_ial(parent, ial);
+    }
+}
+
+fn is_inline_container(node: Node<'_>) -> bool {
+    matches!(
+        node.data().value,
+        NodeValue::Emph(_)
+            | NodeValue::Strong(_)
+            | NodeValue::Strikethrough(_)
+            | NodeValue::Link(_)
+            | NodeValue::Image(_)
+    )
+}
+
+fn hard_breaks<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
+    let breaks = root
+        .descendants()
+        .filter(|n| matches!(n.data().value, NodeValue::SoftBreak))
+        .collect::<Vec<_>>();
+
+    for soft_break in breaks {
+        let Some(previous) = soft_break.previous_sibling() else {
+            continue;
+        };
+
+        // with escaped_char_spans the backslash is an Escaped node holding the text "\"
+        if matches!(previous.data().value, NodeValue::Escaped)
+            && previous.first_child().and_then(text_of).as_deref() == Some("\\")
+        {
+            previous.detach();
+        } else if let Some(text) = text_of(previous)
+            && let Some(stripped) = text.strip_suffix('\\')
+        {
+            set_text(previous, stripped);
+        } else {
+            continue;
+        }
+
+        let line_break = arena.alloc(AstNode::from(NodeValue::LineBreak));
+        soft_break.insert_before(line_break);
+        soft_break.detach();
+    }
+}
+
+fn fence_classes(root: Node<'_>) {
+    for node in root.descendants() {
+        let info = match &node.data().value {
+            NodeValue::CodeBlock(code) if code.fenced => code.info.clone(),
+            _ => continue,
+        };
+
+        add_class(node, "block");
+
+        let mut parts = info.splitn(3, ',');
+        let lang = parts.next().unwrap_or_default().to_owned();
+
+        if let Some(good_bad) = parts.next().map(str::trim_start)
+            && (good_bad == "good" || good_bad == "bad")
+        {
+            add_class(node, good_bad);
+
+            if let NodeValue::CodeBlock(code) = &mut node.data_mut().value {
+                code.info = lang;
+            }
+        }
+    }
+}

@@ -1,0 +1,100 @@
+use pretty_assertions::assert_eq;
+
+use super::*;
+
+const MENTIONS: [Mention; 2] = [
+    Mention {
+        name: "dedlfix",
+        user_id: 27,
+        classes: ".highlighted-user",
+        status: "hervorgehobener Autor",
+    },
+    Mention {
+        name: "Rolf B",
+        user_id: 3833,
+        classes: "",
+        status: "",
+    },
+];
+
+#[test]
+fn links_mentions_with_their_classes() {
+    assert_eq!(
+        markup("Hallo @dedlfix und @Rolf B.", &MENTIONS),
+        "Hallo [@dedlfix](/users/27){: .mention .registered-user .highlighted-user} und [@Rolf B](/users/3833){: \
+         .mention .registered-user }."
+    );
+}
+
+#[test]
+fn matches_mid_word_like_cforum() {
+    assert!(markup("foo@dedlfix", &MENTIONS).contains("[@dedlfix]"));
+}
+
+#[test]
+fn needs_the_end_of_the_name() {
+    assert_eq!(markup("@dedlfixer", &MENTIONS), "@dedlfixer");
+}
+
+#[test]
+fn skips_double_at_signs_and_code() {
+    assert_eq!(markup("@@dedlfix", &MENTIONS), "@@dedlfix");
+    assert_eq!(markup("`@dedlfix`", &MENTIONS), "`@dedlfix`");
+    assert_eq!(markup("~~~\n@dedlfix\n~~~", &MENTIONS), "~~~\n@dedlfix\n~~~");
+}
+
+#[test]
+fn does_not_hide_mentions_after_an_unterminated_code_block() {
+    assert!(markup("~~~\n@dedlfix", &MENTIONS).contains("[@dedlfix]"));
+    assert!(markup("`a @dedlfix", &MENTIONS).contains("[@dedlfix]"));
+}
+
+#[test]
+fn prefers_the_longest_matching_name() {
+    let mentions = [
+        Mention {
+            name: "Max",
+            user_id: 1,
+            classes: "",
+            status: "",
+        },
+        Mention {
+            name: "Max Mustermann",
+            user_id: 2,
+            classes: "",
+            status: "",
+        },
+    ];
+
+    assert_eq!(
+        markup("@Max Mustermann und @Max", &mentions),
+        "[@Max Mustermann](/users/2){: .mention .registered-user } und [@Max](/users/1){: .mention .registered-user }"
+    );
+}
+
+#[test]
+fn skips_backtick_code_blocks() {
+    assert_eq!(markup("```\n@dedlfix\n```", &MENTIONS), "```\n@dedlfix\n```");
+    assert!(
+        markup("```js\n@dedlfix\n```\n@dedlfix", &MENTIONS)
+            .ends_with("\n[@dedlfix](/users/27){: .mention .registered-user .highlighted-user}")
+    );
+}
+
+#[test]
+fn closes_code_blocks_only_with_a_matching_fence() {
+    assert_eq!(markup("````\n```\n@dedlfix\n````", &MENTIONS), "````\n```\n@dedlfix\n````");
+    assert_eq!(markup("~~~\n```\n@dedlfix\n~~~", &MENTIONS), "~~~\n```\n@dedlfix\n~~~");
+}
+
+#[test]
+fn escapes_markdown_in_names() {
+    let mentions = [Mention {
+        name: "*a_b]{c",
+        user_id: 5,
+        classes: "",
+        status: "",
+    }];
+
+    assert_eq!(markup("@*a_b]{c", &mentions), "[@\\*a\\_b\\]\\{c](/users/5){: .mention .registered-user }");
+}

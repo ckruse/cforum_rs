@@ -1,0 +1,97 @@
+use comrak::{Arena, Options, parse_document};
+use regex::Regex;
+use url::Url;
+
+mod ast;
+mod fixes;
+mod html;
+mod mentions;
+mod protect;
+mod signature;
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub follow_whitelist: Option<Regex>,
+    pub link_target_blank: bool,
+    pub base: Url,
+    pub html: bool,
+    pub header_start_index: u8,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Mention<'a> {
+    pub name: &'a str,
+    pub user_id: i64,
+
+    pub classes: &'a str,
+
+    pub status: &'a str,
+}
+
+pub fn whitelist(lines: &[String]) -> Option<Regex> {
+    let valid = lines
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty() && Regex::new(line).is_ok())
+        .collect::<Vec<_>>();
+
+    if valid.is_empty() {
+        return None;
+    }
+
+    Regex::new(&format!("^(?:{})$", valid.join("|"))).ok()
+}
+
+pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &[Mention]) -> String {
+    let markdown = mentions::markup(markdown, mentions);
+    let markdown = fixes::manual_fixes(&markdown);
+    let (body, signature) = signature::split(&markdown);
+
+    let options = options(config);
+    let renderer = html::Renderer::new(config, doc_id, mentions);
+    let mut out = String::with_capacity(markdown.len() * 2);
+
+    let arena = Arena::new();
+    let body = protect::protect(body, config.html);
+    let root = parse_document(&arena, &body, &options);
+    ast::postprocess(&arena, root);
+    renderer.document(root, &mut out);
+
+    if let Some(signature) = signature {
+        let signature = protect::protect(&signature::inline_source(signature), config.html);
+        let root = parse_document(&arena, &signature, &options);
+
+        ast::postprocess(&arena, root);
+        out.push_str("<div class=\"signature\">-- <br>\n");
+
+        let start = out.len();
+        renderer.inline_document(root, &mut out);
+
+        if out.len() > start {
+            out.push('\n');
+        }
+
+        out.push_str("</div>\n");
+    }
+
+    renderer.footnotes(root, &mut out);
+
+    out
+}
+
+fn options(config: &Config) -> Options<'static> {
+    let mut options = Options::default();
+    options.extension.strikethrough = true;
+    options.extension.table = true;
+    options.extension.footnotes = true;
+    options.extension.inline_footnotes = true;
+    options.extension.description_lists = true;
+    options.extension.math_dollars = true;
+    options.parse.escaped_char_spans = true;
+    options.render.r#unsafe = config.html;
+
+    options
+}

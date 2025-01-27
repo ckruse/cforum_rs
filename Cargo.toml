@@ -15,6 +15,7 @@ edition = "2024"
 cf_core = { path = "crates/core" }
 cf_domains = { path = "crates/domains" }
 cf_jobs = { path = "crates/jobs" }
+cf_markdown = { path = "crates/markdown" }
 cf_query_builder = { path = "crates/query_builder" }
 cf_web = { path = "crates/web" }
 
@@ -24,12 +25,14 @@ argon2 = "0.6.0"
 askama = { version = "0.16.1", features = ["serde_json"] }
 askama_web = { version = "0.16.0", features = ["axum-0.8"] }
 async-trait = "0.1.92"
+comrak = { version = "1.0.0", default-features = false, features = ["attributes"] }
 detrim = "0.1.8"
 flate2 = "1.1.11"
 jiff = { version = "0.2.39", features = ["serde"] }
 jiff-sqlx = { version = "0.2.1", features = ["postgres", "serde"] }
 moka = { version = "0.12.16", features = ["future"] }
 rand = "0.10.3"
+regex = "1.12.4"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 serde_urlencoded = "0.7.1"
@@ -41,6 +44,7 @@ tower-cookies = { version = "0.11.0", features = ["signed"] }
 tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
 tracing = "0.1.44"
+url = "2.5.8"
 
 #
 # dev-only deps
