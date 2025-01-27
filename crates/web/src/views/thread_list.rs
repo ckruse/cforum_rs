@@ -295,7 +295,7 @@ pub(crate) fn message_classes(
     original_poster: bool,
     has_accepted: bool,
 ) -> (Vec<&'static str>, Vec<&'static str>) {
-    let settings = &ctx.settings;
+    let highlights = author_highlights(ctx, message.user_id, &message.author);
     let mut classes = Vec::new();
     let mut status = Vec::new();
 
@@ -323,25 +323,17 @@ pub(crate) fn message_classes(
         status.push("als interessant markiert");
     }
 
-    if settings.mark_suspicious == Some(true) && is_suspicious(&message.author) {
+    if highlights.suspicious {
         classes.push("suspicious");
         status.push("Name enthält ungewöhnliche Zeichen");
     }
 
-    if settings.highlight_self == Some(true)
-        && let Some(user) = ctx.current_user.as_ref()
-        && message.user_id == Some(user.user_id)
-    {
+    if highlights.own {
         classes.push("highlighted-self");
         status.push("eigener Beitrag");
     }
 
-    let author = message.author.trim().to_lowercase();
-    if settings
-        .highlighted_users
-        .iter()
-        .any(|u| u.trim().to_lowercase() == author)
-    {
+    if highlights.highlighted {
         classes.push("highlighted-user");
         status.push("hervorgehobener Autor");
     }
@@ -522,6 +514,31 @@ pub fn admin_message_actions(
     }
 
     actions
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct AuthorHighlights {
+    pub own: bool,
+    pub highlighted: bool,
+    pub suspicious: bool,
+}
+
+pub(crate) fn author_highlights(ctx: &Ctx, user_id: Option<i64>, name: &str) -> AuthorHighlights {
+    let settings = &ctx.settings;
+    let normalized = name.trim().to_lowercase();
+
+    AuthorHighlights {
+        own: settings.highlight_self == Some(true)
+            && ctx
+                .current_user
+                .as_ref()
+                .is_some_and(|user| user_id == Some(user.user_id)),
+        highlighted: settings
+            .highlighted_users
+            .iter()
+            .any(|u| u.trim().to_lowercase() == normalized),
+        suspicious: settings.mark_suspicious == Some(true) && is_suspicious(name),
+    }
 }
 
 fn is_suspicious(author: &str) -> bool {
