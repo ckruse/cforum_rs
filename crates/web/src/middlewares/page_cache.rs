@@ -7,38 +7,51 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
-use cf_domains::page_cache::{CacheKey, CachedPage, Site, Slot};
+use cf_domains::page_cache::{CacheKey, CachePolicy, CachedPage, PageMeta, Site, Slot};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
+use jiff::Timestamp;
+use jiff::fmt::rfc2822::{DateTimeParser, DateTimePrinter};
 
 use crate::SESSION_COOKIE;
 use crate::middlewares::context::{ANONYMOUS_COOKIE, Anonymous};
 use crate::middlewares::remember_me;
 use crate::middlewares::url_rewrite::is_blog_host;
-use crate::page_cache::{Cacheable, PageKind};
+use crate::page_cache::PageKind;
 use crate::view_options::{ViewOptions, cookie};
 
 const FOLLOWER_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_CONTENT_TYPE: &str = "text/html; charset=utf-8";
 const VARY: HeaderValue = HeaderValue::from_static("accept-encoding, cookie");
+const NO_CACHE: HeaderValue = HeaderValue::from_static("no-cache");
+
+#[cfg(test)]
+mod tests;
+
+struct Lookup {
+    key: CacheKey,
+    kind: PageKind,
+    options: ViewOptions,
+}
 
 pub async fn serve(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let Some((key, kind, options)) = cache_key(&state, &request) else {
+    let Some(lookup) = cache_key(&state, &request) else {
         return next.run(request).await;
     };
 
     let gzip = accepts_gzip(request.headers());
+    let conditional = Conditional::new(request.headers());
 
-    if let Some(response) = cached_response(&state, &key, gzip).await {
+    if let Some(response) = cached_response(&state, &lookup.key, gzip, &conditional).await {
         return response;
     }
 
-    match state.page_cache.acquire(&key) {
+    match state.page_cache.acquire(&lookup.key) {
         Slot::Follower(mut leader) => {
             let _ = tokio::time::timeout(FOLLOWER_TIMEOUT, leader.changed()).await;
 
-            match cached_response(&state, &key, gzip).await {
+            match cached_response(&state, &lookup.key, gzip, &conditional).await {
                 Some(response) => response,
                 None => next.run(request).await,
             }
@@ -49,7 +62,7 @@ pub async fn serve(State(state): State<AppState>, request: Request, next: Next) 
             let generation = state.page_cache.generation();
 
             let response = next.run(request).await;
-            let response = store(&state, &key, kind, &options, is_get, generation, response).await;
+            let response = store(&state, &lookup, is_get, generation, &conditional, response).await;
 
             drop(guard);
             response
@@ -57,7 +70,7 @@ pub async fn serve(State(state): State<AppState>, request: Request, next: Next) 
     }
 }
 
-fn cache_key(state: &AppState, request: &Request) -> Option<(CacheKey, PageKind, ViewOptions)> {
+fn cache_key(state: &AppState, request: &Request) -> Option<Lookup> {
     if !matches!(*request.method(), Method::GET | Method::HEAD) {
         return None;
     }
@@ -88,19 +101,127 @@ fn cache_key(state: &AppState, request: &Request) -> Option<(CacheKey, PageKind,
     let site = if blog { Site::Blog } else { Site::Forum };
     let key = CacheKey::new(site, path, &options.variant(kind.dims()))?;
 
-    Some((key, kind, options.clone()))
+    Some(Lookup {
+        key,
+        kind,
+        options: options.clone(),
+    })
 }
 
-async fn cached_response(state: &AppState, key: &CacheKey, gzip: bool) -> Option<Response> {
+#[derive(Debug, Default)]
+struct Conditional {
+    if_none_match: Vec<String>,
+    if_modified_since: Option<Timestamp>,
+}
+
+impl Conditional {
+    fn new(headers: &HeaderMap) -> Self {
+        let if_none_match = headers
+            .get_all(header::IF_NONE_MATCH)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(','))
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned)
+            .collect();
+
+        let if_modified_since = headers
+            .get(header::IF_MODIFIED_SINCE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| DateTimeParser::new().parse_timestamp(value).ok());
+
+        Self {
+            if_none_match,
+            if_modified_since,
+        }
+    }
+
+    fn matches(&self, meta: &PageMeta) -> bool {
+        if !self.if_none_match.is_empty() {
+            let etag = opaque_tag(&meta.etag);
+
+            return self
+                .if_none_match
+                .iter()
+                .any(|tag| tag == "*" || tag.strip_prefix("W/").unwrap_or(tag) == etag);
+        }
+
+        self.if_modified_since
+            .is_some_and(|since| meta.stored_at <= since.as_second())
+    }
+}
+
+fn opaque_tag(etag: &[u8]) -> String {
+    let hex = etag.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    format!("\"{hex}\"")
+}
+
+fn last_modified(stored_at: i64) -> Option<HeaderValue> {
+    let timestamp = Timestamp::from_second(stored_at).ok()?;
+    let value = DateTimePrinter::new().timestamp_to_rfc9110_string(&timestamp).ok()?;
+
+    HeaderValue::from_str(&value).ok()
+}
+
+fn cache_control(max_age: Option<u32>) -> HeaderValue {
+    match max_age {
+        Some(max_age) => HeaderValue::from_str(&format!("max-age={max_age}")).unwrap_or(NO_CACHE),
+        None => NO_CACHE,
+    }
+}
+
+fn validators(headers: &mut HeaderMap, meta: &PageMeta) {
+    if let Ok(etag) = HeaderValue::from_str(&format!("W/{}", opaque_tag(&meta.etag))) {
+        headers.insert(header::ETAG, etag);
+    }
+
+    if let Some(last_modified) = last_modified(meta.stored_at) {
+        headers.insert(header::LAST_MODIFIED, last_modified);
+    }
+
+    headers.insert(header::CACHE_CONTROL, cache_control(meta.max_age));
+}
+
+fn not_modified(response: Response) -> Response {
+    let (mut parts, _) = response.into_parts();
+
+    parts.status = StatusCode::NOT_MODIFIED;
+    parts.headers.remove(header::CONTENT_TYPE);
+    parts.headers.remove(header::CONTENT_LENGTH);
+
+    Response::from_parts(parts, Body::empty())
+}
+
+async fn cached_response(state: &AppState, key: &CacheKey, gzip: bool, conditional: &Conditional) -> Option<Response> {
     let page = state.page_cache.get(key).await?;
-    respond(page, gzip)
+    respond(page, gzip, conditional)
 }
 
-fn respond(page: CachedPage, gzip: bool) -> Option<Response> {
-    let content_type = HeaderValue::from_str(&page.content_type).ok()?;
+fn respond(page: CachedPage, gzip: bool, conditional: &Conditional) -> Option<Response> {
+    let meta = page.meta;
+
+    let mut response = if conditional.matches(&meta) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        content_response(&page.content_type, page.body, gzip)?
+    };
+
+    let headers = response.headers_mut();
+    headers.insert(header::VARY, VARY);
+    headers.insert(header::HeaderName::from_static("x-cache"), header::HeaderValue::from_static("hit"));
+    validators(headers, &meta);
+
+    response.extensions_mut().insert(Anonymous);
+
+    Some(response)
+}
+
+fn content_response(content_type: &str, body: Vec<u8>, gzip: bool) -> Option<Response> {
+    let content_type = HeaderValue::from_str(content_type).ok()?;
 
     let mut response = if gzip {
-        let mut response = Body::from(page.body).into_response();
+        let mut response = Body::from(body).into_response();
 
         response
             .headers_mut()
@@ -108,33 +229,28 @@ fn respond(page: CachedPage, gzip: bool) -> Option<Response> {
 
         response
     } else {
-        let mut body = Vec::new();
-        GzDecoder::new(page.body.as_slice()).read_to_end(&mut body).ok()?;
-        Body::from(body).into_response()
+        let mut decompressed = Vec::new();
+        GzDecoder::new(body.as_slice()).read_to_end(&mut decompressed).ok()?;
+        Body::from(decompressed).into_response()
     };
 
-    let headers = response.headers_mut();
-    headers.insert(header::CONTENT_TYPE, content_type);
-    headers.insert(header::VARY, VARY);
-    headers.insert(header::HeaderName::from_static("x-cache"), header::HeaderValue::from_static("hit"));
-
-    response.extensions_mut().insert(Anonymous);
+    response.headers_mut().insert(header::CONTENT_TYPE, content_type);
 
     Some(response)
 }
 
 async fn store(
     state: &AppState,
-    key: &CacheKey,
-    kind: PageKind,
-    options: &ViewOptions,
+    lookup: &Lookup,
     is_get: bool,
     generation: u64,
+    conditional: &Conditional,
     response: Response,
 ) -> Response {
+    let Lookup { key, kind, options } = lookup;
     let (mut parts, body) = response.into_parts();
 
-    let Some(marker) = parts.extensions.remove::<Cacheable>() else {
+    let Some(policy) = parts.extensions.remove::<CachePolicy>() else {
         return Response::from_parts(parts, body);
     };
 
@@ -169,18 +285,33 @@ async fn store(
         .and_then(|value| value.to_str().ok())
         .unwrap_or(DEFAULT_CONTENT_TYPE);
 
-    match compress(&bytes) {
-        Ok(compressed) => {
+    let meta = match compress(&bytes) {
+        Ok(compressed) => Some(
             state
                 .page_cache
-                .store(key, content_type, &compressed, marker.ttl, generation)
-                .await;
-        }
+                .store(key, content_type, compressed, policy, generation)
+                .await,
+        ),
 
-        Err(e) => tracing::warn!(error = ?e, ?key, "could not compress page for page cache"),
+        Err(e) => {
+            tracing::warn!(error = ?e, ?key, "could not compress page for page cache");
+            None
+        }
+    };
+
+    let mut response = Response::from_parts(parts, Body::from(bytes));
+
+    let Some(meta) = meta else {
+        return response;
+    };
+
+    validators(response.headers_mut(), &meta);
+
+    if conditional.matches(&meta) {
+        return not_modified(response);
     }
 
-    Response::from_parts(parts, Body::from(bytes))
+    response
 }
 
 fn compress(data: &[u8]) -> std::io::Result<Vec<u8>> {

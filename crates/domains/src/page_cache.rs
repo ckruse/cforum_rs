@@ -6,14 +6,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use jiff::Timestamp;
+use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 #[cfg(test)]
 mod tests;
 
 const MAGIC: &[u8; 4] = b"CFPC";
-const VERSION: u8 = 1;
-const HEADER_LEN: usize = MAGIC.len() + 1 + 8 + 2;
+const VERSION: u8 = 2;
+const ETAG_LEN: usize = 16;
+const HEADER_LEN: usize = MAGIC.len() + 1 + 8 + 8 + 4 + ETAG_LEN + 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Site {
@@ -117,23 +119,48 @@ fn page_dir(root: &Path, site: Site, path: &str) -> PathBuf {
     dir
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CachePolicy {
+    pub ttl: Option<Duration>,
+    pub max_age: Option<Duration>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageMeta {
+    pub stored_at: i64,
+    pub max_age: Option<u32>,
+    pub etag: [u8; ETAG_LEN],
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CachedPage {
     pub expires_at: i64,
+    pub meta: PageMeta,
     pub content_type: String,
     pub body: Vec<u8>,
 }
 
-pub fn encode(expires_at: i64, content_type: &str, body: &[u8]) -> Option<Vec<u8>> {
-    let content_type_len = u16::try_from(content_type.len()).ok()?;
-    let mut data = Vec::with_capacity(HEADER_LEN + content_type.len() + body.len());
+pub fn etag(body: &[u8]) -> [u8; ETAG_LEN] {
+    let digest = Sha256::digest(body);
+    let mut etag = [0; ETAG_LEN];
+    etag.copy_from_slice(&digest[..ETAG_LEN]);
+
+    etag
+}
+
+pub fn encode(page: &CachedPage) -> Option<Vec<u8>> {
+    let content_type_len = u16::try_from(page.content_type.len()).ok()?;
+    let mut data = Vec::with_capacity(HEADER_LEN + page.content_type.len() + page.body.len());
 
     data.extend_from_slice(MAGIC);
     data.push(VERSION);
-    data.extend_from_slice(&expires_at.to_le_bytes());
+    data.extend_from_slice(&page.expires_at.to_le_bytes());
+    data.extend_from_slice(&page.meta.stored_at.to_le_bytes());
+    data.extend_from_slice(&page.meta.max_age.unwrap_or(0).to_le_bytes());
+    data.extend_from_slice(&page.meta.etag);
     data.extend_from_slice(&content_type_len.to_le_bytes());
-    data.extend_from_slice(content_type.as_bytes());
-    data.extend_from_slice(body);
+    data.extend_from_slice(page.content_type.as_bytes());
+    data.extend_from_slice(&page.body);
 
     Some(data)
 }
@@ -144,7 +171,10 @@ pub fn decode(mut data: Vec<u8>) -> Option<CachedPage> {
     }
 
     let expires_at = i64::from_le_bytes(data[5..13].try_into().ok()?);
-    let content_type_len = u16::from_le_bytes(data[13..15].try_into().ok()?) as usize;
+    let stored_at = i64::from_le_bytes(data[13..21].try_into().ok()?);
+    let max_age = u32::from_le_bytes(data[21..25].try_into().ok()?);
+    let etag = data[25..41].try_into().ok()?;
+    let content_type_len = u16::from_le_bytes(data[41..43].try_into().ok()?) as usize;
     let body_start = HEADER_LEN + content_type_len;
 
     if data.len() < body_start {
@@ -154,8 +184,15 @@ pub fn decode(mut data: Vec<u8>) -> Option<CachedPage> {
     let content_type = std::str::from_utf8(&data[HEADER_LEN..body_start]).ok()?.to_owned();
     let body = data.split_off(body_start);
 
+    let max_age = if max_age == 0 { None } else { Some(max_age) };
+
     Some(CachedPage {
         expires_at,
+        meta: PageMeta {
+            stored_at,
+            max_age,
+            etag,
+        },
         content_type,
         body,
     })
@@ -231,17 +268,43 @@ impl PageCache {
         self.generation.load(Ordering::SeqCst)
     }
 
-    pub async fn store(&self, key: &CacheKey, content_type: &str, body: &[u8], ttl: Option<Duration>, generation: u64) {
-        let expires_at = ttl.map_or(0, |ttl| now().saturating_add(ttl.as_secs() as i64));
+    pub async fn store(
+        &self,
+        key: &CacheKey,
+        content_type: &str,
+        body: Vec<u8>,
+        policy: CachePolicy,
+        generation: u64,
+    ) -> PageMeta {
+        let stored_at = now();
+        let expires_at = policy
+            .ttl
+            .map_or(0, |ttl| stored_at.saturating_add(ttl.as_secs() as i64));
+        let max_age = policy
+            .max_age
+            .map(|age| u32::try_from(age.as_secs()).unwrap_or(u32::MAX));
 
-        let Some(data) = encode(expires_at, content_type, body) else {
+        let page = CachedPage {
+            expires_at,
+            meta: PageMeta {
+                stored_at,
+                max_age,
+                etag: etag(&body),
+            },
+            content_type: content_type.to_owned(),
+            body,
+        };
+
+        let Some(data) = encode(&page) else {
             tracing::warn!(?key, "could not encode page cache entry");
-            return;
+            return page.meta;
         };
 
         if let Err(e) = self.write(key, &data, generation).await {
             tracing::warn!(error = ?e, ?key, "could not write page cache file");
         }
+
+        page.meta
     }
 
     async fn write(&self, key: &CacheKey, data: &[u8], generation: u64) -> io::Result<()> {

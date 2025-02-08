@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{self, UnreadCount};
+use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_domains::visibility::{Deleted, Visibility};
@@ -126,7 +127,12 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     }
     .into_response();
 
-    Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
+    let policy = CachePolicy {
+        ttl: Some(CACHE_TTL),
+        max_age: None,
+    };
+
+    Ok(page_cache::cacheable(&ctx, response, policy))
 }
 
 fn get_unread(forum: &Forum, unread: &HashMap<i64, UnreadCount>, ctx: &Ctx) -> Option<Unread> {

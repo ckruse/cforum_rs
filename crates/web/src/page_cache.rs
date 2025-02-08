@@ -1,8 +1,8 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::response::Response;
 use cf_domains::forums::Forum;
+use cf_domains::page_cache::CachePolicy;
 
 use crate::middlewares::context::Ctx;
 use crate::view_options::{Dim, DimSet};
@@ -90,14 +90,9 @@ fn is_day(value: &str) -> bool {
     (1..=2).contains(&value.len()) && is_number(value)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cacheable {
-    pub ttl: Option<Duration>,
-}
-
-pub fn cacheable(ctx: &Ctx, mut response: Response, ttl: Option<Duration>) -> Response {
+pub fn cacheable(ctx: &Ctx, mut response: Response, policy: CachePolicy) -> Response {
     if ctx.current_user.is_none() && ctx.anonymous_uuid.is_none() {
-        response.extensions_mut().insert(Cacheable { ttl });
+        response.extensions_mut().insert(policy);
     }
 
     response

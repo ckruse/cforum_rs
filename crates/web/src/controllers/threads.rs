@@ -7,6 +7,7 @@ use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::notifications::ObjectType;
+use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::{OpenClose, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::{Thread, ThreadQuery, tree};
 use cf_domains::visibility::Deleted;
@@ -28,6 +29,7 @@ use crate::views::thread_list::{ThreadListBuilder, ThreadView, TreeOptions};
 use crate::{page_cache, paths};
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Deserialize)]
 pub struct Params {
@@ -245,7 +247,12 @@ async fn list_threads(
     }
     .into_response();
 
-    Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
+    let policy = CachePolicy {
+        ttl: Some(CACHE_TTL),
+        max_age: None,
+    };
+
+    Ok(page_cache::cacheable(&ctx, response, policy))
 }
 
 #[derive(Template, WebTemplate)]
@@ -437,7 +444,14 @@ pub async fn show(
     }
     .into_response();
 
-    Ok(page_cache::cacheable(&ctx, response, Some(CACHE_TTL)))
+    let max_age = if thread.archived { Some(ARCHIVED_MAX_AGE) } else { None };
+
+    let policy = CachePolicy {
+        ttl: Some(CACHE_TTL),
+        max_age,
+    };
+
+    Ok(page_cache::cacheable(&ctx, response, policy))
 }
 
 #[debug_handler]

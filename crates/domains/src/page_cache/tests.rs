@@ -20,32 +20,62 @@ fn key(path: &str, variant: &str) -> CacheKey {
     CacheKey::new(Site::Forum, path, variant).unwrap()
 }
 
+fn page(max_age: Option<u32>, body: &[u8]) -> CachedPage {
+    CachedPage {
+        expires_at: 1_700_000_000,
+        meta: PageMeta {
+            stored_at: 1_699_999_000,
+            max_age,
+            etag: etag(body),
+        },
+        content_type: "text/html; charset=utf-8".to_owned(),
+        body: body.to_vec(),
+    }
+}
+
 #[test]
 fn encode_and_decode_roundtrip() {
-    let data = encode(1_700_000_000, "text/html; charset=utf-8", b"body").unwrap();
+    for max_age in [None, Some(86_400)] {
+        let page = page(max_age, b"body");
+        let data = encode(&page).unwrap();
 
-    assert_eq!(
-        Some(CachedPage {
-            expires_at: 1_700_000_000,
-            content_type: "text/html; charset=utf-8".to_owned(),
-            body: b"body".to_vec(),
-        }),
-        decode(data)
-    );
+        assert_eq!(Some(page), decode(data));
+    }
 }
 
 #[test]
 fn decode_rejects_garbage() {
-    let mut wrong_version = encode(0, "text/html", b"body").unwrap();
+    let mut wrong_version = encode(&page(None, b"body")).unwrap();
     wrong_version[4] = VERSION + 1;
 
-    let mut truncated = encode(0, "text/html", b"").unwrap();
+    let mut truncated = encode(&page(None, b"")).unwrap();
     truncated.truncate(HEADER_LEN + 2);
 
+    let mut garbage = b"XXXX".to_vec();
+    garbage.push(VERSION);
+    garbage.resize(HEADER_LEN, 0);
+
     assert_eq!(None, decode(b"nope".to_vec()));
-    assert_eq!(None, decode(b"XXXX\x01\0\0\0\0\0\0\0\0\0\0".to_vec()));
+    assert_eq!(None, decode(garbage));
     assert_eq!(None, decode(wrong_version));
     assert_eq!(None, decode(truncated));
+}
+
+#[test]
+fn decode_rejects_version_1() {
+    let mut data = b"CFPC\x01".to_vec();
+    data.extend_from_slice(&0i64.to_le_bytes());
+    data.extend_from_slice(&9u16.to_le_bytes());
+    data.extend_from_slice(b"text/html");
+    data.extend_from_slice(b"some page body that is long enough to fill the v2 header");
+
+    assert_eq!(None, decode(data));
+}
+
+#[test]
+fn etag_depends_on_body() {
+    assert_eq!(etag(b"body"), etag(b"body"));
+    assert_ne!(etag(b"body"), etag(b"other body"));
 }
 
 #[test]
@@ -103,10 +133,20 @@ async fn store_and_get() {
 
     assert_eq!(None, cache.get(&key).await);
 
-    cache.store(&key, "text/html", b"page", None, cache.generation()).await;
+    let policy = CachePolicy {
+        ttl: None,
+        max_age: Some(Duration::from_secs(86_400)),
+    };
+
+    let meta = cache
+        .store(&key, "text/html", b"page".to_vec(), policy, cache.generation())
+        .await;
     let page = cache.get(&key).await.unwrap();
 
     assert_eq!(0, page.expires_at);
+    assert_eq!(meta, page.meta);
+    assert_eq!(Some(86_400), page.meta.max_age);
+    assert_eq!(etag(b"page"), page.meta.etag);
     assert_eq!("text/html", page.content_type);
     assert_eq!(b"page".to_vec(), page.body);
 }
@@ -118,11 +158,21 @@ async fn expired_entries_are_ignored() {
     let expired = key("/expired", "_");
     let valid = key("/valid", "_");
 
+    let expired_policy = CachePolicy {
+        ttl: Some(Duration::ZERO),
+        max_age: None,
+    };
+
+    let valid_policy = CachePolicy {
+        ttl: Some(Duration::from_secs(600)),
+        max_age: None,
+    };
+
     cache
-        .store(&expired, "text/html", b"page", Some(Duration::ZERO), cache.generation())
+        .store(&expired, "text/html", b"page".to_vec(), expired_policy, cache.generation())
         .await;
     cache
-        .store(&valid, "text/html", b"page", Some(Duration::from_secs(600)), cache.generation())
+        .store(&valid, "text/html", b"page".to_vec(), valid_policy, cache.generation())
         .await;
 
     assert_eq!(None, cache.get(&expired).await);
@@ -137,7 +187,9 @@ async fn store_discards_entry_after_invalidation() {
 
     let generation = cache.generation();
     cache.invalidate(Site::Forum, &["/all/"]).await;
-    cache.store(&key, "text/html", b"stale", None, generation).await;
+    cache
+        .store(&key, "text/html", b"stale".to_vec(), CachePolicy::default(), generation)
+        .await;
 
     assert_eq!(None, cache.get(&key).await);
 }
@@ -151,7 +203,9 @@ async fn invalidate_removes_all_variants() {
     let other = key("/all/unanswered", "_");
 
     for key in [&plain, &paged, &other] {
-        cache.store(key, "text/html", b"page", None, cache.generation()).await;
+        cache
+            .store(key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+            .await;
     }
 
     cache.invalidate(Site::Forum, &["/all/", "/does/not/exist"]).await;
@@ -169,7 +223,9 @@ async fn invalidate_all_removes_everything() {
     let blog = CacheKey::new(Site::Blog, "/archive", "_").unwrap();
 
     for key in [&forum, &blog] {
-        cache.store(key, "text/html", b"page", None, cache.generation()).await;
+        cache
+            .store(key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+            .await;
     }
 
     cache.invalidate_all().await;
