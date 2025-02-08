@@ -5,6 +5,7 @@ use url::Url;
 mod ast;
 mod fixes;
 mod html;
+pub mod legacy;
 mod mentions;
 mod protect;
 mod signature;

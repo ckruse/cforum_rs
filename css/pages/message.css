@@ -64,12 +64,6 @@
   }
 }
 
-.legacy-format {
-  margin: 0;
-  white-space: pre-wrap;
-  font-family: inherit;
-}
-
 @media (min-width: 35em) {
   .cf-thread-nested .answers {
     padding-inline-start: 2em;

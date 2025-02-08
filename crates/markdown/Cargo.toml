@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 comrak.workspace = true
+peg.workspace = true
 regex.workspace = true
 url.workspace = true
 

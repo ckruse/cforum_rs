@@ -47,14 +47,6 @@ fn message(deleted: bool, reason: Option<&str>) -> Message {
 }
 
 #[test]
-fn render_legacy_escapes_html() {
-    assert_eq!(
-        "<pre class=\"legacy-format\">&lt;script&gt;alert(&quot;x&quot;) &amp; &#39;y&#39;&lt;/script&gt;</pre>",
-        render_legacy("<script>alert(\"x\") & 'y'</script>")
-    );
-}
-
-#[test]
 fn web_url_accepts_only_http_urls() {
     assert_eq!(Some("https://example.org/"), web_url(" https://example.org/ "));
     assert_eq!(Some("HTTP://example.org/"), web_url("HTTP://example.org/"));

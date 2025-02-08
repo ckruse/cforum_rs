@@ -212,7 +212,7 @@ async fn renders_highlighted_mentions_with_status(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn outputs_html_postings_unchanged_and_legacy_postings_as_text(pool: PgPool) {
+async fn outputs_html_postings_unchanged_and_converts_legacy_postings(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
     let html = MessageBuilder::new()
@@ -226,7 +226,7 @@ async fn outputs_html_postings_unchanged_and_legacy_postings_as_text(pool: PgPoo
         .thread(&thread)
         .subject("Alt")
         .format(MessageFormat::Cforum)
-        .content("<b>*alt*</b>")
+        .content("&lt;b&gt;*alt*&lt;/b&gt;<br />[code]x[/code]")
         .create(&pool)
         .await;
     let app = App::new(pool).await;
@@ -235,7 +235,7 @@ async fn outputs_html_postings_unchanged_and_legacy_postings_as_text(pool: PgPoo
     assert!(body.contains("<p class=\"html-posting\">*kein Markdown*</p>"));
 
     let body = get_body(&app, &message_path(&forum, legacy.message_id), None).await;
-    assert!(body.contains("<pre class=\"legacy-format\">&lt;b&gt;*alt*&lt;/b&gt;</pre>"));
+    assert!(body.contains("<p>&lt;b&gt;*alt*&lt;/b&gt;<br>\n<code>x</code></p>"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

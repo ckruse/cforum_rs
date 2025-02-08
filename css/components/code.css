@@ -36,6 +36,11 @@ blockquote pre.code-block {
   border-inline-start-width: 1px;
 }
 
+pre.code-block + ul.code-links {
+  margin-block-start: 0.2em;
+  font-size: 0.9em;
+}
+
 code.good {
   color: var(--good-fg);
   background: var(--good-background);

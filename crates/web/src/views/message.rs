@@ -166,37 +166,43 @@ impl<'a> PostingBuilder<'a> {
     fn render_body(&self, message: &Message, text: &str, level: u8, doc_id: &str) -> String {
         match message.format {
             MessageFormat::Html => text.to_owned(),
-            MessageFormat::Cforum => render_legacy(text),
-            MessageFormat::Markdown | MessageFormat::MarkdownBlog => {
-                let config = cf_markdown::Config {
-                    html: message.format == MessageFormat::MarkdownBlog,
-                    header_start_index: level + 1,
-                    ..self.markdown.clone()
-                };
+            MessageFormat::Markdown | MessageFormat::MarkdownBlog => self.render_markdown(message, text, level, doc_id),
 
-                let highlights = message
-                    .flags
-                    .mentions
-                    .iter()
-                    .map(|(name, user_id, _)| mention_highlights(self.ctx, *user_id, name))
-                    .collect::<Vec<_>>();
-
-                let mentions = message
-                    .flags
-                    .mentions
-                    .iter()
-                    .zip(&highlights)
-                    .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
-                        name,
-                        user_id: *user_id,
-                        classes,
-                        status,
-                    })
-                    .collect::<Vec<_>>();
-
-                cf_markdown::render(text, &config, Some(doc_id), &mentions)
+            MessageFormat::Cforum => {
+                let markdown = cf_markdown::legacy::to_markdown(text, &self.markdown.base);
+                self.render_markdown(message, &markdown, level, doc_id)
             }
         }
+    }
+
+    fn render_markdown(&self, message: &Message, text: &str, level: u8, doc_id: &str) -> String {
+        let config = cf_markdown::Config {
+            html: message.format == MessageFormat::MarkdownBlog,
+            header_start_index: level + 1,
+            ..self.markdown.clone()
+        };
+
+        let highlights = message
+            .flags
+            .mentions
+            .iter()
+            .map(|(name, user_id, _)| mention_highlights(self.ctx, *user_id, name))
+            .collect::<Vec<_>>();
+
+        let mentions = message
+            .flags
+            .mentions
+            .iter()
+            .zip(&highlights)
+            .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
+                name,
+                user_id: *user_id,
+                classes,
+                status,
+            })
+            .collect::<Vec<_>>();
+
+        cf_markdown::render(text, &config, Some(doc_id), &mentions)
     }
 
     pub fn posting(
@@ -673,27 +679,6 @@ fn mention_highlights(ctx: &Ctx, user_id: i64, name: &str) -> (String, String) {
     }
 
     (classes.join(" "), status.join(", "))
-}
-
-pub fn render_legacy(text: &str) -> String {
-    format!("<pre class=\"legacy-format\">{}</pre>", escape_html(text))
-}
-
-fn escape_html(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-
-    for c in text.chars() {
-        match c {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            c => escaped.push(c),
-        }
-    }
-
-    escaped
 }
 
 fn web_url(url: &str) -> Option<&str> {
