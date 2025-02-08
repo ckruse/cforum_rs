@@ -87,7 +87,7 @@ fn is_month(value: &str) -> bool {
 }
 
 fn is_day(value: &str) -> bool {
-    value.len() == 2 && is_number(value)
+    (1..=2).contains(&value.len()) && is_number(value)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
