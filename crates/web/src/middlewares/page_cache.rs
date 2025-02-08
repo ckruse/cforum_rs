@@ -101,9 +101,11 @@ fn respond(page: CachedPage, gzip: bool) -> Option<Response> {
 
     let mut response = if gzip {
         let mut response = Body::from(page.body).into_response();
+
         response
             .headers_mut()
             .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+
         response
     } else {
         let mut body = Vec::new();
@@ -114,6 +116,7 @@ fn respond(page: CachedPage, gzip: bool) -> Option<Response> {
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, content_type);
     headers.insert(header::VARY, VARY);
+    headers.insert(header::HeaderName::from_static("x-cache"), header::HeaderValue::from_static("hit"));
 
     response.extensions_mut().insert(Anonymous);
 
