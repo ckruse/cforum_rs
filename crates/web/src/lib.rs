@@ -123,6 +123,9 @@ where
                 .route("/unhide", post(controllers::threads::unhide))
                 .route("/mark-read", post(controllers::threads::mark_read)),
         )
+        .route("/all/archive", get(controllers::archive::years))
+        .route("/all/{year}", get(controllers::archive::months))
+        .route("/all/{year}/{month}", get(controllers::archive::threads))
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))

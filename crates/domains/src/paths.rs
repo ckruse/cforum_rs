@@ -194,7 +194,7 @@ pub fn mark_all_read_url(config: &Config, forum: Option<&Forum>) -> String {
     url
 }
 
-const MONTHS: [&str; 12] = [
+pub const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
 

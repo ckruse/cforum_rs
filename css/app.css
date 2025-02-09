@@ -8,6 +8,7 @@
 @import "components/form.css" layer(components);
 @import "pages/portal.css" layer(pages);
 @import "pages/message.css" layer(pages);
+@import "pages/archive.css" layer(pages);
 @import "components/thread-list.css" layer(components);
 @import "components/message-header.css" layer(components);
 @import "components/thread-message.css" layer(components);

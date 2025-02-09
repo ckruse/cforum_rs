@@ -21,6 +21,21 @@ const SAME_DAY_FORMAT: &str = "%H:%M";
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 const PAGINATION_DISTANCE: i64 = 3;
 
+pub const MONTH_NAMES: [&str; 12] = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+];
+
 pub fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
     ctx.visible_forums
         .iter()

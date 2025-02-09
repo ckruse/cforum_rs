@@ -1,5 +1,6 @@
 use cf_core::CoreError;
 use cf_query_builder as sql;
+use jiff_sqlx::DateTime;
 use sqlx::PgPool;
 
 use super::{DEFAULT_THREADS_LIMIT, Thread, ThreadPage, load_messages, load_tags};
@@ -17,6 +18,9 @@ pub struct ThreadQuery {
     hide_read: bool,
     unanswered: bool,
     sticky: Option<bool>,
+    sticky_on_top: bool,
+    created_from: Option<DateTime>,
+    created_to: Option<DateTime>,
     order: SortThreads,
     sticky_first: bool,
     limit: Option<i64>,
@@ -36,6 +40,9 @@ impl Default for ThreadQuery {
             hide_read: false,
             unanswered: false,
             sticky: None,
+            sticky_on_top: true,
+            created_from: None,
+            created_to: None,
             order: SortThreads::NewestFirst,
             sticky_first: false,
             limit: None,
@@ -107,6 +114,17 @@ impl ThreadQuery {
 
     pub fn unanswered(mut self, unanswered: bool) -> Self {
         self.unanswered = unanswered;
+        self
+    }
+
+    pub fn sticky_on_top(mut self, sticky_on_top: bool) -> Self {
+        self.sticky_on_top = sticky_on_top;
+        self
+    }
+
+    pub fn created_between(mut self, from: DateTime, to: DateTime) -> Self {
+        self.created_from = Some(from);
+        self.created_to = Some(to);
         self
     }
 
@@ -184,6 +202,14 @@ impl ThreadQuery {
 
         if !self.include_archived {
             query = query.and_where("NOT t.archived");
+        }
+
+        if let Some(from) = self.created_from {
+            query = query.and_where_with_args("t.created_at >= $n", vec![from])?;
+        }
+
+        if let Some(to) = self.created_to {
+            query = query.and_where_with_args("t.created_at < $n", vec![to])?;
         }
 
         if let Some(slug) = &self.slug {
@@ -332,15 +358,19 @@ impl ThreadQuery {
         per_page: Option<i64>,
         db: &PgPool,
     ) -> Result<Option<ThreadPage>, CoreError> {
-        let mut sticky_query = self.clone();
-        sticky_query.sticky = Some(true);
-        sticky_query.limit = None;
-
         let mut normal_query = self.clone();
-        normal_query.sticky = Some(false);
         normal_query.limit = None;
 
-        let sticky_threads: Vec<Thread> = sticky_query.build()?.into_query_as().fetch_all(db).await?;
+        let sticky_threads: Vec<Thread> = if self.sticky_on_top {
+            let mut sticky_query = self.clone();
+            sticky_query.sticky = Some(true);
+            sticky_query.limit = None;
+            normal_query.sticky = Some(false);
+
+            sticky_query.build()?.into_query_as().fetch_all(db).await?
+        } else {
+            vec![]
+        };
 
         let page = page.unwrap_or(1);
         let mut q = normal_query.build()?;

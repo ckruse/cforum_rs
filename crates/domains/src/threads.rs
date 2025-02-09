@@ -10,6 +10,7 @@ use crate::settings::{OpenClose, SortOrder};
 use crate::visibility::Visibility;
 use crate::{accounts, messages, tags};
 
+pub mod archive;
 pub mod query;
 pub mod tree;
 

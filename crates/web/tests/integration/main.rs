@@ -14,6 +14,7 @@ use tower_cookies::cookie::{Cookie, CookieJar};
 use tower_sessions::SessionStore;
 use tower_sessions::session::{Id, Record};
 
+mod archive;
 mod csrf;
 mod jobs;
 mod messages;

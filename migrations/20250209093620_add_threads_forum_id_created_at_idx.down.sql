@@ -1,0 +1,1 @@
+DROP INDEX threads_forum_id_created_at_active_idx;

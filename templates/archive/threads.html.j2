@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <div class="cf-thread-list" tabindex="0" role="region" aria-label="Threads">
+    {%- for thread in threads %}
+    {{ thread|safe }}
+    {%- endfor %}
+    {%- if threads.is_empty() %}
+    <p class="empty">Keine Threads vorhanden.</p>
+    {%- endif %}
+  </div>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+{% endblock %}
