@@ -110,22 +110,26 @@ where
         .route("/archiv/{year}", get(controllers::url_rewrite::archive_year))
         .route("/archiv/{year}/{part}", get(controllers::url_rewrite::archive_year_part))
         .route("/archiv/{year}/{month}/{thread}", get(controllers::url_rewrite::archive_month_thread))
-        .route("/all", get(controllers::threads::index))
-        .route("/all/unanswered", get(controllers::threads::unanswered))
         .nest(
-            "/all/{year}/{month}/{day}/{slug}",
+            "/all",
             Router::new()
-                .route("/", get(controllers::threads::show_thread))
-                .route("/{mid}", get(controllers::threads::show))
-                .route("/open", post(controllers::threads::open))
-                .route("/close", post(controllers::threads::close))
-                .route("/hide", post(controllers::threads::hide))
-                .route("/unhide", post(controllers::threads::unhide))
-                .route("/mark-read", post(controllers::threads::mark_read)),
+                .route("/", get(controllers::threads::index))
+                .route("/unanswered", get(controllers::threads::unanswered))
+                .route("/archive", get(controllers::archive::years))
+                .route("/{year}", get(controllers::archive::months))
+                .route("/{year}/{month}", get(controllers::archive::threads))
+                .nest(
+                    "/{year}/{month}/{day}/{slug}",
+                    Router::new()
+                        .route("/", get(controllers::threads::show_thread))
+                        .route("/{mid}", get(controllers::threads::show))
+                        .route("/open", post(controllers::threads::open))
+                        .route("/close", post(controllers::threads::close))
+                        .route("/hide", post(controllers::threads::hide))
+                        .route("/unhide", post(controllers::threads::unhide))
+                        .route("/mark-read", post(controllers::threads::mark_read)),
+                ),
         )
-        .route("/all/archive", get(controllers::archive::years))
-        .route("/all/{year}", get(controllers::archive::months))
-        .route("/all/{year}/{month}", get(controllers::archive::threads))
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))
