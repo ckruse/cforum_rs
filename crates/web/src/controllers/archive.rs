@@ -18,7 +18,7 @@ use crate::middlewares::context::Ctx;
 use crate::url_flags::UrlFlags;
 use crate::view_options::ViewOptions;
 use crate::views::subnav::{PageNav, Subnav};
-use crate::views::thread_list::{ThreadListBuilder, ThreadView};
+use crate::views::threads::{ThreadListBuilder, ThreadView};
 use crate::{page_cache, paths};
 
 #[cfg(test)]

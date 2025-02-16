@@ -9,8 +9,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::{OpenClose, SortOrder, SortThreads, StandardView};
-use cf_domains::threads::{Thread, ThreadQuery, tree};
-use cf_domains::visibility::Deleted;
+use cf_domains::threads::{Thread, tree};
 use cf_domains::{AppState, messages, notifications, paths as domain_paths, threads};
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -21,11 +20,12 @@ use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
 use crate::return_url::{ReturnTo, return_url};
+use crate::thread_queries::{base_query, list_forum_ids};
 use crate::url_flags::UrlFlags;
-use crate::view_options::{ViewOptions, order_str, readmode_str};
+use crate::view_options::{ViewOptions, readmode_str};
 use crate::views::message::{NestedList, Posting, PostingBuilder};
 use crate::views::subnav::{self, PageNav, Subnav};
-use crate::views::thread_list::{ThreadListBuilder, ThreadView, TreeOptions};
+use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{page_cache, paths};
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
@@ -34,7 +34,7 @@ const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 #[derive(Debug, Deserialize)]
 pub struct Params {
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
-    unread: bool,
+    pub unread: bool,
 }
 
 struct NavLink {
@@ -72,32 +72,6 @@ pub async fn unanswered(
     Query(params): Query<Params>,
 ) -> Result<Response, WebError> {
     list_threads(state, ctx, vopts, params, true).await
-}
-
-fn base_query(ctx: &Ctx) -> ThreadQuery {
-    let forum_ids = if let Some(forum) = ctx.current_forum.as_deref() {
-        vec![forum.forum_id]
-    } else {
-        ctx.visible_forums.iter().map(|f| f.forum_id).collect()
-    };
-
-    ThreadQuery::new()
-        .forums(forum_ids)
-        .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
-        .view_all(ctx.view_all())
-        .deleted(Deleted::ShowWithReason)
-}
-
-fn list_forum_ids(ctx: &Ctx) -> Vec<i64> {
-    if let Some(forum) = ctx.current_forum.as_deref() {
-        vec![forum.forum_id]
-    } else {
-        ctx.visible_forums
-            .iter()
-            .filter(|f| f.visible)
-            .map(|f| f.forum_id)
-            .collect()
-    }
 }
 
 fn auto_open_state(ctx: &Ctx, thread: &Thread) -> OpenClose {
@@ -166,45 +140,11 @@ async fn list_threads(
         .filter_map(|thread| builder.thread(thread))
         .collect();
 
-    let order_links = if user_id.is_none() {
-        let current = order.unwrap_or(SortThreads::NewestFirst);
-
-        [
-            (SortThreads::Ascending, "aufsteigend sortieren"),
-            (SortThreads::Descending, "absteigend sortieren"),
-            (SortThreads::NewestFirst, "neueste zuerst"),
-        ]
-        .into_iter()
-        .filter(|(order, _)| *order != current)
-        .map(|(order, label)| {
-            subnav::NavLink::new(label, helpers::page_url(&base_url, flags, &[("order", Some(order_str(order)))], page))
-        })
-        .collect()
-    } else {
-        vec![]
-    };
-
-    let read_toggle = if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all() {
-        if flags.show_read {
-            Some(subnav::NavLink::new(
-                "gelesene Threads ausblenden",
-                paths::with_params(&base_url, flags, &[("srt", None)]),
-            ))
-        } else {
-            Some(subnav::NavLink::new(
-                "gelesene Threads anzeigen",
-                paths::with_params(&base_url, flags, &[("srt", Some("yes"))]),
-            ))
-        }
-    } else {
-        None
-    };
-
     let subnav = Subnav::build(
         &ctx,
         PageNav {
             forum_current: !unanswered && !params.unread,
-            sort_links: order_links,
+            sort_links: order_links(order, user_id, page, &base_url, flags),
             view_all_base: Some(helpers::page_url(&base_url, &UrlFlags::default(), &[("unread", unread_param)], page)),
             archive: true,
             mark_all_read: if user_id.is_some() && !thread_page.threads.is_empty() {
@@ -212,23 +152,14 @@ async fn list_threads(
             } else {
                 None
             },
-            read_toggle,
+            read_toggle: read_toggle(user_id, hide_read_setting, &base_url, flags, &ctx, &params),
             ..PageNav::default()
         },
     );
 
-    let title = match (unanswered, params.unread, ctx.current_forum.as_deref().map(|f| f.name.as_str())) {
-        (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
-        (true, _, None) => "unbeantwortete Threads".to_owned(),
-        (false, true, Some(name)) => format!("ungelesene Threads – {name}"),
-        (false, true, None) => "ungelesene Threads".to_owned(),
-        (false, false, Some(name)) => name.to_owned(),
-        (false, false, None) => "Alle Foren".to_owned(),
-    };
-
     let response = ListTpl {
         ctx: ctx.clone(),
-        title,
+        title: list_title(&ctx, &params, unanswered),
         threads: thread_views,
         page_links: if use_paging {
             helpers::pagination(

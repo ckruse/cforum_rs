@@ -5,14 +5,16 @@ use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
 use cf_domains::paths as domain_paths;
-use cf_domains::settings::{SortOrder, StandardView};
+use cf_domains::settings::{SortOrder, SortThreads, StandardView};
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::{self, Node};
 
+use crate::controllers::threads::Params;
 use crate::middlewares::context::Ctx;
 use crate::url_flags::UrlFlags;
-use crate::view_options::readmode_str;
+use crate::view_options::{order_str, readmode_str};
+use crate::views::subnav;
 use crate::{helpers, paths};
 
 #[cfg(test)]
@@ -571,5 +573,67 @@ pub(crate) fn score_str(message: &Message) -> String {
         format!("+{score}")
     } else {
         format!("−{}", score.unsigned_abs())
+    }
+}
+
+pub(crate) fn list_title(ctx: &Ctx, params: &Params, unanswered: bool) -> String {
+    match (unanswered, params.unread, ctx.current_forum.as_deref().map(|f| f.name.as_str())) {
+        (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
+        (true, _, None) => "unbeantwortete Threads".to_owned(),
+        (false, true, Some(name)) => format!("ungelesene Threads – {name}"),
+        (false, true, None) => "ungelesene Threads".to_owned(),
+        (false, false, Some(name)) => name.to_owned(),
+        (false, false, None) => "Alle Foren".to_owned(),
+    }
+}
+
+pub(crate) fn read_toggle(
+    user_id: Option<i64>,
+    hide_read_setting: bool,
+    base_url: &str,
+    flags: &UrlFlags,
+    ctx: &Ctx,
+    params: &Params,
+) -> Option<subnav::NavLink> {
+    if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all() {
+        if flags.show_read {
+            Some(subnav::NavLink::new(
+                "gelesene Threads ausblenden",
+                paths::with_params(base_url, flags, &[("srt", None)]),
+            ))
+        } else {
+            Some(subnav::NavLink::new(
+                "gelesene Threads anzeigen",
+                paths::with_params(base_url, flags, &[("srt", Some("yes"))]),
+            ))
+        }
+    } else {
+        None
+    }
+}
+
+pub(crate) fn order_links(
+    order: Option<SortThreads>,
+    user_id: Option<i64>,
+    page: i64,
+    base_url: &str,
+    flags: &UrlFlags,
+) -> Vec<subnav::NavLink> {
+    if user_id.is_none() {
+        let current = order.unwrap_or(SortThreads::NewestFirst);
+
+        [
+            (SortThreads::Ascending, "aufsteigend sortieren"),
+            (SortThreads::Descending, "absteigend sortieren"),
+            (SortThreads::NewestFirst, "neueste zuerst"),
+        ]
+        .into_iter()
+        .filter(|(order, _)| *order != current)
+        .map(|(order, label)| {
+            subnav::NavLink::new(label, helpers::page_url(base_url, flags, &[("order", Some(order_str(order)))], page))
+        })
+        .collect()
+    } else {
+        vec![]
     }
 }
