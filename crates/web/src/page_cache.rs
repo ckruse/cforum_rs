@@ -17,6 +17,7 @@ pub enum PageKind {
     ThreadList,
     Unanswered,
     Feed,
+    ThreadFeed,
     ArchiveYears,
     ArchiveMonths,
     ArchiveThreads,
@@ -52,6 +53,7 @@ impl PageKind {
             [] | [""] => PageKind::ThreadList,
             ["unanswered"] => PageKind::Unanswered,
             ["feeds", "atom" | "rss"] => PageKind::Feed,
+            ["feeds", "atom" | "rss", id] if is_number(id) => PageKind::ThreadFeed,
             ["archive"] => PageKind::ArchiveYears,
             [year] if is_year(year) => PageKind::ArchiveMonths,
             [year, month] if is_year(year) && is_month(month) => PageKind::ArchiveThreads,
@@ -69,7 +71,11 @@ impl PageKind {
             PageKind::ThreadList | PageKind::ArchiveThreads => DimSet::of(&[Dim::Order, Dim::Page]),
             PageKind::Unanswered | PageKind::Feed => DimSet::of(&[Dim::Order]),
             PageKind::Message => DimSet::of(&[Dim::Readmode]),
-            PageKind::Portal | PageKind::ArchiveYears | PageKind::ArchiveMonths | PageKind::Other => DimSet::EMPTY,
+            PageKind::Portal
+            | PageKind::ThreadFeed
+            | PageKind::ArchiveYears
+            | PageKind::ArchiveMonths
+            | PageKind::Other => DimSet::EMPTY,
         }
     }
 }

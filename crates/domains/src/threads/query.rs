@@ -12,6 +12,7 @@ pub struct ThreadQuery {
     visibility: Visibility,
     slug: Option<String>,
     tid: Option<i64>,
+    thread_id: Option<i64>,
     message_id: Option<i64>,
     include_archived: bool,
     hide_invisible: bool,
@@ -34,6 +35,7 @@ impl Default for ThreadQuery {
             visibility: Visibility::default(),
             slug: None,
             tid: None,
+            thread_id: None,
             message_id: None,
             include_archived: true,
             hide_invisible: true,
@@ -89,6 +91,11 @@ impl ThreadQuery {
 
     pub fn tid(mut self, tid: i64) -> Self {
         self.tid = Some(tid);
+        self
+    }
+
+    pub fn thread_id(mut self, thread_id: i64) -> Self {
+        self.thread_id = Some(thread_id);
         self
     }
 
@@ -218,6 +225,10 @@ impl ThreadQuery {
 
         if let Some(tid) = self.tid {
             query = query.and_where_with_args("t.tid = $n", vec![tid])?;
+        }
+
+        if let Some(thread_id) = self.thread_id {
+            query = query.and_where_with_args("t.thread_id = $n", vec![thread_id])?;
         }
 
         if let Some(message_id) = self.message_id {

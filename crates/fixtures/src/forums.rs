@@ -6,6 +6,7 @@ use sqlx::{Acquire, Postgres};
 pub struct ForumBuilder {
     slug: Option<String>,
     name: Option<String>,
+    description: Option<String>,
     standard_permission: Option<PermissionType>,
     forum_type: Option<ForumType>,
     visible: Option<bool>,
@@ -23,6 +24,11 @@ impl ForumBuilder {
 
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
         self
     }
 
@@ -55,6 +61,7 @@ impl ForumBuilder {
             .set("slug", self.slug.unwrap_or_else(|| format!("forum-{id}")))
             .and_then(|q| q.set("short_name", name.clone()))
             .and_then(|q| q.set("name", name))
+            .and_then(|q| q.set("description", self.description))
             .and_then(|q| q.set("standard_permission", self.standard_permission.unwrap_or(PermissionType::Private)))
             .and_then(|q| q.set("type", self.forum_type.unwrap_or(ForumType::Forum)))
             .and_then(|q| q.set("visible", self.visible.unwrap_or(true)))

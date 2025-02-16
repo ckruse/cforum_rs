@@ -29,6 +29,7 @@ mod paths;
 mod return_url;
 mod session_store;
 mod spam;
+mod thread_queries;
 mod url_flags;
 mod view_options;
 mod views;
@@ -116,6 +117,10 @@ where
                 .route("/", get(controllers::threads::index))
                 .route("/unanswered", get(controllers::threads::unanswered))
                 .route("/archive", get(controllers::archive::years))
+                .route("/feeds/atom", get(controllers::feeds::atom_index))
+                .route("/feeds/atom/{thread_id}", get(controllers::feeds::atom_show))
+                .route("/feeds/rss", get(controllers::feeds::rss_index))
+                .route("/feeds/rss/{thread_id}", get(controllers::feeds::rss_show))
                 .route("/{year}", get(controllers::archive::months))
                 .route("/{year}/{month}", get(controllers::archive::threads))
                 .nest(

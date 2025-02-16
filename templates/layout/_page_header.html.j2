@@ -7,10 +7,10 @@
       </picture>
     </a>
   </p>
-  <a href="{#{ cf_domains::paths::atom_path(ctx.current_forum.as_deref()) }#}" class="atom">
+  <a href="{{ cf_domains::paths::atom_url(ctx.config, ctx.current_forum.as_deref()) }}" class="atom">
     <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed ({{ ctx.forum_name() }})">
   </a>
-  <a href="{#{ cf_domains::paths::rss_path(ctx.current_forum.as_deref()) } #}" class="rss">
+  <a href="{{ cf_domains::paths::rss_url(ctx.config, ctx.current_forum.as_deref()) }}" class="rss">
     <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed ({{ ctx.forum_name() }})">
   </a>
   <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden" class="donate">

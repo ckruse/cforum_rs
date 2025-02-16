@@ -1,0 +1,315 @@
+use std::sync::Arc;
+
+use atom_syndication::{
+    ContentBuilder, Entry, EntryBuilder, FeedBuilder, FixedDateTime, LinkBuilder, Person, PersonBuilder,
+};
+use cf_domains::forums::Forum;
+use cf_domains::messages::Message;
+use cf_domains::paths;
+use cf_domains::threads::Thread;
+use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use rss::extension::atom::AtomExtension;
+use rss::{ChannelBuilder, GuidBuilder, Item, ItemBuilder};
+
+use crate::error::WebError;
+use crate::middlewares::context::Ctx;
+use crate::views::message::{markdown_config, render_body};
+
+#[cfg(test)]
+mod tests;
+
+const FEED_ID: &str = "tag:forum.selfhtml.org,2005:/self";
+const DEFAULT_DESCRIPTION: &str = "Forum als Ergänzung zum SELFHTML-Wiki und zur Dokumentation SELFHTML";
+
+pub fn atom_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError> {
+    let newest = threads
+        .iter()
+        .max_by_key(|t| t.latest_message)
+        .map(|t| t.latest_message.to_jiff())
+        .unwrap_or_else(|| Timestamp::now().to_zoned(TimeZone::UTC).datetime());
+
+    let markdown = markdown_config(ctx);
+    let mut entries = Vec::with_capacity(threads.len());
+
+    for thread in threads {
+        if let Some(entry) = atom_entry(ctx, &markdown, thread)? {
+            entries.push(entry);
+        }
+    }
+
+    let feed = FeedBuilder::default()
+        .id(FEED_ID)
+        .lang("de".to_owned())
+        .title(ctx.forum_name())
+        .link(
+            LinkBuilder::default()
+                .rel("alternate")
+                .mime_type("text/html".to_owned())
+                .href(paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+                .build(),
+        )
+        .link(
+            LinkBuilder::default()
+                .rel("self")
+                .mime_type("application/atom+xml".to_owned())
+                .href(paths::atom_url(&ctx.config, ctx.current_forum.as_deref()))
+                .build(),
+        )
+        .updated(to_chrono(newest)?)
+        .entries(entries)
+        .build();
+
+    Ok(feed.to_string())
+}
+
+pub fn rss_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError> {
+    let markdown = markdown_config(ctx);
+    let mut items = Vec::with_capacity(threads.len());
+
+    for thread in threads {
+        if let Some(item) = rss_item(ctx, &markdown, thread)? {
+            items.push(item);
+        }
+    }
+
+    let self_link = LinkBuilder::default()
+        .rel("self")
+        .mime_type("application/rss+xml".to_owned())
+        .href(paths::rss_url(&ctx.config, ctx.current_forum.as_deref()))
+        .build();
+
+    let channel = ChannelBuilder::default()
+        .title(ctx.forum_name())
+        .link(paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+        .description(feed_description(ctx))
+        .atom_ext(AtomExtension { links: vec![self_link] })
+        .items(items)
+        .build();
+
+    Ok(channel.to_string())
+}
+
+pub fn atom_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> {
+    let root = thread.root().ok_or(WebError::NotFound)?;
+    let markdown = markdown_config(ctx);
+
+    let entries = thread
+        .messages
+        .iter()
+        .map(|message| atom_message_entry(ctx, &markdown, thread, message))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let feed = FeedBuilder::default()
+        .id(FEED_ID)
+        .lang("de".to_owned())
+        .title(thread_feed_title(ctx, root))
+        .link(
+            LinkBuilder::default()
+                .rel("alternate")
+                .mime_type("text/html".to_owned())
+                .href(paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, root.message_id))
+                .build(),
+        )
+        .link(
+            LinkBuilder::default()
+                .rel("self")
+                .mime_type("application/atom+xml".to_owned())
+                .href(paths::thread_atom_url(&ctx.config, ctx.current_forum.as_deref(), thread))
+                .build(),
+        )
+        .updated(to_chrono(thread.latest_message.to_jiff())?)
+        .entries(entries)
+        .build();
+
+    Ok(feed.to_string())
+}
+
+pub fn rss_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> {
+    let root = thread.root().ok_or(WebError::NotFound)?;
+    let markdown = markdown_config(ctx);
+
+    let items = thread
+        .messages
+        .iter()
+        .map(|message| rss_message_item(ctx, &markdown, thread, message))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let self_link = LinkBuilder::default()
+        .rel("self")
+        .mime_type("application/rss+xml".to_owned())
+        .href(paths::thread_rss_url(&ctx.config, ctx.current_forum.as_deref(), thread))
+        .build();
+
+    let channel = ChannelBuilder::default()
+        .title(thread_feed_title(ctx, root))
+        .link(paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+        .description(feed_description(ctx))
+        .atom_ext(AtomExtension { links: vec![self_link] })
+        .items(items)
+        .build();
+
+    Ok(channel.to_string())
+}
+
+fn atom_entry(ctx: &Ctx, markdown: &cf_markdown::Config, thread: &Thread) -> Result<Option<Entry>, WebError> {
+    let Some(message) = thread.root() else {
+        return Ok(None);
+    };
+
+    let forum = thread_forum(ctx, thread);
+    let message_url = paths::message_url(&ctx.config, forum, thread, message.message_id);
+
+    let entry = EntryBuilder::default()
+        .id(paths::thread_url(&ctx.config, forum, thread))
+        .author(atom_author(message))
+        .published(to_chrono(thread.created_at.to_jiff())?)
+        .updated(to_chrono(thread.updated_at.to_jiff())?)
+        .link(
+            LinkBuilder::default()
+                .rel("alternate")
+                .mime_type("text/html".to_owned())
+                .href(message_url)
+                .build(),
+        )
+        .title(xml_safe(&message.subject))
+        .content(
+            ContentBuilder::default()
+                .content_type("html".to_owned())
+                .value(xml_safe(&message_html(ctx, markdown, message)))
+                .build(),
+        )
+        .build();
+
+    Ok(Some(entry))
+}
+
+fn atom_message_entry(
+    ctx: &Ctx,
+    markdown: &cf_markdown::Config,
+    thread: &Thread,
+    message: &Message,
+) -> Result<Entry, WebError> {
+    let message_url = paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, message.message_id);
+
+    let entry = EntryBuilder::default()
+        .id(message_url.clone())
+        .author(atom_author(message))
+        .published(to_chrono(message.created_at.to_jiff())?)
+        .updated(to_chrono(message.updated_at.to_jiff())?)
+        .link(
+            LinkBuilder::default()
+                .rel("alternate")
+                .mime_type("text/html".to_owned())
+                .href(message_url)
+                .build(),
+        )
+        .title(xml_safe(&message.subject))
+        .content(
+            ContentBuilder::default()
+                .content_type("html".to_owned())
+                .value(xml_safe(&message_html(ctx, markdown, message)))
+                .build(),
+        )
+        .build();
+
+    Ok(entry)
+}
+
+fn rss_item(ctx: &Ctx, markdown: &cf_markdown::Config, thread: &Thread) -> Result<Option<Item>, WebError> {
+    thread
+        .root()
+        .map(|message| rss_message_item(ctx, markdown, thread, message))
+        .transpose()
+}
+
+fn rss_message_item(
+    ctx: &Ctx,
+    markdown: &cf_markdown::Config,
+    thread: &Thread,
+    message: &Message,
+) -> Result<Item, WebError> {
+    let message_url = paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, message.message_id);
+
+    let item = ItemBuilder::default()
+        .title(xml_safe(&message.subject))
+        .link(message_url.clone())
+        .guid(GuidBuilder::default().value(message_url).permalink(true).build())
+        .pub_date(to_rfc2822(message.created_at.to_jiff())?)
+        .description(xml_safe(&message_html(ctx, markdown, message)))
+        .build();
+
+    Ok(item)
+}
+
+fn atom_author(message: &Message) -> Person {
+    let mut author = PersonBuilder::default();
+    author.name(message.author.as_str());
+
+    if let Some(email) = message.email.as_deref().filter(|e| !e.is_empty()) {
+        author.email(email.to_owned());
+    }
+
+    if let Some(homepage) = message.homepage.as_deref().filter(|h| !h.is_empty()) {
+        author.uri(homepage.to_owned());
+    }
+
+    author.build()
+}
+
+fn feed_description(ctx: &Ctx) -> &str {
+    ctx.current_forum
+        .as_deref()
+        .and_then(|f| f.description.as_deref())
+        .filter(|d| !d.is_empty())
+        .unwrap_or(DEFAULT_DESCRIPTION)
+}
+
+fn thread_feed_title(ctx: &Ctx, root: &Message) -> String {
+    xml_safe(&format!("{} – {}", root.subject, ctx.forum_name()))
+}
+
+fn to_chrono(dt: DateTime) -> Result<FixedDateTime, WebError> {
+    let ts = dt
+        .to_zoned(TimeZone::UTC)
+        .map_err(|e| WebError::Internal(e.to_string()))?
+        .timestamp();
+
+    Ok(chrono::DateTime::from_timestamp_nanos(ts.as_nanosecond() as i64).fixed_offset())
+}
+
+fn to_rfc2822(dt: DateTime) -> Result<String, WebError> {
+    let zoned = dt
+        .to_zoned(TimeZone::UTC)
+        .map_err(|e| WebError::Internal(e.to_string()))?;
+    jiff::fmt::rfc2822::to_string(&zoned).map_err(|e| WebError::Internal(e.to_string()))
+}
+
+fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
+    ctx.visible_forums
+        .iter()
+        .map(Arc::as_ref)
+        .find(|f| f.forum_id == thread.forum_id)
+}
+
+fn message_html(ctx: &Ctx, markdown: &cf_markdown::Config, message: &Message) -> String {
+    let mut html = String::new();
+
+    if let Some(excerpt) = message.excerpt.as_deref().filter(|e| !e.is_empty()) {
+        html.push_str(&render_body(ctx, markdown, message, excerpt, 2, &format!("m{}-e", message.message_id)));
+    }
+
+    html.push_str(&render_body(ctx, markdown, message, &message.content, 2, &format!("m{}", message.message_id)));
+
+    html
+}
+
+fn xml_safe(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' => c,
+            _ => ' ',
+        })
+        .collect()
+}

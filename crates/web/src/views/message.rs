@@ -15,7 +15,7 @@ use jiff::Timestamp;
 use url::Url;
 
 use crate::middlewares::context::Ctx;
-use crate::views::thread_list::{author_highlights, is_original_poster, message_classes, score_str, score_title};
+use crate::views::threads::{author_highlights, is_original_poster, message_classes, score_str, score_title};
 use crate::{helpers, paths};
 
 #[cfg(test)]
@@ -163,48 +163,6 @@ impl<'a> PostingBuilder<'a> {
         }
     }
 
-    fn render_body(&self, message: &Message, text: &str, level: u8, doc_id: &str) -> String {
-        match message.format {
-            MessageFormat::Html => text.to_owned(),
-            MessageFormat::Markdown | MessageFormat::MarkdownBlog => self.render_markdown(message, text, level, doc_id),
-
-            MessageFormat::Cforum => {
-                let markdown = cf_markdown::legacy::to_markdown(text, &self.markdown.base);
-                self.render_markdown(message, &markdown, level, doc_id)
-            }
-        }
-    }
-
-    fn render_markdown(&self, message: &Message, text: &str, level: u8, doc_id: &str) -> String {
-        let config = cf_markdown::Config {
-            html: message.format == MessageFormat::MarkdownBlog,
-            header_start_index: level + 1,
-            ..self.markdown.clone()
-        };
-
-        let highlights = message
-            .flags
-            .mentions
-            .iter()
-            .map(|(name, user_id, _)| mention_highlights(self.ctx, *user_id, name))
-            .collect::<Vec<_>>();
-
-        let mentions = message
-            .flags
-            .mentions
-            .iter()
-            .zip(&highlights)
-            .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
-                name,
-                user_id: *user_id,
-                classes,
-                status,
-            })
-            .collect::<Vec<_>>();
-
-        cf_markdown::render(text, &config, Some(doc_id), &mentions)
-    }
-
     pub fn posting(
         &self,
         message: &'a Message,
@@ -282,16 +240,28 @@ impl<'a> PostingBuilder<'a> {
                 None
             },
             excerpt: if show_body {
-                message
-                    .excerpt
-                    .as_deref()
-                    .filter(|e| !e.is_empty())
-                    .map(|excerpt| self.render_body(message, excerpt, level, &format!("m{}-e", message.message_id)))
+                message.excerpt.as_deref().filter(|e| !e.is_empty()).map(|excerpt| {
+                    render_body(
+                        self.ctx,
+                        &self.markdown,
+                        message,
+                        excerpt,
+                        level,
+                        &format!("m{}-e", message.message_id),
+                    )
+                })
             } else {
                 None
             },
             content: if show_body {
-                Some(self.render_body(message, &message.content, level, &format!("m{}", message.message_id)))
+                Some(render_body(
+                    self.ctx,
+                    &self.markdown,
+                    message,
+                    &message.content,
+                    level,
+                    &format!("m{}", message.message_id),
+                ))
             } else {
                 None
             },
@@ -646,7 +616,65 @@ impl<'a> PostingBuilder<'a> {
     }
 }
 
-fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
+pub(crate) fn render_body(
+    ctx: &Ctx,
+    markdown: &cf_markdown::Config,
+    message: &Message,
+    text: &str,
+    level: u8,
+    doc_id: &str,
+) -> String {
+    match message.format {
+        MessageFormat::Html => text.to_owned(),
+        MessageFormat::Markdown | MessageFormat::MarkdownBlog => {
+            render_markdown(ctx, markdown, message, text, level, doc_id)
+        }
+
+        MessageFormat::Cforum => {
+            let legacy = cf_markdown::legacy::to_markdown(text, &markdown.base);
+            render_markdown(ctx, markdown, message, &legacy, level, doc_id)
+        }
+    }
+}
+
+fn render_markdown(
+    ctx: &Ctx,
+    markdown: &cf_markdown::Config,
+    message: &Message,
+    text: &str,
+    level: u8,
+    doc_id: &str,
+) -> String {
+    let config = cf_markdown::Config {
+        html: message.format == MessageFormat::MarkdownBlog,
+        header_start_index: level + 1,
+        ..markdown.clone()
+    };
+
+    let highlights = message
+        .flags
+        .mentions
+        .iter()
+        .map(|(name, user_id, _)| mention_highlights(ctx, *user_id, name))
+        .collect::<Vec<_>>();
+
+    let mentions = message
+        .flags
+        .mentions
+        .iter()
+        .zip(&highlights)
+        .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
+            name,
+            user_id: *user_id,
+            classes,
+            status,
+        })
+        .collect::<Vec<_>>();
+
+    cf_markdown::render(text, &config, Some(doc_id), &mentions)
+}
+
+pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
     let base = Url::parse(&ctx.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
 
     cf_markdown::Config {
