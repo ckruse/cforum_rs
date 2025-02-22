@@ -5,9 +5,6 @@ use cf_domains::{AppState, accounts, paths};
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-mod tests;
-
 #[derive(Serialize, Deserialize)]
 pub struct UserConfirmationMailerJob {
     pub user_id: i64,

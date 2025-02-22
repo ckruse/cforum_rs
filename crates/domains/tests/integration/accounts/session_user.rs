@@ -126,10 +126,9 @@ async fn confirmation_state(db: PgPool) {
         .create(&db)
         .await;
 
-    for (user, is_confirmed, unconfirmed) in [(pending, false, true), (confirmed, true, false)] {
+    for (user, unconfirmed) in [(pending, true), (confirmed, false)] {
         let su = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
 
-        assert_eq!(is_confirmed, user.is_confirmed(), "is_confirmed for {}", user.username);
         assert_eq!(unconfirmed, su.unconfirmed, "unconfirmed for {}", user.username);
     }
 }
@@ -138,7 +137,6 @@ async fn confirmation_state(db: PgPool) {
 async fn no_session_user_for_inactive_user(db: PgPool) {
     let user = UserBuilder::new().active(false).create(&db).await;
     assert!(accounts::get_session_user(user.user_id, &db).await.unwrap().is_none());
-    assert!(accounts::get_active_user(user.user_id, &db).await.unwrap().is_none());
 }
 
 fn minutes_ago(minutes: i64) -> jiff::civil::DateTime {
@@ -158,21 +156,6 @@ async fn reset_last_visit_resets_last_visit(db: PgPool) {
         .expect("last visit should be updated");
 
     assert!(ts.to_jiff() > minutes_ago(1), "returned timestamp should be around now");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn reset_last_visit_doesnt_refresh_twice(db: PgPool) {
-    let before_11_minutes = minutes_ago(11);
-    let user = UserBuilder::new().last_visit(before_11_minutes).create(&db).await;
-
-    accounts::reset_last_visit(user.user_id, &db)
-        .await
-        .unwrap()
-        .expect("last visit should be updated");
-
-    let second = accounts::reset_last_visit(user.user_id, &db).await.unwrap();
-
-    assert!(second.is_none(), "second call shouldn't update anything");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

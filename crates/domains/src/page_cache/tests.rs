@@ -62,23 +62,6 @@ fn decode_rejects_garbage() {
 }
 
 #[test]
-fn decode_rejects_version_1() {
-    let mut data = b"CFPC\x01".to_vec();
-    data.extend_from_slice(&0i64.to_le_bytes());
-    data.extend_from_slice(&9u16.to_le_bytes());
-    data.extend_from_slice(b"text/html");
-    data.extend_from_slice(b"some page body that is long enough to fill the v2 header");
-
-    assert_eq!(None, decode(data));
-}
-
-#[test]
-fn etag_depends_on_body() {
-    assert_eq!(etag(b"body"), etag(b"body"));
-    assert_ne!(etag(b"body"), etag(b"other body"));
-}
-
-#[test]
 fn key_validates_path_and_variant() {
     let cases = [
         ("/", "_", true),

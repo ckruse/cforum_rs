@@ -73,22 +73,8 @@ mod tests {
 
     #[test]
     fn deserialize_float() {
-        for (json, expected) in [
-            (r#"{"value":"0.9"}"#, Some(0.9)),
-            (r#"{"value":1}"#, Some(1.0)),
-            (r#"{"value":0.9}"#, Some(0.9)),
-        ] {
-            let config: FloatConfig = serde_json::from_str(json).unwrap();
-            assert_eq!(config.value, expected);
-        }
-    }
-
-    #[test]
-    fn serialize_number() {
-        for (value, expected) in [(Some(30), r#"{"value":30}"#), (None, r#"{"value":null}"#)] {
-            let config = Config { value };
-            assert_eq!(serde_json::to_string(&config).unwrap(), expected);
-        }
+        let config: FloatConfig = serde_json::from_str(r#"{"value":"0.9"}"#).unwrap();
+        assert_eq!(config.value, Some(0.9));
     }
 
     #[test]

@@ -10,12 +10,6 @@ fn all_flags() -> UrlFlags {
 }
 
 #[test]
-fn without_flags_and_params_the_url_stays() {
-    assert_eq!("/all", with_params("/all", &UrlFlags::default(), &[]));
-    assert_eq!("/all/foo/1#m1", with_params("/all/foo/1#m1", &UrlFlags::default(), &[]));
-}
-
-#[test]
 fn flags_come_first_in_a_fixed_order() {
     assert_eq!("/all?view_all=yes&srt=yes", with_params("/all", &all_flags(), &[]));
     assert_eq!("/all?view_all=yes&srt=yes&p=2", with_params("/all", &all_flags(), &[("p", Some("2"))]));

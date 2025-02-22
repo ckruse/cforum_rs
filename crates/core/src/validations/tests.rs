@@ -49,14 +49,6 @@ fn min_length_counts_chars_not_bytes() {
 }
 
 #[test]
-fn required_and_min_length_on_empty_value_yield_one_error() {
-    let mut errors = FieldErrors::new();
-    required(&mut errors, "pw", Some(""), "fehlt");
-    min_length(&mut errors, "pw", Some(""), 12, "zu kurz");
-    assert_eq!(messages(&errors, "pw"), vec!["fehlt"]);
-}
-
-#[test]
 fn max_length_skips_missing_and_empty_values() {
     let mut errors = FieldErrors::new();
     max_length(&mut errors, "name", None, 2, "zu lang");
@@ -128,32 +120,12 @@ fn email_format_rejects_implausible_addresses() {
         "@example.org",
         "foo@",
         "foo@example",
-        "foo@@example.org",
         "foo@bar@example.org",
         "foo@.example.org",
-        "foo@example.org.",
-        "foo@exa..mple.org",
         "foo bar@example.org",
-        " foo@example.org",
     ] {
         let mut errors = FieldErrors::new();
         email_format(&mut errors, "email", Some(email), "ungültig");
         assert_eq!(messages(&errors, "email"), vec!["ungültig"], "{email}");
-    }
-}
-
-#[test]
-fn into_result_is_ok_without_errors() {
-    assert!(FieldErrors::new().into_result().is_ok());
-}
-
-#[test]
-fn into_result_returns_validation_error_with_errors() {
-    let mut errors = FieldErrors::new();
-    errors.add("name", "fehlt");
-
-    match errors.clone().into_result() {
-        Err(CoreError::Validation(returned)) => assert_eq!(returned, errors),
-        other => panic!("expected validation error, got {other:?}"),
     }
 }

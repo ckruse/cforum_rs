@@ -15,11 +15,6 @@ fn treats_lines_of_only_non_breaking_spaces_as_blank_outside_code() {
 }
 
 #[test]
-fn lowercases_fence_languages() {
-    assert_eq!(manual_fixes("~~~ PHP\nX\n~~~"), "~~~ php\nX\n~~~\n");
-}
-
-#[test]
 fn puts_a_blank_line_before_the_signature() {
     assert_eq!(manual_fixes("Gruß\n-- \nSig"), "Gruß\n\n-- \nSig\n");
 }

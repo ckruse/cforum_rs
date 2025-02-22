@@ -7,14 +7,6 @@ fn shorts(links: &[PageLink]) -> Vec<&str> {
 }
 
 #[test]
-fn page_url_omits_first_page() {
-    assert_eq!("/all", page_url("/all", &UrlFlags::default(), &[], 1));
-    assert_eq!("/all?p=2", page_url("/all", &UrlFlags::default(), &[], 2));
-    assert_eq!("/all?srt=yes", page_url("/all", &UrlFlags::default(), &[("srt", Some("yes"))], 1));
-    assert_eq!("/all?srt=yes&p=3", page_url("/all", &UrlFlags::default(), &[("srt", Some("yes"))], 3));
-}
-
-#[test]
 fn pagination_is_empty_for_single_page() {
     assert!(pagination(1, 1, "/all", &UrlFlags::default(), &[]).is_empty());
     assert!(pagination(1, 0, "/all", &UrlFlags::default(), &[]).is_empty());

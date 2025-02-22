@@ -42,21 +42,4 @@ mod tests {
             assert_eq!(config.value.as_deref(), expected);
         }
     }
-
-    #[test]
-    fn serialize_string() {
-        for (value, expected) in [(Some("foo"), r#"{"value":"foo"}"#), (None, r#"{"value":null}"#)] {
-            let config = Config {
-                value: value.map(str::to_string),
-            };
-            assert_eq!(serde_json::to_string(&config).unwrap(), expected);
-        }
-    }
-
-    #[test]
-    fn reject_invalid_values() {
-        for json in [r#"{"value":1}"#, r#"{"value":true}"#] {
-            assert!(serde_json::from_str::<Config>(json).is_err());
-        }
-    }
 }

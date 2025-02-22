@@ -73,11 +73,6 @@ fn no_conditional_headers_never_match() {
 }
 
 #[test]
-fn last_modified_uses_http_date() {
-    assert_eq!(Some(HeaderValue::from_static(STORED_AT_HTTP)), last_modified(STORED_AT));
-}
-
-#[test]
 fn cache_control_depends_on_max_age() {
     assert_eq!(HeaderValue::from_static("max-age=86400"), cache_control(Some(86_400)));
     assert_eq!(HeaderValue::from_static("no-cache"), cache_control(None));

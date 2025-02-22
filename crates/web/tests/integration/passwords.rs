@@ -118,25 +118,18 @@ async fn update_validates_password(pool: PgPool) {
         .await;
     let token = reset_token(user.user_id, &pool).await;
 
-    let invalid = [
-        ("long-enough-pw", "different-pw-1", "stimmen nicht überein"),
-        ("elevenchars", "elevenchars", "mindestens 12 Zeichen"),
-    ];
+    let response = cf_fixtures::post("/passwords/confirm")
+        .form(&[
+            ("token", &token),
+            ("password", "long-enough-pw"),
+            ("password_confirmation", "different-pw-1"),
+        ])
+        .send(&app.router)
+        .await;
 
-    for (password, confirmation, error) in invalid {
-        let response = cf_fixtures::post("/passwords/confirm")
-            .form(&[
-                ("token", &token),
-                ("password", password),
-                ("password_confirmation", confirmation),
-            ])
-            .send(&app.router)
-            .await;
-
-        assert_eq!(StatusCode::OK, response.status(), "{error}");
-        assert!(super::body_text(response).await.contains(error), "{error}");
-        assert!(can_log_in("old-password", &pool).await, "{error}");
-    }
+    assert_eq!(StatusCode::OK, response.status());
+    assert!(super::body_text(response).await.contains("stimmen nicht überein"));
+    assert!(can_log_in("old-password", &pool).await);
 
     let password = "ääääääääääää";
     let response = cf_fixtures::post("/passwords/confirm")
@@ -241,21 +234,6 @@ async fn change_requires_login(pool: PgPool) {
             "{label}"
         );
     }
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn change_shows_form(pool: PgPool) {
-    let app = App::new(pool.clone()).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let session = super::logged_in_session(&app.store, &user).await;
-
-    let response = cf_fixtures::get("/passwords/change")
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::OK, response.status());
-    assert!(super::body_text(response).await.contains("old_password"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

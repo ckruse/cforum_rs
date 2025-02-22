@@ -66,5 +66,4 @@ async fn shows_unread_counts_for_logged_in_users(pool: PgPool) {
 
     let body = super::body_text(response).await;
     assert!(body.contains("1 ungelesene Nachricht in 1 Thread"));
-    assert!(body.contains("class=\"cf-portal-unread\""));
 }

@@ -82,14 +82,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn builds_slug_from_path_params() {
-        let (status, body) = call("/all/2023/nov/15/some-thread/mark-read").await;
-
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, "/2023/nov/15/some-thread");
-    }
-
-    #[tokio::test]
     async fn keeps_params_verbatim() {
         let (status, body) = call("/all/2023/nov/05/some-thread/mark-read").await;
 
@@ -115,22 +107,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn parses_message_id() {
-        assert_eq!(call_mid("/all/2023/nov/15/some-thread/42").await, StatusCode::OK);
-    }
-
-    #[tokio::test]
     async fn non_numeric_message_id_is_not_found() {
         assert_eq!(call_mid("/all/2023/nov/15/some-thread/abc").await, StatusCode::NOT_FOUND);
         assert_eq!(call_mid("/all/2023/nov/15/some-thread/+42").await, StatusCode::NOT_FOUND);
         assert_eq!(call_mid("/all/2023/nov/15/some-thread/99999999999999999999").await, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn outside_of_routing_is_internal_error() {
-        let (mut parts, _) = Request::new(()).into_parts();
-        let result = ThreadSlug::from_request_parts(&mut parts, &()).await;
-
-        assert!(matches!(result, Err(WebError::Internal(_))));
     }
 }

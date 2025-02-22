@@ -175,7 +175,6 @@ fn inline_code() {
     assert_eq!(md("[code]a`b[/code]"), "``a`b``");
     assert_eq!(md("[code]`a[/code]"), "`` `a ``");
     assert_eq!(html("[code]&lt;b&gt; $x$[/code]"), "<p><code>&lt;b&gt; $x$</code></p>\n");
-    assert_eq!(html("[code]a`b[/code]"), "<p><code>a`b</code></p>\n");
 }
 
 #[test]

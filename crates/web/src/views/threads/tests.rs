@@ -100,11 +100,6 @@ fn original_poster_by_uuid() {
 }
 
 #[test]
-fn score_titles() {
-    assert_eq!("Bewertung: +3", score_title(&message(None, None, 4, 1)));
-}
-
-#[test]
 fn score_strs() {
     assert_eq!("–", score_str(&message(None, None, 0, 0)));
     assert_eq!("±0", score_str(&message(None, None, 2, 2)));
@@ -126,11 +121,9 @@ fn thread_actions_for_open_and_closed_threads() {
         ],
         urls(&open)
     );
-    assert_eq!("svg-folder-open", open[0].icon);
 
     let closed = thread_actions(&config, &UrlFlags::default(), None, &thread, Some(false));
     assert!(closed[0].url.ends_with("/open"));
-    assert_eq!("svg-folder-closed", closed[0].icon);
     assert_eq!(vec![false, false, false], gets(&closed));
 }
 

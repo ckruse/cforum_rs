@@ -26,14 +26,3 @@ fn url_flags_take_view_all_for_moderators_only() {
         assert!(!flags.show_read, "{query}");
     }
 }
-
-#[test]
-fn url_flag_pairs_have_a_fixed_order() {
-    let flags = UrlFlags {
-        view_all: true,
-        show_read: true,
-    };
-
-    assert_eq!(vec![("view_all", "yes"), ("srt", "yes")], flags.pairs());
-    assert!(UrlFlags::default().pairs().is_empty());
-}

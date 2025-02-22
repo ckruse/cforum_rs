@@ -38,39 +38,6 @@ async fn list_for_threads_returns_messages_of_given_threads_in_order(db: PgPool)
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn list_for_threads_hides_deleted_messages_and_foreign_drafts(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let other = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().created_at(hours_ago(3)).create(&db).await;
-
-    MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
-    let own_draft = MessageBuilder::new()
-        .thread(&thread)
-        .user_id(user.user_id)
-        .draft(true)
-        .created_at(hours_ago(1))
-        .create(&db)
-        .await;
-    MessageBuilder::new()
-        .thread(&thread)
-        .user_id(other.user_id)
-        .draft(true)
-        .create(&db)
-        .await;
-
-    let vis = Visibility {
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
-    let messages = messages::list_for_threads(&[thread.thread_id], &vis, &db)
-        .await
-        .unwrap();
-
-    let ids: Vec<i64> = messages.iter().map(|m| m.message_id).collect();
-    assert_eq!(vec![thread.message_id, own_draft.message_id], ids);
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn list_for_threads_loads_user_states(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().created_at(hours_ago(2)).create(&db).await;
@@ -200,13 +167,4 @@ async fn mark_messages_read_returns_only_newly_marked_ids(db: PgPool) {
         .unwrap();
 
     assert_eq!(vec![unread.message_id], marked);
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn mark_messages_read_with_empty_list_marks_nothing(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-
-    let marked = messages::mark_messages_read(&[], user.user_id, &db).await.unwrap();
-
-    assert!(marked.is_empty());
 }

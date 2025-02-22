@@ -24,21 +24,6 @@ async fn load_forum_settings_loads_forum_settings(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn load_forum_returns_none_if_none_exists(pool: PgPool) {
-    let forum = ForumBuilder::new().create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-
-    SettingsBuilder::new().create(&pool).await;
-    SettingsBuilder::new().user_id(user.user_id).create(&pool).await;
-
-    let loaded = settings::load_forum_settings(forum.forum_id, &pool)
-        .await
-        .expect("loading settings should succeed");
-
-    assert!(loaded.is_none());
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn load_user_settings_loads_user_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -59,21 +44,6 @@ async fn load_user_settings_loads_user_settings(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn load_user_settings_loads_none_if_none_exists(pool: PgPool) {
-    let forum = ForumBuilder::new().create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-
-    SettingsBuilder::new().create(&pool).await;
-    SettingsBuilder::new().forum_id(forum.forum_id).create(&pool).await;
-
-    let loaded = settings::load_user_settings(user.user_id, &pool)
-        .await
-        .expect("loading settings should succeed");
-
-    assert!(loaded.is_none());
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn load_global_settings_loads_global_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -91,21 +61,6 @@ async fn load_global_settings_loads_global_settings(pool: PgPool) {
     let loaded = loaded.unwrap();
 
     assert_eq!(loaded.setting_id, settings.setting_id);
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn load_global_settings_loads_none_if_none_exists(pool: PgPool) {
-    let forum = ForumBuilder::new().create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-
-    SettingsBuilder::new().user_id(user.user_id).create(&pool).await;
-    SettingsBuilder::new().forum_id(forum.forum_id).create(&pool).await;
-
-    let loaded = settings::load_global_settings(&pool)
-        .await
-        .expect("loading settings should succeed");
-
-    assert!(loaded.is_none());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

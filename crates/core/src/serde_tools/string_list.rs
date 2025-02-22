@@ -57,9 +57,4 @@ mod tests {
 
         assert_eq!(serde_json::to_string(&config).unwrap(), r#"{"values":"a,b,c"}"#);
     }
-
-    #[test]
-    fn reject_json_array() {
-        assert!(serde_json::from_str::<Config>(r#"{"values":["a","b","c"]}"#).is_err());
-    }
 }

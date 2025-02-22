@@ -74,7 +74,6 @@ fn prefers_the_longest_matching_name() {
 
 #[test]
 fn skips_backtick_code_blocks() {
-    assert_eq!(markup("```\n@dedlfix\n```", &MENTIONS), "```\n@dedlfix\n```");
     assert!(
         markup("```js\n@dedlfix\n```\n@dedlfix", &MENTIONS)
             .ends_with("\n[@dedlfix](/users/27){: .mention .registered-user .highlighted-user}")

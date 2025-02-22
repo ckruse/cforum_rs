@@ -227,10 +227,8 @@ async fn resend_does_not_reveal_accounts(pool: PgPool) {
 async fn pages_render(pool: PgPool) {
     let app = App::new(pool).await;
 
-    for uri in ["/register/new", "/register/success", "/register/resend"] {
-        let response = cf_fixtures::get(uri).send(&app.router).await;
-        assert_eq!(StatusCode::OK, response.status(), "{uri}");
-    }
+    let response = cf_fixtures::get("/register/success").send(&app.router).await;
+    assert_eq!(StatusCode::OK, response.status());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

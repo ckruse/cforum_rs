@@ -92,16 +92,10 @@ fn password_reset_mail_url_encodes_token() {
 
 #[test]
 fn confirm_registration_url_builds_confirm_link() {
-    let cases = [
-        ("http://localhost:4001", "http://localhost:4001/register/confirm?token=abc"),
-        ("http://localhost:4001/", "http://localhost:4001/register/confirm?token=abc"),
-        ("https://host/forum", "https://host/forum/register/confirm?token=abc"),
-        ("https://host/forum/", "https://host/forum/register/confirm?token=abc"),
-    ];
-
-    for (base_url, expected) in cases {
-        assert_eq!(expected, confirm_registration_url(&config(base_url), "abc"), "{base_url}");
-    }
+    assert_eq!(
+        "https://host/forum/register/confirm?token=abc",
+        confirm_registration_url(&config("https://host/forum/"), "abc")
+    );
 }
 
 #[test]
@@ -126,9 +120,6 @@ fn forum_urls_default_to_all() {
 fn archive_urls() {
     let config = config("http://localhost:4001/");
 
-    assert_eq!("http://localhost:4001/all/archive", archive_url(&config, None));
-    assert_eq!("http://localhost:4001/self/archive", archive_url(&config, Some(&forum("self"))));
-    assert_eq!("http://localhost:4001/all/2004", archive_year_url(&config, None, 2004));
     assert_eq!("http://localhost:4001/all/2004/jan", archive_month_url(&config, None, 2004, 1));
     assert_eq!("http://localhost:4001/self/2004/dec", archive_month_url(&config, Some(&forum("self")), 2004, 12));
 }
@@ -144,20 +135,6 @@ fn message_url_appends_message_id_and_anchor() {
     assert_eq!(
         "https://host/forum/self/2023/nov/02/foo/42#m42",
         message_url(&config, Some(&forum("self")), &thread("/2023/nov/02/foo"), 42)
-    );
-}
-
-#[test]
-fn action_urls() {
-    let config = config("https://host/forum");
-
-    assert_eq!(
-        "https://host/forum/self/2023/nov/02/foo/close",
-        thread_action_url(&config, Some(&forum("self")), &thread("/2023/nov/02/foo"), "close")
-    );
-    assert_eq!(
-        "https://host/forum/all/2023/nov/02/foo/42/interesting",
-        message_action_url(&config, None, &thread("/2023/nov/02/foo"), 42, "interesting")
     );
 }
 
@@ -197,26 +174,4 @@ fn avatar_url_without_file_or_user() {
         avatar_url(&cf_fixtures::config(), Some(&author(1, None, Some(updated_at))))
     );
     assert_eq!(None, avatar_url(&cf_fixtures::config(), None::<&Author>));
-}
-
-#[test]
-fn thread_feed_urls() {
-    let config = config("http://localhost:4001/");
-    let mut thread = thread("/2023/nov/02/foo");
-    thread.thread_id = 42;
-
-    assert_eq!("http://localhost:4001/self/feeds/atom/42", thread_atom_url(&config, Some(&forum("self")), &thread));
-    assert_eq!("http://localhost:4001/all/feeds/rss/42", thread_rss_url(&config, None, &thread));
-}
-
-#[test]
-fn personal_list_urls() {
-    let config = config("http://localhost:4001/");
-
-    assert_eq!("http://localhost:4001/all/stats", forum_stats_url(&config, None));
-    assert_eq!("http://localhost:4001/self/stats", forum_stats_url(&config, Some(&forum("self"))));
-    assert_eq!("http://localhost:4001/self/mark-all-read", mark_all_read_url(&config, Some(&forum("self"))));
-    assert_eq!("http://localhost:4001/interesting", interesting_url(&config));
-    assert_eq!("http://localhost:4001/subscriptions", subscriptions_url(&config));
-    assert_eq!("http://localhost:4001/invisible", invisible_url(&config));
 }

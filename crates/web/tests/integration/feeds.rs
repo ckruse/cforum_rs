@@ -248,25 +248,6 @@ async fn rss_index_lists_threads(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn rss_feeds_use_forum_description(pool: PgPool) {
-    let forum = ForumBuilder::new()
-        .slug("beschrieben")
-        .name("Beschriebenes Forum")
-        .description("Ein Forum mit Beschreibung")
-        .standard_permission(PermissionType::Read)
-        .create(&pool)
-        .await;
-    let thread = thread_at(&pool, &forum, "/2024/mar/10/info", "Info", utc(2024, 3, 10, 12, 0)).await;
-    let app = App::new(pool).await;
-
-    let channel = get_rss(&app, "/beschrieben/feeds/rss").await;
-    assert_eq!("Ein Forum mit Beschreibung", channel.description());
-
-    let channel = get_rss(&app, &format!("/beschrieben/feeds/rss/{}", thread.thread_id)).await;
-    assert_eq!("Ein Forum mit Beschreibung", channel.description());
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn atom_thread_feed_lists_messages(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;

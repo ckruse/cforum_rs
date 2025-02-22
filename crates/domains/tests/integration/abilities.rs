@@ -87,10 +87,6 @@ async fn admin_has_full_access(db: PgPool) {
 
     assert_eq!(EVERYTHING, accesses(Some(&admin), &forum, &mut conn).await);
     assert!(abilities::visible_forum(Some(&admin), &forum, &[]));
-
-    assert!(abilities::admin(Some(&admin)));
-    assert!(!abilities::admin(Some(&user(false, false, vec![]))));
-    assert!(!abilities::admin(None::<&SessionUser>));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

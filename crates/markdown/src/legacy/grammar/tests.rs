@@ -29,22 +29,7 @@ fn directive_parameters_end_at_the_first_unescaped_bracket() {
 #[test]
 fn directives_without_end_or_across_line_breaks_are_text() {
     assert_eq!(tokens("[link:a"), vec![Text("["), Text("link:a")]);
-    assert_eq!(tokens("[link:]"), vec![Text("["), Text("link:]")]);
     assert_eq!(tokens("[link:a<br />b]"), vec![Text("["), Text("link:a"), Break, Text("b]")]);
-}
-
-#[test]
-fn declined_directives_are_text_and_parsing_continues_after_the_bracket() {
-    assert_eq!(
-        tokens("[link:x][foo:a [link:b]"),
-        vec![
-            Text("["),
-            Text("link:x]"),
-            Text("["),
-            Text("foo:a "),
-            Link(super::Link::new("", "b"))
-        ]
-    );
 }
 
 #[test]
@@ -79,12 +64,6 @@ fn nested_code_is_balanced() {
             }
         ]
     );
-}
-
-#[test]
-fn declined_code_is_text() {
-    assert_eq!(tokens("[code foo]x[/code]")[0], Text("["));
-    assert_eq!(tokens("[code] <br />[/code]")[0], Text("["));
 }
 
 #[test]

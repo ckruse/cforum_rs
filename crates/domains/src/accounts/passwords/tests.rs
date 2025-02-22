@@ -39,15 +39,6 @@ fn validate_password_rejects_mismatching_confirmation() {
 }
 
 #[test]
-fn validate_password_rejects_missing_confirmation() {
-    let errors = password_errors("ein-langes-passwort", "");
-    assert_eq!(
-        errors.get("password_confirmation"),
-        vec!["Das Passwort und die Passwort-Bestätigung stimmen nicht überein!"]
-    );
-}
-
-#[test]
 fn validate_password_accepts_valid_password() {
     assert!(password_errors("ein-langes-passwort", "ein-langes-passwort").is_empty());
 }

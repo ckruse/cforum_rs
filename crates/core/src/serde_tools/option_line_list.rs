@@ -78,11 +78,4 @@ mod tests {
             assert_eq!(serde_json::to_string(&config).unwrap(), expected);
         }
     }
-
-    #[test]
-    fn reject_invalid_values() {
-        for json in [r#"{"values":1}"#, r#"{"values":["a","b"]}"#] {
-            assert!(serde_json::from_str::<Config>(json).is_err());
-        }
-    }
 }

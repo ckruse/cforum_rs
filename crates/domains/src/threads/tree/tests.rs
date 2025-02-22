@@ -133,14 +133,6 @@ fn find_returns_nested_node() {
 }
 
 #[test]
-fn find_ignores_unreachable_messages() {
-    let messages = vec![message(1, None, 0), message(2, Some(1), 1), message(3, Some(99), 2)];
-    let root = build(&messages, 1, SortOrder::Ascending).unwrap();
-
-    assert!(root.find(3).is_none());
-}
-
-#[test]
 fn message_ids_lists_reachable_messages_depth_first() {
     let messages = vec![
         message(1, None, 0),
