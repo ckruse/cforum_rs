@@ -2,7 +2,10 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::PgArguments;
 use sqlx::{Arguments, SqlSafeStr, SqlStr};
 
-use crate::{Condition, HasArgs, JunctionType, assert_sql_safe, quote_column_string, quote_ident_string, sql_string};
+use crate::{
+    Condition, HasArgs, JunctionType, assert_sql_safe, push_where_clause, quote_column_string, quote_ident_string,
+    sql_string,
+};
 
 #[derive(Default, Debug)]
 pub struct UpdateStatement {
@@ -111,22 +114,7 @@ impl UpdateStatement {
     pub(crate) fn build_string(&self) -> String {
         let mut query = format!("UPDATE {} SET {}", self.table, self.fields.join(", "));
 
-        if !self.conditions.is_empty() {
-            for (i, cond) in self.conditions.iter().enumerate() {
-                if i == 0 {
-                    query.push_str(" WHERE ");
-                } else {
-                    query.push_str(match cond.junction {
-                        JunctionType::And => " AND ",
-                        JunctionType::Or => " OR ",
-                    });
-                }
-
-                query.push('(');
-                query.push_str(&cond.condition);
-                query.push(')');
-            }
-        }
+        push_where_clause(&mut query, &self.conditions);
 
         if let Some(field) = &self.returning {
             query.push_str(&format!(" RETURNING {field}"));

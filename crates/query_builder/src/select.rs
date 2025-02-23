@@ -2,7 +2,7 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::PgArguments;
 use sqlx::{SqlSafeStr, SqlStr};
 
-use crate::{Condition, HasArgs, JunctionType, LimitValue, assert_sql_safe, sql_string};
+use crate::{Condition, HasArgs, JunctionType, LimitValue, assert_sql_safe, push_where_clause, sql_string};
 
 #[derive(Clone, Copy, Debug)]
 pub enum LockMode {
@@ -325,22 +325,7 @@ impl SelectStatement {
             str.push_str(&self.joins.join(" "));
         }
 
-        if !self.conditions.is_empty() {
-            for (i, cond) in self.conditions.iter().enumerate() {
-                if i == 0 {
-                    str.push_str(" WHERE ");
-                } else {
-                    str.push_str(match cond.junction {
-                        JunctionType::And => " AND ",
-                        JunctionType::Or => " OR ",
-                    });
-                }
-
-                str.push('(');
-                str.push_str(&cond.condition);
-                str.push(')');
-            }
-        }
+        push_where_clause(&mut str, &self.conditions);
 
         if !self.group_by.is_empty() {
             str.push_str(" GROUP BY ");

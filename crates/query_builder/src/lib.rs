@@ -73,6 +73,23 @@ pub struct Condition {
     condition: String,
 }
 
+pub(crate) fn push_where_clause(query: &mut String, conditions: &[Condition]) {
+    for (i, cond) in conditions.iter().enumerate() {
+        if i == 0 {
+            query.push_str(" WHERE ");
+        } else {
+            query.push_str(match cond.junction {
+                JunctionType::And => " AND ",
+                JunctionType::Or => " OR ",
+            });
+        }
+
+        query.push('(');
+        query.push_str(&cond.condition);
+        query.push(')');
+    }
+}
+
 pub trait HasArgs {
     fn args_mut(&mut self) -> (&mut PgArguments, &mut usize);
 
