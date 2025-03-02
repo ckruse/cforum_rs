@@ -129,3 +129,28 @@ fn email_format_rejects_implausible_addresses() {
         assert_eq!(messages(&errors, "email"), vec!["ungültig"], "{email}");
     }
 }
+
+#[test]
+fn required_rejects_invisible_values() {
+    let mut errors = FieldErrors::new();
+    required(&mut errors, "a", Some("\u{200B}\u{200B}"), "fehlt");
+    required(&mut errors, "b", Some("\u{FEFF} \u{2060}"), "fehlt");
+    assert_eq!(messages(&errors, "a"), vec!["fehlt"]);
+    assert_eq!(messages(&errors, "b"), vec!["fehlt"]);
+}
+
+#[test]
+fn min_length_ignores_format_characters() {
+    let mut errors = FieldErrors::new();
+    min_length(&mut errors, "a", Some("ab\u{200B}\u{200B}"), 4, "zu kurz");
+    min_length(&mut errors, "b", Some("ab c"), 3, "zu kurz");
+    assert_eq!(messages(&errors, "a"), vec!["zu kurz"]);
+    assert!(messages(&errors, "b").is_empty());
+}
+
+#[test]
+fn max_length_counts_format_characters() {
+    let mut errors = FieldErrors::new();
+    max_length(&mut errors, "a", Some("abc\u{200B}"), 3, "zu lang");
+    assert_eq!(messages(&errors, "a"), vec!["zu lang"]);
+}

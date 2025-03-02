@@ -46,7 +46,27 @@ impl FieldErrors {
 }
 
 fn present(value: Option<&str>) -> Option<&str> {
-    value.filter(|v| !v.trim().is_empty())
+    value.filter(|v| !v.chars().all(|c| c.is_whitespace() || is_format_char(c)))
+}
+
+fn is_format_char(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'
+            | '\u{1160}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206F}'
+            | '\u{2800}'
+            | '\u{3164}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+    )
 }
 
 pub fn min_length(errors: &mut FieldErrors, field: &str, value: Option<&str>, min: usize, msg: &str) {
@@ -54,7 +74,7 @@ pub fn min_length(errors: &mut FieldErrors, field: &str, value: Option<&str>, mi
         return;
     };
 
-    if value.chars().count() < min {
+    if value.chars().filter(|c| !is_format_char(*c)).count() < min {
         errors.add(field, msg);
     }
 }
