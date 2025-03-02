@@ -4,7 +4,7 @@ use super::*;
 
 fn config() -> Config {
     Config {
-        follow_whitelist: None,
+        follow_allowlist: None,
         link_target_blank: false,
         base: Url::parse("https://forum.selfhtml.org/").unwrap(),
         html: false,
@@ -88,7 +88,7 @@ fn renders_inline_code_with_language() {
 fn renders_links_with_target_and_rel() {
     let config = Config {
         link_target_blank: true,
-        follow_whitelist: whitelist(&["bar".to_owned()]),
+        follow_allowlist: allowlist(&["bar".to_owned()]),
         ..config()
     };
 
@@ -105,7 +105,7 @@ fn renders_links_with_target_and_rel() {
 #[test]
 fn checks_relative_links_against_the_base() {
     let config = Config {
-        follow_whitelist: whitelist(&["forum\\.selfhtml\\.org".to_owned()]),
+        follow_allowlist: allowlist(&["forum\\.selfhtml\\.org".to_owned()]),
         ..config()
     };
 
@@ -113,10 +113,10 @@ fn checks_relative_links_against_the_base() {
 }
 
 #[test]
-fn skips_invalid_whitelist_entries() {
-    let whitelist = whitelist(&["(".to_owned(), "bar".to_owned(), String::new()]).unwrap();
+fn skips_invalid_allowlist_entries() {
+    let allowlist = allowlist(&["(".to_owned(), "bar".to_owned(), String::new()]).unwrap();
 
-    assert_eq!(whitelist.as_str(), "^(?:bar)$");
+    assert_eq!(allowlist.as_str(), "^(?:bar)$");
 }
 
 #[test]
@@ -272,9 +272,9 @@ fn renders_mentions_with_markdown_in_the_name() {
 }
 
 #[test]
-fn anchors_the_whitelist_at_the_end() {
+fn anchors_the_allowlist_at_the_end() {
     let config = Config {
-        follow_whitelist: whitelist(&["forum\\.selfhtml\\.org".to_owned()]),
+        follow_allowlist: allowlist(&["forum\\.selfhtml\\.org".to_owned()]),
         ..config()
     };
 
@@ -285,7 +285,7 @@ fn anchors_the_whitelist_at_the_end() {
 #[test]
 fn adds_nofollow_to_unparsable_links() {
     let config = Config {
-        follow_whitelist: whitelist(&["forum\\.selfhtml\\.org".to_owned()]),
+        follow_allowlist: allowlist(&["forum\\.selfhtml\\.org".to_owned()]),
         ..config()
     };
 

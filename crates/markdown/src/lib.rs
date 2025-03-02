@@ -15,7 +15,7 @@ mod tests;
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    pub follow_whitelist: Option<Regex>,
+    pub follow_allowlist: Option<Regex>,
     pub link_target_blank: bool,
     pub base: Url,
     pub html: bool,
@@ -32,7 +32,7 @@ pub struct Mention<'a> {
     pub status: &'a str,
 }
 
-pub fn whitelist(lines: &[String]) -> Option<Regex> {
+pub fn allowlist(lines: &[String]) -> Option<Regex> {
     let valid = lines
         .iter()
         .map(|line| line.trim())

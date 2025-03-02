@@ -469,7 +469,7 @@ impl<'c> Renderer<'c> {
     }
 
     fn nofollow(&self, href: &str) -> bool {
-        let Some(whitelist) = &self.config.follow_whitelist else {
+        let Some(allowlist) = &self.config.follow_allowlist else {
             return true;
         };
 
@@ -481,7 +481,7 @@ impl<'c> Renderer<'c> {
                     host.push_str(&format!(":{port}"));
                 }
 
-                !whitelist.is_match(&host)
+                !allowlist.is_match(&host)
             }
 
             Err(_) => true,

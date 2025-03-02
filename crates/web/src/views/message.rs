@@ -678,7 +678,7 @@ pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
     let base = Url::parse(&ctx.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
 
     cf_markdown::Config {
-        follow_whitelist: cf_markdown::whitelist(ctx.settings.links_white_list.as_deref().unwrap_or_default()),
+        follow_allowlist: cf_markdown::allowlist(ctx.settings.links_white_list.as_deref().unwrap_or_default()),
         link_target_blank: ctx.settings.target_blank_for_posting_links == Some(true),
         base,
         html: false,

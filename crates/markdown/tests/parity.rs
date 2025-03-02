@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use cf_markdown::{Config, render, whitelist};
+use cf_markdown::{Config, allowlist, render};
 use regex::Regex;
 use url::Url;
 
@@ -64,7 +64,7 @@ fn renders_like_the_reference_renderer() {
 
     for fixture in &fixtures {
         let config = Config {
-            follow_whitelist: whitelist(&fixture.config.follow_whitelist),
+            follow_allowlist: allowlist(&fixture.config.follow_whitelist),
             link_target_blank: false,
             base: Url::parse(&fixture.config.base).unwrap(),
             html: false,

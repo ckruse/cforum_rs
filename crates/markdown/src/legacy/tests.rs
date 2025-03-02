@@ -14,7 +14,7 @@ fn md(content: &str) -> String {
 
 fn html(content: &str) -> String {
     let config = Config {
-        follow_whitelist: None,
+        follow_allowlist: None,
         link_target_blank: false,
         base: base(),
         html: false,
