@@ -308,7 +308,7 @@ fn message_html(ctx: &Ctx, markdown: &cf_markdown::Config, message: &Message) ->
 fn xml_safe(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' => c,
+            '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}' => c,
             _ => ' ',
         })
         .collect()

@@ -4,7 +4,7 @@ use super::xml_safe;
 
 #[test]
 fn xml_safe_keeps_valid_characters() {
-    assert_eq!("Tab\tLF\nCR\r äöü €", xml_safe("Tab\tLF\nCR\r äöü €"));
+    assert_eq!("Tab\tLF\nCR\r äöü € 🦄 👨‍👩‍👧‍👦", xml_safe("Tab\tLF\nCR\r äöü € 🦄 👨‍👩‍👧‍👦"));
 }
 
 #[test]
