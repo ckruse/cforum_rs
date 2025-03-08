@@ -6,9 +6,11 @@ use crate::messages::Message;
 
 pub mod forums;
 pub mod messages;
+pub mod tags;
 
-pub use forums::{ModerateForum, ReadForum};
+pub use forums::{CreateThread, ModerateForum, ReadForum};
 pub use messages::{AcceptMessage, AnswerMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
+pub use tags::CreateTag;
 
 pub trait Policy {
     fn allowed(&self) -> bool;

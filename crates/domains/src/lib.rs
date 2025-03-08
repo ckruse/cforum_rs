@@ -28,6 +28,7 @@ pub mod policies;
 pub mod priv_messages;
 pub mod rate_limit;
 pub mod settings;
+pub mod slug;
 pub mod tags;
 pub mod threads;
 pub mod visibility;

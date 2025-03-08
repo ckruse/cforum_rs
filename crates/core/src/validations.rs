@@ -126,3 +126,32 @@ fn is_plausible_email(value: &str) -> bool {
 
     !local.is_empty() && !domain.contains('@') && domain.contains('.') && domain.split('.').all(|part| !part.is_empty())
 }
+
+pub fn url_format(errors: &mut FieldErrors, field: &str, value: Option<&str>, msg_scheme: &str, msg_invalid: &str) {
+    let Some(value) = present(value) else {
+        return;
+    };
+
+    match url::Url::parse(value) {
+        Ok(url) if !matches!(url.scheme(), "http" | "https") => errors.add(field, msg_scheme),
+        Ok(_) => {}
+        Err(_) => errors.add(field, msg_invalid),
+    }
+}
+
+pub fn denylist(errors: &mut FieldErrors, field: &str, value: Option<&str>, patterns: &[String], msg: &str) {
+    let Some(value) = present(value) else {
+        return;
+    };
+
+    let denied = patterns
+        .iter()
+        .map(|pattern| pattern.trim())
+        .filter(|pattern| !pattern.is_empty())
+        .filter_map(|pattern| regex::RegexBuilder::new(pattern).case_insensitive(true).build().ok())
+        .any(|regex| regex.is_match(value));
+
+    if denied {
+        errors.add(field, msg);
+    }
+}

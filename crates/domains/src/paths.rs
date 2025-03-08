@@ -375,3 +375,12 @@ pub fn admin_path(config: &Config) -> String {
 
     url
 }
+
+pub fn new_thread_url(config: &Config, forum: Option<&Forum>) -> String {
+    let slug = forum.map(|f| f.slug.as_str()).unwrap_or("all");
+    let mut url = root_url_internal(config, 4 + slug.len());
+    url.push_str(slug);
+    url.push_str("/new");
+
+    url
+}

@@ -1,0 +1,99 @@
+use std::time::Duration;
+
+use cf_core::CoreError;
+use cf_domains::forums::Forum;
+use cf_domains::tags::{self, ResolvedTags};
+use cf_domains::threads::create::{self, CreateOptions, NewThread};
+use cf_domains::threads::slug::thread_slug;
+use cf_fixtures::{ForumBuilder, TagBuilder, ThreadBuilder};
+use jiff::Timestamp;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+fn new_thread(subject: &str) -> NewThread {
+    NewThread {
+        subject: subject.to_owned(),
+        author: "Hans Hase".to_owned(),
+        content: "Wie zentriere ich ein Element?".to_owned(),
+        ..Default::default()
+    }
+}
+
+async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains::threads::Thread, i64), CoreError> {
+    let mut conn = db.acquire().await.unwrap();
+
+    create::create_thread(
+        forum.forum_id,
+        &new_thread(subject),
+        &ResolvedTags::default(),
+        &[],
+        CreateOptions::default(),
+        &mut conn,
+    )
+    .await
+}
+
+async fn thread_count(db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM threads")
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_conflicts_are_retried(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let taken = thread_slug(Timestamp::now(), "Belegt", 0);
+    ThreadBuilder::new().forum(&forum).slug(&taken).create(&db).await;
+
+    let (thread, _) = create(&forum, "Belegt", &db).await.unwrap();
+
+    assert_eq!(thread_slug(Timestamp::now(), "Belegt", 1), thread.slug);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn primary_key_conflicts_fail_instead_of_looping(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let existing = ThreadBuilder::new().forum(&forum).create(&db).await;
+
+    sqlx::query("SELECT setval('threads_thread_id_seq', $1, false)")
+        .bind(existing.thread_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let result = tokio::time::timeout(Duration::from_secs(5), create(&forum, "Neuer Thread", &db))
+        .await
+        .expect("create_thread must not loop");
+
+    assert!(matches!(result, Err(CoreError::Sqlx(_))), "{result:?}");
+    assert_eq!(1, thread_count(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn slug_attempts_are_limited(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let now = Timestamp::now();
+
+    for attempt in 0..100 {
+        ThreadBuilder::new()
+            .forum(&forum)
+            .slug(thread_slug(now, "Belegt", attempt))
+            .create(&db)
+            .await;
+    }
+
+    let result = create(&forum, "Belegt", &db).await;
+
+    assert!(matches!(result, Err(CoreError::General(_))), "{result:?}");
+    assert_eq!(100, thread_count(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn creating_an_existing_tag_returns_it(db: PgPool) {
+    let existing = TagBuilder::new().tag_name("CSS").slug("css").create(&db).await;
+
+    let tag = tags::create("css", "css", &db).await.unwrap();
+
+    assert_eq!(existing.tag_id, tag.tag_id);
+}

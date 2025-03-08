@@ -4,6 +4,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
+use cf_domains::policies::{CreateThread, Policy};
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -291,4 +292,12 @@ fn local(value: &DateTime) -> Zoned {
         Ok(tz) => zoned.with_time_zone(tz),
         Err(_) => zoned,
     }
+}
+
+pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
+    ctx.visible_forums
+        .iter()
+        .filter(|forum| CreateThread::new(ctx.actor(), forum).allowed())
+        .cloned()
+        .collect()
 }

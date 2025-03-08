@@ -58,6 +58,18 @@ pub const PASSWORD_RESET: FormTimer = FormTimer {
     max_age: HOUR,
 };
 
+pub const NEW_THREAD: FormTimer = FormTimer {
+    name: "new_thread",
+    cookie: "cf_form_new_thread",
+    url: all_new_thread_url,
+    min_age: SECOND.saturating_mul(3),
+    max_age: HOUR.saturating_mul(4),
+};
+
+fn all_new_thread_url(config: &Config) -> String {
+    paths::new_thread_url(config, None)
+}
+
 impl FormTimer {
     pub fn url(&self, config: &Config) -> String {
         (self.url)(config)
@@ -68,12 +80,19 @@ impl FormTimer {
     }
 
     pub async fn expired(&self, session: &Session, config: &Config) -> Result<Response, WebError> {
+        self.expired_at(session, &self.url(config)).await
+    }
+
+    pub async fn expired_at(&self, session: &Session, url: &str) -> Result<Response, WebError> {
         session.insert("flash", EXPIRED_MESSAGE).await?;
-        Ok(Redirect::to(&self.url(config)).into_response())
+        Ok(Redirect::to(url).into_response())
     }
 
     pub fn start(&self, cookies: &Cookies, config: &Config) {
-        let url = self.url(config);
+        self.start_at(cookies, config, &self.url(config));
+    }
+
+    pub fn start_at(&self, cookies: &Cookies, config: &Config, url: &str) {
         let path = url
             .parse::<Uri>()
             .map_or_else(|_| "/".to_owned(), |uri| uri.path().to_owned());

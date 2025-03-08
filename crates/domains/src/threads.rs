@@ -11,7 +11,9 @@ use crate::visibility::Visibility;
 use crate::{accounts, messages, tags};
 
 pub mod archive;
+pub mod create;
 pub mod query;
+pub mod slug;
 pub mod tree;
 
 pub use query::ThreadQuery;

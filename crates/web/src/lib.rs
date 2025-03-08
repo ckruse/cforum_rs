@@ -21,7 +21,9 @@ pub mod assets;
 mod controllers;
 mod error;
 mod helpers;
+mod identity;
 pub mod jobs;
+mod message_input;
 mod middlewares;
 mod moka_store;
 mod page_cache;
@@ -121,6 +123,7 @@ where
                 .route("/feeds/atom/{thread_id}", get(controllers::feeds::atom_show))
                 .route("/feeds/rss", get(controllers::feeds::rss_index))
                 .route("/feeds/rss/{thread_id}", get(controllers::feeds::rss_show))
+                .route("/new", get(controllers::threads::new).post(controllers::threads::create))
                 .route("/{year}", get(controllers::archive::months))
                 .route("/{year}/{month}", get(controllers::archive::threads))
                 .nest(

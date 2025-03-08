@@ -14,6 +14,7 @@ askama_web.workspace = true
 async-trait.workspace = true
 atom_syndication.workspace = true
 axum.workspace = true
+axum-extra.workspace = true
 chrono.workspace = true
 detrim.workspace = true
 flate2.workspace = true
@@ -35,6 +36,9 @@ tower-sessions.workspace = true
 tower.workspace = true
 tracing.workspace = true
 url.workspace = true
+uuid.workspace = true
+
+percent-encoding = "2.3.2"
 
 [dev-dependencies]
 cf_fixtures.workspace = true

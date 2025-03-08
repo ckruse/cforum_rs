@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use askama::Template;
@@ -6,30 +8,41 @@ use axum::debug_handler;
 use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum_extra::extract::Form as HtmlForm;
+use cf_core::validations::FieldErrors;
+use cf_domains::forums::Forum;
 use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::CachePolicy;
-use cf_domains::settings::{OpenClose, SortOrder, SortThreads, StandardView};
+use cf_domains::policies::{CreateTag, CreateThread, Policy};
+use cf_domains::rate_limit::ip_key;
+use cf_domains::settings::{Autosubscribe, OpenClose, Options, SortOrder, SortThreads, StandardView};
+use cf_domains::threads::create::{self, CreateOptions};
 use cf_domains::threads::{Thread, tree};
-use cf_domains::{AppState, messages, notifications, paths as domain_paths, threads};
+use cf_domains::{AppState, accounts, messages, notifications, paths as domain_paths, tags, threads};
 use serde::Deserialize;
+use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::{self, PageLink};
+use crate::helpers::{self, PageLink, writable_forums};
+use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
-use crate::middlewares::context::Ctx;
+use crate::middlewares::client_ip::ClientIp;
+use crate::middlewares::context::{Ctx, user_settings};
 use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
 use crate::return_url::{ReturnTo, return_url};
+use crate::spam::{self, FormCheck};
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::url_flags::UrlFlags;
 use crate::view_options::{ViewOptions, readmode_str};
-use crate::views::message::{NestedList, Posting, PostingBuilder};
+use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
-use crate::{page_cache, paths};
+use crate::{identity, page_cache, paths};
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+const DEFAULT_MAX_TAGS: i64 = 3;
 
 #[derive(Debug, Deserialize)]
 pub struct Params {
@@ -552,4 +565,211 @@ pub async fn mark_read(
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&url).into_response())
+}
+
+#[derive(Debug, Template, WebTemplate)]
+#[template(path = "threads/new.html.j2")]
+pub struct NewTpl {
+    ctx: Ctx,
+    title: &'static str,
+    form_data: MessageInput,
+    forums: Vec<Arc<Forum>>,
+    errors: FieldErrors,
+    tag_inputs: Vec<(usize, String)>,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+    show_author: bool,
+    max_length: i64,
+    anonymous: bool,
+}
+
+impl NewTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+
+    fn forum_selected(&self, forum_id: &i64) -> bool {
+        self.form_data.forum_id == Some(*forum_id)
+    }
+
+    fn tag_unknown(&self, value: &str) -> bool {
+        self.unknown_tags.contains(&value.trim().to_lowercase())
+    }
+
+    fn preview_author(&self) -> &str {
+        match self.ctx.current_user.as_deref() {
+            Some(user) => &user.username,
+            None => &self.form_data.author,
+        }
+    }
+}
+
+#[debug_handler]
+pub async fn new(ctx: Ctx, cookies: Cookies) -> Result<Response, WebError> {
+    check_create_access(&ctx)?;
+
+    spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
+    let form_data = MessageInput::from_env(&ctx, &cookies);
+
+    Ok(new_thread_form(ctx.clone(), &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
+}
+
+#[debug_handler]
+pub async fn create(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    session: Session,
+    cookies: Cookies,
+    ClientIp(ip): ClientIp,
+    HtmlForm(data): HtmlForm<MessageInput>,
+) -> Result<Response, WebError> {
+    check_create_access(&ctx)?;
+
+    let forum_url = paths::forum_url(&ctx, ctx.current_forum.as_deref());
+
+    if !data.website.is_empty() {
+        spam::NEW_THREAD.log_rejection("honeypot", ip);
+        return Ok(Redirect::to(&forum_url).into_response());
+    }
+
+    match spam::NEW_THREAD.check(&cookies, &ctx.config) {
+        FormCheck::Valid => {}
+
+        FormCheck::Expired => {
+            spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
+
+            let mut errors = FieldErrors::new();
+            errors.add("form", spam::EXPIRED_MESSAGE);
+
+            return Ok((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                new_thread_form(ctx.clone(), &ctx.settings, data, errors, Vec::new(), None),
+            )
+                .into_response());
+        }
+
+        FormCheck::Rejected(reason) => {
+            spam::NEW_THREAD.log_rejection(reason, ip);
+            return Ok(Redirect::to(&forum_url).into_response());
+        }
+    }
+
+    let Some(forum) = target_forum(&ctx, data.forum_id) else {
+        let mut errors = FieldErrors::new();
+        errors.add("forum_id", "Bitte wähle ein Forum aus.");
+
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            new_thread_form(ctx.clone(), &ctx.settings, data, errors, Vec::new(), None),
+        )
+            .into_response());
+    };
+
+    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&forum));
+    let create_tags = CreateTag::new(ctx.actor()).allowed();
+    let uuid = identity::anonymous_uuid(&ctx);
+    let input = data.to_new_thread(&ctx, uuid.clone());
+
+    let tags = tags::resolve(&input.tags, &state.pool).await?;
+    let errors = create::validate(&input, &tags, &settings, create_tags, &state.pool).await?;
+
+    if !errors.is_empty() {
+        return Ok((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            new_thread_form(ctx, &settings, data, errors, tags.unknown.clone(), None),
+        )
+            .into_response());
+    }
+
+    let mentions = accounts::resolve_mentions(&input.content, &state.pool).await?;
+
+    if data.preview {
+        let preview = preview_html(&ctx, &input.content, &mentions);
+        return Ok(new_thread_form(ctx, &settings, data, errors, Vec::new(), Some(preview)).into_response());
+    }
+
+    if let Err(retry_after) = hit_post_limit(&state, &ctx, ip).await {
+        tracing::info!(%ip, "thread creation limit exceeded");
+        return Ok(WebError::TooManyRequests(retry_after).response(ctx));
+    }
+
+    let opts = CreateOptions {
+        create_tags,
+        autosubscribe: ctx.current_user.is_some() && settings.autosubscribe_on_post != Some(Autosubscribe::No),
+    };
+
+    let mut conn = state.pool.acquire().await?;
+    let (thread, message_id) = create::create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut conn).await?;
+
+    state.page_cache.invalidate_all().await;
+
+    if data.save_identity
+        && let Some(uuid) = &uuid
+    {
+        identity::save(&cookies, &ctx.config, uuid, &data);
+    }
+
+    session.insert("flash", "Thread erfolgreich erstellt.").await?;
+
+    Ok(helpers::redirect_to_message(&ctx, &thread, message_id, StatusCode::SEE_OTHER))
+}
+
+fn new_thread_form(
+    ctx: Ctx,
+    settings: &Options,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> NewTpl {
+    let forums = if ctx.current_forum.is_some() {
+        Vec::new()
+    } else {
+        writable_forums(&ctx)
+    };
+
+    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+
+    NewTpl {
+        title: "neuen Thread erstellen",
+        tag_inputs: form_data.tag_inputs(max_tags),
+        show_author: ctx.current_user.is_none(),
+        anonymous: ctx.current_user.is_none(),
+        max_length: settings.max_message_length.unwrap_or_default(),
+        form_data,
+        forums,
+        errors,
+        unknown_tags,
+        preview,
+        ctx,
+    }
+}
+
+async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
+    match ctx.current_user.as_deref() {
+        Some(user) if user.admin || user.moderator => Ok(()),
+        Some(user) => state.limits.post_user.hit(&user.user_id.to_string()).await,
+        None => state.limits.post_ip.hit(&ip_key(ip)).await,
+    }
+}
+
+fn check_create_access(ctx: &Ctx) -> Result<(), WebError> {
+    match ctx.current_forum.as_deref() {
+        Some(forum) => Ok(CreateThread::new(ctx.actor(), forum).check()?),
+        None if writable_forums(ctx).is_empty() => Err(WebError::Forbidden),
+        None => Ok(()),
+    }
+}
+
+fn target_forum(ctx: &Ctx, forum_id: Option<i64>) -> Option<Arc<Forum>> {
+    match &ctx.current_forum {
+        Some(forum) => Some(forum.clone()),
+        None => writable_forums(ctx)
+            .into_iter()
+            .find(|forum| Some(forum.forum_id) == forum_id),
+    }
 }

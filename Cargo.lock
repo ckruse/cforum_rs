@@ -252,6 +252,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "axum-extra"
+version = "0.12.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be44683b41ccb9ab2d23a5230015c9c3c55be97a25e4428366de8873103f7970"
+dependencies = [
+ "axum",
+ "axum-core",
+ "bytes",
+ "form_urlencoded",
+ "futures-core",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "mime",
+ "pin-project-lite",
+ "serde_core",
+ "serde_html_form",
+ "serde_path_to_error",
+ "tower-layer",
+ "tower-service",
+ "tracing",
+]
+
+[[package]]
 name = "axum-macros"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -397,11 +422,13 @@ version = "0.1.0"
 dependencies = [
  "cf_jobs",
  "pretty_assertions",
+ "regex",
  "serde",
  "serde_json",
  "sqlx",
  "thiserror",
  "tower-cookies",
+ "url",
 ]
 
 [[package]]
@@ -415,7 +442,9 @@ dependencies = [
  "cf_core",
  "cf_fixtures",
  "cf_jobs",
+ "cf_markdown",
  "cf_query_builder",
+ "deunicode",
  "jiff",
  "jiff-sqlx",
  "lettre",
@@ -430,6 +459,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -498,6 +528,7 @@ dependencies = [
  "async-trait",
  "atom_syndication",
  "axum",
+ "axum-extra",
  "cf_core",
  "cf_domains",
  "cf_fixtures",
@@ -509,6 +540,7 @@ dependencies = [
  "jiff",
  "jiff-sqlx",
  "moka",
+ "percent-encoding",
  "pretty_assertions",
  "rand 0.10.3",
  "rss",
@@ -525,6 +557,7 @@ dependencies = [
  "tower-sessions-core",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]
@@ -900,6 +933,12 @@ checksum = "915c5a563cfd4af3d508609f1af01ad2d814397b421f596e3b77f8d2fff1e90c"
 dependencies = [
  "serde_core",
 ]
+
+[[package]]
+name = "deunicode"
+version = "1.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
 
 [[package]]
 name = "diff"
@@ -2485,6 +2524,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "serde_html_form"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2f2d7ff8a2140333718bb329f5c40fc5f0865b84c426183ce14c97d2ab8154f"
+dependencies = [
+ "form_urlencoded",
+ "indexmap",
+ "itoa",
+ "ryu",
+ "serde_core",
 ]
 
 [[package]]

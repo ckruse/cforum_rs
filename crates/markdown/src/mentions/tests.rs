@@ -97,3 +97,51 @@ fn escapes_markdown_in_names() {
 
     assert_eq!(markup("@*a_b]{c", &mentions), "[@\\*a\\_b\\]\\{c](/users/5){: .mention .registered-user }");
 }
+
+fn candidate(text: &str, in_quote: bool) -> MentionCandidate {
+    MentionCandidate {
+        text: text.to_owned(),
+        in_quote,
+    }
+}
+
+#[test]
+fn candidates_take_the_rest_of_the_line() {
+    assert_eq!(
+        mention_candidates("Hallo @Rolf B, wie geht's?\nZweite Zeile"),
+        vec![candidate("Rolf B, wie geht's?", false)]
+    );
+}
+
+#[test]
+fn candidates_mark_quoted_lines() {
+    assert_eq!(
+        mention_candidates("> @dedlfix schrieb\n@Rolf B"),
+        vec![candidate("dedlfix schrieb", true), candidate("Rolf B", false)]
+    );
+}
+
+#[test]
+fn candidates_skip_code_and_escaped_mentions() {
+    assert_eq!(
+        mention_candidates("`@code` und \\@escaped und @@doppelt\n```\n@fenced\n```\n@frei `x`"),
+        vec![candidate("frei", false)]
+    );
+}
+
+#[test]
+fn candidates_need_a_name_after_the_at_sign() {
+    assert!(mention_candidates("foo @ bar und mail@").is_empty());
+}
+
+#[test]
+fn candidates_are_limited_in_number() {
+    assert_eq!(50, mention_candidates(&"@a ".repeat(60)).len());
+}
+
+#[test]
+fn candidates_are_limited_in_length() {
+    let candidates = mention_candidates(&format!("@{}", "a".repeat(100)));
+
+    assert_eq!(vec![candidate(&"a".repeat(60), false)], candidates);
+}

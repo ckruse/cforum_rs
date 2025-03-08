@@ -7,6 +7,15 @@ use crate::Mention;
 #[cfg(test)]
 mod tests;
 
+const MAX_CANDIDATE_LENGTH: usize = 60;
+const MAX_CANDIDATES: usize = 50;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MentionCandidate {
+    pub text: String,
+    pub in_quote: bool,
+}
+
 static FENCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*\s*(`{3,}|~{3,})(.*)$").unwrap());
 
 pub fn markup(content: &str, mentions: &[Mention]) -> String {
@@ -19,24 +28,15 @@ pub fn markup(content: &str, mentions: &[Mention]) -> String {
     sorted.dedup_by(|a, b| a.name == b.name);
     sorted.sort_by_key(|mention| std::cmp::Reverse(mention.name.chars().count()));
 
-    let lines = content
-        .split("\r\n")
-        .flat_map(|l| l.split(['\r', '\n']))
-        .collect::<Vec<_>>();
+    let lines = split_lines(content);
     let mut result = Vec::with_capacity(lines.len());
     let mut i = 0;
 
     while i < lines.len() {
         let line = lines[i];
 
-        if let Some((open, _)) = fence(line) {
-            let end = (i + 1..lines.len()).find(|&j| {
-                fence(lines[j]).is_some_and(|(close, rest)| {
-                    close.starts_with(&open[..1]) && close.len() >= open.len() && rest.trim().is_empty()
-                })
-            });
-
-            if let Some(end) = end {
+        if fence(line).is_some() {
+            if let Some(end) = fenced_block_end(&lines, i) {
                 result.extend(lines[i..=end].iter().map(|l| (*l).to_owned()));
                 i = end + 1;
             } else {
@@ -53,6 +53,84 @@ pub fn markup(content: &str, mentions: &[Mention]) -> String {
     }
 
     result.join("\n")
+}
+
+pub fn mention_candidates(content: &str) -> Vec<MentionCandidate> {
+    let lines = split_lines(content);
+    let mut candidates = vec![];
+    let mut i = 0;
+
+    while i < lines.len() {
+        let line = lines[i];
+
+        if fence(line).is_some() {
+            i = fenced_block_end(&lines, i).map_or(i + 1, |end| end + 1);
+            continue;
+        }
+
+        let in_quote = line.trim_start().starts_with('>');
+
+        for text in line_candidates(line) {
+            if candidates.len() == MAX_CANDIDATES {
+                return candidates;
+            }
+
+            candidates.push(MentionCandidate { text, in_quote });
+        }
+
+        i += 1;
+    }
+
+    candidates
+}
+
+fn line_candidates(line: &str) -> Vec<String> {
+    let chars = line.chars().collect::<Vec<_>>();
+    let mut found = vec![];
+    let mut pos = 0;
+
+    while pos < chars.len() {
+        match chars[pos] {
+            '@' | '\\' if chars.get(pos + 1) == Some(&'@') => pos += 2,
+
+            '@' => {
+                let rest = chars[pos + 1..]
+                    .iter()
+                    .take_while(|&&c| c != '`')
+                    .take(MAX_CANDIDATE_LENGTH)
+                    .collect::<String>();
+
+                if rest.chars().next().is_some_and(|c| !c.is_whitespace()) {
+                    found.push(rest.trim_end().to_owned());
+                }
+
+                pos += 1;
+            }
+
+            '`' => {
+                let (code, next) = skip_code(&chars, pos);
+                pos = if code.is_some() { next } else { pos + 1 };
+            }
+
+            _ => pos += 1,
+        }
+    }
+
+    found
+}
+
+fn split_lines(content: &str) -> Vec<&str> {
+    content.split("\r\n").flat_map(|l| l.split(['\r', '\n'])).collect()
+}
+
+fn fenced_block_end(lines: &[&str], start: usize) -> Option<usize> {
+    let (open, _) = fence(lines[start])?;
+
+    (start + 1..lines.len()).find(|&j| {
+        fence(lines[j]).is_some_and(|(close, rest)| {
+            close.starts_with(&open[..1]) && close.len() >= open.len() && rest.trim().is_empty()
+        })
+    })
 }
 
 fn fence(line: &str) -> Option<(&str, &str)> {

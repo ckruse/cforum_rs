@@ -19,6 +19,7 @@ mod csrf;
 mod feeds;
 mod jobs;
 mod messages;
+mod new_thread;
 mod passwords;
 mod portal;
 mod registrations;
@@ -34,6 +35,7 @@ pub const SESSION_COOKIE: &str = "cforum_session";
 pub const REGISTRATION_FORM: &str = "cf_form_registration";
 pub const RESEND_CONFIRMATION_FORM: &str = "cf_form_resend_confirmation";
 pub const PASSWORD_RESET_FORM: &str = "cf_form_password_reset";
+pub const NEW_THREAD_FORM: &str = "cf_form_new_thread";
 
 // needed because of otherwise circular dependencies
 

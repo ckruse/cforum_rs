@@ -163,3 +163,7 @@ pub fn new_mail_url(ctx: &Ctx, message_id: i64) -> String {
 pub fn forum_stats_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
     with_params(&domain::forum_stats_url(&ctx.config, forum), &ctx.url_flags, &[])
 }
+
+pub fn new_thread_url(ctx: &Ctx) -> String {
+    domain::new_thread_url(&ctx.config, ctx.current_forum.as_deref())
+}

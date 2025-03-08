@@ -10,6 +10,8 @@ mod mentions;
 mod protect;
 mod signature;
 
+pub use mentions::{MentionCandidate, mention_candidates};
+
 #[cfg(test)]
 mod tests;
 

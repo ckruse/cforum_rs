@@ -1,3 +1,5 @@
+mod create;
+
 use cf_domains::messages::Flags;
 use cf_domains::settings::{OpenClose, SortThreads};
 use cf_domains::threads::{self, Thread, ThreadQuery};

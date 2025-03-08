@@ -6,6 +6,7 @@
 @import "components/alerts.css" layer(components);
 @import "components/buttons.css" layer(components);
 @import "components/form.css" layer(components);
+@import "components/posting-form.css" layer(components);
 @import "pages/portal.css" layer(pages);
 @import "pages/message.css" layer(pages);
 @import "pages/archive.css" layer(pages);

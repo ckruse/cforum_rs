@@ -130,6 +130,60 @@ fn email_format_rejects_implausible_addresses() {
     }
 }
 
+fn url_errors(value: &str) -> Vec<String> {
+    let mut errors = FieldErrors::new();
+    url_format(&mut errors, "url", Some(value), "schema", "ungültig");
+    messages(&errors, "url")
+}
+
+#[test]
+fn url_format_accepts_http_and_https() {
+    assert!(url_errors("http://example.com").is_empty());
+    assert!(url_errors("https://example.com/foo?bar").is_empty());
+}
+
+#[test]
+fn url_format_skips_blank_values() {
+    let mut errors = FieldErrors::new();
+    url_format(&mut errors, "url", None, "schema", "ungültig");
+    url_format(&mut errors, "url", Some(" "), "schema", "ungültig");
+    assert!(errors.is_empty());
+}
+
+#[test]
+fn url_format_rejects_other_schemes() {
+    assert_eq!(url_errors("ftp://example.com"), vec!["schema"]);
+    assert_eq!(url_errors("javascript:alert(1)"), vec!["schema"]);
+}
+
+#[test]
+fn url_format_rejects_invalid_urls() {
+    assert_eq!(url_errors("example.com"), vec!["ungültig"]);
+    assert_eq!(url_errors("http://"), vec!["ungültig"]);
+}
+
+fn denylist_errors(value: &str, patterns: &[&str]) -> Vec<String> {
+    let patterns = patterns.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+    let mut errors = FieldErrors::new();
+    denylist(&mut errors, "content", Some(value), &patterns, "Spam");
+    messages(&errors, "content")
+}
+
+#[test]
+fn denylist_matches_case_insensitive() {
+    assert_eq!(denylist_errors("Billige VIAGRA hier", &["viagra"]), vec!["Spam"]);
+}
+
+#[test]
+fn denylist_accepts_values_without_match() {
+    assert!(denylist_errors("Frage zu CSS", &["viagra", "casino"]).is_empty());
+}
+
+#[test]
+fn denylist_skips_empty_and_invalid_patterns() {
+    assert!(denylist_errors("Frage zu CSS", &["", "  ", "(unclosed"]).is_empty());
+}
+
 #[test]
 fn required_rejects_invisible_values() {
     let mut errors = FieldErrors::new();

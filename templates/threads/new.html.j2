@@ -1,0 +1,108 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="posting-form-title">{{ title }}</h1>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  {% if let Some(preview) = preview %}
+    <article class="cf-thread-message preview" aria-labelledby="preview-role preview-title">
+      <header class="posting-header">
+        <div class="posting-head">
+          <p class="cf-posting-role" id="preview-role">Vorschau deines Beitrags</p>
+          <h2 class="subject" id="preview-title">{{ form_data.subject }}</h2>
+          <div class="details">
+            <span class="author">{{ preview_author() }}</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="cf-posting-content">
+        {{ preview|safe }}
+      </div>
+    </article>
+  {% endif %}
+
+  <form class="cf-form cf-posting-form" method="post" action="{{ paths::new_thread_url(ctx) }}" aria-labelledby="posting-form-title">
+    {% if !forums.is_empty() %}
+      <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
+        <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+
+        <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
+          <option value="">Bitte ein Forum wählen</option>
+          {% for forum in forums %}
+            <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>
+              {{ forum.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+
+    <fieldset>
+      <legend class="visually-hidden">Angaben zum Beitrag</legend>
+      {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}
+
+      {% if show_author %}
+        {{ form::text_field("author", "Autor", form_data.author, "text", 60, "", true, "", "autocomplete=\"name\"") }}
+      {% endif %}
+
+      {{ form::text_field("email", "E-Mail-Adresse", form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"email\"") }}
+      {{ form::text_field("homepage", "Homepage", form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"url\"") }}
+      {{ form::text_field("problematic_site", "problematische Seite", form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"off\"") }}
+    </fieldset>
+
+    <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
+      <label for="message_content">Beitragstext{{ form::field_errors("content") }}</label>
+      <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ max_length }}" required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
+{{ form_data.content }}</textarea>
+    </div>
+
+    <fieldset class="cf-form-tags"{{ form::described("tags", "") }}>
+      <legend>Tags{{ form::legend_errors("tags") }}</legend>
+      <ul class="cf-form-tagslist">
+        {% for (no, value) in tag_inputs %}
+          {%- let unknown = tag_unknown(value) %}
+          <li class="cf-cgroup{% if unknown %} has-error{% endif %}">
+            <label for="tags-{{ no }}">Tag {{ no }}</label>
+            <input id="tags-{{ no }}" name="tags" value="{{ value }}" maxlength="250" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"{% if unknown %} aria-invalid="true" aria-describedby="tags-errors"{% endif %}>
+          </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
+
+    {% if anonymous %}
+      <div class="cf-cgroup">
+        <label class="checkbox" for="message_save_identity">
+          <input id="message_save_identity" name="save_identity" type="checkbox" value="true"{% if form_data.save_identity %} checked{% endif %} aria-describedby="save_identity-help">
+          speichere die Identität in einem Cookie
+        </label>
+        <p class="help-text" id="save_identity-help">Deine Identität in einem Cookie zu speichern erlaubt es dir, deine Beiträge zu editieren. Außerdem musst du dann bei neuen Beiträgen nicht mehr die Felder Name, E-Mail und Homepage ausfüllen.</p>
+      </div>
+    {% endif %}
+
+    <div class="cf-hp" aria-hidden="true">
+      <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <ul id="charta">
+      <li>Formuliere bitte <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Charta_des_SELFHTML-Forums"><strong>höflich und wertschätzend</strong></a>.</li>
+      <li>Im Wiki erhältst du <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge"><strong>Hilfe bei der Formatierung deiner Beiträge</strong></a>.</li>
+      <li>Dein Beitrag wird <strong>dauerhaft</strong> <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">archiviert</a>.</li>
+    </ul>
+
+    <p class="form-actions">
+      <button type="submit" name="preview" value="yes" class="cf-btn" data-server-preview>Vorschau</button>
+      <button type="submit" class="cf-primary-btn">Beitrag speichern</button>
+      <a class="cf-btn" href="{{ paths::forum_url(ctx, ctx.current_forum.as_deref()) }}" data-cancel>abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

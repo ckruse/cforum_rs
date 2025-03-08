@@ -26,9 +26,11 @@ askama = { version = "0.16.1", features = ["serde_json"] }
 askama_web = { version = "0.16.0", features = ["axum-0.8"] }
 async-trait = "0.1.92"
 atom_syndication = "0.12.10"
+axum-extra = { version = "0.12.6", features = ["form"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 comrak = { version = "1.0.0", default-features = false, features = ["attributes"] }
 detrim = "0.1.8"
+deunicode = "1.6.2"
 flate2 = "1.1.11"
 jiff = { version = "0.2.39", features = ["serde"] }
 jiff-sqlx = { version = "0.2.1", features = ["postgres", "serde"] }
@@ -49,6 +51,7 @@ tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
 tracing = "0.1.44"
 url = "2.5.8"
+uuid = { version = "1.29.1", features = ["v4"] }
 
 #
 # dev-only deps

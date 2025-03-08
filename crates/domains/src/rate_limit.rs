@@ -77,6 +77,8 @@ pub struct RateLimits {
     pub login_failures: Arc<RateLimiter>,
     pub password_reset_ip: Arc<RateLimiter>,
     pub password_confirm_ip: Arc<RateLimiter>,
+    pub post_ip: Arc<RateLimiter>,
+    pub post_user: Arc<RateLimiter>,
 }
 
 impl RateLimits {
@@ -98,6 +100,8 @@ impl Default for RateLimits {
             login_failures: Arc::new(RateLimiter::new(10, 15 * MINUTE)),
             password_reset_ip: Arc::new(RateLimiter::new(5, HOUR)),
             password_confirm_ip: Arc::new(RateLimiter::new(20, HOUR)),
+            post_ip: Arc::new(RateLimiter::new(3, 10 * MINUTE)),
+            post_user: Arc::new(RateLimiter::new(3, 10 * MINUTE)),
         }
     }
 }

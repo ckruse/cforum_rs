@@ -651,16 +651,26 @@ fn render_markdown(
         ..markdown.clone()
     };
 
-    let highlights = message
-        .flags
-        .mentions
+    render_with_mentions(ctx, &config, text, doc_id, &message.flags.mentions)
+}
+
+pub(crate) fn preview_html(ctx: &Ctx, content: &str, mentions: &[(String, i64, bool)]) -> String {
+    render_with_mentions(ctx, &markdown_config(ctx), content, "preview", mentions)
+}
+
+fn render_with_mentions(
+    ctx: &Ctx,
+    config: &cf_markdown::Config,
+    text: &str,
+    doc_id: &str,
+    mentions: &[(String, i64, bool)],
+) -> String {
+    let highlights = mentions
         .iter()
         .map(|(name, user_id, _)| mention_highlights(ctx, *user_id, name))
         .collect::<Vec<_>>();
 
-    let mentions = message
-        .flags
-        .mentions
+    let mentions = mentions
         .iter()
         .zip(&highlights)
         .map(|((name, user_id, _), (classes, status))| cf_markdown::Mention {
@@ -671,7 +681,7 @@ fn render_markdown(
         })
         .collect::<Vec<_>>();
 
-    cf_markdown::render(text, &config, Some(doc_id), &mentions)
+    cf_markdown::render(text, config, Some(doc_id), &mentions)
 }
 
 pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
