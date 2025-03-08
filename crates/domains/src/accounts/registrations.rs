@@ -32,7 +32,11 @@ async fn username_taken(username: &str, db: impl PgExecutor<'_>) -> Result<bool,
     .map_err(CoreError::from)
 }
 
-pub async fn validate_registration(data: &RegistrationData, db: &mut PgConnection) -> Result<FieldErrors, CoreError> {
+pub async fn validate_registration(
+    data: &RegistrationData,
+    nick_denylist: &[String],
+    db: &mut PgConnection,
+) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
     validations::required(&mut errors, "username", Some(&data.username), "Bitte geben Sie einen Benutzernamen an!");
@@ -51,6 +55,14 @@ pub async fn validate_registration(data: &RegistrationData, db: &mut PgConnectio
         Some(&data.username),
         60,
         "Der Benutzername darf höchstens 60 Zeichen lang sein!",
+    );
+
+    validations::denylist(
+        &mut errors,
+        "username",
+        Some(&data.username),
+        nick_denylist,
+        "Dieser Benutzername ist nicht erlaubt!",
     );
 
     if username_taken(&data.username, &mut *db).await? {
@@ -85,10 +97,16 @@ pub enum Create {
     EmailTaken,
 }
 
-pub async fn create_user(data: &RegistrationData, db: &mut PgConnection) -> Result<Create, CoreError> {
+pub async fn create_user(
+    data: &RegistrationData,
+    nick_denylist: &[String],
+    db: &mut PgConnection,
+) -> Result<Create, CoreError> {
     let mut tx = db.begin().await?;
 
-    validate_registration(data, &mut tx).await?.into_result()?;
+    validate_registration(data, nick_denylist, &mut tx)
+        .await?
+        .into_result()?;
     let password = authentication::hash_password(&data.password).await?;
 
     let result = sqlx::query_as!(

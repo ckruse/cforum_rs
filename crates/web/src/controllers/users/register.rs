@@ -113,7 +113,7 @@ pub async fn create(
     let data: accounts::RegistrationData = data.into();
     let mut conn = state.pool.begin().await?;
 
-    match accounts::create_user(&data, &mut conn).await {
+    match accounts::create_user(&data, ctx.settings.nick_black_list.as_deref().unwrap_or_default(), &mut conn).await {
         Ok(accounts::Create::Created(user)) => {
             cf_jobs::enqueue(UserConfirmationMailerJob { user_id: user.user_id }, EnqueueOpts::default(), &mut conn)
                 .await?;

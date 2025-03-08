@@ -60,7 +60,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
     ];
 
     for (field, username, email, message) in cases {
-        let errors = accounts::validate_registration(&registration(username, email), &mut conn)
+        let errors = accounts::validate_registration(&registration(username, email), &[], &mut conn)
             .await
             .unwrap();
 
@@ -72,7 +72,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
 async fn validate_registration_accepts_valid_data(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
-    let errors = accounts::validate_registration(&registration("luke", "luke@example.org"), &mut conn)
+    let errors = accounts::validate_registration(&registration("luke", "luke@example.org"), &[], &mut conn)
         .await
         .unwrap();
 
@@ -83,7 +83,7 @@ async fn validate_registration_accepts_valid_data(db: PgPool) {
 async fn create_user_creates_unconfirmed_user(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
-    let result = accounts::create_user(&registration("luke", "luke@example.org"), &mut conn)
+    let result = accounts::create_user(&registration("luke", "luke@example.org"), &[], &mut conn)
         .await
         .unwrap();
 
@@ -102,7 +102,7 @@ async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
     UserBuilder::new().email("leia@example.org").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let result = accounts::create_user(&registration("luke", "Leia@Example.org"), &mut conn)
+    let result = accounts::create_user(&registration("luke", "Leia@Example.org"), &[], &mut conn)
         .await
         .unwrap();
 
@@ -114,7 +114,7 @@ async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
 async fn create_user_rejects_invalid_data(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
-    let result = accounts::create_user(&registration("ab", "luke@example.org"), &mut conn).await;
+    let result = accounts::create_user(&registration("ab", "luke@example.org"), &[], &mut conn).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))), "{result:?}");
     assert_eq!(0, user_count(&db).await);
@@ -202,4 +202,19 @@ async fn confirmation_mail_rate_limit_applies_to_confirmed_users(db: PgPool) {
 
     assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
     assert!(!accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn validate_registration_rejects_denylisted_usernames(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+
+    let errors = accounts::validate_registration(
+        &registration("Administrator", "luke@example.org"),
+        &["^admin".to_owned()],
+        &mut conn,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(vec!["Dieser Benutzername ist nicht erlaubt!"], errors.get("username"));
 }
