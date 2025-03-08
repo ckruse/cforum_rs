@@ -41,7 +41,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
     UserBuilder::new().username("leia").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let long_username = "a".repeat(256);
+    let long_username = "a".repeat(61);
     let long_email = format!("{}@example.org", "a".repeat(244));
 
     let cases = [
@@ -51,7 +51,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
             "username",
             long_username.as_str(),
             "luke@example.org",
-            "Der Benutzername darf höchstens 255 Zeichen lang sein!",
+            "Der Benutzername darf höchstens 60 Zeichen lang sein!",
         ),
         ("username", "LEIA", "luke@example.org", "Der Benutzername ist bereits vergeben!"),
         ("email", "luke", "", "Bitte geben Sie eine Email-Adresse an!"),

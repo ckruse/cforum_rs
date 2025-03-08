@@ -49,8 +49,8 @@ pub async fn validate_registration(data: &RegistrationData, db: &mut PgConnectio
         &mut errors,
         "username",
         Some(&data.username),
-        255,
-        "Der Benutzername darf höchstens 255 Zeichen lang sein!",
+        60,
+        "Der Benutzername darf höchstens 60 Zeichen lang sein!",
     );
 
     if username_taken(&data.username, &mut *db).await? {
