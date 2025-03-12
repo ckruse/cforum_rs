@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use askama::Template;
+use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, MessageFormat};
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{
     AcceptMessage, Actor, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
 };
-use cf_domains::settings::QuoteByDefault;
+use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::Node;
@@ -684,12 +685,32 @@ fn render_with_mentions(
     cf_markdown::render(text, config, Some(doc_id), &mentions)
 }
 
+pub(crate) fn mail_html(config: &Config, settings: &Options, message: &Message) -> String {
+    let mentions = message
+        .flags
+        .mentions
+        .iter()
+        .map(|(name, user_id, _)| cf_markdown::Mention {
+            name,
+            user_id: *user_id,
+            classes: "",
+            status: "",
+        })
+        .collect::<Vec<_>>();
+
+    cf_markdown::render(&message.content, &settings_markdown_config(config, settings), Some("mail"), &mentions)
+}
+
 pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
-    let base = Url::parse(&ctx.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
+    settings_markdown_config(&ctx.config, &ctx.settings)
+}
+
+fn settings_markdown_config(config: &Config, settings: &Options) -> cf_markdown::Config {
+    let base = Url::parse(&config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
 
     cf_markdown::Config {
-        follow_allowlist: cf_markdown::allowlist(ctx.settings.links_white_list.as_deref().unwrap_or_default()),
-        link_target_blank: ctx.settings.target_blank_for_posting_links == Some(true),
+        follow_allowlist: cf_markdown::allowlist(settings.links_white_list.as_deref().unwrap_or_default()),
+        link_target_blank: settings.target_blank_for_posting_links == Some(true),
         base,
         html: false,
         header_start_index: 3,

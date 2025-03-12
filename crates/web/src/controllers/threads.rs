@@ -19,12 +19,14 @@ use cf_domains::settings::{Autosubscribe, OpenClose, Options, SortOrder, SortThr
 use cf_domains::threads::create::{self, CreateOptions};
 use cf_domains::threads::{Thread, tree};
 use cf_domains::{AppState, accounts, messages, notifications, paths as domain_paths, tags, threads};
+use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink, writable_forums};
+use crate::jobs::messages::NotifyNewThreadJob;
 use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
@@ -702,8 +704,12 @@ pub async fn create(
         autosubscribe: ctx.current_user.is_some() && settings.autosubscribe_on_post != Some(Autosubscribe::No),
     };
 
-    let mut conn = state.pool.acquire().await?;
-    let (thread, message_id) = create::create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut conn).await?;
+    let mut tx = state.pool.begin().await?;
+
+    let (thread, message_id) = create::create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
+    cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+
+    tx.commit().await?;
 
     state.page_cache.invalidate_all().await;
 

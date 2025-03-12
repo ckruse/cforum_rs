@@ -3,6 +3,9 @@ use jiff_sqlx::DateTime;
 use sqlx::PgExecutor;
 
 use crate::CountResult;
+use crate::settings::Notify;
+
+const MAX_SUBJECT_LENGTH: usize = 250;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar")]
@@ -80,4 +83,49 @@ pub async fn delete_for_objects(
     .await?;
 
     Ok(result.rows_affected())
+}
+
+pub async fn create(
+    recipient_id: i64,
+    subject: &str,
+    path: &str,
+    oid: i64,
+    otype: ObjectType,
+    db: impl PgExecutor<'_>,
+) -> Result<i64, CoreError> {
+    let subject = subject.chars().take(MAX_SUBJECT_LENGTH).collect::<String>();
+
+    sqlx::query_scalar!(
+        r#"
+        INSERT INTO notifications (recipient_id, subject, path, oid, otype, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING notification_id
+        "#,
+        recipient_id,
+        subject,
+        path,
+        oid,
+        otype as _
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn new_thread_watchers(db: impl PgExecutor<'_>) -> Result<Vec<(i64, Notify)>, CoreError> {
+    let watchers = sqlx::query!(
+        r#"
+        SELECT user_id AS "user_id!", options
+        FROM settings
+        WHERE user_id IS NOT NULL AND options->>'notify_on_new_thread' IN ('yes', 'email')
+        ORDER BY user_id
+        "#
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .filter_map(|row| Some((row.user_id, row.options.0.notify_on_new_thread?)))
+    .collect();
+
+    Ok(watchers)
 }

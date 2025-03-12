@@ -6,6 +6,7 @@ use cf_web::jobs::users::ResetPasswordMailerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+mod notify_new_thread;
 mod resend_user_confirmation_mailer;
 mod user_confirmation_mailer;
 
