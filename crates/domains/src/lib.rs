@@ -12,6 +12,7 @@ use crate::forums::Forum;
 use crate::mail::Outbox;
 use crate::page_cache::PageCache;
 use crate::rate_limit::RateLimits;
+use crate::search::sections::{self, SearchSection};
 use crate::settings::{Options, PreloadedSettings};
 
 pub mod abilities;
@@ -27,6 +28,7 @@ pub mod paths;
 pub mod policies;
 pub mod priv_messages;
 pub mod rate_limit;
+pub mod search;
 pub mod settings;
 pub mod slug;
 pub mod tags;
@@ -52,6 +54,7 @@ pub struct Inner {
     pub config: config::Config,
     forums: ArcSwap<Vec<Arc<Forum>>>,
     settings: ArcSwap<PreloadedSettings>,
+    search_sections: ArcSwap<Vec<Arc<SearchSection>>>,
     pub users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
@@ -84,10 +87,18 @@ impl AppState {
             .into_iter()
             .map(Arc::new)
             .collect::<Vec<_>>();
+
+        let search_sections = sections::list_sections(&pool)
+            .await?
+            .into_iter()
+            .map(Arc::new)
+            .collect::<Vec<_>>();
+
         let settings = settings::load_settings(&pool).await?;
 
         let forums = ArcSwap::from_pointee(forums);
         let settings = ArcSwap::from_pointee(PreloadedSettings::new(settings));
+        let search_sections = ArcSwap::from_pointee(search_sections);
 
         let outbox =
             Outbox::new(&config.mail).map_err(|e| CoreError::General(format!("error creating mail outbox: {e}")))?;
@@ -99,6 +110,7 @@ impl AppState {
             config,
             forums,
             settings,
+            search_sections,
             users: CacheBuilder::new(1000)
                 .time_to_live(std::time::Duration::from_secs(30 * 60))
                 .time_to_idle(std::time::Duration::from_secs(5 * 60))
@@ -132,6 +144,22 @@ impl AppState {
     pub async fn reload_settings(&self) -> Result<(), CoreError> {
         let settings = settings::load_settings(&self.pool).await?;
         self.settings.store(Arc::new(PreloadedSettings::new(settings)));
+        self.page_cache.invalidate_all().await;
+
+        Ok(())
+    }
+
+    pub fn search_sections(&self) -> Arc<Vec<Arc<SearchSection>>> {
+        self.search_sections.load_full()
+    }
+
+    pub async fn reload_search_sections(&self) -> Result<(), CoreError> {
+        let sections = sections::list_sections(&self.pool)
+            .await?
+            .into_iter()
+            .map(Arc::new)
+            .collect::<Vec<_>>();
+        self.search_sections.store(Arc::new(sections));
         self.page_cache.invalidate_all().await;
 
         Ok(())

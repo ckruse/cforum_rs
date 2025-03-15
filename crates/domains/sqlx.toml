@@ -17,3 +17,6 @@
 
 [macros.table-overrides.'notifications']
 'otype' = "crate::notifications::ObjectType"
+
+[macros.table-overrides.'search_sections']
+'section_type' = "crate::search::sections::SectionType"

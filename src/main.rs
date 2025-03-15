@@ -38,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_web::jobs::users::ResetPasswordMailerJob>()
         .register::<cf_web::jobs::messages::NotifyNewThreadJob>()
         .register::<cf_web::jobs::messages::NotificationMailerJob>()
+        .register::<cf_domains::search::IndexMessageJob>()
         // System jobs
         .register::<cf_domains::accounts::DeleteUserJob>()
         .register_cron::<cf_domains::accounts::CleanupUnconfirmedUsersJob>()

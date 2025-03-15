@@ -167,12 +167,19 @@ async fn anonymous_users_create_threads(pool: PgPool) {
     assert_eq!(Some("https://example.org/"), message.homepage.as_deref());
     assert_eq!(vec!["css", "flexbox"], tag_names(&pool, message.message_id).await);
 
-    let jobs: Vec<serde_json::Value> =
-        sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'NotifyNewThreadJob'")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-    assert_eq!(vec![serde_json::json!({ "message_id": message.message_id })], jobs);
+    let jobs: Vec<(String, serde_json::Value)> = sqlx::query_as("SELECT job_name, payload FROM jobs ORDER BY job_name")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let payload = serde_json::json!({ "message_id": message.message_id });
+
+    assert_eq!(
+        vec![
+            ("IndexMessageJob".to_owned(), payload.clone()),
+            ("NotifyNewThreadJob".to_owned(), payload)
+        ],
+        jobs
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

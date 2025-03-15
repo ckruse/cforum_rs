@@ -4,6 +4,7 @@ mod authentication;
 mod messages;
 mod notifications;
 mod priv_messages;
+mod search;
 mod settings;
 mod threads;
 mod visibility;

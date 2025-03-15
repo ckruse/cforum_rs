@@ -1,0 +1,127 @@
+use cf_core::CoreError;
+use cf_jobs::{Job, WorkerJob};
+use serde::{Deserialize, Serialize};
+use url::Url;
+
+use super::{Document, relevance, sections, upsert_document};
+use crate::forums::Forum;
+use crate::messages::{Message, MessageFormat};
+use crate::threads::ThreadQuery;
+use crate::{AppState, paths};
+
+#[derive(Serialize, Deserialize)]
+pub struct IndexMessageJob {
+    pub message_id: i64,
+}
+
+impl Job for IndexMessageJob {
+    const NAME: &'static str = "IndexMessageJob";
+    const QUEUE: &'static str = "default";
+}
+
+#[derive(thiserror::Error, Debug)]
+enum JobError {
+    #[error("core error: {0}")]
+    Core(#[from] CoreError),
+
+    #[error("forum #{0} not found")]
+    ForumNotFound(i64),
+
+    #[error("search section name for forum #{0} is taken by another section")]
+    SectionNameTaken(i64),
+}
+
+impl From<JobError> for cf_jobs::WorkerError {
+    fn from(value: JobError) -> Self {
+        match value {
+            JobError::ForumNotFound(_) | JobError::SectionNameTaken(_) => Self::Permanent(value.to_string()),
+            _ => Self::Retry(value.to_string()),
+        }
+    }
+}
+
+impl WorkerJob<AppState> for IndexMessageJob {
+    async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
+        index(&state, self.message_id).await?;
+        Ok(())
+    }
+}
+
+async fn index(state: &AppState, message_id: i64) -> Result<(), JobError> {
+    let forums = state.forums();
+
+    let thread = ThreadQuery::new()
+        .forums(forums.iter().map(|forum| forum.forum_id).collect())
+        .message_id(message_id)
+        .with_messages(true)
+        .with_tags(true)
+        .fetch_optional(&state.pool)
+        .await?;
+
+    let Some(thread) = thread else {
+        return Ok(());
+    };
+
+    let Some(message) = thread.messages.iter().find(|message| message.message_id == message_id) else {
+        return Ok(());
+    };
+
+    let forum = forums
+        .iter()
+        .find(|forum| forum.forum_id == message.forum_id)
+        .ok_or(JobError::ForumNotFound(message.forum_id))?;
+
+    let base = state
+        .settings(Some(forum.forum_id))
+        .search_forum_relevance
+        .unwrap_or(1.0);
+    let url = paths::message_url(&state.config, Some(forum), &thread, message.message_id);
+    let content = plain_content(state, message);
+    let tags = message.tags.iter().map(|tag| tag.tag_name.clone()).collect::<Vec<_>>();
+    let section_id = forum_section_id(state, forum).await?;
+
+    let document = Document {
+        section_id,
+        reference_id: message.message_id,
+        forum_id: message.forum_id,
+        user_id: message.user_id,
+        url: &url,
+        relevance: relevance(base, message),
+        author: &message.author,
+        title: &message.subject,
+        content: &content,
+        created_at: message.created_at,
+        tags: &tags,
+    };
+
+    upsert_document(&document, &state.pool).await?;
+
+    Ok(())
+}
+
+async fn forum_section_id(state: &AppState, forum: &Forum) -> Result<i32, JobError> {
+    if let Some(section_id) = sections::find_forum_section(&state.search_sections(), forum.forum_id) {
+        return Ok(section_id);
+    }
+
+    let created = sections::create_forum_section(forum, &state.pool).await?;
+    state.reload_search_sections().await?;
+
+    if let Some(section) = created {
+        return Ok(section.search_section_id);
+    }
+
+    sections::find_forum_section(&state.search_sections(), forum.forum_id)
+        .ok_or(JobError::SectionNameTaken(forum.forum_id))
+}
+
+fn plain_content(state: &AppState, message: &Message) -> String {
+    match message.format {
+        MessageFormat::Cforum => {
+            let base = Url::parse(&state.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
+            cf_markdown::plain(&cf_markdown::legacy::to_markdown(&message.content, &base))
+        }
+
+        _ => cf_markdown::plain(&message.content),
+    }
+}

@@ -15,6 +15,7 @@ use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, CreateThread, Policy};
 use cf_domains::rate_limit::ip_key;
+use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Autosubscribe, OpenClose, Options, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::create::{self, CreateOptions};
 use cf_domains::threads::{Thread, tree};
@@ -708,6 +709,7 @@ pub async fn create(
 
     let (thread, message_id) = create::create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
     cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
 
     tx.commit().await?;
 
