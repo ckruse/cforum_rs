@@ -7,10 +7,12 @@ mod fixes;
 mod html;
 pub mod legacy;
 mod mentions;
+mod plain;
 mod protect;
 mod signature;
 
 pub use mentions::{MentionCandidate, mention_candidates};
+pub use plain::plain;
 
 #[cfg(test)]
 mod tests;
@@ -53,7 +55,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
     let markdown = fixes::manual_fixes(&markdown);
     let (body, signature) = signature::split(&markdown);
 
-    let options = options(config);
+    let options = options(config.html);
     let renderer = html::Renderer::new(config, doc_id, mentions);
     let mut out = String::with_capacity(markdown.len() * 2);
 
@@ -85,7 +87,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
     out
 }
 
-fn options(config: &Config) -> Options<'static> {
+fn options(html: bool) -> Options<'static> {
     let mut options = Options::default();
     options.extension.strikethrough = true;
     options.extension.table = true;
@@ -94,7 +96,7 @@ fn options(config: &Config) -> Options<'static> {
     options.extension.description_lists = true;
     options.extension.math_dollars = true;
     options.parse.escaped_char_spans = true;
-    options.render.r#unsafe = config.html;
+    options.render.r#unsafe = html;
 
     options
 }
