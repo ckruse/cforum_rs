@@ -455,12 +455,15 @@ impl ThreadQuery {
     }
 
     async fn load_relations(&self, threads: &mut [Thread], db: &PgPool) -> Result<(), CoreError> {
-        if self.with_messages || self.with_tags {
-            load_messages(threads, &self.visibility, db).await?;
+        if !self.with_messages && !self.with_tags {
+            return Ok(());
         }
 
+        let mut conn = db.acquire().await?;
+        load_messages(threads, &self.visibility, &mut conn).await?;
+
         if self.with_tags {
-            load_tags(threads, db).await?;
+            load_tags(threads, &mut *conn).await?;
         }
 
         Ok(())

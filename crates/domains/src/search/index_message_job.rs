@@ -1,12 +1,15 @@
+use std::sync::Arc;
+
 use cf_core::CoreError;
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use url::Url;
 
 use super::{Document, relevance, sections, upsert_document};
 use crate::forums::Forum;
 use crate::messages::{Message, MessageFormat};
-use crate::threads::ThreadQuery;
+use crate::threads::{Thread, ThreadQuery};
 use crate::{AppState, paths};
 
 #[derive(Serialize, Deserialize)]
@@ -20,21 +23,29 @@ impl Job for IndexMessageJob {
 }
 
 #[derive(thiserror::Error, Debug)]
-enum JobError {
+pub(super) enum JobError {
     #[error("core error: {0}")]
     Core(#[from] CoreError),
+
+    #[error("job error: {0}")]
+    Jobs(#[from] cf_jobs::JobError),
 
     #[error("forum #{0} not found")]
     ForumNotFound(i64),
 
     #[error("search section name for forum #{0} is taken by another section")]
     SectionNameTaken(i64),
+
+    #[error("search section #{0} does not exist or does not belong to a forum")]
+    InvalidSection(i32),
 }
 
 impl From<JobError> for cf_jobs::WorkerError {
     fn from(value: JobError) -> Self {
         match value {
-            JobError::ForumNotFound(_) | JobError::SectionNameTaken(_) => Self::Permanent(value.to_string()),
+            JobError::ForumNotFound(_) | JobError::SectionNameTaken(_) | JobError::InvalidSection(_) => {
+                Self::Permanent(value.to_string())
+            }
             _ => Self::Retry(value.to_string()),
         }
     }
@@ -66,6 +77,17 @@ async fn index(state: &AppState, message_id: i64) -> Result<(), JobError> {
         return Ok(());
     };
 
+    let mut conn = state.pool.acquire().await.map_err(CoreError::from)?;
+    index_message(state, &forums, &thread, message, &mut conn).await
+}
+
+pub(super) async fn index_message(
+    state: &AppState,
+    forums: &[Arc<Forum>],
+    thread: &Thread,
+    message: &Message,
+    db: &mut PgConnection,
+) -> Result<(), JobError> {
     let forum = forums
         .iter()
         .find(|forum| forum.forum_id == message.forum_id)
@@ -75,7 +97,7 @@ async fn index(state: &AppState, message_id: i64) -> Result<(), JobError> {
         .settings(Some(forum.forum_id))
         .search_forum_relevance
         .unwrap_or(1.0);
-    let url = paths::message_url(&state.config, Some(forum), &thread, message.message_id);
+    let url = paths::message_url(&state.config, Some(forum), thread, message.message_id);
     let content = plain_content(state, message);
     let tags = message.tags.iter().map(|tag| tag.tag_name.clone()).collect::<Vec<_>>();
     let section_id = forum_section_id(state, forum).await?;
@@ -94,7 +116,7 @@ async fn index(state: &AppState, message_id: i64) -> Result<(), JobError> {
         tags: &tags,
     };
 
-    upsert_document(&document, &state.pool).await?;
+    upsert_document(&document, db).await?;
 
     Ok(())
 }

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use cf_core::CoreError;
 use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgExecutor, PgPool};
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::messages::Message;
 use crate::settings::{OpenClose, SortOrder};
@@ -71,15 +71,15 @@ impl Thread {
     }
 }
 
-pub async fn load_messages(threads: &mut [Thread], vis: &Visibility, db: &PgPool) -> Result<(), CoreError> {
+pub async fn load_messages(threads: &mut [Thread], vis: &Visibility, db: &mut PgConnection) -> Result<(), CoreError> {
     let thread_ids = threads.iter().map(|t| t.thread_id).collect::<Vec<_>>();
-    let messages = messages::list_for_threads(&thread_ids, vis, db).await?;
+    let messages = messages::list_for_threads(&thread_ids, vis, &mut *db).await?;
 
     let mut user_ids = messages.iter().filter_map(|m| m.user_id).collect::<Vec<_>>();
     user_ids.sort_unstable();
     user_ids.dedup();
 
-    let authors = accounts::load_authors(&user_ids, db).await?;
+    let authors = accounts::load_authors(&user_ids, &mut *db).await?;
     let mut by_thread: HashMap<i64, Vec<Message>> = HashMap::new();
 
     for mut message in messages {

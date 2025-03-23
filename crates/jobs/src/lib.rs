@@ -201,6 +201,28 @@ pub async fn mark_job_retry(
     Ok(res.rows_affected() > 0)
 }
 
+pub async fn update_payload<J: Job>(id: i64, job: &J, db: &mut PgConnection) -> Result<bool, JobError> {
+    let payload = serde_json::to_value(job)?;
+
+    let res = sqlx::query!(
+        r#"
+        UPDATE jobs
+        SET
+            payload = $1,
+            updated_at = NOW()
+        WHERE
+            id = $2
+            AND status = 'running'
+        "#,
+        payload,
+        id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(res.rows_affected() > 0)
+}
+
 pub async fn release_job(id: i64, db: &mut PgConnection) -> Result<bool, JobError> {
     let res = sqlx::query!(
         r#"

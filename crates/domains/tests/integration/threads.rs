@@ -240,7 +240,8 @@ async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
         ..Default::default()
     };
     let mut threads = vec![first.clone(), second.clone()];
-    threads::load_messages(&mut threads, &vis, &db).await.unwrap();
+    let mut conn = db.acquire().await.unwrap();
+    threads::load_messages(&mut threads, &vis, &mut conn).await.unwrap();
 
     assert_eq!(Some(first.message_id), threads[0].root().map(|m| m.message_id));
     assert_eq!(1, threads[0].answer_count());

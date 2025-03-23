@@ -1,8 +1,8 @@
 use cf_domains::groups::PermissionType;
 use cf_domains::paths;
-use cf_domains::search::IndexMessageJob;
+use cf_domains::search::{IndexMessageJob, ReindexMessagesJob};
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
-use cf_jobs::WorkerJob;
+use cf_jobs::{EnqueueOpts, WorkerJob};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -101,4 +101,140 @@ async fn uses_sections_created_after_startup(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(vec![section_id], indexed);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .name("SELFHTML")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let first = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Flexbox"))
+        .create(&db)
+        .await;
+    let second = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().subject("Grid"))
+        .create(&db)
+        .await;
+    let reply = MessageBuilder::new()
+        .thread(&second)
+        .subject("Antwort")
+        .create(&db)
+        .await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    ReindexMessagesJob::default()
+        .execute(state.clone(), &cf_fixtures::job_model::<ReindexMessagesJob>())
+        .await
+        .expect("messages should be reindexed");
+
+    sqlx::query("UPDATE messages SET deleted = true WHERE message_id = $1")
+        .bind(reply.message_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    ReindexMessagesJob::default()
+        .execute(state.clone(), &cf_fixtures::job_model::<ReindexMessagesJob>())
+        .await
+        .expect("messages should be reindexed");
+
+    let mut indexed = documents(&db)
+        .await
+        .into_iter()
+        .filter_map(|document| document.reference_id)
+        .collect::<Vec<_>>();
+    indexed.sort_unstable();
+
+    assert_eq!(vec![first.message_id, second.message_id], indexed);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn resumes_after_last_indexed_thread(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .name("SELFHTML")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let first = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let second = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    let job = ReindexMessagesJob {
+        after_thread_id: first.thread_id,
+        ..Default::default()
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    cf_jobs::enqueue(job, EnqueueOpts::default(), &mut conn).await.unwrap();
+    let model = cf_jobs::get_next_job("default", &mut conn)
+        .await
+        .unwrap()
+        .expect("job should be running");
+    drop(conn);
+
+    let job: ReindexMessagesJob = serde_json::from_value(model.payload.clone()).unwrap();
+    job.execute(state.clone(), &model)
+        .await
+        .expect("messages should be reindexed");
+
+    let indexed = documents(&db)
+        .await
+        .into_iter()
+        .filter_map(|document| document.reference_id)
+        .collect::<Vec<_>>();
+    assert_eq!(vec![second.message_id], indexed);
+
+    let payload: serde_json::Value = sqlx::query_scalar("SELECT payload FROM jobs WHERE id = $1")
+        .bind(model.id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(serde_json::json!({ "after_thread_id": second.thread_id, "search_section_ids": [] }), payload);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reindexes_only_given_sections(db: PgPool) {
+    let selfhtml = ForumBuilder::new()
+        .name("SELFHTML")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let other = ForumBuilder::new()
+        .name("Anderes")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let indexed_thread = ThreadBuilder::new().forum(&selfhtml).create(&db).await;
+    ThreadBuilder::new().forum(&other).create(&db).await;
+
+    let section_id: i32 = sqlx::query_scalar(
+        "INSERT INTO search_sections (name, position, forum_id, section_type) VALUES ($1, -1, $2, 'forum') RETURNING \
+         search_section_id",
+    )
+    .bind(&selfhtml.name)
+    .bind(selfhtml.forum_id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    ReindexMessagesJob {
+        search_section_ids: vec![section_id],
+        ..Default::default()
+    }
+    .execute(state.clone(), &cf_fixtures::job_model::<ReindexMessagesJob>())
+    .await
+    .expect("messages should be reindexed");
+
+    let indexed = documents(&db)
+        .await
+        .into_iter()
+        .filter_map(|document| document.reference_id)
+        .collect::<Vec<_>>();
+    assert_eq!(vec![indexed_thread.message_id], indexed);
 }

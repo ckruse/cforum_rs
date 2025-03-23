@@ -5,12 +5,14 @@ use sqlx::PgExecutor;
 use crate::messages::Message;
 
 mod index_message_job;
+mod reindex_messages_job;
 pub mod sections;
 
 #[cfg(test)]
 mod tests;
 
 pub use index_message_job::IndexMessageJob;
+pub use reindex_messages_job::ReindexMessagesJob;
 
 pub const SEARCH_DICT: &str = "german";
 
