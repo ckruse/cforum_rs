@@ -1,0 +1,6 @@
+ALTER TABLE subscriptions
+  ALTER COLUMN subscription_id TYPE BIGINT,
+  ALTER COLUMN user_id TYPE BIGINT,
+  ALTER COLUMN user_id SET NOT NULL,
+  ALTER COLUMN message_id TYPE BIGINT,
+  ALTER COLUMN message_id SET NOT NULL;

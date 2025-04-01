@@ -1,0 +1,6 @@
+ALTER TABLE subscriptions
+  ALTER COLUMN subscription_id TYPE INT,
+  ALTER COLUMN user_id TYPE INT,
+  ALTER COLUMN user_id DROP NOT NULL,
+  ALTER COLUMN message_id TYPE INT,
+  ALTER COLUMN message_id DROP NOT NULL;
