@@ -1,8 +1,9 @@
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Query, State};
+use axum::extract::{FromRequestParts, Query, State};
 use axum::http::StatusCode;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
@@ -76,7 +77,7 @@ impl NewAnswerTpl {
     }
 }
 
-struct Target {
+pub struct Target {
     thread: Thread,
     forum: Forum,
     mid: i64,
@@ -96,17 +97,45 @@ impl Target {
     }
 }
 
-#[debug_handler]
+impl FromRequestParts<AppState> for Target {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        let ctx = Ctx::from_request_parts(parts, state).await?;
+        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
+        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
+
+        let thread = base_query(&ctx)
+            .slug(slug)
+            .message_id(mid)
+            .with_tags(true)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
+        let target = Target { thread, forum, mid };
+
+        let parent = target
+            .thread
+            .messages
+            .iter()
+            .find(|m| m.message_id == mid)
+            .ok_or(WebError::NotFound)?;
+
+        AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
+
+        Ok(target)
+    }
+}
+
+#[debug_handler(state = AppState)]
 pub async fn new(
-    State(state): State<AppState>,
     ctx: Ctx,
     cookies: Cookies,
-    ThreadSlug(slug): ThreadSlug,
-    MessageId(mid): MessageId,
+    target: Target,
     Query(params): Query<NewParams>,
 ) -> Result<Response, WebError> {
-    let target = load_target(&state, &ctx, slug, mid).await?;
-
     let with_quote = params
         .with_quote
         .unwrap_or(ctx.settings.quote_by_default == Some(QuoteByDefault::Yes));
@@ -119,19 +148,16 @@ pub async fn new(
 }
 
 #[debug_handler]
-#[allow(clippy::too_many_arguments)]
 pub async fn create(
     State(state): State<AppState>,
     ctx: Ctx,
     session: Session,
     cookies: Cookies,
     ClientIp(ip): ClientIp,
-    ThreadSlug(slug): ThreadSlug,
-    MessageId(mid): MessageId,
+    target: Target,
     HtmlForm(data): HtmlForm<MessageInput>,
 ) -> Result<Response, WebError> {
-    let target = load_target(&state, &ctx, slug, mid).await?;
-    let parent_url = paths::message_url(&ctx, Some(&target.forum), &target.thread, mid);
+    let parent_url = paths::message_url(&ctx, Some(&target.forum), &target.thread, target.mid);
 
     if !data.website.is_empty() {
         spam::NEW_ANSWER.log_rejection("honeypot", ip);
@@ -213,30 +239,6 @@ pub async fn create(
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
     Ok(helpers::redirect_to_message(&ctx, &target.thread, message_id, StatusCode::SEE_OTHER))
-}
-
-async fn load_target(state: &AppState, ctx: &Ctx, slug: String, mid: i64) -> Result<Target, WebError> {
-    let thread = base_query(ctx)
-        .slug(slug)
-        .message_id(mid)
-        .with_tags(true)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
-
-    let forum = helpers::thread_forum(ctx, &thread).ok_or(WebError::NotFound)?.clone();
-    let target = Target { thread, forum, mid };
-
-    let parent = target
-        .thread
-        .messages
-        .iter()
-        .find(|m| m.message_id == mid)
-        .ok_or(WebError::NotFound)?;
-
-    AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
-
-    Ok(target)
 }
 
 fn answer_form(
