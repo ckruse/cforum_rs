@@ -5,7 +5,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
@@ -13,11 +13,10 @@ use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::CachePolicy;
-use cf_domains::policies::{CreateTag, CreateThread, Policy};
+use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
-use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads, StandardView};
+use cf_domains::settings::{Options, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::create::create_thread;
-use cf_domains::threads::{Thread, tree};
 use cf_domains::{AppState, accounts, messages, notifications, paths as domain_paths, tags, threads};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -28,11 +27,10 @@ use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, PageLink, hit_post_limit, writable_forums};
 use crate::jobs::messages::NotifyNewThreadJob;
 use crate::message_input::MessageInput;
-use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
 use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
-use crate::return_url::{ReturnTo, return_url};
+use crate::return_url::ReturnTo;
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::url_flags::UrlFlags;
@@ -41,6 +39,10 @@ use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{identity, page_cache, paths};
+
+mod utils;
+
+use utils::{ThreadAction, auto_open_state, check_create_access, target_forum};
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -86,18 +88,6 @@ pub async fn unanswered(
     Query(params): Query<Params>,
 ) -> Result<Response, WebError> {
     list_threads(state, ctx, vopts, params, true).await
-}
-
-fn auto_open_state(ctx: &Ctx, thread: &Thread) -> OpenClose {
-    let settings = &ctx.settings;
-    let all_read = thread
-        .tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))
-        .is_some_and(|t| t.all_read());
-
-    let open =
-        tree::is_open(None, settings.open_close_default, settings.open_close_close_when_read == Some(true), all_read);
-
-    if open { OpenClose::Open } else { OpenClose::Closed }
 }
 
 async fn list_threads(
@@ -415,157 +405,51 @@ pub async fn show_thread(
     Ok(helpers::redirect_to_message(&ctx, &thread, thread.message_id, StatusCode::FOUND))
 }
 
-#[debug_handler]
-pub async fn open(
-    CurrentUser(current_user): CurrentUser,
-    State(state): State<AppState>,
-    session: Session,
-    headers: HeaderMap,
-    ctx: Ctx,
-    ThreadSlug(slug): ThreadSlug,
-    Form(params): Form<ReturnTo>,
-) -> Result<Response, WebError> {
-    let thread = base_query(&ctx)
-        .slug(slug)
-        .hide_invisible(false)
-        .with_messages(true)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+#[debug_handler(state = AppState)]
+pub async fn open(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    let open_state = auto_open_state(&action.ctx, &action.thread);
+    threads::open_thread(action.thread.thread_id, action.user_id, open_state, &action.pool).await?;
 
-    threads::open_thread(thread.thread_id, current_user.user_id, auto_open_state(&ctx, &thread), &state.pool).await?;
-
-    session
-        .insert("flash", "Der Thread wurde erfolgreich wieder geöffnet.")
-        .await?;
-
-    let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
-
-    Ok(Redirect::to(&url).into_response())
+    action
+        .redirect("Der Thread wurde erfolgreich wieder geöffnet.", params.return_to.as_deref())
+        .await
 }
 
-#[debug_handler]
-pub async fn close(
-    CurrentUser(current_user): CurrentUser,
-    State(state): State<AppState>,
-    session: Session,
-    headers: HeaderMap,
-    ctx: Ctx,
-    ThreadSlug(slug): ThreadSlug,
-    Form(params): Form<ReturnTo>,
-) -> Result<Response, WebError> {
-    let thread = base_query(&ctx)
-        .slug(slug)
-        .hide_invisible(false)
-        .with_messages(true)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+#[debug_handler(state = AppState)]
+pub async fn close(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    let open_state = auto_open_state(&action.ctx, &action.thread);
+    threads::close_thread(action.thread.thread_id, action.user_id, open_state, &action.pool).await?;
 
-    threads::close_thread(thread.thread_id, current_user.user_id, auto_open_state(&ctx, &thread), &state.pool).await?;
-
-    session
-        .insert("flash", "Der Thread wurde erfolgreich geschlossen.")
-        .await?;
-
-    let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
-
-    Ok(Redirect::to(&url).into_response())
+    action
+        .redirect("Der Thread wurde erfolgreich geschlossen.", params.return_to.as_deref())
+        .await
 }
 
-#[debug_handler]
-pub async fn hide(
-    CurrentUser(current_user): CurrentUser,
-    State(state): State<AppState>,
-    session: Session,
-    headers: HeaderMap,
-    ctx: Ctx,
-    ThreadSlug(slug): ThreadSlug,
-    Form(params): Form<ReturnTo>,
-) -> Result<Response, WebError> {
-    let thread = base_query(&ctx)
-        .slug(slug)
-        .hide_invisible(false)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+#[debug_handler(state = AppState)]
+pub async fn hide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    threads::hide_thread(action.thread.thread_id, action.user_id, &action.pool).await?;
 
-    threads::hide_thread(thread.thread_id, current_user.user_id, &state.pool).await?;
-
-    session
-        .insert("flash", "Der Thread wurde erfolgreich ausgeblendet.")
-        .await?;
-
-    let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
-
-    Ok(Redirect::to(&url).into_response())
+    action
+        .redirect("Der Thread wurde erfolgreich ausgeblendet.", params.return_to.as_deref())
+        .await
 }
 
-#[debug_handler]
-pub async fn unhide(
-    CurrentUser(current_user): CurrentUser,
-    State(state): State<AppState>,
-    session: Session,
-    headers: HeaderMap,
-    ctx: Ctx,
-    ThreadSlug(slug): ThreadSlug,
-    Form(params): Form<ReturnTo>,
-) -> Result<Response, WebError> {
-    let thread = base_query(&ctx)
-        .slug(slug)
-        .hide_invisible(false)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+#[debug_handler(state = AppState)]
+pub async fn unhide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    threads::unhide_thread(action.thread.thread_id, action.user_id, &action.pool).await?;
 
-    threads::unhide_thread(thread.thread_id, current_user.user_id, &state.pool).await?;
-
-    session
-        .insert("flash", "Der Thread wurde erfolgreich wieder eingeblendet.")
-        .await?;
-
-    let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
-
-    Ok(Redirect::to(&url).into_response())
+    action
+        .redirect("Der Thread wurde erfolgreich wieder eingeblendet.", params.return_to.as_deref())
+        .await
 }
 
-#[debug_handler]
-pub async fn mark_read(
-    CurrentUser(current_user): CurrentUser,
-    State(state): State<AppState>,
-    session: Session,
-    headers: HeaderMap,
-    ctx: Ctx,
-    ThreadSlug(slug): ThreadSlug,
-    Form(params): Form<ReturnTo>,
-) -> Result<Response, WebError> {
-    let thread = base_query(&ctx)
-        .slug(slug)
-        .hide_invisible(false)
-        .with_messages(true)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+#[debug_handler(state = AppState)]
+pub async fn mark_read(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    threads::mark_thread_read(&action.thread, action.user_id, &action.pool).await?;
 
-    threads::mark_thread_read(&thread, current_user.user_id, &state.pool).await?;
-
-    session
-        .insert("flash", "Der Thread wurde erfolgreich als gelesen markiert.")
-        .await?;
-
-    let anchor = format!("t{}", thread.thread_id);
-    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, Some(&anchor));
-
-    Ok(Redirect::to(&url).into_response())
+    action
+        .redirect("Der Thread wurde erfolgreich als gelesen markiert.", params.return_to.as_deref())
+        .await
 }
 
 #[derive(Debug, Template, WebTemplate)]
@@ -754,22 +638,5 @@ fn new_thread_form(
         unknown_tags,
         preview,
         ctx,
-    }
-}
-
-fn check_create_access(ctx: &Ctx) -> Result<(), WebError> {
-    match ctx.current_forum.as_deref() {
-        Some(forum) => Ok(CreateThread::new(ctx.actor(), forum).check()?),
-        None if writable_forums(ctx).is_empty() => Err(WebError::Forbidden),
-        None => Ok(()),
-    }
-}
-
-fn target_forum(ctx: &Ctx, forum_id: Option<i64>) -> Option<Arc<Forum>> {
-    match &ctx.current_forum {
-        Some(forum) => Some(forum.clone()),
-        None => writable_forums(ctx)
-            .into_iter()
-            .find(|forum| Some(forum.forum_id) == forum_id),
     }
 }
