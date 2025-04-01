@@ -131,6 +131,7 @@ where
                     Router::new()
                         .route("/", get(controllers::threads::show_thread))
                         .route("/{mid}", get(controllers::threads::show))
+                        .route("/{mid}/new", get(controllers::messages::new).post(controllers::messages::create))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
                         .route("/hide", post(controllers::threads::hide))

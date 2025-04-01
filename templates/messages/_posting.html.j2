@@ -62,11 +62,13 @@
       </div>
     </div>
 
+    {%- if controls %}
     {#- repeats the score from the footer for sighted users only #}
     <div class="cf-voting-area top" aria-hidden="true">
       <span class="votes">{{ score }}</span>
       <a href="{{ voting_rules_url }}" class="infos" tabindex="-1">Bewertungsregeln</a>
     </div>
+    {%- endif %}
   </header>
 
   {%- if let Some(moderation) = moderation %}
@@ -91,6 +93,7 @@
   </div>
   {%- endif %}
 
+  {%- if controls %}
   <footer class="posting-footer">
     <div class="button-container">
       <div class="message-links">
@@ -150,4 +153,5 @@
       </ul>
     </nav>
   </footer>
+  {%- endif %}
 </article>

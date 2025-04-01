@@ -12,6 +12,7 @@ use crate::tags::Tag;
 use crate::visibility::Visibility;
 
 pub mod composition;
+pub mod create;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]

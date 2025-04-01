@@ -1,0 +1,98 @@
+use cf_domains::accounts::User;
+use cf_domains::messages::Message;
+use cf_domains::messages::create::{self, CreateOptions, NewMessage};
+use cf_domains::settings::Autosubscribe;
+use cf_domains::tags::ResolvedTags;
+use cf_domains::threads::{Thread, ThreadQuery};
+use cf_fixtures::{MessageBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+async fn thread_with_answer(db: &PgPool) -> (Thread, Message) {
+    let thread = ThreadBuilder::new().create(db).await;
+    let parent = MessageBuilder::new().thread(&thread).create(db).await;
+
+    let thread = ThreadQuery::new()
+        .forums(vec![thread.forum_id])
+        .message_id(parent.message_id)
+        .with_messages(true)
+        .fetch_optional(db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    (thread, parent)
+}
+
+async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscribe, db: &PgPool) -> i64 {
+    let input = NewMessage {
+        subject: "Antwort".to_owned(),
+        author: user.username.clone(),
+        content: "Das ist eine Antwort.".to_owned(),
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+
+    let opts = CreateOptions {
+        create_tags: false,
+        autosubscribe: mode,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    create::create_answer(thread, parent, &input, &ResolvedTags::default(), &[], opts, &mut conn)
+        .await
+        .unwrap()
+}
+
+async fn subscriptions(db: &PgPool, user: &User) -> Vec<i64> {
+    sqlx::query_scalar("SELECT message_id::bigint FROM subscriptions WHERE user_id = $1 ORDER BY message_id")
+        .bind(user.user_id)
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_answer_stores_the_parent(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+
+    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+
+    let parent_id: Option<i64> = sqlx::query_scalar("SELECT parent_id FROM messages WHERE message_id = $1")
+        .bind(message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(Some(parent.message_id), parent_id);
+    assert!(subscriptions(&db, &user).await.is_empty());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn autosubscribe_modes_pick_their_target(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let own = UserBuilder::new().create(&db).await;
+    let root = UserBuilder::new().create(&db).await;
+
+    let message_id = answer(&thread, &parent, &own, Autosubscribe::Own, &db).await;
+    answer(&thread, &parent, &root, Autosubscribe::Root, &db).await;
+
+    assert_eq!(vec![message_id], subscriptions(&db, &own).await);
+    assert_eq!(vec![thread.message_id], subscriptions(&db, &root).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn autosubscribe_is_skipped_when_an_ancestor_is_subscribed(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+    SubscriptionBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
+        .create(&db)
+        .await;
+
+    answer(&thread, &parent, &user, Autosubscribe::Yes, &db).await;
+
+    assert_eq!(vec![thread.message_id], subscriptions(&db, &user).await);
+}

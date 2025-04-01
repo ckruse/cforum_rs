@@ -50,6 +50,7 @@ pub struct Posting<'a> {
     content: Option<String>,
     permalink: String,
     current: bool,
+    controls: bool,
     write_links: Vec<Control>,
     user_actions: Vec<Control>,
     voting: Voting,
@@ -142,6 +143,7 @@ pub struct PostingBuilder<'a> {
     actor: Actor<'a>,
     now: Timestamp,
     markdown: cf_markdown::Config,
+    controls: bool,
 }
 
 impl<'a> PostingBuilder<'a> {
@@ -161,7 +163,13 @@ impl<'a> PostingBuilder<'a> {
             actor: ctx.actor(),
             now: Timestamp::now(),
             markdown: markdown_config(ctx),
+            controls: true,
         }
+    }
+
+    pub fn without_controls(mut self) -> Self {
+        self.controls = false;
+        self
     }
 
     pub fn posting(
@@ -217,6 +225,18 @@ impl<'a> PostingBuilder<'a> {
             None
         };
 
+        let (write_links, user_actions, voting, admin_actions, forum_links) = if self.controls {
+            (
+                self.write_links(message),
+                self.user_actions(message),
+                self.voting(message),
+                self.admin_actions(message),
+                self.forum_links(message),
+            )
+        } else {
+            Default::default()
+        };
+
         Posting {
             ctx: self.ctx,
             message,
@@ -268,11 +288,12 @@ impl<'a> PostingBuilder<'a> {
             },
             permalink: paths::message_url(self.ctx, self.forum, self.thread, message.message_id),
             current: message.message_id == self.active,
-            write_links: self.write_links(message),
-            user_actions: self.user_actions(message),
-            voting: self.voting(message),
-            admin_actions: self.admin_actions(message),
-            forum_links: self.forum_links(message),
+            controls: self.controls,
+            write_links,
+            user_actions,
+            voting,
+            admin_actions,
+            forum_links,
             return_to: self.return_to,
             voting_rules_url: VOTING_RULES_URL,
         }

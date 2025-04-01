@@ -129,3 +129,18 @@ pub async fn new_thread_watchers(db: impl PgExecutor<'_>) -> Result<Vec<(i64, No
 
     Ok(watchers)
 }
+
+pub async fn subscribers(message_ids: &[i64], db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT DISTINCT user_id::bigint AS "user_id!"
+        FROM subscriptions
+        WHERE message_id = ANY($1::bigint[])
+        ORDER BY 1
+        "#,
+        message_ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}

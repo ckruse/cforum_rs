@@ -1,4 +1,3 @@
-use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,13 +10,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
+use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, CreateThread, Policy};
-use cf_domains::rate_limit::ip_key;
 use cf_domains::search::IndexMessageJob;
-use cf_domains::settings::{Autosubscribe, OpenClose, Options, SortOrder, SortThreads, StandardView};
-use cf_domains::threads::create::{self, CreateOptions};
+use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads, StandardView};
+use cf_domains::threads::create::create_thread;
 use cf_domains::threads::{Thread, tree};
 use cf_domains::{AppState, accounts, messages, notifications, paths as domain_paths, tags, threads};
 use cf_jobs::EnqueueOpts;
@@ -26,7 +25,7 @@ use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::{self, PageLink, writable_forums};
+use crate::helpers::{self, DEFAULT_MAX_TAGS, PageLink, hit_post_limit, writable_forums};
 use crate::jobs::messages::NotifyNewThreadJob;
 use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
@@ -45,7 +44,6 @@ use crate::{identity, page_cache, paths};
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
-const DEFAULT_MAX_TAGS: i64 = 3;
 
 #[derive(Debug, Deserialize)]
 pub struct Params {
@@ -584,6 +582,7 @@ pub struct NewTpl {
     show_author: bool,
     max_length: i64,
     anonymous: bool,
+    cancel_url: String,
 }
 
 impl NewTpl {
@@ -675,7 +674,7 @@ pub async fn create(
     let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&forum));
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let uuid = identity::anonymous_uuid(&ctx);
-    let input = data.to_new_thread(&ctx, uuid.clone());
+    let input = data.to_new_message(&ctx, uuid.clone());
 
     let tags = tags::resolve(&input.tags, &state.pool).await?;
     let errors = create::validate(&input, &tags, &settings, create_tags, &state.pool).await?;
@@ -702,12 +701,12 @@ pub async fn create(
 
     let opts = CreateOptions {
         create_tags,
-        autosubscribe: ctx.current_user.is_some() && settings.autosubscribe_on_post != Some(Autosubscribe::No),
+        autosubscribe: settings.autosubscribe_on_post.unwrap_or_default(),
     };
 
     let mut tx = state.pool.begin().await?;
 
-    let (thread, message_id) = create::create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
+    let (thread, message_id) = create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
     cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
 
@@ -748,20 +747,13 @@ fn new_thread_form(
         show_author: ctx.current_user.is_none(),
         anonymous: ctx.current_user.is_none(),
         max_length: settings.max_message_length.unwrap_or_default(),
+        cancel_url: paths::forum_url(&ctx, ctx.current_forum.as_deref()),
         form_data,
         forums,
         errors,
         unknown_tags,
         preview,
         ctx,
-    }
-}
-
-async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
-    match ctx.current_user.as_deref() {
-        Some(user) if user.admin || user.moderator => Ok(()),
-        Some(user) => state.limits.post_user.hit(&user.user_id.to_string()).await,
-        None => state.limits.post_ip.hit(&ip_key(ip)).await,
     }
 }
 

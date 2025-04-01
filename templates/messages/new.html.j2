@@ -1,0 +1,25 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  {% if let Some(parent) = parent %}
+    {{ parent|safe }}
+  {% else %}
+    {% include "_posting_preview.html.j2" %}
+  {% endif %}
+
+  <h2 id="posting-form-title">{{ title }}</h2>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <form class="cf-form cf-posting-form" method="post" action="{{ action_url }}" aria-labelledby="posting-form-title">
+    {% include "_posting_form.html.j2" %}
+  </form>
+{% endblock %}

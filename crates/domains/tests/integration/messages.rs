@@ -10,6 +10,8 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+mod create;
+
 fn hours_ago(hours: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(hours))
         .to_zoned(TimeZone::UTC)

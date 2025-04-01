@@ -66,6 +66,14 @@ pub const NEW_THREAD: FormTimer = FormTimer {
     max_age: HOUR.saturating_mul(4),
 };
 
+pub const NEW_ANSWER: FormTimer = FormTimer {
+    name: "new_answer",
+    cookie: "cf_form_new_answer",
+    url: paths::root_url,
+    min_age: SECOND.saturating_mul(3),
+    max_age: HOUR.saturating_mul(4),
+};
+
 fn all_new_thread_url(config: &Config) -> String {
     paths::new_thread_url(config, None)
 }

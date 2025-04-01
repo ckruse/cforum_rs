@@ -1,10 +1,11 @@
-use cf_domains::messages::composition;
-use cf_domains::threads::create::NewThread;
+use cf_domains::messages::create::NewMessage;
+use cf_domains::messages::{Message, MessageFormat, composition};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 
 use crate::identity::{AUTHOR_COOKIE, EMAIL_COOKIE, HOMEPAGE_COOKIE};
 use crate::middlewares::context::Ctx;
+use crate::views::message::markdown_config;
 
 #[cfg(test)]
 mod tests;
@@ -59,13 +60,29 @@ impl MessageInput {
             .collect()
     }
 
-    pub fn to_new_thread(&self, ctx: &Ctx, uuid: Option<String>) -> NewThread {
+    pub fn for_answer(ctx: &Ctx, cookies: &Cookies, parent: &Message, with_quote: bool) -> Self {
+        let quoted = if with_quote {
+            composition::quote(&ctx.settings, &markdown_content(ctx, parent))
+        } else {
+            String::new()
+        };
+
+        Self {
+            subject: parent.subject.clone(),
+            problematic_site: parent.problematic_site.clone().unwrap_or_default(),
+            tags: parent.tags.iter().map(|tag| tag.tag_name.clone()).collect(),
+            content: composition::compose(&ctx.settings, Some(&parent.author), &quoted),
+            ..Self::from_env(ctx, cookies)
+        }
+    }
+
+    pub fn to_new_message(&self, ctx: &Ctx, uuid: Option<String>) -> NewMessage {
         let author = match ctx.current_user.as_deref() {
             Some(user) => user.username.clone(),
             None => self.author.clone(),
         };
 
-        NewThread {
+        NewMessage {
             subject: self.subject.clone(),
             author,
             email: self.email.clone(),
@@ -76,6 +93,13 @@ impl MessageInput {
             user_id: ctx.current_user.as_deref().map(|user| user.user_id),
             uuid,
         }
+    }
+}
+
+fn markdown_content(ctx: &Ctx, message: &Message) -> String {
+    match message.format {
+        MessageFormat::Cforum => cf_markdown::legacy::to_markdown(&message.content, &markdown_config(ctx).base),
+        _ => message.content.clone(),
     }
 }
 

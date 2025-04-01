@@ -13,6 +13,7 @@ mod signature;
 
 pub use mentions::{MentionCandidate, mention_candidates};
 pub use plain::plain;
+pub use signature::split as split_signature;
 
 #[cfg(test)]
 mod tests;

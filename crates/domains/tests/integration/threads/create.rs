@@ -2,16 +2,17 @@ use std::time::Duration;
 
 use cf_core::CoreError;
 use cf_domains::forums::Forum;
+use cf_domains::messages::create::{CreateOptions, NewMessage};
 use cf_domains::tags::{self, ResolvedTags};
-use cf_domains::threads::create::{self, CreateOptions, NewThread};
+use cf_domains::threads::create;
 use cf_domains::threads::slug::thread_slug;
 use cf_fixtures::{ForumBuilder, TagBuilder, ThreadBuilder};
 use jiff::Timestamp;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-fn new_thread(subject: &str) -> NewThread {
-    NewThread {
+fn new_thread(subject: &str) -> NewMessage {
+    NewMessage {
         subject: subject.to_owned(),
         author: "Hans Hase".to_owned(),
         content: "Wie zentriere ich ein Element?".to_owned(),

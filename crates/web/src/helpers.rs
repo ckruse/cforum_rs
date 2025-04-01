@@ -1,10 +1,14 @@
+use std::net::IpAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
 use cf_domains::policies::{CreateThread, Policy};
+use cf_domains::rate_limit::ip_key;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -21,6 +25,8 @@ const FALLBACK_DATE_FORMAT: &str = "%d.%m.%Y %H:%M";
 const SAME_DAY_FORMAT: &str = "%H:%M";
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 const PAGINATION_DISTANCE: i64 = 3;
+
+pub const DEFAULT_MAX_TAGS: i64 = 3;
 
 pub const MONTH_NAMES: [&str; 12] = [
     "Januar",
@@ -42,6 +48,14 @@ pub fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
         .iter()
         .map(Arc::as_ref)
         .find(|f| f.forum_id == thread.forum_id)
+}
+
+pub async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
+    match ctx.current_user.as_deref() {
+        Some(user) if user.admin || user.moderator => Ok(()),
+        Some(user) => state.limits.post_user.hit(&user.user_id.to_string()).await,
+        None => state.limits.post_ip.hit(&ip_key(ip)).await,
+    }
 }
 
 pub fn redirect(status: StatusCode, url: &str) -> Response {

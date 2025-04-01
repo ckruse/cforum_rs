@@ -1,5 +1,8 @@
 use crate::settings::Options;
 
+#[cfg(test)]
+mod tests;
+
 pub const STD_REPLACEMENT: &str = "alle";
 
 pub fn compose(settings: &Options, name: Option<&str>, quoted: &str) -> String {
@@ -32,38 +35,23 @@ fn replace_names(greeting: &str, name: Option<&str>) -> String {
     greeting.replace("{$name}", name).replace("{$vname}", first_name)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub fn quote(settings: &Options, content: &str) -> String {
+    let content = if settings.quote_signature == Some(true) {
+        content
+    } else {
+        cf_markdown::split_signature(content).0
+    };
 
-    fn settings(greeting: Option<&str>, farewell: Option<&str>, signature: Option<&str>) -> Options {
-        Options {
-            greeting: greeting.map(str::to_owned),
-            farewell: farewell.map(str::to_owned),
-            signature: signature.map(str::to_owned),
-            ..Options::default()
-        }
-    }
-
-    #[test]
-    fn composes_single_parts() {
-        assert_eq!("Hallo\n", compose(&settings(Some("Hallo"), None, None), None, ""));
-        assert_eq!("\n\nTschüss", compose(&settings(None, Some("Tschüss"), None), None, ""));
-        assert_eq!("\n-- \nSig", compose(&settings(None, None, Some("Sig")), None, ""));
-    }
-
-    #[test]
-    fn composes_all_parts_around_quote() {
-        let settings = settings(Some("Hallo"), Some("Tschüss"), Some("Sig"));
-
-        assert_eq!("Hallo\n> zitat\n\nTschüss\n-- \nSig", compose(&settings, None, "> zitat"));
-    }
-
-    #[test]
-    fn replaces_name_placeholders() {
-        let settings = settings(Some("Hallo {$vname} ({$name}),"), None, None);
-
-        assert_eq!("Hallo Rolf (Rolf B),\n", compose(&settings, Some("Rolf B"), ""));
-        assert_eq!("Hallo alle (alle),\n", compose(&settings, None, ""));
-    }
+    content
+        .trim_end()
+        .lines()
+        .map(|line| {
+            if line.is_empty() {
+                ">".to_owned()
+            } else {
+                format!("> {line}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -19,6 +19,7 @@ mod csrf;
 mod feeds;
 mod jobs;
 mod messages;
+mod new_answer;
 mod new_thread;
 mod passwords;
 mod portal;
@@ -36,6 +37,7 @@ pub const REGISTRATION_FORM: &str = "cf_form_registration";
 pub const RESEND_CONFIRMATION_FORM: &str = "cf_form_resend_confirmation";
 pub const PASSWORD_RESET_FORM: &str = "cf_form_password_reset";
 pub const NEW_THREAD_FORM: &str = "cf_form_new_thread";
+pub const NEW_ANSWER_FORM: &str = "cf_form_new_answer";
 
 // needed because of otherwise circular dependencies
 
