@@ -1,0 +1,135 @@
+use axum::extract::FromRequestParts;
+use axum::http::HeaderMap;
+use axum::http::request::Parts;
+use axum::response::{IntoResponse, Redirect, Response};
+use cf_domains::AppState;
+use cf_domains::forums::Forum;
+use cf_domains::messages::Message;
+use cf_domains::policies::{AnswerMessage, Policy};
+use cf_domains::threads::Thread;
+use sqlx::PgPool;
+use tower_sessions::Session;
+
+use crate::error::WebError;
+use crate::middlewares::auth::CurrentUser;
+use crate::middlewares::context::Ctx;
+use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
+use crate::return_url::{return_target, with_anchor};
+use crate::thread_queries::base_query;
+use crate::{helpers, paths};
+
+pub struct Target {
+    pub thread: Thread,
+    pub forum: Forum,
+    pub mid: i64,
+}
+
+impl Target {
+    pub fn parent(&self) -> &Message {
+        self.thread
+            .messages
+            .iter()
+            .find(|m| m.message_id == self.mid)
+            .expect("parent is part of the thread")
+    }
+
+    pub fn form_url(&self, ctx: &Ctx) -> String {
+        paths::message_action_url(&ctx.config, &ctx.url_flags, Some(&self.forum), &self.thread, self.mid, "new")
+    }
+}
+
+impl FromRequestParts<AppState> for Target {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        let ctx = Ctx::from_request_parts(parts, state).await?;
+        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
+        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
+
+        let thread = base_query(&ctx)
+            .slug(slug)
+            .message_id(mid)
+            .with_tags(true)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
+        let target = Target { thread, forum, mid };
+
+        let parent = target
+            .thread
+            .messages
+            .iter()
+            .find(|m| m.message_id == mid)
+            .ok_or(WebError::NotFound)?;
+
+        AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
+
+        Ok(target)
+    }
+}
+
+pub struct MessageAction {
+    pub ctx: Ctx,
+    pub pool: PgPool,
+    pub session: Session,
+    pub headers: HeaderMap,
+    pub user_id: i64,
+    pub thread: Thread,
+    pub mid: i64,
+}
+
+impl MessageAction {
+    pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
+        self.session.insert("flash", flash).await?;
+
+        let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
+        let target = return_target(&self.ctx.config, &self.headers, return_to, &fallback);
+
+        let anchor = if points_into_thread(target, &self.thread) {
+            format!("m{}", self.mid)
+        } else {
+            format!("t{}", self.thread.thread_id)
+        };
+
+        Ok(Redirect::to(&with_anchor(target, Some(&anchor))).into_response())
+    }
+}
+
+impl FromRequestParts<AppState> for MessageAction {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        let CurrentUser(current_user) = CurrentUser::from_request_parts(parts, state).await?;
+        let ctx = Ctx::from_request_parts(parts, state).await?;
+        let session = Session::from_request_parts(parts, state)
+            .await
+            .map_err(|(_, msg)| WebError::Internal(msg.to_owned()))?;
+        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
+        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
+
+        let thread = base_query(&ctx)
+            .slug(slug)
+            .message_id(mid)
+            .hide_invisible(false)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+        Ok(Self {
+            headers: parts.headers.clone(),
+            pool: state.pool.clone(),
+            user_id: current_user.user_id,
+            ctx,
+            session,
+            thread,
+            mid,
+        })
+    }
+}
+
+fn points_into_thread(url: &str, thread: &Thread) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    path.ends_with(&thread.slug) || path.contains(&format!("{}/", thread.slug))
+}

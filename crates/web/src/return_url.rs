@@ -19,14 +19,25 @@ pub fn return_url(
     fallback: &str,
     anchor: Option<&str>,
 ) -> String {
+    with_anchor(return_target(config, headers, return_to, fallback), anchor)
+}
+
+pub fn return_target<'a>(
+    config: &Config,
+    headers: &'a HeaderMap,
+    return_to: Option<&'a str>,
+    fallback: &'a str,
+) -> &'a str {
     let referer = headers.get(header::REFERER).and_then(|value| value.to_str().ok());
 
-    let url = [return_to, referer]
+    [return_to, referer]
         .into_iter()
         .flatten()
         .find(|url| is_local(config, url))
-        .unwrap_or(fallback);
+        .unwrap_or(fallback)
+}
 
+pub fn with_anchor(url: &str, anchor: Option<&str>) -> String {
     let base = url.split_once('#').map_or(url, |(base, _)| base);
 
     match anchor {

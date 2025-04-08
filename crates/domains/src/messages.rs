@@ -233,3 +233,44 @@ pub async fn count_unread_by_forum(
         })
         .collect())
 }
+
+pub async fn subscribe(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        "INSERT INTO subscriptions (user_id, message_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        user_id,
+        message_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn unsubscribe(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM subscriptions WHERE user_id = $1 AND message_id = $2", user_id, message_id)
+        .execute(db)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn mark_interesting(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        "INSERT INTO interesting_messages (message_id, user_id, created_at, updated_at) VALUES ($1, $2, NOW(), NOW()) \
+         ON CONFLICT DO NOTHING",
+        message_id,
+        user_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn unmark_interesting(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM interesting_messages WHERE message_id = $1 AND user_id = $2", message_id, user_id)
+        .execute(db)
+        .await?;
+
+    Ok(())
+}

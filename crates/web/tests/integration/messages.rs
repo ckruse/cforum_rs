@@ -9,8 +9,8 @@ use cf_domains::notifications::ObjectType;
 use cf_domains::settings::{Options, StandardView};
 use cf_domains::threads::Thread;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, NotificationBuilder, SettingsBuilder, ThreadBuilder,
-    UserBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, NotificationBuilder, SettingsBuilder,
+    SubscriptionBuilder, ThreadBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -742,4 +742,155 @@ async fn messages_of_unreadable_forums_are_not_found(pool: PgPool) {
     assert!(read_ids(&pool, &reader).await.is_empty());
 
     assert!(get_body(&app, &path, Some(&admin)).await.contains("Inhalt der Wurzel"));
+}
+
+fn action_path(forum: &Forum, message_id: i64, action: &str) -> String {
+    format!("{}/{action}", message_path(forum, message_id))
+}
+
+async fn post_action(app: &App, path: &str, user: Option<&User>, return_to: &str) -> Response<Body> {
+    let mut request = cf_fixtures::post(path).form(&[("return_to", return_to)]);
+
+    if let Some(user) = user {
+        let session = super::logged_in_session(&app.store, user).await;
+        request = request.cookie(super::session_cookie(session));
+    }
+
+    request.send(&app.router).await
+}
+
+async fn subscription_count(pool: &PgPool, user: &User, message_id: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM subscriptions WHERE user_id = $1 AND message_id = $2")
+        .bind(user.user_id)
+        .bind(message_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn interesting_count(pool: &PgPool, user: &User, message_id: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM interesting_messages WHERE user_id = $1 AND message_id = $2")
+        .bind(user.user_id)
+        .bind(message_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subscribe_from_message_page_jumps_to_message(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let return_to = format!("http://localhost:4001{}", message_path(&forum, thread.message_id));
+    let path = action_path(&forum, thread.message_id, "subscribe");
+    let response = post_action(&app, &path, Some(&user), &return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("{return_to}#m{}", thread.message_id).as_str()), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Die Nachricht wurde erfolgreich abonniert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(1, subscription_count(&pool, &user, thread.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subscribe_from_index_jumps_to_thread(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    let return_to = "http://localhost:4001/all?p=2";
+    let path = action_path(&forum, thread.message_id, "subscribe");
+    let response = post_action(&app, &path, Some(&user), return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unsubscribe_removes_subscription(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    SubscriptionBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let path = action_path(&forum, thread.message_id, "unsubscribe");
+    let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(serde_json::json!("Die Nachricht wurde erfolgreich deabonniert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(0, subscription_count(&pool, &user, thread.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn interesting_and_boring_toggle_mark(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let return_to = "http://localhost:4001/all";
+
+    let path = action_path(&forum, thread.message_id, "interesting");
+    let response = post_action(&app, &path, Some(&user), return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(serde_json::json!("Die Nachricht wurde erfolgreich als interessant markiert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(1, interesting_count(&pool, &user, thread.message_id).await);
+
+    let path = action_path(&forum, thread.message_id, "boring");
+    let response = post_action(&app, &path, Some(&user), return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(serde_json::json!("Die Nachricht ist nicht länger als interessant markiert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(0, interesting_count(&pool, &user, thread.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn message_actions_reject_message_of_other_thread(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    thread(&pool, &forum).await;
+    let other = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/17/other")
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let path = action_path(&forum, other.message_id, "subscribe");
+    let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+    assert_eq!(0, subscription_count(&pool, &user, other.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn message_actions_require_login(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let app = App::new(pool).await;
+
+    let path = action_path(&forum, thread.message_id, "subscribe");
+    let response = post_action(&app, &path, None, "http://localhost:4001/all").await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
 }

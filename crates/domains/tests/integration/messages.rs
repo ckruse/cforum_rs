@@ -170,3 +170,99 @@ async fn mark_messages_read_returns_only_newly_marked_ids(db: PgPool) {
 
     assert_eq!(vec![unread.message_id], marked);
 }
+
+async fn subscription_count(db: &PgPool, user_id: i64, message_id: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM subscriptions WHERE user_id = $1 AND message_id = $2")
+        .bind(user_id)
+        .bind(message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn interesting_count(db: &PgPool, user_id: i64, message_id: i64) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM interesting_messages WHERE user_id = $1 AND message_id = $2")
+        .bind(user_id)
+        .bind(message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subscribe_ignores_duplicates(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().create(&db).await;
+
+    messages::subscribe(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+    messages::subscribe(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(1, subscription_count(&db, user.user_id, message.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unsubscribe_removes_only_own_subscription(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().create(&db).await;
+    SubscriptionBuilder::new()
+        .user(&user)
+        .message(&message)
+        .create(&db)
+        .await;
+    SubscriptionBuilder::new()
+        .user(&other)
+        .message(&message)
+        .create(&db)
+        .await;
+
+    messages::unsubscribe(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(0, subscription_count(&db, user.user_id, message.message_id).await);
+    assert_eq!(1, subscription_count(&db, other.user_id, message.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_interesting_ignores_duplicates(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().create(&db).await;
+
+    messages::mark_interesting(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+    messages::mark_interesting(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(1, interesting_count(&db, user.user_id, message.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unmark_interesting_removes_only_own_mark(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().create(&db).await;
+    InterestingMessageBuilder::new()
+        .user(&user)
+        .message(&message)
+        .create(&db)
+        .await;
+    InterestingMessageBuilder::new()
+        .user(&other)
+        .message(&message)
+        .create(&db)
+        .await;
+
+    messages::unmark_interesting(user.user_id, message.message_id, &db)
+        .await
+        .unwrap();
+
+    assert_eq!(0, interesting_count(&db, user.user_id, message.message_id).await);
+    assert_eq!(1, interesting_count(&db, other.user_id, message.message_id).await);
+}

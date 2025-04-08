@@ -8,6 +8,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
+use crate::messages::subscribe;
 use crate::settings::{Autosubscribe, Options};
 use crate::slug::slugify;
 use crate::tags::{self, ResolvedTags};
@@ -271,18 +272,6 @@ pub(crate) async fn insert_tags(
     Ok(())
 }
 
-pub(crate) async fn subscribe(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
-    sqlx::query!(
-        "INSERT INTO subscriptions (user_id, message_id) VALUES ($1::bigint, $2::bigint)",
-        user_id,
-        message_id
-    )
-    .execute(db)
-    .await?;
-
-    Ok(())
-}
-
 async fn autosubscribe(
     user_id: i64,
     mode: Autosubscribe,
@@ -301,7 +290,7 @@ async fn autosubscribe(
     let ancestors = ancestor_ids(thread, parent);
 
     let subscribed = sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM subscriptions WHERE user_id = $1::bigint AND message_id = ANY($2::bigint[])) AS "subscribed!""#,
+        r#"SELECT EXISTS(SELECT 1 FROM subscriptions WHERE user_id = $1 AND message_id = ANY($2)) AS "subscribed!""#,
         user_id,
         &ancestors
     )

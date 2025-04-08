@@ -1,20 +1,16 @@
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{FromRequestParts, Query, State};
+use axum::extract::{Form, Query, State};
 use axum::http::StatusCode;
-use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
-use cf_domains::forums::Forum;
-use cf_domains::messages::Message;
 use cf_domains::messages::create::{self, CreateOptions};
-use cf_domains::policies::{AnswerMessage, CreateTag, Policy};
+use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
-use cf_domains::threads::Thread;
-use cf_domains::{AppState, accounts, tags};
+use cf_domains::{AppState, accounts, messages, tags};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -26,11 +22,14 @@ use crate::jobs::messages::NotifyNewMessageJob;
 use crate::message_input::MessageInput;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
-use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
+use crate::return_url::ReturnTo;
 use crate::spam::{self, FormCheck};
-use crate::thread_queries::base_query;
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::{identity, paths};
+
+mod utils;
+
+use utils::{MessageAction, Target};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -74,58 +73,6 @@ impl NewAnswerTpl {
             Some(user) => &user.username,
             None => &self.form_data.author,
         }
-    }
-}
-
-pub struct Target {
-    thread: Thread,
-    forum: Forum,
-    mid: i64,
-}
-
-impl Target {
-    fn parent(&self) -> &Message {
-        self.thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == self.mid)
-            .expect("parent is part of the thread")
-    }
-
-    fn form_url(&self, ctx: &Ctx) -> String {
-        paths::message_action_url(&ctx.config, &ctx.url_flags, Some(&self.forum), &self.thread, self.mid, "new")
-    }
-}
-
-impl FromRequestParts<AppState> for Target {
-    type Rejection = WebError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let ctx = Ctx::from_request_parts(parts, state).await?;
-        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
-        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
-
-        let thread = base_query(&ctx)
-            .slug(slug)
-            .message_id(mid)
-            .with_tags(true)
-            .fetch_optional(&state.pool)
-            .await?
-            .ok_or(WebError::NotFound)?;
-
-        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
-        let target = Target { thread, forum, mid };
-
-        let parent = target
-            .thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == mid)
-            .ok_or(WebError::NotFound)?;
-
-        AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
-
-        Ok(target)
     }
 }
 
@@ -276,4 +223,40 @@ fn answer_form(
         preview,
         ctx,
     }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    messages::subscribe(action.user_id, action.mid, &action.pool).await?;
+
+    action
+        .redirect("Die Nachricht wurde erfolgreich abonniert.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn unsubscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    messages::unsubscribe(action.user_id, action.mid, &action.pool).await?;
+
+    action
+        .redirect("Die Nachricht wurde erfolgreich deabonniert.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn interesting(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    messages::mark_interesting(action.user_id, action.mid, &action.pool).await?;
+
+    action
+        .redirect("Die Nachricht wurde erfolgreich als interessant markiert.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn boring(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    messages::unmark_interesting(action.user_id, action.mid, &action.pool).await?;
+
+    action
+        .redirect("Die Nachricht ist nicht länger als interessant markiert.", params.return_to.as_deref())
+        .await
 }

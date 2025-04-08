@@ -6,6 +6,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection};
 
 use super::{Flags, Thread, slug};
+use crate::messages;
 use crate::messages::create::{self, CreateOptions, NewMessage};
 use crate::settings::Autosubscribe;
 use crate::tags::ResolvedTags;
@@ -32,7 +33,7 @@ pub async fn create_thread(
     if opts.autosubscribe != Autosubscribe::No
         && let Some(user_id) = input.user_id
     {
-        create::subscribe(user_id, message_id, &mut *tx).await?;
+        messages::subscribe(user_id, message_id, &mut *tx).await?;
     }
 
     tx.commit().await?;
