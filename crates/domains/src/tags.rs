@@ -10,13 +10,8 @@ pub struct Tag {
     pub tag_id: i64,
     pub tag_name: String,
     pub slug: String,
-}
-
-#[derive(sqlx::FromRow)]
-struct MessageTag {
-    message_id: i64,
-    #[sqlx(flatten)]
-    tag: Tag,
+    pub suggest: bool,
+    pub num_messages: i64,
 }
 
 pub async fn list_for_messages(
@@ -27,23 +22,31 @@ pub async fn list_for_messages(
         return Ok(HashMap::new());
     }
 
-    let rows: Vec<MessageTag> = sqlx::query_as(
+    let rows = sqlx::query!(
         r#"
-        SELECT mt.message_id, t.tag_id, t.tag_name, t.slug
+        SELECT mt.message_id, t.tag_id, t.tag_name, t.slug, t.suggest, t.num_messages
         FROM messages_tags mt
         INNER JOIN tags t USING (tag_id)
         WHERE mt.message_id = ANY($1)
         ORDER BY mt.message_id, t.tag_name, t.tag_id
         "#,
+        message_ids
     )
-    .bind(message_ids)
     .fetch_all(db)
     .await?;
 
     let mut tags: HashMap<i64, Vec<Tag>> = HashMap::new();
 
     for row in rows {
-        tags.entry(row.message_id).or_default().push(row.tag);
+        let tag = Tag {
+            tag_id: row.tag_id,
+            tag_name: row.tag_name,
+            slug: row.slug,
+            suggest: row.suggest,
+            num_messages: row.num_messages,
+        };
+
+        tags.entry(row.message_id).or_default().push(tag);
     }
 
     Ok(tags)
@@ -64,13 +67,14 @@ pub async fn resolve(names: &[String], db: impl PgExecutor<'_>) -> Result<Resolv
 
     let rows = sqlx::query!(
         r#"
-        SELECT LOWER(t.tag_name) AS "name!", t.tag_id AS "tag_id!", t.tag_name AS "tag_name!", t.slug AS "slug!"
+        SELECT LOWER(t.tag_name) AS "name!", t.tag_id AS "tag_id!", t.tag_name AS "tag_name!", t.slug AS "slug!",
+               t.suggest AS "suggest!", t.num_messages AS "num_messages!"
         FROM tags t
         WHERE LOWER(t.tag_name) = ANY($1)
 
         UNION ALL
 
-        SELECT LOWER(s.synonym), t.tag_id, t.tag_name, t.slug
+        SELECT LOWER(s.synonym), t.tag_id, t.tag_name, t.slug, t.suggest, t.num_messages
         FROM tag_synonyms s
         INNER JOIN tags t USING (tag_id)
         WHERE LOWER(s.synonym) = ANY($1)
@@ -85,6 +89,8 @@ pub async fn resolve(names: &[String], db: impl PgExecutor<'_>) -> Result<Resolv
             tag_id: row.tag_id,
             tag_name: row.tag_name,
             slug: row.slug,
+            suggest: row.suggest,
+            num_messages: row.num_messages,
         };
 
         (row.name, tag)
@@ -108,9 +114,9 @@ pub async fn create(name: &str, slug: &str, db: impl PgExecutor<'_>) -> Result<T
     sqlx::query_as!(
         Tag,
         r#"
-        INSERT INTO tags (tag_name, slug) VALUES ($1, $2)
+        INSERT INTO tags (tag_name, slug, suggest) VALUES ($1, $2, true)
         ON CONFLICT ((LOWER(tag_name))) DO UPDATE SET tag_name = tags.tag_name
-        RETURNING tag_id, tag_name, slug
+        RETURNING *
         "#,
         name,
         slug

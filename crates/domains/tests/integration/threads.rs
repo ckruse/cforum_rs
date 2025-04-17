@@ -431,7 +431,15 @@ async fn list_threads_loads_tags(db: PgPool) {
     };
     let page = list_query(vis).fetch_page(None, Some(3), &db).await.unwrap().unwrap();
 
-    assert_eq!(vec![css, html], page.threads[0].root().unwrap().tags);
+    let tag_ids = page.threads[0]
+        .root()
+        .unwrap()
+        .tags
+        .iter()
+        .map(|tag| tag.tag_id)
+        .collect::<Vec<_>>();
+
+    assert_eq!(vec![css.tag_id, html.tag_id], tag_ids);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

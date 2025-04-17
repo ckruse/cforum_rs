@@ -39,7 +39,7 @@ impl TagBuilder {
             .set("tag_name", tag_name)
             .and_then(|q| q.set("slug", slug))
             .expect("failed to build tag fixture")
-            .returning("tag_id, tag_name, slug")
+            .returning("*")
             .into_query_as::<Tag>()
             .fetch_one(&mut *conn)
             .await

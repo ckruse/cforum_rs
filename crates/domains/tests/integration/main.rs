@@ -6,5 +6,6 @@ mod notifications;
 mod priv_messages;
 mod search;
 mod settings;
+mod tags;
 mod threads;
 mod visibility;
