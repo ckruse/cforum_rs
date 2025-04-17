@@ -56,7 +56,7 @@
 
         {%- if !tags.is_empty() %}
         <ul class="cf-tags-list" aria-label="Schlagworte">
-          {%- for tag in tags %}<li class="cf-tag">{{ tag.tag_name }}</li>{% endfor -%}
+          {%- for tag in tags %}<li><a class="cf-tag" href="{{ cf_domains::paths::show_tag_path(ctx.config, tag) }}">{{ tag.tag_name }}</a></li>{% endfor -%}
         </ul>
         {%- endif %}
       </div>
