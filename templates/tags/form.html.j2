@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="tag-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe den <a href="#{{ field_id("tag_name") }}">Namen</a>.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="tag-form-title">
+    {{ form::text_field("tag_name", "Name", tag_name, "text", 250, "", true, "die Adresse des Tags wird aus dem Namen erzeugt", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+    {{ form::checkbox("suggest", "wird beim Schreiben vorgeschlagen", suggest, true, false) }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">{{ submit }}</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

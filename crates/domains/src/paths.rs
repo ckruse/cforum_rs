@@ -4,6 +4,8 @@ use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, utf8_percent_encode
 
 use crate::accounts::HasAvatar;
 use crate::forums::Forum;
+use crate::tags::Tag;
+use crate::tags::synonyms::Synonym;
 use crate::threads::Thread;
 
 #[cfg(test)]
@@ -381,6 +383,65 @@ pub fn new_thread_url(config: &Config, forum: Option<&Forum>) -> String {
     let mut url = root_url_internal(config, 4 + slug.len());
     url.push_str(slug);
     url.push_str("/new");
+
+    url
+}
+
+pub fn tags_path(config: &Config) -> String {
+    let mut url = root_url_internal(config, 4);
+    url.push_str("tags");
+
+    url
+}
+
+pub fn show_tag_path(config: &Config, tag: &Tag) -> String {
+    let mut url = root_url_internal(config, 5 + tag.slug.len());
+    url.push_str("tags/");
+    url.push_str(&tag.slug);
+
+    url
+}
+
+pub fn new_tag_path(config: &Config) -> String {
+    let mut url = root_url_internal(config, 8);
+    url.push_str("tags/new");
+
+    url
+}
+
+pub fn edit_tag_path(config: &Config, tag: &Tag) -> String {
+    tag_action_path(config, tag, "/edit")
+}
+
+pub fn merge_tag_path(config: &Config, tag: &Tag) -> String {
+    tag_action_path(config, tag, "/merge")
+}
+
+pub fn delete_tag_path(config: &Config, tag: &Tag) -> String {
+    tag_action_path(config, tag, "/delete")
+}
+
+pub fn tag_feed_path(config: &Config, tag: &Tag) -> String {
+    tag_action_path(config, tag, "/feed.atom")
+}
+
+pub fn new_synonym_path(config: &Config, tag: &Tag) -> String {
+    tag_action_path(config, tag, "/synonyms/new")
+}
+
+pub fn edit_synonym_path(config: &Config, tag: &Tag, synonym: &Synonym) -> String {
+    tag_action_path(config, tag, &format!("/synonyms/{}/edit", synonym.tag_synonym_id))
+}
+
+pub fn delete_synonym_path(config: &Config, tag: &Tag, synonym: &Synonym) -> String {
+    tag_action_path(config, tag, &format!("/synonyms/{}/delete", synonym.tag_synonym_id))
+}
+
+fn tag_action_path(config: &Config, tag: &Tag, action: &str) -> String {
+    let mut url = root_url_internal(config, 5 + tag.slug.len() + action.len());
+    url.push_str("tags/");
+    url.push_str(&tag.slug);
+    url.push_str(action);
 
     url
 }

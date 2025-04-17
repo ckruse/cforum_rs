@@ -1,9 +1,21 @@
 use std::collections::HashMap;
 
 use cf_core::CoreError;
-use sqlx::PgExecutor;
+use cf_core::validations::FieldErrors;
+use cf_jobs::EnqueueOpts;
+use sqlx::error::ErrorKind;
+use sqlx::{PgConnection, PgExecutor};
 
+use crate::search::IndexMessageJob;
 use crate::slug::slugify;
+
+pub mod messages;
+pub mod synonyms;
+
+pub use messages::{RelatedTag, TaggedMessage, TaggedPage, messages_for_tag, related_tags};
+
+pub const MAX_NAME_LENGTH: usize = 250;
+const RESERVED_SLUGS: &[&str] = &["new"];
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct Tag {
@@ -12,6 +24,20 @@ pub struct Tag {
     pub slug: String,
     pub suggest: bool,
     pub num_messages: i64,
+}
+
+pub async fn list_tags(db: impl PgExecutor<'_>) -> Result<Vec<Tag>, CoreError> {
+    sqlx::query_as!(Tag, "SELECT * FROM tags ORDER BY LOWER(tag_name)")
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn get_tag_by_slug(slug: &str, db: impl PgExecutor<'_>) -> Result<Option<Tag>, CoreError> {
+    sqlx::query_as!(Tag, "SELECT * FROM tags WHERE slug = $1", slug.to_lowercase())
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
 }
 
 pub async fn list_for_messages(
@@ -136,6 +162,11 @@ pub async fn new_tag_problems(names: &[String], db: impl PgExecutor<'_>) -> Resu
             continue;
         };
 
+        if RESERVED_SLUGS.contains(&slug.as_str()) {
+            problems.push(format!("„{name}“ ist als Tag-Name reserviert"));
+            continue;
+        }
+
         match slugs.iter().find(|(other_slug, _)| *other_slug == slug) {
             Some((_, other)) => problems.push(format!("„{name}“ hätte dieselbe Adresse wie „{other}“")),
             None => slugs.push((slug, name)),
@@ -158,4 +189,183 @@ pub async fn new_tag_problems(names: &[String], db: impl PgExecutor<'_>) -> Resu
     }
 
     Ok(problems)
+}
+
+pub async fn get_tag_by_id(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Tag>, CoreError> {
+    sqlx::query_as!(Tag, "SELECT * FROM tags WHERE tag_id = $1", tag_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn name_problems(name: &str, except: Option<i64>, db: &mut PgConnection) -> Result<FieldErrors, CoreError> {
+    let mut errors = FieldErrors::new();
+
+    if name.is_empty() {
+        errors.add("tag_name", "darf nicht leer sein");
+        return Ok(errors);
+    }
+
+    if name.chars().count() > MAX_NAME_LENGTH {
+        errors.add("tag_name", format!("darf höchstens {MAX_NAME_LENGTH} Zeichen lang sein"));
+    }
+
+    let taken = sqlx::query_scalar!(
+        "SELECT tag_name FROM tags WHERE LOWER(tag_name) = LOWER($1) AND tag_id IS DISTINCT FROM $2",
+        name,
+        except
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+
+    if taken.is_some() {
+        errors.add("tag_name", "ist bereits vergeben");
+    }
+
+    let synonym_of = sqlx::query_scalar!(
+        r#"
+        SELECT t.tag_name
+        FROM tag_synonyms s
+        INNER JOIN tags t USING (tag_id)
+        WHERE LOWER(s.synonym) = LOWER($1) AND s.tag_id IS DISTINCT FROM $2
+        "#,
+        name,
+        except
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+
+    if let Some(tag_name) = synonym_of {
+        errors.add("tag_name", format!("ist bereits ein Synonym von „{tag_name}“"));
+    }
+
+    let Some(slug) = slugify(name) else {
+        errors.add("tag_name", "ergibt keine gültige Adresse");
+        return Ok(errors);
+    };
+
+    if RESERVED_SLUGS.contains(&slug.as_str()) {
+        errors.add("tag_name", "ist reserviert");
+        return Ok(errors);
+    }
+
+    if taken.is_none() {
+        let same_slug = sqlx::query_scalar!(
+            "SELECT tag_name FROM tags WHERE slug = $1 AND tag_id IS DISTINCT FROM $2",
+            slug,
+            except
+        )
+        .fetch_optional(&mut *db)
+        .await?;
+
+        if let Some(tag_name) = same_slug {
+            errors.add("tag_name", format!("hätte dieselbe Adresse wie das Tag „{tag_name}“"));
+        }
+    }
+
+    Ok(errors)
+}
+
+pub async fn create_tag(name: &str, suggest: bool, db: impl PgExecutor<'_>) -> Result<Tag, CoreError> {
+    let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
+
+    sqlx::query_as!(
+        Tag,
+        "INSERT INTO tags (tag_name, slug, suggest) VALUES ($1, $2, $3) RETURNING *",
+        name,
+        slug,
+        suggest
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|err| conflict_error(err, "tag_name"))
+}
+
+pub async fn update_tag(tag_id: i64, name: &str, suggest: bool, db: impl PgExecutor<'_>) -> Result<Tag, CoreError> {
+    let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
+
+    sqlx::query_as!(
+        Tag,
+        "UPDATE tags SET tag_name = $2, slug = $3, suggest = $4 WHERE tag_id = $1 RETURNING *",
+        tag_id,
+        name,
+        slug,
+        suggest
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|err| conflict_error(err, "tag_name"))
+}
+
+pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!("SELECT message_id FROM messages_tags WHERE tag_id = $1", tag_id)
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn merge(old: &Tag, new: &Tag, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    let message_ids = message_ids(old.tag_id, &mut *db).await?;
+
+    sqlx::query!(
+        r#"
+        INSERT INTO messages_tags (message_id, tag_id)
+        SELECT DISTINCT message_id, $2::bigint FROM messages_tags WHERE tag_id = $1
+        ON CONFLICT DO NOTHING
+        "#,
+        old.tag_id,
+        new.tag_id
+    )
+    .execute(&mut *db)
+    .await?;
+
+    sqlx::query!("UPDATE tag_synonyms SET tag_id = $2 WHERE tag_id = $1", old.tag_id, new.tag_id)
+        .execute(&mut *db)
+        .await?;
+
+    sqlx::query!("DELETE FROM tags WHERE tag_id = $1", old.tag_id)
+        .execute(&mut *db)
+        .await?;
+
+    sqlx::query!(
+        "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        new.tag_id,
+        old.tag_name
+    )
+    .execute(&mut *db)
+    .await?;
+
+    Ok(message_ids)
+}
+
+pub async fn delete_tag(tag_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    let message_ids = message_ids(tag_id, &mut *db).await?;
+
+    sqlx::query!("DELETE FROM tags WHERE tag_id = $1", tag_id)
+        .execute(&mut *db)
+        .await?;
+
+    Ok(message_ids)
+}
+
+pub async fn reindex(message_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreError> {
+    for &message_id in message_ids {
+        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut *db).await?;
+    }
+
+    Ok(())
+}
+
+pub(crate) fn conflict_error(err: sqlx::Error, field: &str) -> CoreError {
+    let unique = err
+        .as_database_error()
+        .is_some_and(|db_err| db_err.kind() == ErrorKind::UniqueViolation);
+
+    if !unique {
+        return CoreError::from(err);
+    }
+
+    let mut errors = FieldErrors::new();
+    errors.add(field, "ist bereits vergeben");
+    CoreError::Validation(errors)
 }

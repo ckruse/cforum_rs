@@ -57,6 +57,7 @@ impl SubnavItem {
 pub struct PageNav<'a> {
     pub forum_current: bool,
     pub readmode_toggle: Option<NavLink>,
+    pub actions: Vec<NavLink>,
     pub sort_links: Vec<NavLink>,
     pub thread: Option<&'a Thread>,
     pub view_all_base: Option<String>,
@@ -94,6 +95,7 @@ impl Subnav {
             items.push(SubnavItem::from_nav_link(toggle));
         }
 
+        items.extend(page.actions.into_iter().map(SubnavItem::from_nav_link));
         items.extend(page.sort_links.into_iter().map(SubnavItem::from_nav_link));
 
         if let Some(thread) = page.thread {

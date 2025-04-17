@@ -9,3 +9,32 @@
     font-weight: normal;
   }
 }
+
+.cf-counted-tags-list {
+  margin: 0 0 1em;
+  padding: 0;
+
+  li {
+    display: inline-block;
+    margin: 0 0.5em 0.5em 0;
+    font-size: 0.9em;
+  }
+
+  .cf-tag {
+    margin-inline-end: 0.25em;
+    padding: 0.15rem 0.35rem;
+    border: 1px solid var(--thread-tag-border);
+    border-radius: var(--radius-small);
+    background: var(--thread-tag);
+    color: var(--thread-tag-fg);
+  }
+
+  .cnt {
+    display: inline-block;
+    padding: 0.1em 0.6em 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    color: var(--muted);
+    text-align: center;
+  }
+}

@@ -1,0 +1,32 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="merge-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe das <a href="#{{ field_id("existing_tag_id") }}">Ziel-Tag</a>.</div>
+  {% endif %}
+
+  <p id="merge-help">Alle {{ tag.num_messages }} Beiträge und alle Synonyme von „{{ tag.tag_name }}“ werden auf das gewählte Tag übertragen. „{{ tag.tag_name }}“ wird danach gelöscht und als Synonym des gewählten Tags angelegt.</p>
+
+  <form class="cf-form" method="post" action="{{ paths::merge_tag_path(ctx.config, tag) }}" aria-labelledby="merge-title">
+    <div class="cf-cgroup{% if !error_list("existing_tag_id").is_empty() %} has-error{% endif %}">
+      <label for="{{ field_id("existing_tag_id") }}">zusammenführen mit{{ form::field_errors("existing_tag_id") }}</label>
+      <select id="{{ field_id("existing_tag_id") }}" name="existing_tag_id" required aria-describedby="merge-help{% if !error_list("existing_tag_id").is_empty() %} existing_tag_id-errors{% endif %}"{% if !error_list("existing_tag_id").is_empty() %} aria-invalid="true"{% endif %}>
+        <option value="">bitte wählen</option>
+        {% for other in tags %}
+          <option value="{{ other.tag_id }}"{% if is_selected(other) %} selected{% endif %}>{{ other.tag_name }} ({{ other.num_messages }} Beiträge)</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Tags zusammenführen</button>
+      <a class="cf-btn" href="{{ paths::show_tag_path(ctx.config, tag) }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

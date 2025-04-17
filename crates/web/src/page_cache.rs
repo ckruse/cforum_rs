@@ -22,6 +22,9 @@ pub enum PageKind {
     ArchiveMonths,
     ArchiveThreads,
     Message,
+    Tags,
+    Tag,
+    TagFeed,
     Other,
 }
 
@@ -35,6 +38,15 @@ impl PageKind {
                 [year, month] if is_year(year) && is_month(month) => PageKind::ArchiveThreads,
                 _ => PageKind::Other,
             };
+        }
+
+        match segments.as_slice() {
+            ["tags"] => return PageKind::Tags,
+            ["tags", "new"] => return PageKind::Other,
+            ["tags", slug] if !slug.is_empty() => return PageKind::Tag,
+            ["tags", slug, "feed.atom"] if !slug.is_empty() => return PageKind::TagFeed,
+            ["tags", ..] => return PageKind::Other,
+            _ => {}
         }
 
         let [forum, rest @ ..] = segments.as_slice() else {
@@ -71,7 +83,10 @@ impl PageKind {
             PageKind::ThreadList | PageKind::ArchiveThreads => DimSet::of(&[Dim::Order, Dim::Page]),
             PageKind::Unanswered | PageKind::Feed => DimSet::of(&[Dim::Order]),
             PageKind::Message => DimSet::of(&[Dim::Readmode]),
+            PageKind::Tag => DimSet::of(&[Dim::Page]),
             PageKind::Portal
+            | PageKind::Tags
+            | PageKind::TagFeed
             | PageKind::ThreadFeed
             | PageKind::ArchiveYears
             | PageKind::ArchiveMonths

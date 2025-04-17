@@ -1,0 +1,22 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="synonym-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe das <a href="#{{ field_id("synonym") }}">Synonym</a>.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="synonym-form-title">
+    {{ form::text_field("synonym", "Synonym", synonym, "text", 250, "", true, help(),"autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">{{ submit }}</button>
+      <a class="cf-btn" href="{{ paths::show_tag_path(ctx.config, tag) }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="tags-title">{{ title }}</h1>
+
+  {% if tags.is_empty() %}
+    <p class="cf-no-data">bisher keine Tags</p>
+  {% else %}
+    <search class="cf-tags-search">
+      <form class="cf-form cf-tags-filter" method="get" action="{{ cf_domains::paths::tags_path(ctx.config) }}" data-tags-filter aria-label="Tags filtern">
+        <div class="cf-cgroup">
+          <label for="tags-filter">Tags filtern</label>
+          <input id="tags-filter" name="q" type="search" value="{{ q }}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        </div>
+
+        <fieldset class="cf-tags-sort">
+          <legend>Sortierung</legend>
+          <div class="cf-segmented">
+            <label for="tags-sort-name"><input id="tags-sort-name" name="sort" type="radio" value="name"{% if sort == Sort::Name %} checked{% endif %}> alphabetisch</label>
+            <label for="tags-sort-count"><input id="tags-sort-count" name="sort" type="radio" value="count"{% if sort == Sort::Count %} checked{% endif %}> nach Häufigkeit</label>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="cf-btn" data-tags-submit>anwenden</button>
+      </form>
+
+      <p class="cf-tags-count" aria-live="polite" data-tags-count>{% if visible == tags.len() %}{{ tags.len() }} Tags{% else %}{{ visible }} von {{ tags.len() }} Tags{% endif %}</p>
+    </search>
+
+    <ul class="cf-counted-tags-list cf-tags-cloud" aria-labelledby="tags-title" data-tags-cloud>
+      {% for tag in tags %}
+        <li class="size-{{ tag.step }}{% if !tag.tag.suggest %} not-suggested{% endif %}" data-name="{{ tag.tag.tag_name|lower }}" data-count="{{ tag.tag.num_messages }}"{% if !tag.visible %} hidden{% endif %}><a href="{{ cf_domains::paths::show_tag_path(ctx.config, tag.tag) }}" class="cf-tag">{{ tag.tag.tag_name }}{% if !tag.tag.suggest %}<span class="visually-hidden"> (wird nicht vorgeschlagen)</span>{% endif %}</a> <span class="cnt"><span class="visually-hidden">(</span>{{ tag.tag.num_messages }}<span class="visually-hidden"> Beiträge)</span></span></li>
+      {% endfor %}
+    </ul>
+
+    <p class="cf-no-data" data-tags-empty{% if visible > 0 %} hidden{% endif %}>keine passenden Tags gefunden</p>
+  {% endif %}
+{% endblock %}

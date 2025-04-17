@@ -129,6 +129,36 @@ impl<'a> ThreadListBuilder<'a> {
         self.build(thread, Some(opts))
     }
 
+    pub fn message_header(&self, thread: &'a Thread, message: &'a Message) -> Header<'a> {
+        let hctx = HeaderContext {
+            thread,
+            forum: self
+                .ctx
+                .visible_forums
+                .iter()
+                .map(Arc::as_ref)
+                .find(|f| f.forum_id == thread.forum_id),
+            root: message,
+            has_accepted: message.flags.accepted,
+            id_prefix: "",
+            heading_level: 3,
+            active: None,
+            current: None,
+            link_rm: None,
+        };
+
+        let node = Node {
+            message,
+            children: vec![],
+        };
+
+        let mut header = self.header(&hctx, &node, None, false, false);
+        header.message_actions = vec![];
+        header.forum_plate = hctx.forum;
+
+        header
+    }
+
     fn build(&self, thread: &'a Thread, opts: Option<TreeOptions>) -> Option<ThreadView<'a>> {
         let settings = &self.ctx.settings;
         let tree = thread.tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))?;

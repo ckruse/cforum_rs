@@ -113,6 +113,19 @@ where
         .route("/archiv/{year}", get(controllers::url_rewrite::archive_year))
         .route("/archiv/{year}/{part}", get(controllers::url_rewrite::archive_year_part))
         .route("/archiv/{year}/{month}/{thread}", get(controllers::url_rewrite::archive_month_thread))
+        .route("/tags", get(controllers::tags::index).post(controllers::tags::create))
+        .route("/tags/new", get(controllers::tags::new))
+        .route("/tags/{name}", get(controllers::tags::show))
+        .route("/tags/{name}/delete", post(controllers::tags::delete))
+        .route("/tags/{name}/merge", get(controllers::tags::edit_merge).post(controllers::tags::merge))
+        .route("/tags/{name}/edit", get(controllers::tags::edit).post(controllers::tags::update))
+        .route("/tags/{name}/feed.atom", get(controllers::tags::feed))
+        .route("/tags/{name}/synonyms/new", get(controllers::tags::new_synonym).post(controllers::tags::create_synonym))
+        .route(
+            "/tags/{name}/synonyms/{id}/edit",
+            get(controllers::tags::edit_synonym).post(controllers::tags::update_synonym),
+        )
+        .route("/tags/{name}/synonyms/{id}/delete", post(controllers::tags::delete_synonym))
         .nest(
             "/all",
             Router::new()

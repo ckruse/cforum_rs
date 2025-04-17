@@ -10,7 +10,7 @@ pub mod tags;
 
 pub use forums::{CreateThread, ModerateForum, ReadForum};
 pub use messages::{AcceptMessage, AnswerMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
-pub use tags::CreateTag;
+pub use tags::{CreateTag, EditTag, EditTagSynonyms};
 
 pub trait Policy {
     fn allowed(&self) -> bool;

@@ -2,6 +2,10 @@ import { highlightSelector, mathSelector, scrollableSelector } from "./posting-c
 
 document.documentElement.classList.add("js");
 
+if (document.querySelector("[data-tags-cloud]")) {
+  void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
+}
+
 const enhancements: Promise<void>[] = [];
 
 if (document.querySelector(highlightSelector)) {

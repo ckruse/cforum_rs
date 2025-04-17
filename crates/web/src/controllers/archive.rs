@@ -8,13 +8,13 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
 use cf_domains::threads::{self, ThreadQuery, archive};
-use cf_domains::visibility::{Deleted, Visibility};
 use cf_domains::{AppState, paths as domain_paths};
 use jiff::civil::Date;
 
 use crate::error::WebError;
 use crate::helpers::{self, MONTH_NAMES, PageLink};
 use crate::middlewares::context::Ctx;
+use crate::thread_queries::visibility;
 use crate::url_flags::UrlFlags;
 use crate::view_options::ViewOptions;
 use crate::views::subnav::{PageNav, Subnav};
@@ -193,21 +193,6 @@ pub async fn threads(
     .into_response();
 
     Ok(cacheable(&ctx, response))
-}
-
-fn visibility(ctx: &Ctx) -> Visibility {
-    let forum_ids = if let Some(forum) = ctx.current_forum.as_deref() {
-        vec![forum.forum_id]
-    } else {
-        ctx.visible_forums.iter().map(|f| f.forum_id).collect()
-    };
-
-    Visibility {
-        forum_ids,
-        user_id: ctx.current_user.as_ref().map(|u| u.user_id),
-        view_all: ctx.view_all(),
-        deleted: Deleted::Hide,
-    }
 }
 
 fn link(ctx: &Ctx, url: String) -> String {

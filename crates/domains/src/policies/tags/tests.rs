@@ -58,3 +58,17 @@ fn badge_holders_and_admins_may_create_tags() {
     assert!(allowed(&user(false, vec![BadgeType::ModeratorTools])));
     assert!(allowed(&user(true, Vec::new())));
 }
+
+#[test]
+fn only_admins_and_moderators_may_edit_tags() {
+    assert!(!EditTag::new(Actor::new(Some(&user(false, vec![BadgeType::CreateTag])), None)).allowed());
+    assert!(EditTag::new(Actor::new(Some(&user(false, vec![BadgeType::ModeratorTools])), None)).allowed());
+    assert!(EditTag::new(Actor::new(Some(&user(true, Vec::new())), None)).allowed());
+}
+
+#[test]
+fn synonym_badge_holders_may_edit_synonyms() {
+    assert!(!EditTagSynonyms::new(Actor::new(Some(&user(false, vec![BadgeType::CreateTag])), None)).allowed());
+    assert!(EditTagSynonyms::new(Actor::new(Some(&user(false, vec![BadgeType::CreateTagSynonym])), None)).allowed());
+    assert!(EditTagSynonyms::new(Actor::new(Some(&user(false, vec![BadgeType::ModeratorTools])), None)).allowed());
+}

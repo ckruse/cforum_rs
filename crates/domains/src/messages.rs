@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use cf_core::CoreError;
-use cf_query_builder as sql;
+use cf_query_builder::{self as sql, SelectStatement};
 use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
@@ -124,30 +124,12 @@ pub async fn list_for_threads(
     vis: &Visibility,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<Message>, CoreError> {
-    let mut query = sql::select()
+    let query = sql::select()
         .select("m.*")
         .from("messages m")
         .and_where_with_args("m.thread_id = ANY($n)", vec![thread_ids.to_vec()])?;
 
-    query = match vis.user_id {
-        Some(user_id) => query
-            .select_with_args(
-                "(EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = m.message_id AND r.user_id = $n) OR \
-                 (m.deleted AND NULLIF(m.flags->>'reason', '') IS NOT NULL)) AS is_read",
-                vec![user_id],
-            )?
-            .select_with_args(
-                "EXISTS (SELECT 1 FROM subscriptions s WHERE s.message_id = m.message_id AND s.user_id = $n) AS \
-                 is_subscribed",
-                vec![user_id],
-            )?
-            .select_with_args(
-                "EXISTS (SELECT 1 FROM interesting_messages i WHERE i.message_id = m.message_id AND i.user_id = $n) \
-                 AS is_interesting",
-                vec![user_id],
-            )?,
-        None => query,
-    };
+    let query = with_user_flags(query, vis.user_id)?;
 
     vis.restrict_messages(query, "m")?
         .order_by("m.thread_id")
@@ -157,6 +139,31 @@ pub async fn list_for_threads(
         .fetch_all(db)
         .await
         .map_err(CoreError::from)
+}
+
+pub(crate) fn with_user_flags(query: SelectStatement, user_id: Option<i64>) -> Result<SelectStatement, CoreError> {
+    let Some(user_id) = user_id else {
+        return Ok(query);
+    };
+
+    let query = query
+        .select_with_args(
+            "(EXISTS (SELECT 1 FROM read_messages r WHERE r.message_id = m.message_id AND r.user_id = $n) OR \
+             (m.deleted AND NULLIF(m.flags->>'reason', '') IS NOT NULL)) AS is_read",
+            vec![user_id],
+        )?
+        .select_with_args(
+            "EXISTS (SELECT 1 FROM subscriptions s WHERE s.message_id = m.message_id AND s.user_id = $n) AS \
+             is_subscribed",
+            vec![user_id],
+        )?
+        .select_with_args(
+            "EXISTS (SELECT 1 FROM interesting_messages i WHERE i.message_id = m.message_id AND i.user_id = $n) AS \
+             is_interesting",
+            vec![user_id],
+        )?;
+
+    Ok(query)
 }
 
 pub async fn mark_messages_read(

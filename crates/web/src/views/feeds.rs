@@ -6,6 +6,7 @@ use atom_syndication::{
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
 use cf_domains::paths;
+use cf_domains::tags::{Tag, TaggedMessage};
 use cf_domains::threads::Thread;
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -120,6 +121,45 @@ pub fn atom_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> 
                 .build(),
         )
         .updated(to_chrono(thread.latest_message.to_jiff())?)
+        .entries(entries)
+        .build();
+
+    Ok(feed.to_string())
+}
+
+pub fn atom_tag_feed(ctx: &Ctx, tag: &Tag, messages: &[TaggedMessage]) -> Result<String, WebError> {
+    let newest = messages
+        .iter()
+        .map(|tagged| tagged.message.created_at.to_jiff())
+        .max()
+        .unwrap_or_else(|| Timestamp::now().to_zoned(TimeZone::UTC).datetime());
+
+    let markdown = markdown_config(ctx);
+
+    let entries = messages
+        .iter()
+        .map(|tagged| atom_message_entry(ctx, &markdown, &tagged.thread, &tagged.message))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let feed = FeedBuilder::default()
+        .id(format!("{FEED_ID}/tags/{}", tag.slug))
+        .lang("de".to_owned())
+        .title(format!("Beiträge zum Tag „{}“ – {}", tag.tag_name, ctx.site_name()))
+        .link(
+            LinkBuilder::default()
+                .rel("alternate")
+                .mime_type("text/html".to_owned())
+                .href(paths::show_tag_path(&ctx.config, tag))
+                .build(),
+        )
+        .link(
+            LinkBuilder::default()
+                .rel("self")
+                .mime_type("application/atom+xml".to_owned())
+                .href(paths::tag_feed_path(&ctx.config, tag))
+                .build(),
+        )
+        .updated(to_chrono(newest)?)
         .entries(entries)
         .build();
 

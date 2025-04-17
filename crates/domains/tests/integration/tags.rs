@@ -1,13 +1,125 @@
-use cf_fixtures::{MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
+use cf_domains::groups::PermissionType;
+use cf_domains::tags::{self, synonyms};
+use cf_domains::visibility::Visibility;
+use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn num_messages(db: &PgPool, tag_id: i64) -> i64 {
-    sqlx::query_scalar("SELECT num_messages FROM tags WHERE tag_id = $1")
+async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
+    sqlx::query_scalar("SELECT message_id FROM messages_tags WHERE tag_id = $1 ORDER BY message_id")
         .bind(tag_id)
-        .fetch_one(db)
+        .fetch_all(db)
         .await
         .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn merge_moves_messages_and_synonyms(db: PgPool) {
+    let html = TagBuilder::new().tag_name("html").create(&db).await;
+    let html5 = TagBuilder::new().tag_name("html5").create(&db).await;
+    synonyms::create_synonym(html5.tag_id, "h5", &db).await.unwrap();
+
+    let both = ThreadBuilder::new().create(&db).await;
+    let only_old = ThreadBuilder::new().create(&db).await;
+
+    for (tag, message_id) in [
+        (&html, both.message_id),
+        (&html5, both.message_id),
+        (&html5, only_old.message_id),
+    ] {
+        MessageTagBuilder::new()
+            .tag(tag)
+            .message_id(message_id)
+            .create(&db)
+            .await;
+    }
+
+    let mut tx = db.begin().await.unwrap();
+    let message_ids = tags::merge(&html5, &html, &mut tx).await.unwrap();
+    tx.commit().await.unwrap();
+
+    let mut expected_ids = vec![both.message_id, only_old.message_id];
+    expected_ids.sort_unstable();
+    let mut message_ids = message_ids;
+    message_ids.sort_unstable();
+
+    assert_eq!(expected_ids, message_ids);
+    assert_eq!(expected_ids, tag_links(&db, html.tag_id).await);
+    assert_eq!(None, tags::get_tag_by_id(html5.tag_id, &db).await.unwrap());
+
+    let merged = tags::get_tag_by_id(html.tag_id, &db).await.unwrap().unwrap();
+    assert_eq!(2, merged.num_messages);
+
+    let names = synonyms::list_synonyms(html.tag_id, &db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|synonym| synonym.synonym)
+        .collect::<Vec<_>>();
+    assert_eq!(vec!["h5".to_owned(), "html5".to_owned()], names);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn tag_listing_respects_visibility(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .standard_permission(PermissionType::Read)
+        .create(&db)
+        .await;
+    let hidden_forum = ForumBuilder::new().create(&db).await;
+
+    let css = TagBuilder::new().tag_name("css").create(&db).await;
+    let flexbox = TagBuilder::new().tag_name("flexbox").create(&db).await;
+
+    let visible = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let deleted = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().deleted(true))
+        .create(&db)
+        .await;
+    let elsewhere = ThreadBuilder::new().forum(&hidden_forum).create(&db).await;
+
+    for thread in [&visible, &deleted, &elsewhere] {
+        MessageTagBuilder::new()
+            .tag(&css)
+            .message_id(thread.message_id)
+            .create(&db)
+            .await;
+        MessageTagBuilder::new()
+            .tag(&flexbox)
+            .message_id(thread.message_id)
+            .create(&db)
+            .await;
+    }
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        ..Visibility::new()
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let css = tags::get_tag_by_id(css.tag_id, &mut *conn).await.unwrap().unwrap();
+    let page = tags::messages_for_tag(&css, &vis, 1, 10, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let ids = page
+        .messages
+        .iter()
+        .map(|tagged| tagged.message.message_id)
+        .collect::<Vec<_>>();
+    assert_eq!(vec![visible.message_id], ids);
+
+    let related = tags::related_tags(css.tag_id, &vis, 10, &mut conn).await.unwrap();
+    let related = related
+        .into_iter()
+        .map(|related| (related.tag.tag_name, related.shared))
+        .collect::<Vec<_>>();
+    assert_eq!(vec![("flexbox".to_owned(), 1)], related);
+}
+
+async fn num_messages(db: &PgPool, tag_id: i64) -> i64 {
+    tags::get_tag_by_id(tag_id, db).await.unwrap().unwrap().num_messages
 }
 
 #[sqlx::test(migrations = "../../migrations")]
