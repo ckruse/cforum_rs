@@ -211,3 +211,46 @@ async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
         .collect::<Vec<_>>();
     assert_eq!(vec!["HyperText Markup".to_owned()], names);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn retag_needs_badge_and_open_thread(pool: PgPool) {
+    let forum = forum(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let user = user_with_badge(&pool, BadgeType::Retag).await;
+    let css = TagBuilder::new().tag_name("css").create(&pool).await;
+    TagBuilder::new().tag_name("html").create(&pool).await;
+
+    let open = thread(&pool, &forum, "Offen", false).await;
+    tagged(&pool, &css, &open).await;
+    let path = format!("/self{SLUG}/{}/retag", open.message_id);
+
+    let response = post(&app, &path, &user, &[("tags", "unbekannt")]).await;
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert!(
+        super::body_text(response)
+            .await
+            .contains("Folgende Tags sind unbekannt: unbekannt")
+    );
+
+    let response = post(&app, &path, &user, &[("tags", "HTML"), ("tags", "")]).await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let names = tags::list_for_messages(&[open.message_id], &pool)
+        .await
+        .unwrap()
+        .remove(&open.message_id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|tag| tag.tag_name)
+        .collect::<Vec<_>>();
+    assert_eq!(vec!["html".to_owned()], names);
+
+    let archived = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/20/archiv")
+        .archived(true)
+        .create(&pool)
+        .await;
+    let path = format!("/self/2024/nov/20/archiv/{}/retag", archived.message_id);
+    assert_eq!(StatusCode::FORBIDDEN, get(&app, &path, Some(&user)).await.status());
+}

@@ -19,7 +19,7 @@ use tower_sessions::Session;
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
 use crate::jobs::messages::NotifyNewMessageJob;
-use crate::message_input::MessageInput;
+use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
 use crate::return_url::ReturnTo;
@@ -29,7 +29,7 @@ use crate::{identity, paths};
 
 mod utils;
 
-use utils::{MessageAction, Target};
+use utils::{MessageAction, RetagTarget, Target};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -259,4 +259,100 @@ pub async fn boring(action: MessageAction, Form(params): Form<ReturnTo>) -> Resu
     action
         .redirect("Die Nachricht ist nicht länger als interessant markiert.", params.return_to.as_deref())
         .await
+}
+
+#[derive(Debug, Template, WebTemplate)]
+#[template(path = "messages/retag.html.j2")]
+pub struct RetagTpl {
+    ctx: Ctx,
+    title: String,
+    action_url: String,
+    cancel_url: String,
+    tag_inputs: Vec<(usize, String)>,
+    unknown_tags: Vec<String>,
+    errors: FieldErrors,
+}
+
+impl RetagTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn tag_unknown(&self, value: &str) -> bool {
+        self.unknown_tags.contains(&value.trim().to_lowercase())
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct RetagForm {
+    #[serde(default)]
+    tags: Vec<String>,
+}
+
+fn retag_form(
+    target: &RetagTarget,
+    settings: &Options,
+    tags: &[String],
+    unknown_tags: Vec<String>,
+    errors: FieldErrors,
+) -> RetagTpl {
+    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+    let tag_inputs = (0..max_tags.max(tags.len()))
+        .map(|i| (i + 1, tags.get(i).cloned().unwrap_or_default()))
+        .collect();
+
+    RetagTpl {
+        title: format!("Tags neu vergeben: „{}“", target.message().subject),
+        action_url: target.form_url(),
+        cancel_url: target.message_url(),
+        ctx: target.ctx.clone(),
+        tag_inputs,
+        unknown_tags,
+        errors,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn edit_tags(State(state): State<AppState>, target: RetagTarget) -> Result<Response, WebError> {
+    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+    let tags = target
+        .message()
+        .tags
+        .iter()
+        .map(|tag| tag.tag_name.clone())
+        .collect::<Vec<_>>();
+
+    Ok(retag_form(&target, &settings, &tags, Vec::new(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn retag(
+    State(state): State<AppState>,
+    session: Session,
+    target: RetagTarget,
+    HtmlForm(data): HtmlForm<RetagForm>,
+) -> Result<Response, WebError> {
+    let ctx = &target.ctx;
+    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let create_tags = CreateTag::new(ctx.actor()).allowed();
+    let names = normalize_tags(&data.tags);
+
+    let tags = tags::resolve(&names, &state.pool).await?;
+    let mut errors = FieldErrors::new();
+    create::validate_tags(&mut errors, &names, &tags, &settings, create_tags, &state.pool).await?;
+
+    if !errors.is_empty() {
+        let form = retag_form(&target, &settings, &data.tags, tags.unknown.clone(), errors);
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+    }
+
+    let mut tx = state.pool.begin().await?;
+    create::retag(target.mid, &tags, create_tags, &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
+    tx.commit().await?;
+
+    state.page_cache.invalidate_all().await;
+    session.insert("flash", "Die Tags wurden neu vergeben.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
 }

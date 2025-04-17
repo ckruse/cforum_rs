@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::policies::{AnswerMessage, Policy};
+use cf_domains::policies::{AnswerMessage, Policy, RetagMessage};
 use cf_domains::threads::Thread;
 use sqlx::PgPool;
 use tower_sessions::Session;
@@ -67,6 +67,74 @@ impl FromRequestParts<AppState> for Target {
         AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
 
         Ok(target)
+    }
+}
+
+pub struct RetagTarget {
+    pub ctx: Ctx,
+    pub thread: Thread,
+    pub forum: Forum,
+    pub mid: i64,
+}
+
+impl RetagTarget {
+    pub fn message(&self) -> &Message {
+        self.thread
+            .messages
+            .iter()
+            .find(|m| m.message_id == self.mid)
+            .expect("message is part of the thread")
+    }
+
+    pub fn form_url(&self) -> String {
+        paths::message_action_url(
+            &self.ctx.config,
+            &self.ctx.url_flags,
+            Some(&self.forum),
+            &self.thread,
+            self.mid,
+            "retag",
+        )
+    }
+
+    pub fn message_url(&self) -> String {
+        paths::message_url(&self.ctx, Some(&self.forum), &self.thread, self.mid)
+    }
+}
+
+impl FromRequestParts<AppState> for RetagTarget {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        CurrentUser::from_request_parts(parts, state).await?;
+        let ctx = Ctx::from_request_parts(parts, state).await?;
+        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
+        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
+
+        let thread = base_query(&ctx)
+            .slug(slug)
+            .message_id(mid)
+            .hide_invisible(false)
+            .with_tags(true)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
+        let message = thread
+            .messages
+            .iter()
+            .find(|m| m.message_id == mid)
+            .ok_or(WebError::NotFound)?;
+
+        RetagMessage::new(ctx.actor(), &forum, &thread, message, &ctx.settings).check()?;
+
+        Ok(Self {
+            ctx,
+            thread,
+            forum,
+            mid,
+        })
     }
 }
 

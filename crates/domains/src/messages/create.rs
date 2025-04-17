@@ -55,13 +55,7 @@ pub async fn validate(
     validate_subject(&mut errors, input, settings);
     validate_content(&mut errors, input, settings);
     validate_contact(&mut errors, input, settings);
-    validate_tags(&mut errors, input, tags, settings, create_tags);
-
-    if create_tags {
-        for problem in tags::new_tag_problems(&tags.unknown, db).await? {
-            errors.add("tags", problem);
-        }
-    }
+    validate_tags(&mut errors, &input.tags, tags, settings, create_tags, db).await?;
 
     if author_taken(&input.author, input.user_id, db).await? {
         errors.add("author", "Dieser Name ist bereits vergeben.");
@@ -131,14 +125,15 @@ fn validate_contact(errors: &mut FieldErrors, input: &NewMessage, settings: &Opt
     }
 }
 
-fn validate_tags(
+pub async fn validate_tags(
     errors: &mut FieldErrors,
-    input: &NewMessage,
+    names: &[String],
     tags: &ResolvedTags,
     settings: &Options,
     create_tags: bool,
-) {
-    let count = input.tags.len() as i64;
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    let count = names.len() as i64;
 
     if let Some(min) = settings.min_tags_per_message
         && count < min
@@ -155,6 +150,14 @@ fn validate_tags(
     if !create_tags && !tags.unknown.is_empty() {
         errors.add("tags", format!("Folgende Tags sind unbekannt: {}", tags.unknown.join(", ")));
     }
+
+    if create_tags {
+        for problem in tags::new_tag_problems(&tags.unknown, db).await? {
+            errors.add("tags", problem);
+        }
+    }
+
+    Ok(())
 }
 
 fn denylist(patterns: &Option<Vec<String>>) -> &[String] {
@@ -246,6 +249,19 @@ pub(crate) async fn insert_message(
     .await?;
 
     Ok(())
+}
+
+pub async fn retag(
+    message_id: i64,
+    tags: &ResolvedTags,
+    create_tags: bool,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM messages_tags WHERE message_id = $1", message_id)
+        .execute(&mut *db)
+        .await?;
+
+    insert_tags(message_id, tags, create_tags, db).await
 }
 
 pub(crate) async fn insert_tags(

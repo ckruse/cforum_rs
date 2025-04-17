@@ -1,0 +1,20 @@
+{% extends "layout/app.html.j2" %}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="retag-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die <a href="#tags-1">Tags</a>.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="retag-title">
+    {% include "_tag_inputs.html.j2" %}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Tags speichern</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

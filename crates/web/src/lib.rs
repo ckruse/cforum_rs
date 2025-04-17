@@ -149,6 +149,7 @@ where
                         .route("/{mid}/unsubscribe", post(controllers::messages::unsubscribe))
                         .route("/{mid}/interesting", post(controllers::messages::interesting))
                         .route("/{mid}/boring", post(controllers::messages::boring))
+                        .route("/{mid}/retag", get(controllers::messages::edit_tags).post(controllers::messages::retag))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
                         .route("/hide", post(controllers::threads::hide))

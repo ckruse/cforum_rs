@@ -115,7 +115,7 @@ fn normalize_content(content: &str) -> String {
     content[start..].to_owned()
 }
 
-fn normalize_tags(tags: &[String]) -> Vec<String> {
+pub fn normalize_tags(tags: &[String]) -> Vec<String> {
     let mut normalized: Vec<String> = Vec::with_capacity(tags.len());
 
     for tag in tags {
