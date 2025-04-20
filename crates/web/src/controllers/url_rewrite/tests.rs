@@ -50,6 +50,7 @@ fn thread(thread_id: i64, year: i16, month: i8) -> Thread {
         updated_at: created_at,
         latest_message: created_at,
         open_state: None,
+        is_invisible: false,
         messages: vec![],
     }
 }

@@ -22,6 +22,7 @@ fn thread(sticky: bool, no_archive: bool) -> Thread {
         updated_at: created_at,
         latest_message: created_at,
         open_state: None,
+        is_invisible: false,
         messages: vec![],
     }
 }
@@ -136,6 +137,22 @@ fn thread_actions_without_toggle() {
     assert_eq!(
         vec![
             "http://localhost:4001/all/2025/jan/01/foo/hide",
+            "http://localhost:4001/all/2025/jan/01/foo/mark-read",
+        ],
+        urls(&actions)
+    );
+}
+
+#[test]
+fn thread_actions_for_invisible_threads() {
+    let config = cf_fixtures::config();
+    let mut thread = thread(false, false);
+    thread.is_invisible = true;
+
+    let actions = thread_actions(&config, &UrlFlags::default(), None, &thread, None);
+    assert_eq!(
+        vec![
+            "http://localhost:4001/all/2025/jan/01/foo/unhide",
             "http://localhost:4001/all/2025/jan/01/foo/mark-read",
         ],
         urls(&actions)

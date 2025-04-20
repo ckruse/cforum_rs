@@ -85,7 +85,9 @@ pub struct Header<'a> {
     score: i32,
     score_title: String,
     count: Option<usize>,
+    unread: Option<usize>,
     forum_plate: Option<&'a Forum>,
+    no_answer: bool,
     message_actions: Vec<Action>,
     thread_actions: Vec<Action>,
     return_to: &'a str,
@@ -195,6 +197,14 @@ impl<'a> ThreadListBuilder<'a> {
 
         let mut root = self.header(&hctx, &tree, None, false, show_children);
         root.count = Some(tree.count());
+
+        if self.ctx.current_user.is_some() {
+            let unread = tree.unread_count();
+
+            if unread > 0 {
+                root.unread = Some(unread);
+            }
+        }
 
         if self.ctx.current_forum.is_none() {
             root.forum_plate = hctx.forum;
@@ -311,7 +321,9 @@ impl<'a> ThreadListBuilder<'a> {
             score: message.upvotes - message.downvotes,
             score_title: score_title(message),
             count: None,
+            unread: None,
             forum_plate: None,
+            no_answer: !self.ctx.view_all() && message.flags.no_answer(),
             message_actions,
             thread_actions: vec![],
             return_to: self.return_to,
@@ -374,6 +386,10 @@ pub(crate) fn message_classes(
         status.push("vom Thread-Ersteller");
     }
 
+    if message.flags.no_answer() {
+        status.push("geschlossen");
+    }
+
     if has_accepted {
         classes.push("has-accepted-answer");
     }
@@ -409,11 +425,19 @@ pub fn thread_actions(
         None => {}
     }
 
-    actions.push(Action::post(
-        paths::thread_action_url(config, flags, forum, thread, "hide"),
-        "Thread ausblenden",
-        "svg-remove",
-    ));
+    actions.push(if thread.is_invisible {
+        Action::post(
+            paths::thread_action_url(config, flags, forum, thread, "unhide"),
+            "Thread wieder einblenden",
+            "svg-recycle",
+        )
+    } else {
+        Action::post(
+            paths::thread_action_url(config, flags, forum, thread, "hide"),
+            "Thread ausblenden",
+            "svg-remove",
+        )
+    });
     actions.push(Action::post(
         paths::thread_action_url(config, flags, forum, thread, "mark-read"),
         "Thread gelesen markieren",

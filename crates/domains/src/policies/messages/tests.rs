@@ -94,6 +94,7 @@ fn thread(messages: Vec<Message>) -> Thread {
         updated_at: ts,
         latest_message: ts,
         open_state: None,
+        is_invisible: false,
         messages,
     }
 }

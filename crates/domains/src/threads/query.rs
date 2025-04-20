@@ -199,6 +199,14 @@ impl ThreadQuery {
                 vec![user_id],
             )?;
 
+            if !self.hide_invisible {
+                query = query.select_with_args(
+                    "EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n) AS \
+                     is_invisible",
+                    vec![user_id],
+                )?;
+            }
+
             if self.hide_invisible && !vis.view_all {
                 query = query.and_where_with_args(
                     "NOT EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n)",

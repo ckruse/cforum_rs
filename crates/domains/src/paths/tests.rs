@@ -52,6 +52,7 @@ fn thread(slug: &str) -> Thread {
         updated_at: now,
         latest_message: now,
         open_state: None,
+        is_invisible: false,
         messages: vec![],
     }
 }

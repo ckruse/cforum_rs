@@ -35,6 +35,10 @@ impl<'a> Node<'a> {
         1 + self.children.iter().map(Node::count).sum::<usize>()
     }
 
+    pub fn unread_count(&self) -> usize {
+        usize::from(!self.message.is_read) + self.children.iter().map(Node::unread_count).sum::<usize>()
+    }
+
     pub fn all_read(&self) -> bool {
         self.message.is_read && self.children.iter().all(Node::all_read)
     }

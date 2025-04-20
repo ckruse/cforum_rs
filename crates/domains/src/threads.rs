@@ -45,6 +45,9 @@ pub struct Thread {
     #[sqlx(default)]
     pub open_state: Option<OpenClose>,
 
+    #[sqlx(default)]
+    pub is_invisible: bool,
+
     #[sqlx(skip)]
     pub messages: Vec<Message>,
 }

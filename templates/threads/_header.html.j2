@@ -21,6 +21,10 @@
     <a class="cf-thread-forum-plate" href="{{ paths::forum_url(ctx, Some(forum)) }}">{{ forum.short_name }}</a>
     {%- endif %}
 
+    {%- if no_answer %}
+    <span class="no-answer" title="Beitrag geschlossen, antworten nicht erlaubt"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
+    {%- endif %}
+
     {%- if !message_actions.is_empty() %}
     <span class="message-icons">
       {%- for action in message_actions %}
@@ -45,10 +49,14 @@
         {%- if !status.is_empty() %}<span class="visually-hidden"> ({{ status }})</span>{% endif -%}
       </a>
     {#- no whitespace: on small screens votes and count must not wrap away from the text -#}
-    </div><span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
-    {%- if let Some(count) = count -%}
-      <span class="num-messages">{{ count }}<span class="visually-hidden"> {% if *count == 1 %}Nachricht{% else %}Nachrichten{% endif %} im Thread</span></span>
-    {%- endif %}
+    </div><span class="num-infos"><span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+      {%- if let Some(count) = count -%}
+        <span class="num-messages">{{ count }}<span class="visually-hidden"> {% if *count == 1 %}Nachricht{% else %}Nachrichten{% endif %} im Thread</span></span>
+      {%- endif -%}
+      {%- if let Some(unread) = unread -%}
+        <span class="num-unread">{{ unread }}<span class="visually-hidden"> ungelesen</span></span>
+      {%- endif -%}
+    </span>
   </div>
 
   {%- if !thread_actions.is_empty() %}

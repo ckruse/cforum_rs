@@ -646,7 +646,7 @@ async fn slug_query_finds_invisible_threads_when_not_hidden(db: PgPool) {
         .fetch_optional(&db)
         .await
         .unwrap();
-    assert_eq!(Some(thread.thread_id), found.map(|t| t.thread_id));
+    assert_eq!(Some((thread.thread_id, true)), found.map(|t| (t.thread_id, t.is_invisible)));
 
     let hidden = slug_query(vis, "/2023/nov/17/invisible")
         .hide_invisible(true)
