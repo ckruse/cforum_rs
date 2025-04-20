@@ -157,6 +157,7 @@ impl Subnav {
         if ctx.original_path == "/" {
             items.push(SubnavItem::link("Medaillen", domain_paths::badges_url(config)));
             items.push(SubnavItem::link("Termine", domain_paths::events_url(config)));
+            items.push(SubnavItem::link("Tags", domain_paths::tags_path(config)));
         }
 
         Self { items }
