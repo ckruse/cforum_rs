@@ -16,6 +16,7 @@ pub struct ThreadQuery {
     message_id: Option<i64>,
     include_archived: bool,
     hide_invisible: bool,
+    only_invisible: bool,
     hide_read: bool,
     unanswered: bool,
     sticky: Option<bool>,
@@ -39,6 +40,7 @@ impl Default for ThreadQuery {
             message_id: None,
             include_archived: true,
             hide_invisible: true,
+            only_invisible: false,
             hide_read: false,
             unanswered: false,
             sticky: None,
@@ -111,6 +113,11 @@ impl ThreadQuery {
 
     pub fn hide_invisible(mut self, hide_invisible: bool) -> Self {
         self.hide_invisible = hide_invisible;
+        self
+    }
+
+    pub fn only_invisible(mut self, only_invisible: bool) -> Self {
+        self.only_invisible = only_invisible;
         self
     }
 
@@ -210,6 +217,13 @@ impl ThreadQuery {
             if self.hide_invisible && !vis.view_all {
                 query = query.and_where_with_args(
                     "NOT EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n)",
+                    vec![user_id],
+                )?;
+            }
+
+            if self.only_invisible {
+                query = query.and_where_with_args(
+                    "EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n)",
                     vec![user_id],
                 )?;
             }

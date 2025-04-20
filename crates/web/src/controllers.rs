@@ -1,5 +1,6 @@
 pub mod archive;
 pub mod feeds;
+pub mod invisible_threads;
 pub mod messages;
 pub mod portal;
 pub mod sessions;
