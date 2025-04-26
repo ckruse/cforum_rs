@@ -56,8 +56,10 @@
   }
 
   .avatar {
+    inline-size: 1em;
+    block-size: 1em;
     object-fit: cover;
-    vertical-align: middle;
+    vertical-align: -0.125em;
     margin-inline-end: 0.2rem;
   }
 
