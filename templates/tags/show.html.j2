@@ -75,7 +75,7 @@
       {{ pages::pagination(page_links, "Seiten der Beiträge (oben)") }}
 
       <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="messages-title">
-        <ol class="cf-tagged-messages">
+        <ol class="cf-message-list">
           {% for header in headers %}
             <li class="cf-thread threadlist">{{ header|safe }}</li>
           {% endfor %}

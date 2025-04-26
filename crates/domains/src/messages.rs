@@ -5,14 +5,18 @@ use cf_core::CoreError;
 use cf_query_builder::{self as sql, SelectStatement};
 use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
-use sqlx::PgExecutor;
+use sqlx::{PgConnection, PgExecutor};
 
-use crate::accounts::Author;
+use crate::accounts::{self, Author};
 use crate::tags::Tag;
+use crate::threads::Thread;
 use crate::visibility::Visibility;
 
 pub mod composition;
 pub mod create;
+mod interesting;
+
+pub use interesting::interesting_messages;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
@@ -117,6 +121,54 @@ impl Message {
     pub fn is_open(&self) -> bool {
         !self.deleted && !self.flags.no_answer()
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct MessageWithThread {
+    pub thread: Thread,
+    pub message: Message,
+}
+
+#[derive(Debug, Clone)]
+pub struct MessagePage {
+    pub messages: Vec<MessageWithThread>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+pub(crate) async fn with_threads(
+    mut messages: Vec<Message>,
+    db: &mut PgConnection,
+) -> Result<Vec<MessageWithThread>, CoreError> {
+    let mut user_ids = messages.iter().filter_map(|m| m.user_id).collect::<Vec<_>>();
+    user_ids.sort_unstable();
+    user_ids.dedup();
+
+    let authors = accounts::load_authors(&user_ids, &mut *db).await?;
+
+    for message in &mut messages {
+        message.user = message.user_id.and_then(|id| authors.get(&id).cloned());
+    }
+
+    let thread_ids = messages.iter().map(|m| m.thread_id).collect::<Vec<_>>();
+    let threads: HashMap<i64, Thread> = sql::select()
+        .select("*")
+        .from("threads")
+        .and_where_with_args("thread_id = ANY($n)", vec![thread_ids])?
+        .into_query_as::<Thread>()
+        .fetch_all(&mut *db)
+        .await?
+        .into_iter()
+        .map(|thread| (thread.thread_id, thread))
+        .collect();
+
+    Ok(messages
+        .into_iter()
+        .filter_map(|message| {
+            let thread = threads.get(&message.thread_id)?.clone();
+            Some(MessageWithThread { thread, message })
+        })
+        .collect())
 }
 
 pub async fn list_for_threads(

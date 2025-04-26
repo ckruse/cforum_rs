@@ -192,7 +192,7 @@ pub async fn show(
     let headers = tagged
         .messages
         .iter()
-        .map(|tagged| builder.message_header(&tagged.thread, &tagged.message).to_string())
+        .map(|tagged| builder.message_header(&tagged.thread, &tagged.message, false).to_string())
         .collect();
 
     let response = ShowTpl {

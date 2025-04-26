@@ -157,12 +157,6 @@
   }
 }
 
-.cf-thread-list .cf-tagged-messages {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 @media (min-width: 35em) {
   .cf-tags-search {
     flex-direction: row;

@@ -21,6 +21,11 @@
     padding: 0.25rem 0.5rem 0.5rem 1rem;
   }
 
+  .cf-message-list {
+    margin: 0;
+    padding: 0;
+  }
+
   svg.new-svg {
     width: 1em;
     height: 1em;

@@ -1,29 +1,12 @@
-use std::collections::HashMap;
-
 use cf_core::CoreError;
 use cf_query_builder::{self as sql, SelectStatement};
 use sqlx::PgConnection;
 
 use super::Tag;
-use crate::accounts;
-use crate::messages::{Message, with_user_flags};
-use crate::threads::Thread;
+use crate::messages::{Message, MessagePage, with_threads, with_user_flags};
 use crate::visibility::Visibility;
 
 const RELATED_SAMPLE: i64 = 1000;
-
-#[derive(Debug, Clone)]
-pub struct TaggedMessage {
-    pub thread: Thread,
-    pub message: Message,
-}
-
-#[derive(Debug, Clone)]
-pub struct TaggedPage {
-    pub messages: Vec<TaggedMessage>,
-    pub total: i64,
-    pub pages: i64,
-}
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RelatedTag {
@@ -48,7 +31,7 @@ pub async fn messages_for_tag(
     page: i64,
     per_page: i64,
     db: &mut PgConnection,
-) -> Result<Option<TaggedPage>, CoreError> {
+) -> Result<Option<MessagePage>, CoreError> {
     let total = tag.num_messages;
     let pages = ((total + per_page - 1) / per_page).max(1);
 
@@ -58,7 +41,7 @@ pub async fn messages_for_tag(
 
     let query = with_user_flags(tagged_messages(tag.tag_id, vis)?.select("m.*"), vis.user_id)?;
 
-    let mut messages: Vec<Message> = query
+    let messages: Vec<Message> = query
         .order_by("mt.message_id DESC")
         .limit(per_page)
         .offset((page - 1) * per_page)
@@ -66,37 +49,9 @@ pub async fn messages_for_tag(
         .fetch_all(&mut *db)
         .await?;
 
-    let mut user_ids = messages.iter().filter_map(|m| m.user_id).collect::<Vec<_>>();
-    user_ids.sort_unstable();
-    user_ids.dedup();
+    let messages = with_threads(messages, db).await?;
 
-    let authors = accounts::load_authors(&user_ids, &mut *db).await?;
-
-    for message in &mut messages {
-        message.user = message.user_id.and_then(|id| authors.get(&id).cloned());
-    }
-
-    let thread_ids = messages.iter().map(|m| m.thread_id).collect::<Vec<_>>();
-    let threads: HashMap<i64, Thread> = sql::select()
-        .select("*")
-        .from("threads")
-        .and_where_with_args("thread_id = ANY($n)", vec![thread_ids])?
-        .into_query_as::<Thread>()
-        .fetch_all(&mut *db)
-        .await?
-        .into_iter()
-        .map(|thread| (thread.thread_id, thread))
-        .collect();
-
-    let messages = messages
-        .into_iter()
-        .filter_map(|message| {
-            let thread = threads.get(&message.thread_id)?.clone();
-            Some(TaggedMessage { thread, message })
-        })
-        .collect();
-
-    Ok(Some(TaggedPage { messages, total, pages }))
+    Ok(Some(MessagePage { messages, total, pages }))
 }
 
 pub async fn related_tags(

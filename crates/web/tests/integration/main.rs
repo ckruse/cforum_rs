@@ -17,6 +17,7 @@ use tower_sessions::session::{Id, Record};
 mod archive;
 mod csrf;
 mod feeds;
+mod interesting;
 mod invisible_threads;
 mod jobs;
 mod messages;

@@ -131,7 +131,7 @@ impl<'a> ThreadListBuilder<'a> {
         self.build(thread, Some(opts))
     }
 
-    pub fn message_header(&self, thread: &'a Thread, message: &'a Message) -> Header<'a> {
+    pub fn message_header(&self, thread: &'a Thread, message: &'a Message, with_actions: bool) -> Header<'a> {
         let hctx = HeaderContext {
             thread,
             forum: self
@@ -155,8 +155,11 @@ impl<'a> ThreadListBuilder<'a> {
         };
 
         let mut header = self.header(&hctx, &node, None, false, false);
-        header.message_actions = vec![];
         header.forum_plate = hctx.forum;
+
+        if !with_actions {
+            header.message_actions = vec![];
+        }
 
         header
     }

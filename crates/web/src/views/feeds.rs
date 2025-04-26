@@ -4,9 +4,9 @@ use atom_syndication::{
     ContentBuilder, Entry, EntryBuilder, FeedBuilder, FixedDateTime, LinkBuilder, Person, PersonBuilder,
 };
 use cf_domains::forums::Forum;
-use cf_domains::messages::Message;
+use cf_domains::messages::{Message, MessageWithThread};
 use cf_domains::paths;
-use cf_domains::tags::{Tag, TaggedMessage};
+use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -127,7 +127,7 @@ pub fn atom_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> 
     Ok(feed.to_string())
 }
 
-pub fn atom_tag_feed(ctx: &Ctx, tag: &Tag, messages: &[TaggedMessage]) -> Result<String, WebError> {
+pub fn atom_tag_feed(ctx: &Ctx, tag: &Tag, messages: &[MessageWithThread]) -> Result<String, WebError> {
     let newest = messages
         .iter()
         .map(|tagged| tagged.message.created_at.to_jiff())
