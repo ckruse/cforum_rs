@@ -15,6 +15,7 @@ use tower_sessions::SessionStore;
 use tower_sessions::session::{Id, Record};
 
 mod archive;
+mod badges;
 mod csrf;
 mod feeds;
 mod interesting;

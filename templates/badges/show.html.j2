@@ -1,0 +1,32 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "badges/_medal.html.j2" as medal -%}
+
+{% block content %}
+  <h1>{% call medal::image(badge.badge_medal_type) %}{% endcall %} {{ badge.name }}</h1>
+
+  {% if let Some(description) = description %}
+    {{ description|safe }}
+  {% endif %}
+
+  <section class="cf-badge-holders" aria-labelledby="holders-title">
+    <h2 id="holders-title">Gewonnen von</h2>
+
+    {% if holders.is_empty() %}
+      <p class="cf-no-data">Diese Medaille hat bisher niemand gewonnen.</p>
+    {% else %}
+      <ul class="cf-badge-user-list">
+        {% for holder in holders %}
+          <li>
+            <a href="{{ crate::paths::user_url(ctx, holder.user_id.clone()) }}">
+              {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*holder)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+              {{ holder.username -}}
+            </a>
+            {%- if holder.times > 1 %} × {{ holder.times }}<span class="visually-hidden"> mal</span>{% endif %}
+            (<time datetime="{{ helpers::iso_datetime(holder.created_at) }}">{{ helpers::format_date(holder.created_at, ctx.settings.date_format_index.as_deref()) }}</time>)
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+{% endblock %}

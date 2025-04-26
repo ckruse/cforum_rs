@@ -116,6 +116,8 @@ where
         .route("/invisible", get(controllers::invisible_threads::index))
         .route("/interesting", get(controllers::interesting::index))
         .route("/subscriptions", get(controllers::subscriptions::index))
+        .route("/badges", get(controllers::badges::index))
+        .route("/badges/{slug}", get(controllers::badges::show))
         .nest(
             "/tags",
             Router::new()

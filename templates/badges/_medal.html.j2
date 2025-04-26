@@ -1,0 +1,3 @@
+{%- macro image(medal) -%}
+  <svg class="cf-badge-image" width="109" height="109" viewBox="0 0 109 109" aria-hidden="true" focusable="false"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/badges.svg") }}#{{ medal.as_str() }}"></use></svg><span class="visually-hidden">{{ medal.title() }}</span>
+{%- endmacro -%}

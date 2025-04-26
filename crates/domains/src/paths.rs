@@ -364,6 +364,14 @@ pub fn badges_url(config: &Config) -> String {
     url
 }
 
+pub fn badge_url(config: &Config, badge_slug: &str) -> String {
+    let mut url = root_url_internal(config, 7 + badge_slug.len());
+    url.push_str("badges/");
+    url.push_str(badge_slug);
+
+    url
+}
+
 pub fn events_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 6);
     url.push_str("events");

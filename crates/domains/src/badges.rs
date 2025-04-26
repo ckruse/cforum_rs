@@ -1,4 +1,8 @@
+use cf_core::CoreError;
 use jiff_sqlx::DateTime;
+use sqlx::PgExecutor;
+
+use crate::accounts::HasAvatar;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "badge_medal_type_t", rename_all = "lowercase")]
@@ -6,6 +10,24 @@ pub enum BadgeMedalType {
     Bronze,
     Silver,
     Gold,
+}
+
+impl BadgeMedalType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Bronze => "bronze",
+            Self::Silver => "silver",
+            Self::Gold => "gold",
+        }
+    }
+
+    pub fn title(&self) -> &'static str {
+        match self {
+            Self::Bronze => "Bronze-Medaille",
+            Self::Silver => "Silber-Medaille",
+            Self::Gold => "Gold-Medaille",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
@@ -55,4 +77,76 @@ pub struct BadgeUser {
     pub active: bool,
     pub created_at: DateTime,
     pub updated_at: DateTime,
+}
+
+#[derive(Debug, Clone)]
+pub struct ListedBadge {
+    pub badge_id: i32,
+    pub name: String,
+    pub slug: String,
+    pub badge_medal_type: BadgeMedalType,
+    pub score_needed: Option<i32>,
+    pub holders: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Holder {
+    pub user_id: i64,
+    pub username: String,
+    pub avatar_file_name: Option<String>,
+    pub avatar_updated_at: Option<DateTime>,
+    pub times: i64,
+    pub created_at: DateTime,
+}
+
+impl HasAvatar for Holder {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
+}
+
+pub async fn list_badges(db: impl PgExecutor<'_>) -> Result<Vec<ListedBadge>, CoreError> {
+    sqlx::query_as!(
+        ListedBadge,
+        r#"SELECT b.badge_id, b.name, b.slug, b.badge_medal_type, b.score_needed,
+                  (SELECT count(DISTINCT bu.user_id)
+                     FROM badges_users bu
+                    WHERE bu.badge_id = b.badge_id AND bu.active) AS "holders!"
+             FROM badges b
+            ORDER BY b."order", b.badge_id"#
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn get_badge_by_slug(slug: &str, db: impl PgExecutor<'_>) -> Result<Option<Badge>, CoreError> {
+    sqlx::query_as!(Badge, "SELECT * FROM badges WHERE slug = $1", slug)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn list_holders(badge_id: i32, db: impl PgExecutor<'_>) -> Result<Vec<Holder>, CoreError> {
+    sqlx::query_as!(
+        Holder,
+        r#"SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at, count(*) AS "times!", min(bu.created_at) AS "created_at!"
+             FROM badges_users bu
+             JOIN users u USING (user_id)
+            WHERE bu.badge_id = $1 AND bu.active
+            GROUP BY u.user_id
+            ORDER BY lower(u.username), u.user_id"#,
+        i64::from(badge_id)
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
 }

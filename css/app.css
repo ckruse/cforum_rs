@@ -11,6 +11,7 @@
 @import "pages/message.css" layer(pages);
 @import "pages/archive.css" layer(pages);
 @import "pages/tags.css" layer(pages);
+@import "pages/badges.css" layer(pages);
 @import "components/thread-list.css" layer(components);
 @import "components/message-header.css" layer(components);
 @import "components/thread-message.css" layer(components);

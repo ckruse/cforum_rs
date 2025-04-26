@@ -11,6 +11,7 @@
 
 [macros.table-overrides.'badges']
 'badge_medal_type' = "crate::badges::BadgeMedalType"
+'badge_type' = "crate::badges::BadgeType"
 
 [macros.table-overrides.'settings']
 'options' = "sqlx::types::Json<crate::settings::Options>"

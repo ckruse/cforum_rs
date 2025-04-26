@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod badges;
 pub mod feeds;
 pub mod interesting;
 pub mod invisible_threads;
