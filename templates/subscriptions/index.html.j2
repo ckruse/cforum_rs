@@ -1,0 +1,26 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="subscriptions-title">{{ title }}</h1>
+
+  {%- if headers.is_empty() %}
+  <p class="empty">Du hast bisher keine Beiträge abonniert.</p>
+  {%- else %}
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="subscriptions-title">
+    <ol class="cf-message-list">
+      {%- for header in headers %}
+      <li class="cf-thread threadlist">{{ header|safe }}</li>
+      {%- endfor %}
+    </ol>
+  </div>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

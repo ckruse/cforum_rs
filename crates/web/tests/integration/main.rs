@@ -31,6 +31,7 @@ mod security_headers;
 mod session_store;
 mod sessions;
 mod spam;
+mod subscriptions;
 mod tags;
 mod threads;
 mod url_rewrite;

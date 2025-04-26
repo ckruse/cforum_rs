@@ -115,6 +115,7 @@ where
         .route("/archiv/{year}/{month}/{thread}", get(controllers::url_rewrite::archive_month_thread))
         .route("/invisible", get(controllers::invisible_threads::index))
         .route("/interesting", get(controllers::interesting::index))
+        .route("/subscriptions", get(controllers::subscriptions::index))
         .nest(
             "/tags",
             Router::new()

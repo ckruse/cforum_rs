@@ -435,11 +435,7 @@ pub fn thread_actions(
             "svg-recycle",
         )
     } else {
-        Action::post(
-            paths::thread_action_url(config, flags, forum, thread, "hide"),
-            "Thread ausblenden",
-            "svg-remove",
-        )
+        Action::post(paths::thread_action_url(config, flags, forum, thread, "hide"), "Thread ausblenden", "svg-remove")
     });
     actions.push(Action::post(
         paths::thread_action_url(config, flags, forum, thread, "mark-read"),

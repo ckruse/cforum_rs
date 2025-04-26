@@ -15,8 +15,10 @@ use crate::visibility::Visibility;
 pub mod composition;
 pub mod create;
 mod interesting;
+mod subscriptions;
 
 pub use interesting::interesting_messages;
+pub use subscriptions::subscribed_messages;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]

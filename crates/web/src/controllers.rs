@@ -5,6 +5,7 @@ pub mod invisible_threads;
 pub mod messages;
 pub mod portal;
 pub mod sessions;
+pub mod subscriptions;
 pub mod tags;
 pub mod threads;
 pub mod url_rewrite;

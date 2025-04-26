@@ -321,3 +321,58 @@ async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
     assert!(page.messages.iter().all(|m| m.message.is_interesting));
     assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().created_at(hours_ago(5)).create(&db).await;
+
+    let older = MessageBuilder::new()
+        .thread(&thread)
+        .created_at(hours_ago(3))
+        .create(&db)
+        .await;
+    let newer = MessageBuilder::new()
+        .thread(&thread)
+        .created_at(hours_ago(1))
+        .create(&db)
+        .await;
+    let deleted = MessageBuilder::new()
+        .thread(&thread)
+        .deleted(true)
+        .created_at(hours_ago(2))
+        .create(&db)
+        .await;
+    let subscribed_by_other = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    for message in [&older, &newer, &deleted] {
+        SubscriptionBuilder::new()
+            .user(&user)
+            .message(message)
+            .create(&db)
+            .await;
+    }
+    SubscriptionBuilder::new()
+        .user(&other)
+        .message(&subscribed_by_other)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        forum_ids: vec![thread.forum_id],
+        user_id: Some(user.user_id),
+        ..Default::default()
+    };
+    let mut conn = db.acquire().await.unwrap();
+    let page = messages::subscribed_messages(user.user_id, &vis, 1, 10, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let ids: Vec<i64> = page.messages.iter().map(|m| m.message.message_id).collect();
+    assert_eq!(vec![newer.message_id, older.message_id], ids);
+    assert_eq!(2, page.total);
+    assert!(page.messages.iter().all(|m| m.message.is_subscribed));
+    assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
+}
