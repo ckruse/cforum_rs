@@ -155,22 +155,21 @@ pub async fn show(
     Path(slug): Path<String>,
 ) -> Result<Response, WebError> {
     let Ok(page) = vopts.page() else {
-        return Ok(WebError::NotFound.response(ctx));
+        return Err(WebError::NotFound);
     };
 
     let mut conn = state.pool.acquire().await?;
 
-    let Some(tag) = tags::get_tag_by_slug(&slug, &mut *conn).await? else {
-        return Ok(WebError::NotFound.response(ctx));
-    };
-
+    let tag = tags::get_tag_by_slug(&slug, &mut *conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
     let page = page.unwrap_or(1);
     let per_page = ctx.settings.pagination.unwrap_or(threads::DEFAULT_THREADS_LIMIT).max(1);
     let vis = visibility(&ctx);
 
-    let Some(mut tagged) = tags::messages_for_tag(&tag, &vis, page, per_page, &mut conn).await? else {
-        return Ok(WebError::NotFound.response(ctx));
-    };
+    let mut tagged = tags::messages_for_tag(&tag, &vis, page, per_page, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
 
     let message_ids = tagged
         .messages

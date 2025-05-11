@@ -44,9 +44,9 @@ pub struct ShowTpl {
 pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(slug): Path<String>) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
 
-    let Some(badge) = badges::get_badge_by_slug(&slug, &mut *conn).await? else {
-        return Ok(WebError::NotFound.response(ctx));
-    };
+    let badge = badges::get_badge_by_slug(&slug, &mut *conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
 
     let holders = badges::list_holders(badge.badge_id, &mut *conn).await?;
 
