@@ -1,0 +1,78 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="notifications-title">{{ title }}</h1>
+
+  {% if notifications.is_empty() %}
+    <p class="cf-no-data">Keine Benachrichtigungen gefunden</p>
+  {% else %}
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <form method="post" action="{{ paths::notifications_batch_url(ctx) }}" class="cf-notifications">
+      <input type="hidden" name="p" value="{{ page }}">
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <input type="hidden" name="dir" value="{{ dir }}">
+      {#- The first submit button is the default for implicit submission (Enter in a checkbox); it does nothing. -#}
+      <button type="submit" name="batch" value="none" hidden></button>
+
+      <table class="cf-notifications-table" role="table" aria-labelledby="notifications-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="select"><span class="visually-hidden">Auswahl</span></th>
+            {% for header in headers %}
+              <th scope="col" role="columnheader"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+                <a href="{{ header.url }}">{{ header.label }}</a>
+                {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+              </th>
+            {% endfor %}
+            <th scope="col" role="columnheader" class="actions"><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for notification in notifications %}
+            <tr role="row" id="notification-{{ notification.notification_id }}" class="notification {% if notification.is_read %}visited{% else %}unread{% endif %}">
+              <td role="cell" class="select">
+                <input type="checkbox" name="notifications" value="{{ notification.notification_id }}" id="select-{{ notification.notification_id }}">
+                <label for="select-{{ notification.notification_id }}"><span class="visually-hidden">„{{ notification.subject }}“ auswählen</span></label>
+              </td>
+              <td role="cell" class="subject">
+                <a href="{{ paths::notification_url(ctx, notification.notification_id.clone()) }}">{{ notification.subject }}{% if !notification.is_read %}<span class="visually-hidden"> (ungelesen)</span>{% endif %}</a>
+                {%- if let Some(description) = notification.description %}
+                  <div class="notification-description">{{ description }}</div>
+                {%- endif %}
+              </td>
+              <td role="cell" class="date"><time datetime="{{ helpers::iso_datetime(notification.created_at) }}">{{ helpers::format_date(notification.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+              <td role="cell" class="actions">
+                <button type="submit" class="cf-destructive-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "delete") }}" data-confirm="wirklich löschen?"><span class="visually-hidden">„{{ notification.subject }}“ </span>löschen</button>
+                {%- if notification.is_read %}
+                  <button type="submit" class="cf-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "unread") }}"><span class="visually-hidden">„{{ notification.subject }}“ </span>ungelesen markieren</button>
+                {%- endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="form-actions batch-selected" role="group" aria-labelledby="batch-selected-label">
+        <span id="batch-selected-label" class="batch-label">Ausgewählte Benachrichtigungen:</span>
+        <button type="submit" class="cf-btn" name="batch" value="mark_read:selected"><span class="batch-scope">ausgewählte Benachrichtigungen </span>als gelesen markieren</button>
+        <button type="submit" class="cf-btn" name="batch" value="mark_unread:selected"><span class="batch-scope">ausgewählte Benachrichtigungen </span>als ungelesen markieren</button>
+        <button type="submit" class="cf-destructive-btn" name="batch" value="delete:selected" data-confirm="Ausgewählte Benachrichtigungen wirklich löschen?"><span class="batch-scope">ausgewählte Benachrichtigungen </span>löschen</button>
+      </div>
+
+      <div class="form-actions batch-all" role="group" aria-labelledby="batch-all-label">
+        <span id="batch-all-label" class="batch-label">Alle Benachrichtigungen:</span>
+        <button type="submit" class="cf-btn" name="batch" value="mark_read:all"><span class="batch-scope">alle Benachrichtigungen </span>als gelesen markieren</button>
+        <button type="submit" class="cf-btn" name="batch" value="mark_unread:all"><span class="batch-scope">alle Benachrichtigungen </span>als ungelesen markieren</button>
+        <button type="submit" class="cf-destructive-btn" name="batch" value="delete:all"><span class="batch-scope">alle Benachrichtigungen </span>löschen</button>
+      </div>
+    </form>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

@@ -46,6 +46,6 @@ pub fn with_anchor(url: &str, anchor: Option<&str>) -> String {
     }
 }
 
-fn is_local(config: &Config, url: &str) -> bool {
+pub(crate) fn is_local(config: &Config, url: &str) -> bool {
     url.starts_with(&domain_paths::root_url(config)) && !url.chars().any(|c| c.is_control() || c == '\\')
 }

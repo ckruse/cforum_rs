@@ -316,6 +316,31 @@ pub fn notifications_url(config: &Config) -> String {
     url
 }
 
+pub fn notifications_batch_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 19);
+    url.push_str("notifications/batch");
+
+    url
+}
+
+pub fn notification_url(config: &Config, notification_id: i64) -> String {
+    let notification_id = notification_id.to_string();
+
+    let mut url = root_url_internal(config, 14 + notification_id.len());
+    url.push_str("notifications/");
+    url.push_str(notification_id.as_str());
+
+    url
+}
+
+pub fn notification_action_url(config: &Config, notification_id: i64, action: &str) -> String {
+    let mut url = notification_url(config, notification_id);
+    url.push('/');
+    url.push_str(action);
+
+    url
+}
+
 pub fn mails_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("mails");

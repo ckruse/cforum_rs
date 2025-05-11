@@ -1,0 +1,20 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ paths::notifications_batch_url(ctx) }}" aria-labelledby="confirm-title">
+    <input type="hidden" name="p" value="{{ page }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ dir }}">
+    <input type="hidden" name="batch" value="delete:all">
+    <input type="hidden" name="confirmed" value="1">
+
+    <p>Damit werden alle {{ helpers::number(count) }} Benachrichtigungen unwiderruflich gelöscht.</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Alle löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">Abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

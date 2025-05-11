@@ -126,6 +126,11 @@ where
         .route("/invisible", get(controllers::invisible_threads::index))
         .route("/interesting", get(controllers::interesting::index))
         .route("/subscriptions", get(controllers::subscriptions::index))
+        .route("/notifications", get(controllers::notifications::index))
+        .route("/notifications/batch", post(controllers::notifications::batch))
+        .route("/notifications/{id}", get(controllers::notifications::show))
+        .route("/notifications/{id}/unread", post(controllers::notifications::unread))
+        .route("/notifications/{id}/delete", post(controllers::notifications::delete))
         .route("/badges", get(controllers::badges::index))
         .route("/badges/{slug}", get(controllers::badges::show))
         .nest(

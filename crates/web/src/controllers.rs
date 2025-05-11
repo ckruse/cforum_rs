@@ -4,6 +4,7 @@ pub mod feeds;
 pub mod interesting;
 pub mod invisible_threads;
 pub mod messages;
+pub mod notifications;
 pub mod portal;
 pub mod sessions;
 pub mod subscriptions;

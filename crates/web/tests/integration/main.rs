@@ -24,6 +24,7 @@ mod jobs;
 mod messages;
 mod new_answer;
 mod new_thread;
+mod notifications;
 mod passwords;
 mod portal;
 mod registrations;

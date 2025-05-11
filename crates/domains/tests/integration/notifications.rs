@@ -1,4 +1,4 @@
-use cf_domains::notifications::{self, ObjectType};
+use cf_domains::notifications::{self, Column, ObjectType};
 use cf_fixtures::{NotificationBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -68,6 +68,69 @@ async fn delete_for_objects_deletes_matching_notifications_of_recipient(db: PgPo
 
     let user_counts = notifications::count_notifications(user.user_id, &db).await.unwrap();
     assert_eq!(2, user_counts.unread);
+
+    let other_counts = notifications::count_notifications(other.user_id, &db).await.unwrap();
+    assert_eq!(1, other_counts.unread);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn list_notifications_sorts_and_rejects_pages_out_of_range(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    let b = NotificationBuilder::new()
+        .recipient(&user)
+        .subject("b")
+        .create(&db)
+        .await;
+    let a = NotificationBuilder::new()
+        .recipient(&user)
+        .subject("a")
+        .create(&db)
+        .await;
+    NotificationBuilder::new().subject("fremd").create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+
+    let listed = notifications::list_notifications(user.user_id, Column::Subject, false, 1, 10, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids = listed
+        .notifications
+        .iter()
+        .map(|n| n.notification_id)
+        .collect::<Vec<_>>();
+
+    assert_eq!(vec![a.notification_id, b.notification_id], ids);
+    assert_eq!(2, listed.total);
+
+    let out_of_range = notifications::list_notifications(user.user_id, Column::Subject, false, 2, 10, &mut conn)
+        .await
+        .unwrap();
+
+    assert!(out_of_range.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_and_delete_only_touch_notifications_of_recipient(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+
+    let selected = NotificationBuilder::new().recipient(&user).create(&db).await;
+    NotificationBuilder::new().recipient(&user).create(&db).await;
+    let foreign = NotificationBuilder::new().recipient(&other).create(&db).await;
+
+    let ids = [selected.notification_id, foreign.notification_id];
+    let marked = notifications::mark_read(user.user_id, Some(&ids), true, &db)
+        .await
+        .unwrap();
+    assert_eq!(1, marked);
+
+    let counts = notifications::count_notifications(user.user_id, &db).await.unwrap();
+    assert_eq!((1, 1), (counts.unread, counts.read));
+
+    let deleted = notifications::delete(user.user_id, None, &db).await.unwrap();
+    assert_eq!(2, deleted);
 
     let other_counts = notifications::count_notifications(other.user_id, &db).await.unwrap();
     assert_eq!(1, other_counts.unread);

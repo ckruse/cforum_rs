@@ -143,6 +143,18 @@ pub fn notifications_url(ctx: &Ctx) -> String {
     with_params(&domain::notifications_url(&ctx.config), &ctx.url_flags, &[])
 }
 
+pub fn notifications_batch_url(ctx: &Ctx) -> String {
+    with_params(&domain::notifications_batch_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn notification_url(ctx: &Ctx, notification_id: i64) -> String {
+    with_params(&domain::notification_url(&ctx.config, notification_id), &ctx.url_flags, &[])
+}
+
+pub fn notification_action_url(ctx: &Ctx, notification_id: i64, action: &str) -> String {
+    with_params(&domain::notification_action_url(&ctx.config, notification_id, action), &ctx.url_flags, &[])
+}
+
 pub fn mails_url(ctx: &Ctx) -> String {
     with_params(&domain::mails_url(&ctx.config), &ctx.url_flags, &[])
 }

@@ -1,6 +1,8 @@
 use cf_core::CoreError;
+use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
-use sqlx::PgExecutor;
+use serde::Deserialize;
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::CountResult;
 use crate::settings::Notify;
@@ -43,6 +45,130 @@ pub struct Notification {
 
     pub created_at: DateTime,
     pub updated_at: DateTime,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Column {
+    #[default]
+    CreatedAt,
+    Subject,
+}
+
+impl Column {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CreatedAt => "created_at",
+            Self::Subject => "subject",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct NotificationPage {
+    pub notifications: Vec<Notification>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+pub async fn list_notifications(
+    user_id: i64,
+    column: Column,
+    descending: bool,
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<NotificationPage>, CoreError> {
+    let total =
+        sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!" FROM notifications WHERE recipient_id = $1"#, user_id)
+            .fetch_one(&mut *db)
+            .await?;
+
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let direction = if descending {
+        "DESC NULLS LAST"
+    } else {
+        "ASC NULLS FIRST"
+    };
+
+    let notifications = sql::select()
+        .select("*")
+        .from("notifications")
+        .and_where_with_args("recipient_id = $n", vec![user_id])?
+        .order_by(sql::assert_sql_safe(format!("{} {direction}", column.as_str())))
+        .order_by("created_at DESC")
+        .order_by("notification_id DESC")
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    Ok(Some(NotificationPage {
+        notifications,
+        total,
+        pages,
+    }))
+}
+
+pub async fn get_notification(
+    user_id: i64,
+    notification_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Option<Notification>, CoreError> {
+    sqlx::query_as!(
+        Notification,
+        r#"
+        SELECT notification_id, recipient_id, subject, description, is_read, path, icon, oid,
+               otype AS "otype: ObjectType", created_at, updated_at
+        FROM notifications
+        WHERE recipient_id = $1 AND notification_id = $2
+        "#,
+        user_id,
+        notification_id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn mark_read(
+    user_id: i64,
+    notification_ids: Option<&[i64]>,
+    is_read: bool,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE notifications
+        SET is_read = $3, updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE recipient_id = $1 AND ($2::bigint[] IS NULL OR notification_id = ANY($2))
+        "#,
+        user_id,
+        notification_ids as _,
+        is_read
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn delete(user_id: i64, notification_ids: Option<&[i64]>, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        "DELETE FROM notifications WHERE recipient_id = $1 AND ($2::bigint[] IS NULL OR notification_id = ANY($2))",
+        user_id,
+        notification_ids as _
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
 }
 
 pub async fn count_notifications(user_id: i64, db: impl PgExecutor<'_>) -> Result<CountResult, CoreError> {

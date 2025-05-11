@@ -1,0 +1,165 @@
+.cf-notifications-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.5em;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  td {
+    display: block;
+    padding: 0;
+    text-align: start;
+  }
+
+  .select {
+    grid-row: span 3;
+  }
+
+  .select input {
+    inline-size: 1.25em;
+    block-size: 1.25em;
+    margin: 0.25em 0 0;
+  }
+
+  .subject {
+    overflow-wrap: anywhere;
+  }
+
+  .unread .subject a {
+    font-weight: bold;
+  }
+
+  .notification-description,
+  .date {
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    margin-block-start: 0.4em;
+  }
+}
+
+.cf-notifications .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  margin-block: 0.6em;
+
+  .batch-label {
+    flex-basis: 100%;
+    font-weight: bold;
+  }
+
+  button {
+    min-block-size: var(--target-touch);
+  }
+
+  .batch-scope {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@supports selector(:has(*)) {
+  .cf-notifications {
+    &:has(input[name="notifications"]:checked) .batch-all,
+    &:not(:has(input[name="notifications"]:checked)) .batch-selected {
+      display: none;
+    }
+
+    .form-actions .batch-label {
+      display: none;
+    }
+
+    .form-actions .batch-scope {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-notifications-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      vertical-align: middle;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .select {
+      inline-size: 1px;
+    }
+
+    .date {
+      font-size: 1em;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: table-cell;
+      margin: 0;
+      text-align: end;
+      white-space: nowrap;
+    }
+  }
+
+  .cf-notifications .form-actions .batch-label {
+    flex-basis: auto;
+  }
+}
