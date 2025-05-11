@@ -461,7 +461,7 @@ pub async fn user_badges(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Us
              JOIN badges b USING (badge_id)
             WHERE bu.user_id = $1 AND bu.active
             GROUP BY b.badge_id
-            ORDER BY COUNT(*) DESC, b."order", b.name"#,
+            ORDER BY b.badge_medal_type DESC, b.name"#,
         user_id
     )
     .fetch_all(db)

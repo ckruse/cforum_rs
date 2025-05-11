@@ -164,13 +164,18 @@
     {%- if badges.is_empty() %}
     <p class="cf-no-data">bisher keine Medaillen</p>
     {%- else %}
-    <ul class="cf-badge-user-list">
+    <ul class="cf-badge-tiles" role="list">
       {%- for badge in badges %}
-      <li>
-        {% call medal::image(badge.badge_medal_type) %}{% endcall %}
-        <a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">{{ badge.name }}</a>
-        {%- if badge.times > 1 %} × {{ badge.times }}<span class="visually-hidden"> mal</span>{% endif %}
-        (<time datetime="{{ helpers::iso_datetime(badge.created_at) }}">{{ helpers::format_date(badge.created_at, ctx.settings.date_format_index.as_deref()) }}</time>)
+      <li class="cf-badge-tile">
+        <span class="medal">
+          {%- call medal::image(badge.badge_medal_type) %}{% endcall -%}
+          {%- if badge.times > 1 %}<span class="cf-badge-count" aria-hidden="true">{{ badge.times }}</span>{% endif -%}
+        </span>
+        <span class="details">
+          <a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">{{ badge.name }}</a>
+          {%- if badge.times > 1 %}<span class="visually-hidden">, {{ badge.times }}-mal erhalten</span>{% endif %}
+          <span class="since">seit <time datetime="{{ helpers::iso_datetime(badge.created_at) }}">{{ helpers::format_date(badge.created_at, Some("%d.%m.%Y")) }}</time></span>
+        </span>
       </li>
       {%- endfor %}
     </ul>
