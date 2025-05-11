@@ -19,6 +19,28 @@ async fn public_forum(pool: &PgPool) -> Forum {
         .await
 }
 
+async fn upvote(pool: &PgPool, voter_id: i64, message_id: i64, author_id: i64) {
+    sqlx::query(
+        "WITH vote AS (INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, 'upvote') RETURNING vote_id)
+         INSERT INTO scores (user_id, vote_id, value, created_at) SELECT $3, vote_id, 10, NOW() FROM vote",
+    )
+    .bind(voter_id)
+    .bind(message_id)
+    .bind(author_id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn penalty(pool: &PgPool, user_id: i64, message_id: i64) {
+    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, -1, NOW())")
+        .bind(user_id)
+        .bind(message_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn index_lists_only_public_matching_users(pool: PgPool) {
     UserBuilder::new().username("Anna").score(5).create(&pool).await;
@@ -164,25 +186,10 @@ async fn show_lists_negative_scores_and_badges(pool: PgPool) {
 
     for _ in 0..2 {
         let voter = UserBuilder::new().create(&pool).await;
-
-        sqlx::query(
-            "WITH vote AS (INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, 'upvote') RETURNING vote_id)
-             INSERT INTO scores (user_id, vote_id, value, created_at) SELECT $3, vote_id, 10, NOW() FROM vote",
-        )
-        .bind(voter.user_id)
-        .bind(message.message_id)
-        .bind(user.user_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+        upvote(&pool, voter.user_id, message.message_id, user.user_id).await;
     }
 
-    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, -1, NOW())")
-        .bind(user.user_id)
-        .bind(message.message_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    penalty(&pool, user.user_id, message.message_id).await;
 
     let app = App::new(pool).await;
     let path = format!("/users/{}", user.user_id);
@@ -201,4 +208,105 @@ async fn show_lists_negative_scores_and_badges(pool: PgPool) {
     let body = super::body_text(response).await;
     assert!(body.contains("Bewertungsverlauf"));
     assert!(body.contains("−1 Punkte"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn messages_lists_visible_messages_of_the_user(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .subject("sichtbarer Beitrag")
+        .create(&pool)
+        .await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .subject("gelöschter Beitrag")
+        .deleted(true)
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let response = cf_fixtures::get(&format!("/users/{}/messages", user.user_id))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+    assert!(body.contains("sichtbarer Beitrag"));
+    assert!(!body.contains("gelöschter Beitrag"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn scores_hides_negative_points_from_others(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let voter = UserBuilder::new().create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .create(&pool)
+        .await;
+
+    upvote(&pool, voter.user_id, message.message_id, user.user_id).await;
+    penalty(&pool, user.user_id, message.message_id).await;
+
+    let app = App::new(pool).await;
+    let path = format!("/users/{}/scores", user.user_id);
+
+    let body = super::body_text(cf_fixtures::get(&path).send(&app.router).await).await;
+    assert!(body.contains("+10 Punkte"));
+    assert!(!body.contains("−1 Punkte"));
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(body.contains("+10 Punkte"));
+    assert!(body.contains("−1 Punkte"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn votes_are_only_visible_to_the_voter(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let author = UserBuilder::new().create(&pool).await;
+    let voter = UserBuilder::new().create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .subject("gevoteter Beitrag")
+        .create(&pool)
+        .await;
+
+    upvote(&pool, voter.user_id, message.message_id, author.user_id).await;
+
+    let app = App::new(pool).await;
+    let path = format!("/users/{}/votes", voter.user_id);
+
+    let response = cf_fixtures::get(&path).send(&app.router).await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+
+    let session = super::logged_in_session(&app.store, &author).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+
+    let session = super::logged_in_session(&app.store, &voter).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::OK, response.status());
+    assert!(super::body_text(response).await.contains("gevoteter Beitrag"));
 }

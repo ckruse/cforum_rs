@@ -1,6 +1,6 @@
 use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
-use cf_domains::profiles::{Column, MonthCount, ReceivedScore};
+use cf_domains::profiles::{Column, MonthCount, ScoreEntry};
 use url::Url;
 
 use crate::helpers::{self, MONTH_NAMES};
@@ -126,8 +126,8 @@ pub struct ScoreRow {
     pub header: Option<String>,
 }
 
-pub fn score_rows(builder: &ThreadListBuilder<'_>, scores: &[ReceivedScore]) -> Vec<ScoreRow> {
-    let mut groups: Vec<(Option<i64>, Vec<&ReceivedScore>)> = Vec::new();
+pub fn score_rows(builder: &ThreadListBuilder<'_>, scores: &[ScoreEntry]) -> Vec<ScoreRow> {
+    let mut groups: Vec<(Option<i64>, Vec<&ScoreEntry>)> = Vec::new();
 
     for score in scores {
         let message_id = score.message.as_ref().map(|entry| entry.message.message_id);
@@ -141,7 +141,7 @@ pub fn score_rows(builder: &ThreadListBuilder<'_>, scores: &[ReceivedScore]) -> 
     groups
         .into_iter()
         .map(|(_, group)| {
-            let values = group.iter().map(|score| score.value).collect::<Vec<_>>();
+            let values = group.iter().filter_map(|score| score.value).collect::<Vec<_>>();
             let header = group[0].message.as_ref().map(|entry| {
                 builder
                     .message_header(&entry.thread, &entry.message, false)
@@ -153,6 +153,22 @@ pub fn score_rows(builder: &ThreadListBuilder<'_>, scores: &[ReceivedScore]) -> 
                 values: tally(&values),
                 header,
             }
+        })
+        .collect()
+}
+
+pub fn score_list_rows(builder: &ThreadListBuilder<'_>, entries: &[ScoreEntry]) -> Vec<ScoreRow> {
+    entries
+        .iter()
+        .enumerate()
+        .map(|(i, entry)| ScoreRow {
+            values: tally(entry.value.as_slice()),
+            header: entry.message.as_ref().map(|message| {
+                builder
+                    .message_header(&message.thread, &message.message, false)
+                    .with_id_prefix(format!("s{i}-"))
+                    .to_string()
+            }),
         })
         .collect()
 }

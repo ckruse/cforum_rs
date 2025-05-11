@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+{%- import "users/_score_table.html.j2" as scoring -%}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {%- if rows.is_empty() %}
+  <p class="cf-no-data">{{ empty }}</p>
+  {%- else %}
+  {{ pager::pagination(page_links, "Seiten oben") }}
+  {{ scoring::score_table(rows, title) }}
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

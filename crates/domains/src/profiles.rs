@@ -8,7 +8,7 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::accounts::{HasAvatar, User};
 use crate::badges::BadgeMedalType;
-use crate::messages::{Message, MessageWithThread, with_threads, with_user_flags};
+use crate::messages::{Message, MessagePage, MessageWithThread, with_threads, with_user_flags};
 use crate::visibility::Visibility;
 
 pub const PUBLIC_AFTER_DAYS: i64 = 7;
@@ -81,10 +81,16 @@ pub struct MonthCount {
 }
 
 #[derive(Debug, Clone)]
-pub struct ReceivedScore {
-    pub score_id: i64,
-    pub value: i32,
+pub struct ScoreEntry {
+    pub value: Option<i32>,
     pub message: Option<MessageWithThread>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ScorePage {
+    pub entries: Vec<ScoreEntry>,
+    pub total: i64,
+    pub pages: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -274,21 +280,32 @@ fn authored_query(user_id: i64, vis: &Visibility) -> Result<SelectStatement, Cor
     vis.restrict_messages(query, "m")
 }
 
-pub async fn newest_messages(
+pub async fn list_messages(
     user_id: i64,
     vis: &Visibility,
-    limit: i64,
+    page: i64,
+    per_page: i64,
     db: &mut PgConnection,
-) -> Result<Vec<MessageWithThread>, CoreError> {
+) -> Result<Option<MessagePage>, CoreError> {
+    let total = count_messages(user_id, vis, &mut *db).await?;
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
     let messages: Vec<Message> = authored_query(user_id, vis)?
         .order_by("m.created_at DESC")
         .order_by("m.message_id DESC")
-        .limit(limit)
+        .limit(per_page)
+        .offset((page - 1) * per_page)
         .into_query_as()
         .fetch_all(&mut *db)
         .await?;
 
-    with_threads(messages, db).await
+    let messages = with_threads(messages, db).await?;
+
+    Ok(Some(MessagePage { messages, total, pages }))
 }
 
 pub async fn best_scored_messages(
@@ -314,11 +331,12 @@ pub async fn received_scores(
     user_id: i64,
     vis: &Visibility,
     own: bool,
-    limit: i64,
+    page: i64,
+    per_page: i64,
     db: &mut PgConnection,
-) -> Result<Vec<ReceivedScore>, CoreError> {
-    let scores = sqlx::query!(
-        r#"SELECT s.score_id, s.value, COALESCE(m1.message_id, m2.message_id) AS message_id
+) -> Result<Option<ScorePage>, CoreError> {
+    let rows = sqlx::query!(
+        r#"SELECT s.value, COALESCE(m1.message_id, m2.message_id) AS message_id, COUNT(*) OVER () AS "total!"
              FROM scores s
              LEFT JOIN messages m1 ON m1.message_id = s.message_id
              LEFT JOIN votes v ON v.vote_id = s.vote_id
@@ -328,44 +346,110 @@ pub async fn received_scores(
               AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND ($3 OR NOT m2.deleted) AND ($4 OR m2.user_id = $1)))
               AND ($4 OR s.value > 0)
             ORDER BY s.created_at DESC, s.score_id DESC
-            LIMIT $5"#,
+            LIMIT $5 OFFSET $6"#,
         user_id,
         &vis.forum_ids,
         vis.view_all,
         own,
-        limit
+        per_page,
+        (page - 1) * per_page
     )
     .fetch_all(&mut *db)
     .await?;
 
-    let mut message_ids = scores.iter().filter_map(|s| s.message_id).collect::<Vec<_>>();
+    let total = rows.first().map_or(0, |row| row.total);
+    let rows = rows.into_iter().map(|row| (Some(row.value), row.message_id)).collect();
+
+    score_page(rows, total, page, per_page, vis, db).await
+}
+
+pub async fn own_votes(
+    user_id: i64,
+    vis: &Visibility,
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<ScorePage>, CoreError> {
+    let rows = sqlx::query!(
+        r#"SELECT m.message_id, sc.value AS "value?", COUNT(*) OVER () AS "total!"
+             FROM votes v
+             JOIN messages m ON m.message_id = v.message_id
+             LEFT JOIN LATERAL (
+               SELECT s.value FROM scores s WHERE s.vote_id = v.vote_id ORDER BY s.score_id LIMIT 1
+             ) sc ON true
+            WHERE v.user_id = $1
+              AND m.forum_id = ANY($2)
+              AND ($3 OR NOT m.deleted)
+            ORDER BY m.created_at DESC, v.vote_id DESC
+            LIMIT $4 OFFSET $5"#,
+        user_id,
+        &vis.forum_ids,
+        vis.view_all,
+        per_page,
+        (page - 1) * per_page
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    let total = rows.first().map_or(0, |row| row.total);
+    let rows = rows.into_iter().map(|row| (row.value, Some(row.message_id))).collect();
+
+    score_page(rows, total, page, per_page, vis, db).await
+}
+
+async fn score_page(
+    rows: Vec<(Option<i32>, Option<i64>)>,
+    total: i64,
+    page: i64,
+    per_page: i64,
+    vis: &Visibility,
+    db: &mut PgConnection,
+) -> Result<Option<ScorePage>, CoreError> {
+    if page < 1 || (rows.is_empty() && page > 1) {
+        return Ok(None);
+    }
+
+    let mut message_ids = rows.iter().filter_map(|(_, id)| *id).collect::<Vec<_>>();
     message_ids.sort_unstable();
     message_ids.dedup();
 
+    let messages = load_messages(message_ids, vis.user_id, db).await?;
+
+    let entries = rows
+        .into_iter()
+        .map(|(value, message_id)| ScoreEntry {
+            value,
+            message: message_id.and_then(|id| messages.get(&id).cloned()),
+        })
+        .collect();
+
+    Ok(Some(ScorePage {
+        entries,
+        total,
+        pages: ((total + per_page - 1) / per_page).max(1),
+    }))
+}
+
+async fn load_messages(
+    message_ids: Vec<i64>,
+    viewer: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<HashMap<i64, MessageWithThread>, CoreError> {
     let messages: Vec<Message> = with_user_flags(
         sql::select()
             .select("m.*")
             .from("messages m")
             .and_where_with_args("m.message_id = ANY($n)", vec![message_ids])?,
-        vis.user_id,
+        viewer,
     )?
     .into_query_as()
     .fetch_all(&mut *db)
     .await?;
 
-    let messages: HashMap<i64, MessageWithThread> = with_threads(messages, db)
+    Ok(with_threads(messages, db)
         .await?
         .into_iter()
         .map(|entry| (entry.message.message_id, entry))
-        .collect();
-
-    Ok(scores
-        .into_iter()
-        .map(|score| ReceivedScore {
-            score_id: score.score_id,
-            value: score.value,
-            message: score.message_id.and_then(|id| messages.get(&id).cloned()),
-        })
         .collect())
 }
 

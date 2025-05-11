@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use askama::Template;
@@ -73,7 +74,7 @@ pub struct Header<'a> {
     ctx: &'a Ctx,
     message: &'a Message,
     first: bool,
-    id_prefix: &'static str,
+    id_prefix: Cow<'static, str>,
     heading_level: u8,
     current: Option<&'static str>,
     url: String,
@@ -95,8 +96,8 @@ pub struct Header<'a> {
 }
 
 impl Header<'_> {
-    pub fn with_id_prefix(mut self, id_prefix: &'static str) -> Self {
-        self.id_prefix = id_prefix;
+    pub fn with_id_prefix(mut self, id_prefix: impl Into<Cow<'static, str>>) -> Self {
+        self.id_prefix = id_prefix.into();
         self
     }
 }
@@ -319,7 +320,7 @@ impl<'a> ThreadListBuilder<'a> {
             ctx: self.ctx,
             message,
             first,
-            id_prefix: hctx.id_prefix,
+            id_prefix: Cow::Borrowed(hctx.id_prefix),
             heading_level: hctx.heading_level,
             current: if active { hctx.current } else { None },
             url,

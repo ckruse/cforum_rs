@@ -4,9 +4,11 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use cf_domains::accounts::User;
-use cf_domains::profiles::{self, Column, ListedUser, TagCount, UserBadge};
+use cf_domains::messages::MessageWithThread;
+use cf_domains::profiles::{self, Column, ListedUser, ScorePage, TagCount, UserBadge};
 use cf_domains::{AppState, paths as domain_paths, settings, tags};
 use serde::Deserialize;
+use sqlx::PgConnection;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
@@ -21,6 +23,7 @@ pub mod passwords;
 pub mod register;
 
 const USERS_PER_PAGE: i64 = 50;
+const PER_PAGE: i64 = 50;
 const TAG_COUNTS: i64 = 10;
 const NEWEST_MESSAGES: i64 = 5;
 const BEST_SCORED_MESSAGES: i64 = 10;
@@ -122,14 +125,7 @@ struct ShowTpl {
 
 #[debug_handler]
 pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i64>) -> Result<Response, WebError> {
-    let user = profiles::get_profile_user(user_id, &state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
-
-    if !public_profile(&user) && !ctx.is_admin() {
-        return Err(WebError::NotFound);
-    }
-
+    let user = profile_user(&state, &ctx, user_id).await?;
     let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user.user_id);
     let vis = visibility(&ctx);
 
@@ -144,25 +140,22 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
 
     let mut conn = state.pool.acquire().await?;
 
-    let mut newest = profiles::newest_messages(user.user_id, &vis, NEWEST_MESSAGES, &mut conn).await?;
+    let mut newest = profiles::list_messages(user.user_id, &vis, 1, NEWEST_MESSAGES, &mut conn)
+        .await?
+        .map(|page| page.messages)
+        .unwrap_or_default();
     let mut best = profiles::best_scored_messages(user.user_id, &vis, BEST_SCORED_MESSAGES, &mut conn).await?;
-    let mut scores = profiles::received_scores(user.user_id, &vis, own, RECEIVED_SCORES, &mut conn).await?;
+    let mut scores = profiles::received_scores(user.user_id, &vis, own, 1, RECEIVED_SCORES, &mut conn)
+        .await?
+        .map(|page| page.entries)
+        .unwrap_or_default();
 
-    let message_ids = newest
-        .iter()
-        .chain(best.iter())
-        .chain(scores.iter().filter_map(|score| score.message.as_ref()))
-        .map(|entry| entry.message.message_id)
-        .collect::<Vec<_>>();
-    let message_tags = tags::list_for_messages(&message_ids, &mut *conn).await?;
-
-    for entry in newest
+    let entries = newest
         .iter_mut()
         .chain(best.iter_mut())
         .chain(scores.iter_mut().filter_map(|score| score.message.as_mut()))
-    {
-        entry.message.tags = message_tags.get(&entry.message.message_id).cloned().unwrap_or_default();
-    }
+        .collect();
+    attach_tags(entries, &mut conn).await?;
 
     let show_personal = messages_count > 0 && (personal_public || own || ctx.can_moderate);
     let personal = if show_personal {
@@ -213,6 +206,180 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
     };
 
     Ok(tpl.into_response())
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "users/messages.html.j2")]
+struct MessagesTpl {
+    ctx: Ctx,
+    title: String,
+    headers: Vec<String>,
+    page_links: Vec<PageLink>,
+}
+
+#[debug_handler]
+pub async fn messages(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Path(user_id): Path<i64>,
+) -> Result<impl IntoResponse, WebError> {
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let page = page.unwrap_or(1);
+    let user = profile_user(&state, &ctx, user_id).await?;
+    let mut conn = state.pool.acquire().await?;
+
+    let mut messages = profiles::list_messages(user.user_id, &visibility(&ctx), page, PER_PAGE, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    attach_tags(messages.messages.iter_mut().collect(), &mut conn).await?;
+
+    let base_url = domain_paths::user_messages_url(&ctx.config, user.user_id);
+    let current_url = helpers::page_url(&base_url, &ctx.url_flags, &[], page);
+    let builder = ThreadListBuilder::new(&ctx, &current_url);
+
+    Ok(MessagesTpl {
+        title: format!("alle Beiträge von Benutzer „{}“", user.username),
+        headers: views::message_headers(&builder, &messages.messages, ""),
+        page_links: helpers::pagination(page, messages.pages, &base_url, &ctx.url_flags, &[]),
+        ctx: ctx.clone(),
+    })
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "users/scores.html.j2")]
+struct ScoresTpl {
+    ctx: Ctx,
+    title: String,
+    empty: &'static str,
+    rows: Vec<ScoreRow>,
+    page_links: Vec<PageLink>,
+}
+
+#[debug_handler]
+pub async fn scores(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Path(user_id): Path<i64>,
+) -> Result<impl IntoResponse, WebError> {
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let page = page.unwrap_or(1);
+    let user = profile_user(&state, &ctx, user_id).await?;
+    let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user.user_id);
+    let mut conn = state.pool.acquire().await?;
+
+    let scores = profiles::received_scores(user.user_id, &visibility(&ctx), own, page, PER_PAGE, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    score_list(
+        &ctx,
+        scores,
+        page,
+        &domain_paths::user_scores_url(&ctx.config, user.user_id),
+        format!("alle Punkte von Benutzer „{}“", user.username),
+        "bisher keine Punkte",
+        &mut conn,
+    )
+    .await
+}
+
+#[debug_handler]
+pub async fn votes(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Path(user_id): Path<i64>,
+) -> Result<impl IntoResponse, WebError> {
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let page = page.unwrap_or(1);
+    let user = profile_user(&state, &ctx, user_id).await?;
+
+    if ctx.current_user.as_ref().is_none_or(|u| u.user_id != user.user_id) {
+        return Err(WebError::Forbidden);
+    }
+
+    let mut conn = state.pool.acquire().await?;
+
+    let votes = profiles::own_votes(user.user_id, &visibility(&ctx), page, PER_PAGE, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    score_list(
+        &ctx,
+        votes,
+        page,
+        &domain_paths::user_votes_url(&ctx.config, user.user_id),
+        format!("alle Bewertungen von Benutzer „{}“", user.username),
+        "bisher keine Bewertungen",
+        &mut conn,
+    )
+    .await
+}
+
+async fn score_list(
+    ctx: &Ctx,
+    mut scores: ScorePage,
+    page: i64,
+    base_url: &str,
+    title: String,
+    empty: &'static str,
+    conn: &mut PgConnection,
+) -> Result<ScoresTpl, WebError> {
+    attach_tags(
+        scores
+            .entries
+            .iter_mut()
+            .filter_map(|entry| entry.message.as_mut())
+            .collect(),
+        conn,
+    )
+    .await?;
+
+    let current_url = helpers::page_url(base_url, &ctx.url_flags, &[], page);
+    let builder = ThreadListBuilder::new(ctx, &current_url);
+
+    Ok(ScoresTpl {
+        title,
+        empty,
+        rows: views::score_list_rows(&builder, &scores.entries),
+        page_links: helpers::pagination(page, scores.pages, base_url, &ctx.url_flags, &[]),
+        ctx: ctx.clone(),
+    })
+}
+
+async fn profile_user(state: &AppState, ctx: &Ctx, user_id: i64) -> Result<User, WebError> {
+    let user = profiles::get_profile_user(user_id, &state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    if !public_profile(&user) && !ctx.is_admin() {
+        return Err(WebError::NotFound);
+    }
+
+    Ok(user)
+}
+
+async fn attach_tags(entries: Vec<&mut MessageWithThread>, conn: &mut PgConnection) -> Result<(), WebError> {
+    let message_ids = entries.iter().map(|entry| entry.message.message_id).collect::<Vec<_>>();
+    let message_tags = tags::list_for_messages(&message_ids, &mut *conn).await?;
+
+    for entry in entries {
+        entry.message.tags = message_tags.get(&entry.message.message_id).cloned().unwrap_or_default();
+    }
+
+    Ok(())
 }
 
 fn public_profile(user: &User) -> bool {
