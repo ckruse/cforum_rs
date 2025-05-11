@@ -107,6 +107,8 @@ where
             get(controllers::users::passwords::edit)
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
+        .route("/users", get(controllers::users::index))
+        .route("/users/{id}", get(controllers::users::show))
         .route("/__rewrite/m/{id}", get(controllers::url_rewrite::message))
         .route("/__rewrite/t/{tid}/m/{mid}", get(controllers::url_rewrite::old_message))
         .route("/archiv", get(controllers::url_rewrite::archive))

@@ -1,2 +1,224 @@
+use askama::Template;
+use askama_web::WebTemplate;
+use axum::debug_handler;
+use axum::extract::{Path, Query, State};
+use axum::response::{IntoResponse, Response};
+use cf_domains::accounts::User;
+use cf_domains::profiles::{self, Column, ListedUser, TagCount, UserBadge};
+use cf_domains::{AppState, paths as domain_paths, settings, tags};
+use serde::Deserialize;
+
+use crate::error::WebError;
+use crate::helpers::{self, PageLink};
+use crate::middlewares::context::Ctx;
+use crate::paths;
+use crate::thread_queries::visibility;
+use crate::view_options::ViewOptions;
+use crate::views::threads::ThreadListBuilder;
+use crate::views::users::{self as views, Month, ScoreRow, SortHeader};
+
 pub mod passwords;
 pub mod register;
+
+const USERS_PER_PAGE: i64 = 50;
+const TAG_COUNTS: i64 = 10;
+const NEWEST_MESSAGES: i64 = 5;
+const BEST_SCORED_MESSAGES: i64 = 10;
+const RECEIVED_SCORES: i64 = 10;
+
+#[derive(Debug, Default, Deserialize)]
+pub struct IndexParams {
+    #[serde(default)]
+    s: String,
+    #[serde(default)]
+    sort: Column,
+    #[serde(default)]
+    dir: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "users/index.html.j2")]
+struct IndexTpl {
+    ctx: Ctx,
+    title: &'static str,
+    term: String,
+    headers: Vec<SortHeader>,
+    users: Vec<ListedUser>,
+    page_links: Vec<PageLink>,
+}
+
+#[debug_handler]
+pub async fn index(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Query(params): Query<IndexParams>,
+) -> Result<impl IntoResponse, WebError> {
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let page = page.unwrap_or(1);
+    let term = params.s.trim().to_owned();
+    let descending = params.dir == "desc";
+
+    let mut conn = state.pool.acquire().await?;
+
+    let search = if term.is_empty() { None } else { Some(term.as_str()) };
+    let users = profiles::list_users(search, params.sort, descending, page, USERS_PER_PAGE, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let dir = if descending { "desc" } else { "asc" };
+    let page_links = helpers::pagination(
+        page,
+        users.pages,
+        &domain_paths::users_url(&ctx.config),
+        &ctx.url_flags,
+        &[("s", search), ("sort", Some(params.sort.as_str())), ("dir", Some(dir))],
+    );
+
+    Ok(IndexTpl {
+        title: "Benutzer",
+        headers: views::sort_headers(&ctx, &term, params.sort, descending),
+        users: users.users,
+        page_links,
+        term,
+        ctx,
+    })
+}
+
+struct Personal {
+    jabber_id: Option<String>,
+    twitter_handle: Option<String>,
+    url: Option<String>,
+    url_linkable: bool,
+    description: Option<String>,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "users/show.html.j2")]
+struct ShowTpl {
+    ctx: Ctx,
+    title: String,
+    user: User,
+    avatar: Option<String>,
+    own: bool,
+    messages_count: i64,
+    personal: Option<Personal>,
+    personal_hidden_note: bool,
+    public_after_days: i64,
+    tag_counts: Vec<TagCount>,
+    months: Vec<Month>,
+    chart_description: String,
+    newest: Vec<String>,
+    best: Vec<String>,
+    scores_heading: &'static str,
+    scores: Vec<ScoreRow>,
+    badges: Vec<UserBadge>,
+    can_edit: bool,
+    can_mail: bool,
+}
+
+#[debug_handler]
+pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i64>) -> Result<Response, WebError> {
+    let user = profiles::get_profile_user(user_id, &state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    if !public_profile(&user) && !ctx.is_admin() {
+        return Err(WebError::NotFound);
+    }
+
+    let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user.user_id);
+    let vis = visibility(&ctx);
+
+    let (personal_public, messages_count, tag_counts, month_counts, badges, user_settings) = tokio::try_join!(
+        profiles::personal_data_public(user.user_id, &state.pool),
+        profiles::count_messages(user.user_id, &vis, &state.pool),
+        profiles::tag_counts(user.user_id, &vis, TAG_COUNTS, &state.pool),
+        profiles::messages_per_month(user.user_id, &vis, &state.pool),
+        profiles::user_badges(user.user_id, &state.pool),
+        settings::load_user_settings(user.user_id, &state.pool),
+    )?;
+
+    let mut conn = state.pool.acquire().await?;
+
+    let mut newest = profiles::newest_messages(user.user_id, &vis, NEWEST_MESSAGES, &mut conn).await?;
+    let mut best = profiles::best_scored_messages(user.user_id, &vis, BEST_SCORED_MESSAGES, &mut conn).await?;
+    let mut scores = profiles::received_scores(user.user_id, &vis, own, RECEIVED_SCORES, &mut conn).await?;
+
+    let message_ids = newest
+        .iter()
+        .chain(best.iter())
+        .chain(scores.iter().filter_map(|score| score.message.as_ref()))
+        .map(|entry| entry.message.message_id)
+        .collect::<Vec<_>>();
+    let message_tags = tags::list_for_messages(&message_ids, &mut *conn).await?;
+
+    for entry in newest
+        .iter_mut()
+        .chain(best.iter_mut())
+        .chain(scores.iter_mut().filter_map(|score| score.message.as_mut()))
+    {
+        entry.message.tags = message_tags.get(&entry.message.message_id).cloned().unwrap_or_default();
+    }
+
+    let show_personal = messages_count > 0 && (personal_public || own || ctx.can_moderate);
+    let personal = if show_personal {
+        let options = user_settings.map(|s| s.options.0).unwrap_or_default();
+        let url = present(options.url);
+
+        Some(Personal {
+            jabber_id: present(options.jabber_id),
+            twitter_handle: present(options.twitter_handle),
+            url_linkable: url.as_deref().is_some_and(views::linkable_url),
+            url,
+            description: options
+                .description
+                .and_then(|text| views::description_html(&ctx, user.user_id, &text)),
+        })
+    } else {
+        None
+    };
+
+    let return_to = paths::user_url(&ctx, user.user_id);
+    let builder = ThreadListBuilder::new(&ctx, &return_to);
+    let months = views::months(&month_counts);
+
+    let tpl = ShowTpl {
+        title: format!("Benutzer {}", user.username),
+        avatar: domain_paths::medium_avatar_url(&ctx.config, Some(&user)),
+        own,
+        messages_count,
+        personal,
+        personal_hidden_note: own && messages_count > 0 && !personal_public,
+        public_after_days: profiles::PUBLIC_AFTER_DAYS,
+        tag_counts,
+        chart_description: views::chart_description(&months),
+        months,
+        newest: views::message_headers(&builder, &newest, "neu-"),
+        best: views::message_headers(&builder, &best, "best-"),
+        scores_heading: if own {
+            "Bewertungsverlauf"
+        } else {
+            "erhaltene Bewertungen"
+        },
+        scores: views::score_rows(&builder, &scores),
+        badges,
+        can_edit: own || ctx.is_admin(),
+        can_mail: ctx.current_user.is_some() && !own,
+        user,
+        ctx: ctx.clone(),
+    };
+
+    Ok(tpl.into_response())
+}
+
+fn public_profile(user: &User) -> bool {
+    user.is_active() && user.is_confirmed()
+}
+
+fn present(value: Option<String>) -> Option<String> {
+    value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}

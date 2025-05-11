@@ -274,15 +274,23 @@ const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b'}');
 
 pub fn avatar_url(config: &Config, user: Option<&impl HasAvatar>) -> Option<String> {
+    avatar_style_url(config, user, "thumb")
+}
+
+pub fn medium_avatar_url(config: &Config, user: Option<&impl HasAvatar>) -> Option<String> {
+    avatar_style_url(config, user, "medium")
+}
+
+fn avatar_style_url(config: &Config, user: Option<&impl HasAvatar>, style: &str) -> Option<String> {
     let user = user?;
     let user_id = user.user_id();
 
     let Some(file_name) = user.avatar_file_name() else {
-        return Some("/uploads/default_avatar/thumb/missing.png".to_owned());
+        return Some(format!("/uploads/default_avatar/{style}/missing.png"));
     };
 
     let mut url = format!(
-        "{}/{}/thumb/{}",
+        "{}/{}/{style}/{}",
         config.avatar_url.trim_end_matches('/'),
         id_partition(user_id),
         utf8_percent_encode(file_name, PATH_SEGMENT)
@@ -336,6 +344,13 @@ pub fn invisible_url(config: &Config) -> String {
     url
 }
 
+pub fn users_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 5);
+    url.push_str("users");
+
+    url
+}
+
 pub fn user_url(config: &Config, user_id: i64) -> String {
     let user_id = user_id.to_string();
 
@@ -353,6 +368,30 @@ pub fn edit_user_url(config: &Config, user_id: i64) -> String {
     url.push_str("users/");
     url.push_str(user_id.as_str());
     url.push_str("/edit");
+
+    url
+}
+
+pub fn user_messages_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "messages")
+}
+
+pub fn user_scores_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "scores")
+}
+
+pub fn user_votes_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "votes")
+}
+
+pub fn delete_user_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "delete")
+}
+
+fn user_sub_url(config: &Config, user_id: i64, action: &str) -> String {
+    let mut url = user_url(config, user_id);
+    url.push('/');
+    url.push_str(action);
 
     url
 }
@@ -403,9 +442,13 @@ pub fn tags_path(config: &Config) -> String {
 }
 
 pub fn show_tag_path(config: &Config, tag: &Tag) -> String {
-    let mut url = root_url_internal(config, 5 + tag.slug.len());
+    tag_slug_path(config, &tag.slug)
+}
+
+pub fn tag_slug_path(config: &Config, slug: &str) -> String {
+    let mut url = root_url_internal(config, 5 + slug.len());
     url.push_str("tags/");
-    url.push_str(&tag.slug);
+    url.push_str(slug);
 
     url
 }

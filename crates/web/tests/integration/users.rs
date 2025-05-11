@@ -1,0 +1,204 @@
+use axum::http::StatusCode;
+use cf_domains::forums::Forum;
+use cf_domains::groups::PermissionType;
+use cf_domains::settings::Options;
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+};
+use jiff::civil::date;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+use super::App;
+
+async fn public_forum(pool: &PgPool) -> Forum {
+    ForumBuilder::new()
+        .slug("profile")
+        .standard_permission(PermissionType::Read)
+        .create(pool)
+        .await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn index_lists_only_public_matching_users(pool: PgPool) {
+    UserBuilder::new().username("Anna").score(5).create(&pool).await;
+    UserBuilder::new().username("Annabell").score(50).create(&pool).await;
+    UserBuilder::new().username("Bernd").create(&pool).await;
+    UserBuilder::new()
+        .username("Anna Inaktiv")
+        .active(false)
+        .create(&pool)
+        .await;
+    UserBuilder::new()
+        .username("Anna Unbestätigt")
+        .unconfirmed()
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let response = cf_fixtures::get("/users?s=anna&sort=score&dir=desc")
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+    let annabell = body.find("loading=\"lazy\"> Annabell</a>").expect("Annabell is listed");
+    let anna = body.find("loading=\"lazy\"> Anna</a>").expect("Anna is listed");
+
+    assert!(annabell < anna);
+    assert!(!body.contains("Bernd"));
+    assert!(!body.contains("Inaktiv"));
+    assert!(!body.contains("Unbestätigt"));
+    assert!(body.contains("aria-sort=\"descending\""));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_is_not_found_for_unknown_and_inactive_users(pool: PgPool) {
+    let inactive = UserBuilder::new().username("Inaktiv").active(false).create(&pool).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get("/users/4711").send(&app.router).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let path = format!("/users/{}", inactive.user_id);
+    let response = cf_fixtures::get(&path).send(&app.router).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::OK, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_reveals_email_only_to_the_owner(pool: PgPool) {
+    let user = UserBuilder::new().email("owner@example.org").create(&pool).await;
+    let other = UserBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let path = format!("/users/{}", user.user_id);
+
+    let session = super::logged_in_session(&app.store, &other).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert!(!super::body_text(response).await.contains("owner@example.org"));
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert!(super::body_text(response).await.contains("owner@example.org"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let fresh = UserBuilder::new().create(&pool).await;
+    let veteran = UserBuilder::new().create(&pool).await;
+
+    for user in [&fresh, &veteran] {
+        SettingsBuilder::new()
+            .user_id(user.user_id)
+            .options(Options {
+                url: Some("https://example.org/home".to_owned()),
+                ..Options::default()
+            })
+            .create(&pool)
+            .await;
+    }
+
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(fresh.user_id)
+        .create(&pool)
+        .await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(veteran.user_id)
+        .created_at(date(2024, 3, 10).at(12, 0, 0, 0))
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get(&format!("/users/{}", fresh.user_id))
+        .send(&app.router)
+        .await;
+    assert!(!super::body_text(response).await.contains("https://example.org/home"));
+
+    let response = cf_fixtures::get(&format!("/users/{}", veteran.user_id))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(body.contains("<a class=\"u-url\" href=\"https://example.org/home\" rel=\"nofollow\">"));
+    assert!(body.contains("<time datetime=\"2024-03\">März 2024</time>"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_lists_negative_scores_and_badges(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .subject("bewerteter Beitrag")
+        .create(&pool)
+        .await;
+    let badge = BadgeBuilder::new()
+        .name("Schreiberling")
+        .slug("schreiberling")
+        .create(&pool)
+        .await;
+
+    BadgeUserBuilder::new().badge(&badge).user(&user).create(&pool).await;
+
+    for _ in 0..2 {
+        let voter = UserBuilder::new().create(&pool).await;
+
+        sqlx::query(
+            "WITH vote AS (INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, 'upvote') RETURNING vote_id)
+             INSERT INTO scores (user_id, vote_id, value, created_at) SELECT $3, vote_id, 10, NOW() FROM vote",
+        )
+        .bind(voter.user_id)
+        .bind(message.message_id)
+        .bind(user.user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, -1, NOW())")
+        .bind(user.user_id)
+        .bind(message.message_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let app = App::new(pool).await;
+    let path = format!("/users/{}", user.user_id);
+
+    let body = super::body_text(cf_fixtures::get(&path).send(&app.router).await).await;
+    assert!(body.contains("erhaltene Bewertungen"));
+    assert!(body.contains("2-mal +10 Punkte"));
+    assert!(!body.contains("−1 Punkte"));
+    assert!(body.contains("<a href=\"http://localhost:4001/badges/schreiberling\">Schreiberling</a>"));
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get(&path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(body.contains("Bewertungsverlauf"));
+    assert!(body.contains("−1 Punkte"));
+}

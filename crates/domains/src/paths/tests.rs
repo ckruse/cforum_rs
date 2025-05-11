@@ -176,3 +176,15 @@ fn avatar_url_without_file_or_user() {
     );
     assert_eq!(None, avatar_url(&cf_fixtures::config(), None::<&Author>));
 }
+
+#[test]
+fn medium_avatar_url_uses_medium_style() {
+    assert_eq!(
+        Some("/uploads/users/avatars/000/000/001/medium/avatar.png".to_owned()),
+        medium_avatar_url(&cf_fixtures::config(), Some(&author(1, Some("avatar.png"), None)))
+    );
+    assert_eq!(
+        Some("/uploads/default_avatar/medium/missing.png".to_owned()),
+        medium_avatar_url(&cf_fixtures::config(), Some(&author(1, None, None)))
+    );
+}

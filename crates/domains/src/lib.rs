@@ -27,6 +27,7 @@ pub mod page_cache;
 pub mod paths;
 pub mod policies;
 pub mod priv_messages;
+pub mod profiles;
 pub mod rate_limit;
 pub mod search;
 pub mod settings;

@@ -1,0 +1,26 @@
+{% macro score_table(rows, label) -%}
+<table class="cf-score-table" aria-label="{{ label }}">
+  <tbody>
+    {%- for row in rows %}
+    <tr>
+      <td class="score">
+        {%- for value in row.values -%}
+          {%- if !loop.first %}<span class="visually-hidden">, </span>{% endif -%}
+          <span class="cf-score-value">
+            {%- if let Some(count) = value.count %}<span class="cf-score-count" aria-hidden="true">{{ count }}</span>{% endif -%}
+            <span class="{{ value.class }}" aria-hidden="true">{{ value.text }}</span><span class="visually-hidden">{{ value.label }}</span>
+          </span>
+        {%- endfor -%}
+      </td>
+      <td>
+        {%- if let Some(header) = row.header %}
+        <div class="cf-thread-list"><div class="cf-thread threadlist">{{ header|safe }}</div></div>
+        {%- else %}
+        <em>Der Beitrag ist nicht länger verfügbar.</em>
+        {%- endif %}
+      </td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+{%- endmacro %}

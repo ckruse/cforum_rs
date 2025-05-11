@@ -1,0 +1,386 @@
+use std::collections::HashMap;
+
+use cf_core::CoreError;
+use cf_query_builder::{self as sql, SelectStatement};
+use jiff_sqlx::DateTime;
+use serde::Deserialize;
+use sqlx::{PgConnection, PgExecutor};
+
+use crate::accounts::{HasAvatar, User};
+use crate::badges::BadgeMedalType;
+use crate::messages::{Message, MessageWithThread, with_threads, with_user_flags};
+use crate::visibility::Visibility;
+
+pub const PUBLIC_AFTER_DAYS: i64 = 7;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Column {
+    #[default]
+    Username,
+    Score,
+    Activity,
+    CreatedAt,
+}
+
+impl Column {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Username => "username",
+            Self::Score => "score",
+            Self::Activity => "activity",
+            Self::CreatedAt => "created_at",
+        }
+    }
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ListedUser {
+    pub user_id: i64,
+    pub username: String,
+    pub score: i32,
+    pub activity: i32,
+    pub created_at: DateTime,
+    pub avatar_file_name: Option<String>,
+    pub avatar_updated_at: Option<DateTime>,
+}
+
+impl HasAvatar for ListedUser {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UserPage {
+    pub users: Vec<ListedUser>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct TagCount {
+    pub slug: String,
+    pub tag_name: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct MonthCount {
+    pub year: i32,
+    pub month: i32,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReceivedScore {
+    pub score_id: i64,
+    pub value: i32,
+    pub message: Option<MessageWithThread>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserBadge {
+    pub name: String,
+    pub slug: String,
+    pub badge_medal_type: BadgeMedalType,
+    pub times: i64,
+    pub created_at: DateTime,
+}
+
+fn listed_users_query(term: Option<&str>) -> Result<SelectStatement, CoreError> {
+    let query = sql::select()
+        .from("users")
+        .and_where("active AND NOT in_deletion")
+        .and_where("confirmed_at IS NOT NULL");
+
+    let Some(term) = term else {
+        return Ok(query);
+    };
+
+    Ok(query.and_where_with_args("LOWER(username) LIKE LOWER($n) ESCAPE '\\'", vec![contains_pattern(term)])?)
+}
+
+fn contains_pattern(term: &str) -> String {
+    let mut pattern = String::with_capacity(term.len() + 2);
+    pattern.push('%');
+
+    for c in term.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+
+        pattern.push(c);
+    }
+
+    pattern.push('%');
+    pattern
+}
+
+pub async fn list_users(
+    term: Option<&str>,
+    column: Column,
+    descending: bool,
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<UserPage>, CoreError> {
+    let total: i64 = listed_users_query(term)?
+        .select("COUNT(*)")
+        .into_query_scalar()
+        .fetch_one(&mut *db)
+        .await?;
+
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let direction = if descending {
+        "DESC NULLS LAST"
+    } else {
+        "ASC NULLS FIRST"
+    };
+
+    let users = listed_users_query(term)?
+        .select("user_id, username, score, activity, created_at, avatar_file_name, avatar_updated_at")
+        .order_by(sql::assert_sql_safe(format!("{} {direction}", column.as_str())))
+        .order_by("created_at DESC")
+        .order_by("user_id DESC")
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    Ok(Some(UserPage { users, total, pages }))
+}
+
+pub async fn get_profile_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+    sqlx::query_as!(User, "SELECT * FROM users WHERE user_id = $1", user_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn personal_data_public(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(
+             SELECT 1
+               FROM messages
+              WHERE user_id = $1
+                AND NOT deleted
+                AND NOT draft
+                AND created_at <= (now() AT TIME ZONE 'UTC') - ($2::bigint * interval '1 day')
+           ) AS "public!""#,
+        user_id,
+        PUBLIC_AFTER_DAYS
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn count_messages(user_id: i64, vis: &Visibility, db: impl PgExecutor<'_>) -> Result<i64, CoreError> {
+    sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!"
+             FROM messages m
+            WHERE m.user_id = $1
+              AND m.forum_id = ANY($2)
+              AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))"#,
+        user_id,
+        &vis.forum_ids,
+        vis.user_id,
+        vis.view_all
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn tag_counts(
+    user_id: i64,
+    vis: &Visibility,
+    limit: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<TagCount>, CoreError> {
+    sqlx::query_as!(
+        TagCount,
+        r#"SELECT t.slug, t.tag_name, COUNT(*) AS "count!"
+             FROM messages_tags mt
+             JOIN messages m ON m.message_id = mt.message_id
+             JOIN tags t ON t.tag_id = mt.tag_id
+            WHERE m.user_id = $1
+              AND m.forum_id = ANY($2)
+              AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
+            GROUP BY t.slug, t.tag_name
+            ORDER BY COUNT(*) DESC, t.tag_name
+            LIMIT $5"#,
+        user_id,
+        &vis.forum_ids,
+        vis.user_id,
+        vis.view_all,
+        limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn messages_per_month(
+    user_id: i64,
+    vis: &Visibility,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<MonthCount>, CoreError> {
+    sqlx::query_as!(
+        MonthCount,
+        r#"SELECT EXTRACT(YEAR FROM month)::int AS "year!", EXTRACT(MONTH FROM month)::int AS "month!", count AS "count!"
+             FROM (
+               SELECT date_trunc('month', m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin') AS month, COUNT(*) AS count
+                 FROM messages m
+                WHERE m.user_id = $1
+                  AND m.forum_id = ANY($2)
+                  AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
+                GROUP BY 1
+             ) months
+            ORDER BY month"#,
+        user_id,
+        &vis.forum_ids,
+        vis.user_id,
+        vis.view_all
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+fn authored_query(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
+    let query = sql::select()
+        .from("messages m")
+        .and_where_with_args("m.user_id = $n", vec![user_id])?
+        .and_where_with_args("m.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+    let query = with_user_flags(query.select("m.*"), vis.user_id)?;
+
+    vis.restrict_messages(query, "m")
+}
+
+pub async fn newest_messages(
+    user_id: i64,
+    vis: &Visibility,
+    limit: i64,
+    db: &mut PgConnection,
+) -> Result<Vec<MessageWithThread>, CoreError> {
+    let messages: Vec<Message> = authored_query(user_id, vis)?
+        .order_by("m.created_at DESC")
+        .order_by("m.message_id DESC")
+        .limit(limit)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    with_threads(messages, db).await
+}
+
+pub async fn best_scored_messages(
+    user_id: i64,
+    vis: &Visibility,
+    limit: i64,
+    db: &mut PgConnection,
+) -> Result<Vec<MessageWithThread>, CoreError> {
+    let messages: Vec<Message> = authored_query(user_id, vis)?
+        .and_where("m.upvotes > 0")
+        .order_by("m.upvotes - m.downvotes DESC")
+        .order_by("m.created_at DESC")
+        .order_by("m.message_id DESC")
+        .limit(limit)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    with_threads(messages, db).await
+}
+
+pub async fn received_scores(
+    user_id: i64,
+    vis: &Visibility,
+    own: bool,
+    limit: i64,
+    db: &mut PgConnection,
+) -> Result<Vec<ReceivedScore>, CoreError> {
+    let scores = sqlx::query!(
+        r#"SELECT s.score_id, s.value, COALESCE(m1.message_id, m2.message_id) AS message_id
+             FROM scores s
+             LEFT JOIN messages m1 ON m1.message_id = s.message_id
+             LEFT JOIN votes v ON v.vote_id = s.vote_id
+             LEFT JOIN messages m2 ON m2.message_id = v.message_id
+            WHERE s.user_id = $1
+              AND (m1.message_id IS NULL OR (m1.forum_id = ANY($2) AND ($3 OR NOT m1.deleted)))
+              AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND ($3 OR NOT m2.deleted) AND ($4 OR m2.user_id = $1)))
+              AND ($4 OR s.value > 0)
+            ORDER BY s.created_at DESC, s.score_id DESC
+            LIMIT $5"#,
+        user_id,
+        &vis.forum_ids,
+        vis.view_all,
+        own,
+        limit
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    let mut message_ids = scores.iter().filter_map(|s| s.message_id).collect::<Vec<_>>();
+    message_ids.sort_unstable();
+    message_ids.dedup();
+
+    let messages: Vec<Message> = with_user_flags(
+        sql::select()
+            .select("m.*")
+            .from("messages m")
+            .and_where_with_args("m.message_id = ANY($n)", vec![message_ids])?,
+        vis.user_id,
+    )?
+    .into_query_as()
+    .fetch_all(&mut *db)
+    .await?;
+
+    let messages: HashMap<i64, MessageWithThread> = with_threads(messages, db)
+        .await?
+        .into_iter()
+        .map(|entry| (entry.message.message_id, entry))
+        .collect();
+
+    Ok(scores
+        .into_iter()
+        .map(|score| ReceivedScore {
+            score_id: score.score_id,
+            value: score.value,
+            message: score.message_id.and_then(|id| messages.get(&id).cloned()),
+        })
+        .collect())
+}
+
+pub async fn user_badges(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<UserBadge>, CoreError> {
+    sqlx::query_as!(
+        UserBadge,
+        r#"SELECT b.name, b.slug, b.badge_medal_type, COUNT(*) AS "times!", MIN(bu.created_at) AS "created_at!"
+             FROM badges_users bu
+             JOIN badges b USING (badge_id)
+            WHERE bu.user_id = $1 AND bu.active
+            GROUP BY b.badge_id
+            ORDER BY COUNT(*) DESC, b."order", b.name"#,
+        user_id
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}

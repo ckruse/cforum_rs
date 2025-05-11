@@ -6,6 +6,12 @@ if (document.querySelector("[data-tags-cloud]")) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
 }
 
+if (document.querySelector(".cf-activity-chart")) {
+  void import("./activity-chart")
+    .then(({ setupActivityChart }) => setupActivityChart())
+    .catch((error: unknown) => console.error("activity chart:", error));
+}
+
 const enhancements: Promise<void>[] = [];
 
 if (document.querySelector(highlightSelector)) {

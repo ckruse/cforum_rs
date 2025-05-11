@@ -1,0 +1,51 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block content %}
+  <h1 id="users-title">{{ title }}</h1>
+
+  <search class="cf-users-search">
+    <form class="cf-form cf-search-form" method="get" action="{{ cf_domains::paths::users_url(ctx.config) }}" aria-label="Benutzer suchen">
+      <div class="cf-cgroup">
+        <label for="user-search">Benutzername</label>
+        <input type="search" id="user-search" name="s" value="{{ term }}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      </div>
+
+      <button type="submit" class="cf-primary-btn">suchen</button>
+    </form>
+  </search>
+
+  {% if users.is_empty() %}
+    <p class="cf-no-data">Keine Benutzer gefunden</p>
+  {% else %}
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-users-table" role="table" aria-labelledby="users-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          {% for header in headers %}
+            <th scope="col" role="columnheader"{% if header.numeric %} class="numeric"{% endif %}{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+              <a href="{{ header.url }}">{{ header.label }}</a>
+              {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for user in users %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="username"><a href="{{ paths::user_url(ctx, user.user_id.clone()) }}">
+              {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*user)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+              {{ user.username -}}
+            </a></th>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Punkte: </span>{{ helpers::number(user.score) }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Aktivität (30 Tage): </span>{{ helpers::number(user.activity) }} Beiträge</td>
+            <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Registriert seit: </span><time datetime="{{ helpers::iso_datetime(user.created_at) }}">{{ helpers::format_date(user.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

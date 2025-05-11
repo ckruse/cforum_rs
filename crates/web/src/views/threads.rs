@@ -94,6 +94,13 @@ pub struct Header<'a> {
     children: Option<MessageTree<'a>>,
 }
 
+impl Header<'_> {
+    pub fn with_id_prefix(mut self, id_prefix: &'static str) -> Self {
+        self.id_prefix = id_prefix;
+        self
+    }
+}
+
 struct HeaderContext<'a> {
     thread: &'a Thread,
     forum: Option<&'a Forum>,

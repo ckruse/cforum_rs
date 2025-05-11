@@ -6,7 +6,10 @@
     "suspicious": "warn"
   },
   "rules": {
-    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+    "import/no-unassigned-import": [
+      "warn",
+      { "allow": ["**/*.css", "highcharts/esm/modules/*.js"] }
+    ]
   },
   "env": {
     "browser": true,

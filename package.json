@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "highcharts": "13.1.1",
     "prismjs": "1.30.0",
     "temml": "0.14.0"
   },

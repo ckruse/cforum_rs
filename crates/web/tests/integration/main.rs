@@ -36,6 +36,7 @@ mod subscriptions;
 mod tags;
 mod threads;
 mod url_rewrite;
+mod users;
 
 pub const SESSION_COOKIE: &str = "cforum_session";
 pub const REGISTRATION_FORM: &str = "cf_form_registration";

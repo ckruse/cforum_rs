@@ -105,6 +105,20 @@ impl User {
     }
 }
 
+impl HasAvatar for User {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
+}
+
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct SessionUser {
     pub user_id: i64,

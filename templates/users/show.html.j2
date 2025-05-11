@@ -1,0 +1,195 @@
+{% extends "layout/app.html.j2" %}
+{%- import "badges/_medal.html.j2" as medal -%}
+{%- import "users/_score_table.html.j2" as scoring -%}
+
+{% block content %}
+  <div class="h-card">
+    <h1>Benutzer <span class="p-name">{{ user.username }}</span></h1>
+
+    <div class="cf-user-card">
+      <div class="cf-user-summary">
+        {%- if let Some(avatar) = avatar %}
+        <img class="avatar u-photo" src="{{ avatar }}" alt="" width="100" height="100">
+        {%- endif %}
+
+        <div class="cf-user-facts">
+          <dl class="cf-user-stats">
+            <div>
+              <dt>Punkte</dt>
+              <dd{% if user.score < 0 %} class="score-down"{% endif %}>{{ helpers::number(user.score) }}</dd>
+            </div>
+            <div>
+              <dt>Beiträge</dt>
+              <dd>{{ helpers::number(messages_count) }}</dd>
+            </div>
+            <div>
+              <dt>Registriert seit</dt>
+              <dd><time datetime="{{ helpers::iso_datetime(user.created_at) }}">{{ helpers::format_date(user.created_at, ctx.settings.date_format_index.as_deref()) }}</time></dd>
+            </div>
+          </dl>
+
+          {%- if own %}
+          {%- if let Some(email) = user.email %}
+          <p class="cf-user-email"><span class="visually-hidden">E-Mail-Adresse: </span><span class="u-email">{{ email }}</span> <em>(nur für dich sichtbar)</em></p>
+          {%- endif %}
+          {%- endif %}
+        </div>
+      </div>
+
+      {%- if let Some(personal) = personal %}
+      <dl class="cf-user-details">
+        {%- if let Some(jabber_id) = personal.jabber_id %}
+        <dt>Jabber-ID</dt>
+        <dd><a class="u-impp" href="xmpp:{{ jabber_id }}">{{ jabber_id }}</a></dd>
+        {%- endif %}
+        {%- if let Some(handle) = personal.twitter_handle %}
+        <dt>Twitter-Handle</dt>
+        <dd><a class="u-url" href="https://twitter.com/{{ handle }}" rel="nofollow">{{ handle }}</a></dd>
+        {%- endif %}
+        {%- if let Some(url) = personal.url %}
+        <dt>Homepage</dt>
+        <dd>{% if personal.url_linkable %}<a class="u-url" href="{{ url }}" rel="nofollow">{{ url }}</a>{% else %}{{ url }}{% endif %}</dd>
+        {%- endif %}
+        <dt>Beschreibung</dt>
+        <dd class="p-note">
+          {%- if let Some(description) = personal.description %}
+          {{ description|safe }}
+          {%- else %}
+          <em>Bisher keine Beschreibung angegeben.</em>
+          {%- endif %}
+        </dd>
+      </dl>
+      {%- endif %}
+
+      {%- if personal_hidden_note %}
+      <p class="cf-personal-note">Deine persönlichen Angaben sind für andere sichtbar, sobald einer deiner Beiträge {{ public_after_days }} Tage alt ist.</p>
+      {%- endif %}
+    </div>
+
+    {%- if !tag_counts.is_empty() %}
+    <ul class="cf-counted-tags-list" aria-label="Häufigste Tags">
+      {%- for tag in tag_counts %}
+      <li><a class="cf-tag" href="{{ cf_domains::paths::tag_slug_path(ctx.config, tag.slug) }}">{{ tag.tag_name }}</a> <span class="cnt"><span class="visually-hidden">(</span>{{ helpers::number(tag.count) }}<span class="visually-hidden"> Beiträge)</span></span></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </div>
+
+  <section aria-labelledby="activity-title">
+    <h2 class="cf-heading" id="activity-title">Benutzer-Aktivität</h2>
+
+    {%- if months.is_empty() %}
+    <p class="cf-no-data">bisher keine Beiträge</p>
+    {%- else %}
+    <figure class="cf-activity-chart" aria-labelledby="activity-description">
+      <figcaption id="activity-description">{{ chart_description }}</figcaption>
+      <div class="chart" hidden></div>
+      <table class="cf-activity-table" role="table" aria-label="Neue Beiträge pro Monat">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Monat</th>
+            <th scope="col" role="columnheader" class="numeric">neue Beiträge</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {%- for month in months %}
+          <tr role="row">
+            <th scope="row" role="rowheader"><time datetime="{{ month.datetime }}">{{ month.name }}</time></th>
+            <td role="cell" class="numeric" data-value="{{ month.value }}">{{ month.count }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </figure>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="newest-title">
+    <h2 class="cf-heading" id="newest-title">neueste Beiträge</h2>
+
+    {%- if newest.is_empty() %}
+    <p class="cf-no-data">bisher keine Beiträge</p>
+    {%- else %}
+    <div class="cf-thread-list">
+      <ol class="cf-message-list">
+        {%- for header in newest %}
+        <li class="cf-thread threadlist">{{ header|safe }}</li>
+        {%- endfor %}
+      </ol>
+    </div>
+
+    <p class="cf-profile-more"><a href="{{ paths::user_messages_url(ctx, user.user_id.clone()) }}">alle Beiträge</a></p>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="best-title">
+    <h2 class="cf-heading" id="best-title">am besten bewertete Beiträge</h2>
+
+    {%- if best.is_empty() %}
+    <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
+    {%- else %}
+    <div class="cf-thread-list">
+      <ol class="cf-message-list">
+        {%- for header in best %}
+        <li class="cf-thread threadlist">{{ header|safe }}</li>
+        {%- endfor %}
+      </ol>
+    </div>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="scores-title">
+    <h2 class="cf-heading" id="scores-title">{{ scores_heading }}</h2>
+
+    {%- if scores.is_empty() %}
+    <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
+    {%- else %}
+    {{ scoring::score_table(scores, scores_heading) }}
+    {%- endif %}
+
+    <p class="cf-profile-more">
+      <a href="{{ paths::user_scores_url(ctx, user.user_id.clone()) }}">alle Punkte</a>
+      {%- if own %}
+      <a href="{{ paths::user_votes_url(ctx, user.user_id.clone()) }}">alle Bewertungen</a>
+      {%- endif %}
+    </p>
+  </section>
+
+  <section aria-labelledby="badges-title">
+    <h2 class="cf-heading" id="badges-title">
+      Medaillen
+      <a href="{{ paths::help_url(ctx) }}#badges" class="cf-info-link"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#info-standard" class="cf-info-icon" alt="Informationen zu Medaillen"></a>
+    </h2>
+
+    {%- if badges.is_empty() %}
+    <p class="cf-no-data">bisher keine Medaillen</p>
+    {%- else %}
+    <ul class="cf-badge-user-list">
+      {%- for badge in badges %}
+      <li>
+        {% call medal::image(badge.badge_medal_type) %}{% endcall %}
+        <a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">{{ badge.name }}</a>
+        {%- if badge.times > 1 %} × {{ badge.times }}<span class="visually-hidden"> mal</span>{% endif %}
+        (<time datetime="{{ helpers::iso_datetime(badge.created_at) }}">{{ helpers::format_date(badge.created_at, ctx.settings.date_format_index.as_deref()) }}</time>)
+      </li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </section>
+
+  {%- if can_edit %}
+  <p class="form-actions">
+    <a class="cf-btn" href="{{ paths::edit_user_url(ctx, user.user_id.clone()) }}">Profil und Einstellungen bearbeiten</a>
+    <a class="cf-btn" href="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}">Benutzer löschen</a>
+    {%- if own %}
+    <a class="cf-btn" href="{{ paths::change_password_url(ctx) }}">Passwort ändern</a>
+    {%- endif %}
+  </p>
+  {%- endif %}
+
+  {%- if can_mail %}
+  <p class="form-actions">
+    <a class="cf-btn" href="{{ paths::new_mail_to_user_url(ctx, user.user_id.clone()) }}" rel="nofollow">neue private Nachricht an {{ user.username }}</a>
+  </p>
+  {%- endif %}
+{% endblock %}
