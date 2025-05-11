@@ -1,6 +1,6 @@
 use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgExecutor};
 
 mod delete_user_job;
 
@@ -25,4 +25,26 @@ pub async fn delete_user(user_id: i64, db: &mut PgConnection) -> Result<(), Core
     tx.commit().await?;
 
     Ok(())
+}
+
+pub async fn is_last_admin(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT u.admin AND NOT EXISTS (
+            SELECT 1 FROM users o
+            WHERE
+                o.admin
+                AND o.active
+                AND NOT o.in_deletion
+                AND o.user_id <> u.user_id
+        ) AS "last_admin!"
+        FROM users u
+        WHERE u.user_id = $1
+        "#,
+        user_id
+    )
+    .fetch_optional(db)
+    .await
+    .map(|last_admin| last_admin.unwrap_or(false))
+    .map_err(CoreError::from)
 }

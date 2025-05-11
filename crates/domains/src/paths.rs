@@ -372,6 +372,13 @@ pub fn edit_user_url(config: &Config, user_id: i64) -> String {
     url
 }
 
+pub fn deletion_started_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 22);
+    url.push_str("users/deletion-started");
+
+    url
+}
+
 pub fn user_messages_url(config: &Config, user_id: i64) -> String {
     user_sub_url(config, user_id, "messages")
 }

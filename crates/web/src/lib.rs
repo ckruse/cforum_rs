@@ -108,7 +108,12 @@ where
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
         .route("/users", get(controllers::users::index))
+        .route("/users/deletion-started", get(controllers::users::deletion::started))
         .route("/users/{id}", get(controllers::users::show))
+        .route(
+            "/users/{id}/delete",
+            get(controllers::users::deletion::confirm).post(controllers::users::deletion::delete),
+        )
         .route("/users/{id}/messages", get(controllers::users::messages))
         .route("/users/{id}/scores", get(controllers::users::scores))
         .route("/users/{id}/votes", get(controllers::users::votes))

@@ -19,6 +19,7 @@ use crate::view_options::ViewOptions;
 use crate::views::threads::ThreadListBuilder;
 use crate::views::users::{self as views, Month, ScoreRow, SortHeader};
 
+pub mod deletion;
 pub mod passwords;
 pub mod register;
 

@@ -167,6 +167,10 @@ pub fn user_votes_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::user_votes_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }
 
+pub fn deletion_started_url(ctx: &Ctx) -> String {
+    with_params(&domain::deletion_started_url(&ctx.config), &ctx.url_flags, &[])
+}
+
 pub fn delete_user_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::delete_user_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }

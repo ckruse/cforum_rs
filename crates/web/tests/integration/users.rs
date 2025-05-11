@@ -310,3 +310,101 @@ async fn votes_are_only_visible_to_the_voter(pool: PgPool) {
     assert_eq!(StatusCode::OK, response.status());
     assert!(super::body_text(response).await.contains("gevoteter Beitrag"));
 }
+
+async fn in_deletion(pool: &PgPool, user_id: i64) -> bool {
+    sqlx::query_scalar("SELECT in_deletion FROM users WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_is_forbidden_for_strangers(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let stranger = UserBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let path = format!("/users/{}/delete", user.user_id);
+
+    let response = cf_fixtures::get(&path).send(&app.router).await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+
+    let session = super::logged_in_session(&app.store, &stranger).await;
+    let response = cf_fixtures::post(&path)
+        .cookie(super::session_cookie(session))
+        .form(&[])
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_own_account_needs_the_password(pool: PgPool) {
+    let user = UserBuilder::new().password("ein langes Passwort").create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let path = format!("/users/{}/delete", user.user_id);
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&path)
+        .cookie(super::session_cookie(session))
+        .form(&[("password", "falsch")])
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert!(!in_deletion(&pool, user.user_id).await);
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&path)
+        .cookie(super::session_cookie(session))
+        .form(&[("password", "ein langes Passwort")])
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/users/deletion-started"), super::location(&response));
+    assert!(in_deletion(&pool, user.user_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_deletes_other_users_without_password(pool: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::post(&format!("/users/{}/delete", user.user_id))
+        .cookie(super::session_cookie(session))
+        .form(&[])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/users"), super::location(&response));
+    assert!(in_deletion(&pool, user.user_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn last_admin_cannot_be_deleted(pool: PgPool) {
+    let admin = UserBuilder::new()
+        .admin(true)
+        .password("ein langes Passwort")
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::post(&format!("/users/{}/delete", admin.user_id))
+        .cookie(super::session_cookie(session))
+        .form(&[("password", "ein langes Passwort")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert!(
+        super::body_text(response)
+            .await
+            .contains("Der letzte aktive Administrator kann nicht gelöscht werden.")
+    );
+    assert!(!in_deletion(&pool, admin.user_id).await);
+}

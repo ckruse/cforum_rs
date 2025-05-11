@@ -1,0 +1,33 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">
+      {%- let base = error_list("base") -%}
+      {%- if base.is_empty() -%}
+        Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.
+      {%- else -%}
+        {%- for message in base %}{{ message }}{% endfor -%}
+      {%- endif -%}
+    </div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}" aria-labelledby="delete-title">
+    <p><strong>Achtung!</strong> Das Löschen dieses Benutzerkontos kann nicht rückgängig gemacht werden. Wenn das Konto erst einmal gelöscht worden ist, dann ist es endgültig weg. Geschriebene Beiträge bleiben erhalten, aber ohne Verbindung zum Benutzerkonto. Bist du sicher, dass du das willst?</p>
+
+    {%- if own %}
+    {{ form::text_field("password", "Dein Passwort zur Bestätigung", "", "password", 0, "", true, "", "autocomplete=\"current-password\"") }}
+    {%- endif %}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Benutzerkonto löschen</button>
+      <a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Nein, bring mich hier weg</a>
+    </p>
+  </form>
+{% endblock %}
