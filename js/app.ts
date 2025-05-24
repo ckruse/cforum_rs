@@ -14,6 +14,10 @@ if (document.querySelector("button[data-confirm]")) {
   void import("./confirm-button").then(({ setupConfirmButtons }) => setupConfirmButtons());
 }
 
+if (document.querySelector('input[type="password"]')) {
+  void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
+}
+
 if (document.querySelector(".cf-activity-chart")) {
   void import("./activity-chart")
     .then(({ setupActivityChart }) => setupActivityChart())

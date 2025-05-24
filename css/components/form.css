@@ -195,10 +195,6 @@ dialog.cf-moderation-dialog {
   color: var(--link);
   cursor: pointer;
   font-size: 0.875em;
-
-  &[aria-pressed="true"] {
-    font-weight: bold;
-  }
 }
 
 .cf-hp {
