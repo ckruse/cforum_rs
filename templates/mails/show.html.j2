@@ -39,7 +39,7 @@
         </form>
         <form method="post" action="{{ paths::mail_action_url(ctx, mail.thread_id.clone(), mail.priv_message_id.clone(), "delete") }}">
           <input type="hidden" name="origin" value="thread">
-          <button type="submit" class="cf-destructive-btn" data-confirm="Nachricht wirklich löschen?">löschen<span class="visually-hidden">: „{{ mail.subject }}“</span></button>
+          <button type="submit" class="cf-destructive-btn" data-confirm="Nachricht wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden">: „{{ mail.subject }}“</span></button>
         </form>
       </footer>
     </article>

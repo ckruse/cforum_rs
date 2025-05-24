@@ -48,7 +48,7 @@
               </td>
               <td role="cell" class="date"><time datetime="{{ helpers::iso_datetime(notification.created_at) }}">{{ helpers::format_date(notification.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
               <td role="cell" class="actions">
-                <button type="submit" class="cf-destructive-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "delete") }}" data-confirm="wirklich löschen?"><span class="visually-hidden">„{{ notification.subject }}“ </span>löschen</button>
+                <button type="submit" class="cf-destructive-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "delete") }}" data-confirm="wirklich löschen?"><span class="visually-hidden">„{{ notification.subject }}“ </span><span data-confirm-label>löschen</span></button>
                 {%- if notification.is_read %}
                   <button type="submit" class="cf-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "unread") }}"><span class="visually-hidden">„{{ notification.subject }}“ </span>ungelesen markieren</button>
                 {%- endif %}
@@ -69,7 +69,7 @@
         <span id="batch-all-label" class="batch-label">Alle Benachrichtigungen:</span>
         <button type="submit" class="cf-btn" name="batch" value="mark_read:all"><span class="batch-scope">alle Benachrichtigungen </span>als gelesen markieren</button>
         <button type="submit" class="cf-btn" name="batch" value="mark_unread:all"><span class="batch-scope">alle Benachrichtigungen </span>als ungelesen markieren</button>
-        <button type="submit" class="cf-destructive-btn" name="batch" value="delete:all"><span class="batch-scope">alle Benachrichtigungen </span>löschen</button>
+        <button type="submit" class="cf-destructive-btn" name="batch" value="delete:all" data-confirm="Alle Benachrichtigungen wirklich löschen?"><span class="batch-scope">alle Benachrichtigungen </span>löschen</button>
       </div>
     </form>
 

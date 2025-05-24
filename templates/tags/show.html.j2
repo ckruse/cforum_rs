@@ -45,7 +45,7 @@
             {% if may_edit_synonyms %}
               <a class="cf-btn" href="{{ paths::edit_synonym_path(ctx.config, tag, synonym) }}" aria-describedby="synonym-{{ synonym.tag_synonym_id }}">bearbeiten</a>
               <form method="post" action="{{ paths::delete_synonym_path(ctx.config, tag, synonym) }}" class="cf-inline-form">
-                <button type="submit" class="cf-destructive-btn" aria-describedby="synonym-{{ synonym.tag_synonym_id }}">löschen</button>
+                <button type="submit" class="cf-destructive-btn" aria-describedby="synonym-{{ synonym.tag_synonym_id }}" data-confirm="wirklich löschen?"><span data-confirm-label>löschen</span></button>
               </form>
             {% endif %}
           </li>

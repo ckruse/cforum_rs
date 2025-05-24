@@ -495,7 +495,13 @@ pub struct ConfirmDeleteTpl {
 #[derive(Debug, Default, Deserialize)]
 pub struct DeleteForm {
     #[serde(default)]
-    confirmed: bool,
+    confirmed: Option<String>,
+}
+
+impl DeleteForm {
+    fn confirmed(&self) -> bool {
+        self.confirmed.as_deref() == Some("1")
+    }
 }
 
 #[debug_handler(state = AppState)]
@@ -504,7 +510,7 @@ pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> 
 
     let tag = &action.tag;
 
-    if !data.confirmed {
+    if !data.confirmed() {
         let synonym_count = synonyms::list_synonyms(tag.tag_id, &action.state.pool).await?.len();
 
         return Ok(ConfirmDeleteTpl {
@@ -679,7 +685,7 @@ pub async fn delete_synonym(
     let synonym = load_synonym(&action, synonym_id).await?;
     let tag = &action.tag;
 
-    if !data.confirmed {
+    if !data.confirmed() {
         return Ok(ConfirmDeleteTpl {
             title: format!("Synonym „{}“ löschen", synonym.synonym),
             question: format!(

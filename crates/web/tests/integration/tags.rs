@@ -126,7 +126,7 @@ async fn maintenance_needs_rights(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, get(&app, "/tags/css/edit", Some(&creator)).await.status());
     assert_eq!(StatusCode::FORBIDDEN, get(&app, "/tags/css/synonyms/new", Some(&creator)).await.status());
 
-    let response = post(&app, "/tags/css/delete", &creator, &[("confirmed", "true")]).await;
+    let response = post(&app, "/tags/css/delete", &creator, &[("confirmed", "1")]).await;
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert!(tags::get_tag_by_id(tag.tag_id, &pool).await.unwrap().is_some());
 }
@@ -181,7 +181,7 @@ async fn merge_and_delete(pool: PgPool) {
             .contains("von 1 Beiträgen entfernt, 1 Synonyme")
     );
 
-    let response = post(&app, "/tags/html/delete", &admin, &[("confirmed", "true")]).await;
+    let response = post(&app, "/tags/html/delete", &admin, &[("confirmed", "1")]).await;
     assert_eq!(Some("http://localhost:4001/tags"), super::location(&response));
     assert_eq!(None, tags::get_tag_by_id(html.tag_id, &pool).await.unwrap());
 }
@@ -210,6 +210,11 @@ async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
         .map(|synonym| synonym.synonym)
         .collect::<Vec<_>>();
     assert_eq!(vec!["HyperText Markup".to_owned()], names);
+
+    let path = format!("/tags/html/synonyms/{}/delete", synonym.tag_synonym_id);
+    let response = post(&app, &path, &user, &[("confirmed", "1")]).await;
+    assert_eq!(Some("http://localhost:4001/tags/html"), super::location(&response));
+    assert!(synonyms::list_synonyms(html.tag_id, &pool).await.unwrap().is_empty());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -10,6 +10,10 @@ if (document.querySelector('input[data-user-selector="single"]')) {
   void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
 }
 
+if (document.querySelector("button[data-confirm]")) {
+  void import("./confirm-button").then(({ setupConfirmButtons }) => setupConfirmButtons());
+}
+
 if (document.querySelector(".cf-activity-chart")) {
   void import("./activity-chart")
     .then(({ setupActivityChart }) => setupActivityChart())
