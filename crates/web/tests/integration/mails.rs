@@ -174,3 +174,17 @@ async fn deleting_a_thread_needs_confirmation(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Vec::<(String, String, bool)>::new(), mails_of(&pool, &owner).await);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_mail_form_enhances_the_recipient_field(pool: PgPool) {
+    let sender = UserBuilder::new().create(&pool).await;
+    let recipient = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    let blank = super::body_text(get(&app, "/mails/new", &sender).await).await;
+    let prefilled =
+        super::body_text(get(&app, &format!("/mails/new?recipient_id={}", recipient.user_id), &sender).await).await;
+
+    assert!(blank.contains(r#"data-user-selector="single" aria-describedby"#));
+    assert!(prefilled.contains(r#"data-user-selector="single" data-avatar="#));
+}

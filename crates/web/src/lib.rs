@@ -131,6 +131,7 @@ where
         .route("/notifications/{id}", get(controllers::notifications::show))
         .route("/notifications/{id}/unread", post(controllers::notifications::unread))
         .route("/notifications/{id}/delete", post(controllers::notifications::delete))
+        .route("/api/users", get(controllers::api::users))
         .route("/mails", get(controllers::mails::index).post(controllers::mails::create))
         .route("/mails/new", get(controllers::mails::new))
         .route("/mails/{thread_id}", get(controllers::mails::show))

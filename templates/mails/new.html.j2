@@ -51,7 +51,11 @@
       <input type="hidden" name="parent_id" value="{{ parent_id }}">
       {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", false, "", "readonly") }}
     {%- else %}
-      {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", true, "Benutzername des Empfängers", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" enterkeyhint=\"next\"") }}
+      <div class="cf-cgroup{% if !error_list("recipient").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("recipient") }}">Empfänger{{ form::field_errors("recipient") }}</label>
+        <input id="{{ field_id("recipient") }}" name="recipient" type="text" value="{{ form_data.recipient }}" required autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" data-user-selector="single"{% if let Some(avatar) = form_data.recipient_avatar %} data-avatar="{{ avatar }}"{% endif %}{{ form::described("recipient", "Benutzername des Empfängers") }}>
+        {{- form::help_text("recipient", "Benutzername des Empfängers") }}
+      </div>
     {%- endif %}
 
     {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}

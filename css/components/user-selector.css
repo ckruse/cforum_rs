@@ -1,0 +1,61 @@
+.cf-user-selector-field {
+  position: relative;
+}
+
+.cf-suggestions {
+  position: absolute;
+  z-index: 10;
+  inset-inline: 0;
+  max-block-size: 15em;
+  margin: 0.25em 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--background);
+  border: 1px solid var(--grey-border);
+  border-radius: var(--radius-small);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+
+  [role="option"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    min-block-size: var(--target-touch);
+    padding-inline: 0.5em;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  [role="option"]:hover {
+    background: var(--grey-background);
+  }
+
+  [role="option"][aria-selected="true"] {
+    background: var(--grey-background);
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+    font-weight: bold;
+  }
+}
+
+.cf-user-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+
+  .cf-user-selector-name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    min-block-size: var(--target-touch);
+    margin-inline-start: 0.4em;
+  }
+}
+
+.cf-user-selector-status {
+  margin: 0.25em 0 0;
+  color: var(--muted);
+}

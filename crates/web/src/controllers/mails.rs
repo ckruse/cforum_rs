@@ -219,6 +219,8 @@ pub struct MailInput {
     #[serde(with = "cf_core::serde_tools::yes_no")]
     preview: bool,
     website: String,
+    #[serde(skip)]
+    recipient_avatar: Option<String>,
 }
 
 #[derive(Template, WebTemplate)]
@@ -289,6 +291,7 @@ pub async fn new(
             .ok_or(WebError::NotFound)?;
 
         MailInput {
+            recipient_avatar: paths::avatar_url(&ctx.config, Some(&author)),
             recipient: author.username,
             subject: format!(
                 "Dein Beitrag „{}“ vom {}",
@@ -305,6 +308,7 @@ pub async fn new(
 
         MailInput {
             body: composition::compose(settings, Some(&recipient.username), ""),
+            recipient_avatar: paths::avatar_url(&ctx.config, Some(&recipient)),
             recipient: recipient.username,
             ..Default::default()
         }
@@ -330,7 +334,7 @@ pub async fn create(
     cookies: Cookies,
     ClientIp(ip): ClientIp,
     CurrentUser(user): CurrentUser,
-    HtmlForm(data): HtmlForm<MailInput>,
+    HtmlForm(mut data): HtmlForm<MailInput>,
 ) -> Result<Response, WebError> {
     let mails_url = paths::mails_url(&ctx);
 
@@ -381,7 +385,12 @@ pub async fn create(
             errors.add("recipient", "darf nicht dein eigenes Konto sein");
             None
         }
-        Ok(recipient) => Some(recipient),
+
+        Ok(recipient) => {
+            data.recipient_avatar = paths::avatar_url(&ctx.config, Some(&recipient));
+            Some(recipient)
+        }
+
         Err(message) => {
             errors.add("recipient", message);
             None

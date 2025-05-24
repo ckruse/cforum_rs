@@ -6,6 +6,10 @@ if (document.querySelector("[data-tags-cloud]")) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
 }
 
+if (document.querySelector('input[data-user-selector="single"]')) {
+  void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
+}
+
 if (document.querySelector(".cf-activity-chart")) {
   void import("./activity-chart")
     .then(({ setupActivityChart }) => setupActivityChart())

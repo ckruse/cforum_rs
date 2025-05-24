@@ -6,7 +6,7 @@ use jiff_sqlx::DateTime;
 use serde::Deserialize;
 use sqlx::{PgConnection, PgExecutor};
 
-use crate::accounts::{HasAvatar, User};
+use crate::accounts::{Author, HasAvatar, User};
 use crate::badges::BadgeMedalType;
 use crate::messages::{Message, MessagePage, MessageWithThread, with_threads, with_user_flags};
 use crate::visibility::Visibility;
@@ -129,6 +129,34 @@ fn contains_pattern(term: &str) -> String {
 
     pattern.push('%');
     pattern
+}
+
+pub async fn suggest_users(
+    term: &str,
+    except: Option<i64>,
+    limit: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<Author>, CoreError> {
+    sqlx::query_as!(
+        Author,
+        r#"
+        SELECT user_id, username, admin, active, score, avatar_file_name, avatar_updated_at
+        FROM users
+        WHERE
+            active
+            AND NOT in_deletion
+            AND LOWER(username) LIKE LOWER($1) ESCAPE '\'
+            AND user_id IS DISTINCT FROM $2
+        ORDER BY activity DESC, username
+        LIMIT $3
+        "#,
+        contains_pattern(term),
+        except,
+        limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
 }
 
 pub async fn list_users(
