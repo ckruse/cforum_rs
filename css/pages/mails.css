@@ -1,0 +1,203 @@
+.cf-mails-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "partner count"
+      "subject subject"
+      "date date"
+      "actions actions";
+    column-gap: 0.5em;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  td {
+    display: block;
+    padding: 0;
+    text-align: start;
+  }
+
+  .partner {
+    grid-area: partner;
+    overflow-wrap: anywhere;
+  }
+
+  .count {
+    grid-area: count;
+    color: var(--muted);
+  }
+
+  .subject {
+    grid-area: subject;
+    overflow-wrap: anywhere;
+  }
+
+  .unread .subject a {
+    font-weight: bold;
+  }
+
+  .date {
+    grid-area: date;
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+
+  .actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.4em;
+    margin-block-start: 0.4em;
+  }
+
+  .avatar {
+    vertical-align: middle;
+  }
+}
+
+.cf-mail-more {
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-touch);
+    padding-inline: 0.5em;
+    cursor: pointer;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4em;
+    margin: 0.25em 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  form {
+    margin: 0;
+  }
+}
+
+.cf-mail {
+  margin-block: 1rem;
+  padding: 0.6rem 0.5rem;
+  border: 1px solid var(--thread-border);
+  border-radius: var(--radius-box);
+  background: var(--grey-background);
+  max-inline-size: var(--content-width);
+
+  .subject {
+    margin: 0;
+    font-size: 1.1em;
+    overflow-wrap: anywhere;
+  }
+
+  .details {
+    margin-block: 0.2rem 0;
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+
+  .cf-posting-content {
+    margin-block: 0.75rem;
+  }
+}
+
+.cf-mail-actions,
+.cf-mail-thread-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+
+  form {
+    margin: 0;
+  }
+
+  .cf-btn,
+  .cf-destructive-btn {
+    min-block-size: var(--target-touch);
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-mails-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      vertical-align: middle;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .count {
+      color: inherit;
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    .date {
+      font-size: 1em;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: table-cell;
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .actions > * {
+      vertical-align: top;
+    }
+
+    .cf-mail-more {
+      display: inline-block;
+    }
+  }
+
+  .cf-mail-actions .cf-btn,
+  .cf-mail-actions .cf-destructive-btn,
+  .cf-mail-thread-actions .cf-destructive-btn {
+    min-block-size: auto;
+  }
+}

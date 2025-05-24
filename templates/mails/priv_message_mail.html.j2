@@ -1,0 +1,18 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>{{ sender }} hat dir eine private Nachricht geschickt:</p>
+
+<hr>
+
+{{ content|safe }}
+
+<hr>
+
+<p><a href="{{ url }}">Unterhaltung im Forum ansehen</a></p>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}

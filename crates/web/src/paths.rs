@@ -187,14 +187,45 @@ pub fn delete_user_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::delete_user_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }
 
+pub fn new_mail_form_url(ctx: &Ctx) -> String {
+    with_params(&domain::new_mail_url(&ctx.config), &ctx.url_flags, &[])
+}
+
 pub fn new_mail_to_user_url(ctx: &Ctx, user_id: i64) -> String {
     let id = user_id.to_string();
-    with_params(&format!("{}/new", domain::mails_url(&ctx.config)), &ctx.url_flags, &[("recipient_id", Some(&id))])
+    with_params(&domain::new_mail_url(&ctx.config), &ctx.url_flags, &[("recipient_id", Some(&id))])
 }
 
 pub fn new_mail_url(ctx: &Ctx, message_id: i64) -> String {
     let id = message_id.to_string();
-    with_params(&format!("{}/new", domain::mails_url(&ctx.config)), &ctx.url_flags, &[("message_id", Some(&id))])
+    with_params(&domain::new_mail_url(&ctx.config), &ctx.url_flags, &[("message_id", Some(&id))])
+}
+
+pub fn answer_mail_url(ctx: &Ctx, priv_message_id: i64, with_quote: bool) -> String {
+    let id = priv_message_id.to_string();
+    let quote = if with_quote { None } else { Some("no") };
+
+    with_params(&domain::new_mail_url(&ctx.config), &ctx.url_flags, &[("parent_id", Some(&id)), ("quote", quote)])
+}
+
+pub fn mail_thread_url(ctx: &Ctx, thread_id: i64) -> String {
+    with_params(&domain::mail_thread_url(&ctx.config, thread_id), &ctx.url_flags, &[])
+}
+
+pub fn mail_url(ctx: &Ctx, thread_id: i64, priv_message_id: i64) -> String {
+    with_params(&domain::mail_url(&ctx.config, thread_id, priv_message_id), &ctx.url_flags, &[])
+}
+
+pub fn mail_thread_action_url(ctx: &Ctx, thread_id: i64, action: &str) -> String {
+    with_params(&domain::mail_thread_action_url(&ctx.config, thread_id, action), &ctx.url_flags, &[])
+}
+
+pub fn mail_action_url(ctx: &Ctx, thread_id: i64, priv_message_id: i64, action: &str) -> String {
+    with_params(&domain::mail_action_url(&ctx.config, thread_id, priv_message_id, action), &ctx.url_flags, &[])
+}
+
+pub fn mails_with_partner_url(ctx: &Ctx, partner: &str) -> String {
+    with_params(&domain::mails_url(&ctx.config), &ctx.url_flags, &[("author", Some(partner))])
 }
 
 pub fn forum_stats_url(ctx: &Ctx, forum: Option<&Forum>) -> String {

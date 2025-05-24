@@ -21,6 +21,7 @@ mod feeds;
 mod interesting;
 mod invisible_threads;
 mod jobs;
+mod mails;
 mod messages;
 mod new_answer;
 mod new_thread;
@@ -45,6 +46,7 @@ pub const RESEND_CONFIRMATION_FORM: &str = "cf_form_resend_confirmation";
 pub const PASSWORD_RESET_FORM: &str = "cf_form_password_reset";
 pub const NEW_THREAD_FORM: &str = "cf_form_new_thread";
 pub const NEW_ANSWER_FORM: &str = "cf_form_new_answer";
+pub const NEW_MAIL_FORM: &str = "cf_form_new_mail";
 
 // needed because of otherwise circular dependencies
 

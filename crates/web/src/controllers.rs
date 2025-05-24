@@ -3,6 +3,7 @@ pub mod badges;
 pub mod feeds;
 pub mod interesting;
 pub mod invisible_threads;
+pub mod mails;
 pub mod messages;
 pub mod notifications;
 pub mod portal;

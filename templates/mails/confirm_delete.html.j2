@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="confirm-title" aria-describedby="confirm-hint">
+    <input type="hidden" name="p" value="{{ page }}">
+    <input type="hidden" name="sort" value="{{ state.list.sort.as_str() }}">
+    <input type="hidden" name="dir" value="{{ state.list.dir() }}">
+    {%- if let Some(partner) = state.list.partner() %}
+    <input type="hidden" name="author" value="{{ partner }}">
+    {%- endif %}
+    <input type="hidden" name="origin" value="{{ state.origin }}">
+    <input type="hidden" name="confirmed" value="1">
+
+    <p id="confirm-hint">{{ hint }}</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

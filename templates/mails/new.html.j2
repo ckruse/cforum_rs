@@ -1,0 +1,75 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  {% if let Some(preview) = preview %}
+    <article class="cf-mail preview" aria-labelledby="preview-role preview-title">
+      <header class="cf-mail-header">
+        <p class="cf-posting-role" id="preview-role">Vorschau deiner Nachricht</p>
+        <h2 class="subject" id="preview-title">{{ form_data.subject }}</h2>
+        <p class="details">an <span class="author">{{ form_data.recipient }}</span></p>
+      </header>
+
+      <div class="cf-posting-content">
+        {{ preview|safe }}
+      </div>
+    </article>
+  {% else if let Some(parent) = parent %}
+    <article class="cf-mail parent" aria-labelledby="parent-role parent-title">
+      <header class="cf-mail-header">
+        <p class="cf-posting-role" id="parent-role">Nachricht, auf die du antwortest</p>
+        <h2 class="subject" id="parent-title">{{ parent.mail.subject }}</h2>
+        <p class="details">
+          von <span class="author">{{ parent.mail.sender_name }}</span>,
+          <time datetime="{{ helpers::iso_datetime(parent.mail.created_at) }}">{{ helpers::format_date(parent.mail.created_at, ctx.settings.date_format_post.as_deref()) }}</time>
+        </p>
+      </header>
+
+      <div class="cf-posting-content">
+        {{ parent.body|safe }}
+      </div>
+    </article>
+  {% endif %}
+
+  <h1 id="mail-form-title">{{ title }}</h1>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <form class="cf-form cf-posting-form" method="post" action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">
+    {%- if let Some(parent_id) = form_data.parent_id %}
+      <input type="hidden" name="parent_id" value="{{ parent_id }}">
+      {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", false, "", "readonly") }}
+    {%- else %}
+      {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", true, "Benutzername des Empfängers", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" enterkeyhint=\"next\"") }}
+    {%- endif %}
+
+    {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}
+
+    <div class="cf-cgroup cf-textarea-only{% if !error_list("body").is_empty() %} has-error{% endif %}">
+      <label for="{{ field_id("body") }}">Inhalt der privaten Nachricht{{ form::field_errors("body") }}</label>
+      <textarea id="{{ field_id("body") }}" name="body" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("body", "") }}>
+{{ form_data.body }}</textarea>
+    </div>
+
+    <div class="cf-hp" aria-hidden="true">
+      <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" name="preview" value="yes" class="cf-btn" data-server-preview>Vorschau</button>
+      <button type="submit" class="cf-primary-btn">private Nachricht versenden</button>
+      <a class="cf-btn" href="{{ cancel_url }}" data-cancel>abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="mail-thread-title">{{ title }}</h1>
+
+  <p class="cf-mail-thread-nav"><a href="{{ paths::mails_url(ctx) }}">zur Übersicht</a></p>
+
+  {% for view in mails %}
+    {%- let mail = view.mail %}
+    <article class="cf-mail" id="pm{{ mail.priv_message_id }}" aria-labelledby="pm{{ mail.priv_message_id }}-subject">
+      <header class="cf-mail-header">
+        <h2 class="subject" id="pm{{ mail.priv_message_id }}-subject">{{ mail.subject }}</h2>
+        <p class="details">
+          {% if mail.received() %}von{% else %}an{% endif %}
+          {% if let Some(partner_id) = mail.partner_id() -%}
+            <a class="author" href="{{ paths::user_url(ctx, partner_id.clone()) }}">{{ mail.partner_name() }}</a>
+          {%- else -%}
+            <span class="author">{{ mail.partner_name() }}</span>
+          {%- endif %},
+          <a class="date" href="{{ paths::mail_url(ctx, mail.thread_id.clone(), mail.priv_message_id.clone()) }}"><time datetime="{{ helpers::iso_datetime(mail.created_at) }}">{{ helpers::format_date(mail.created_at, ctx.settings.date_format_post.as_deref()) }}</time></a>
+        </p>
+      </header>
+
+      <div class="cf-posting-content">
+        {{ view.body|safe }}
+      </div>
+
+      <footer class="cf-mail-actions">
+        {%- if mail.answerable() %}
+          <a class="cf-btn" href="{{ paths::answer_mail_url(ctx, mail.priv_message_id.clone(), true) }}">antworten<span class="visually-hidden"> auf „{{ mail.subject }}“</span></a>
+          <a class="cf-btn" href="{{ paths::answer_mail_url(ctx, mail.priv_message_id.clone(), false) }}">ohne Zitat antworten<span class="visually-hidden"> auf „{{ mail.subject }}“</span></a>
+        {%- endif %}
+        <form method="post" action="{{ paths::mail_action_url(ctx, mail.thread_id.clone(), mail.priv_message_id.clone(), "unread") }}">
+          <button type="submit" class="cf-btn">ungelesen markieren<span class="visually-hidden">: „{{ mail.subject }}“</span></button>
+        </form>
+        <form method="post" action="{{ paths::mail_action_url(ctx, mail.thread_id.clone(), mail.priv_message_id.clone(), "delete") }}">
+          <input type="hidden" name="origin" value="thread">
+          <button type="submit" class="cf-destructive-btn" data-confirm="Nachricht wirklich löschen?">löschen<span class="visually-hidden">: „{{ mail.subject }}“</span></button>
+        </form>
+      </footer>
+    </article>
+  {% endfor %}
+
+  <form class="cf-mail-thread-actions" method="post" action="{{ paths::mail_thread_action_url(ctx, thread_id.clone(), "delete") }}">
+    <input type="hidden" name="origin" value="thread">
+    <button type="submit" class="cf-destructive-btn" data-confirm="Unterhaltung wirklich löschen?">Unterhaltung mit {{ partner }} löschen</button>
+  </form>
+{% endblock %}

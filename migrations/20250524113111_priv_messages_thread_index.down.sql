@@ -1,0 +1,1 @@
+DROP INDEX priv_messages_owner_id_thread_id_idx;

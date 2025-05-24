@@ -726,7 +726,7 @@ pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
     settings_markdown_config(&ctx.config, &ctx.settings)
 }
 
-fn settings_markdown_config(config: &Config, settings: &Options) -> cf_markdown::Config {
+pub(crate) fn settings_markdown_config(config: &Config, settings: &Options) -> cf_markdown::Config {
     let base = Url::parse(&config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
 
     cf_markdown::Config {

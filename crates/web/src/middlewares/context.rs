@@ -79,6 +79,13 @@ impl Ctx {
         self.current_user.as_ref().is_some_and(|u| u.admin)
     }
 
+    pub fn with_counts(&self, counts: ContextCount) -> Self {
+        Self(Arc::new(Inner {
+            counts,
+            ..(*self.0).clone()
+        }))
+    }
+
     pub fn actor(&self) -> Actor<'_> {
         Actor::new(self.current_user.as_deref(), self.anonymous_uuid.as_deref())
     }

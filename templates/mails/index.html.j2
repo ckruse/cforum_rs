@@ -1,0 +1,82 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  {% if let Some(partner) = partner %}
+    <h1 id="mails-title">Unterhaltungen mit {{ partner }}</h1>
+    <p><a href="{{ paths::mails_url(ctx) }}">alle Unterhaltungen</a></p>
+  {% else %}
+    <h1 id="mails-title">{{ title }}</h1>
+  {% endif %}
+
+  {% if conversations.is_empty() %}
+    <p class="cf-no-data">Keine privaten Nachrichten gefunden</p>
+  {% else %}
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-mails-table" role="table" aria-labelledby="mails-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          {% for header in headers %}
+            {%- if loop.index0 == 1 %}
+              <th scope="col" role="columnheader" class="count">Anzahl</th>
+            {%- endif %}
+            <th scope="col" role="columnheader"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+              <a href="{{ header.url }}">{{ header.label }}</a>
+              {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+            </th>
+          {% endfor %}
+          <th scope="col" role="columnheader" class="actions"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for conversation in conversations %}
+          <tr role="row" id="mail-thread-{{ conversation.thread_id }}" class="{% if conversation.unread %}unread{% else %}visited{% endif %}">
+            <td role="cell" class="partner">
+              {%- if let Some(avatar) = avatar(conversation) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+              <a href="{{ paths::mails_with_partner_url(ctx, conversation.partner_name) }}"><span class="visually-hidden">Unterhaltungen mit </span>{{ conversation.partner_name }}</a>
+            </td>
+            <td role="cell" class="count">{{ helpers::number(conversation.messages) }}<span class="visually-hidden">{% if conversation.messages == 1 %} Nachricht{% else %} Nachrichten{% endif %}</span></td>
+            <td role="cell" class="subject">
+              <a href="{{ paths::mail_url(ctx, conversation.thread_id.clone(), conversation.priv_message_id.clone()) }}">{{ conversation.subject }}{% if conversation.unread %}<span class="visually-hidden"> (ungelesen)</span>{% endif %}</a>
+            </td>
+            <td role="cell" class="date"><time datetime="{{ helpers::iso_datetime(conversation.created_at) }}">{{ helpers::format_date(conversation.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+            <td role="cell" class="actions">
+              {%- if conversation.answerable %}
+                <a class="cf-btn" href="{{ paths::answer_mail_url(ctx, conversation.priv_message_id.clone(), true) }}">antworten<span class="visually-hidden"> auf „{{ conversation.subject }}“</span></a>
+              {%- endif %}
+              <details class="cf-mail-more">
+                <summary>mehr<span class="visually-hidden"> Aktionen für „{{ conversation.subject }}“</span></summary>
+                <ul>
+                  {%- if conversation.answerable %}
+                    <li><a class="cf-btn" href="{{ paths::answer_mail_url(ctx, conversation.priv_message_id.clone(), false) }}">ohne Zitat antworten</a></li>
+                  {%- endif %}
+                  {%- if !conversation.unread %}
+                    <li>
+                      <form method="post" action="{{ paths::mail_action_url(ctx, conversation.thread_id.clone(), conversation.priv_message_id.clone(), "unread") }}">
+                        {% include "mails/_list_state.html.j2" %}
+                        <button type="submit" class="cf-btn">ungelesen markieren</button>
+                      </form>
+                    </li>
+                  {%- endif %}
+                  <li>
+                    <form method="post" action="{{ paths::mail_thread_action_url(ctx, conversation.thread_id.clone(), "delete") }}">
+                      {% include "mails/_list_state.html.j2" %}
+                      <button type="submit" class="cf-destructive-btn" data-confirm="Unterhaltung wirklich löschen?">Unterhaltung löschen</button>
+                    </form>
+                  </li>
+                </ul>
+              </details>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

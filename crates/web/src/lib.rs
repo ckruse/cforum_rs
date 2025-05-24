@@ -131,6 +131,12 @@ where
         .route("/notifications/{id}", get(controllers::notifications::show))
         .route("/notifications/{id}/unread", post(controllers::notifications::unread))
         .route("/notifications/{id}/delete", post(controllers::notifications::delete))
+        .route("/mails", get(controllers::mails::index).post(controllers::mails::create))
+        .route("/mails/new", get(controllers::mails::new))
+        .route("/mails/{thread_id}", get(controllers::mails::show))
+        .route("/mails/{thread_id}/delete", post(controllers::mails::delete_thread))
+        .route("/mails/{thread_id}/{id}/unread", post(controllers::mails::unread))
+        .route("/mails/{thread_id}/{id}/delete", post(controllers::mails::delete))
         .route("/badges", get(controllers::badges::index))
         .route("/badges/{slug}", get(controllers::badges::show))
         .nest(
