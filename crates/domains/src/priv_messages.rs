@@ -1,8 +1,16 @@
 use cf_core::CoreError;
+use cf_core::validations::{self, FieldErrors};
+use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
-use sqlx::PgExecutor;
+use serde::Deserialize;
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::CountResult;
+
+#[cfg(test)]
+mod tests;
+
+pub const MAX_SUBJECT_LENGTH: usize = 250;
 
 #[derive(Clone, Debug, sqlx::FromRow)]
 pub struct PrivMessage {
@@ -24,6 +32,404 @@ pub struct PrivMessage {
 
     pub created_at: DateTime,
     pub updated_at: DateTime,
+}
+
+impl PrivMessage {
+    pub fn received(&self) -> bool {
+        self.recipient_id == Some(self.owner_id)
+    }
+
+    pub fn partner_name(&self) -> &str {
+        if self.received() {
+            &self.sender_name
+        } else {
+            &self.recipient_name
+        }
+    }
+
+    pub fn partner_id(&self) -> Option<i64> {
+        if self.received() {
+            self.sender_id
+        } else {
+            self.recipient_id
+        }
+    }
+
+    pub fn answerable(&self) -> bool {
+        self.received() && self.sender_id.is_some()
+    }
+}
+
+#[derive(Clone, Debug, sqlx::FromRow)]
+pub struct Conversation {
+    pub priv_message_id: i64,
+    pub thread_id: i64,
+    pub subject: String,
+    pub created_at: DateTime,
+    pub partner_name: String,
+    pub partner_id: Option<i64>,
+    pub answerable: bool,
+    pub messages: i64,
+    pub unread: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Column {
+    #[default]
+    CreatedAt,
+    Subject,
+    Partner,
+}
+
+impl Column {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CreatedAt => "created_at",
+            Self::Subject => "subject",
+            Self::Partner => "partner",
+        }
+    }
+
+    fn order_expression(&self) -> &'static str {
+        match self {
+            Self::CreatedAt => "created_at",
+            Self::Subject => "lower(subject)",
+            Self::Partner => "lower(partner_name)",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct ConversationPage {
+    pub conversations: Vec<Conversation>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+const CONVERSATIONS: &str = r#"
+    WITH latest AS (
+        SELECT DISTINCT ON (thread_id)
+            priv_message_id, thread_id, subject, created_at,
+            CASE WHEN recipient_id = owner_id THEN sender_name ELSE recipient_name END AS partner_name,
+            CASE WHEN recipient_id = owner_id THEN sender_id ELSE recipient_id END AS partner_id,
+            (recipient_id = owner_id AND sender_id IS NOT NULL) AS answerable
+        FROM priv_messages
+        WHERE owner_id = $1
+        ORDER BY thread_id, priv_message_id DESC
+    ),
+    stats AS (
+        SELECT thread_id, COUNT(*) AS messages, bool_or(NOT is_read) AS unread
+        FROM priv_messages
+        WHERE owner_id = $1
+        GROUP BY thread_id
+    )
+    SELECT
+        l.priv_message_id, l.thread_id, l.subject, l.created_at, l.partner_name, l.partner_id,
+        COALESCE(l.answerable, false) AS answerable, s.messages, s.unread
+    FROM latest l
+    JOIN stats s USING (thread_id)
+    WHERE $2::text IS NULL OR l.partner_name = $2
+"#;
+
+pub async fn list_conversations(
+    owner_id: i64,
+    partner: Option<&str>,
+    column: Column,
+    descending: bool,
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<ConversationPage>, CoreError> {
+    let total = sqlx::query_scalar!(
+        r#"
+        SELECT COUNT(DISTINCT thread_id) AS "count!"
+        FROM priv_messages
+        WHERE
+            owner_id = $1
+            AND ($2::text IS NULL OR (CASE WHEN recipient_id = owner_id THEN sender_name ELSE recipient_name END) = $2)
+        "#,
+        owner_id,
+        partner
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let direction = if descending { "DESC" } else { "ASC" };
+    let query = sql::assert_sql_safe(format!(
+        "{CONVERSATIONS} ORDER BY {} {direction}, priv_message_id DESC LIMIT $3 OFFSET $4",
+        column.order_expression()
+    ));
+
+    let conversations = sqlx::query_as(query)
+        .bind(owner_id)
+        .bind(partner)
+        .bind(per_page)
+        .bind((page - 1) * per_page)
+        .fetch_all(&mut *db)
+        .await?;
+
+    Ok(Some(ConversationPage {
+        conversations,
+        total,
+        pages,
+    }))
+}
+
+pub async fn get_thread(
+    owner_id: i64,
+    thread_id: i64,
+    ascending: bool,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<PrivMessage>, CoreError> {
+    sqlx::query_as!(
+        PrivMessage,
+        r#"
+        SELECT *
+        FROM priv_messages
+        WHERE owner_id = $1 AND thread_id = $2
+        ORDER BY
+            CASE WHEN $3 THEN created_at END ASC,
+            CASE WHEN $3 THEN priv_message_id END ASC,
+            CASE WHEN NOT $3 THEN created_at END DESC,
+            CASE WHEN NOT $3 THEN priv_message_id END DESC
+        "#,
+        owner_id,
+        thread_id,
+        ascending
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn get(
+    owner_id: i64,
+    priv_message_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Option<PrivMessage>, CoreError> {
+    sqlx::query_as!(
+        PrivMessage,
+        "SELECT * FROM priv_messages WHERE owner_id = $1 AND priv_message_id = $2",
+        owner_id,
+        priv_message_id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn get_by_id(priv_message_id: i64, db: impl PgExecutor<'_>) -> Result<Option<PrivMessage>, CoreError> {
+    sqlx::query_as!(PrivMessage, "SELECT * FROM priv_messages WHERE priv_message_id = $1", priv_message_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn mark_thread_read(owner_id: i64, thread_id: i64, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE priv_messages
+        SET is_read = true, updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE owner_id = $1 AND thread_id = $2 AND NOT is_read
+        "#,
+        owner_id,
+        thread_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn mark_unread(
+    owner_id: i64,
+    thread_id: i64,
+    priv_message_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE priv_messages
+        SET is_read = false, updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE owner_id = $1 AND thread_id = $2 AND priv_message_id = $3
+        "#,
+        owner_id,
+        thread_id,
+        priv_message_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn delete(
+    owner_id: i64,
+    thread_id: i64,
+    priv_message_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        "DELETE FROM priv_messages WHERE owner_id = $1 AND thread_id = $2 AND priv_message_id = $3",
+        owner_id,
+        thread_id,
+        priv_message_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn delete_thread(owner_id: i64, thread_id: i64, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let result = sqlx::query!("DELETE FROM priv_messages WHERE owner_id = $1 AND thread_id = $2", owner_id, thread_id)
+        .execute(db)
+        .await?;
+
+    Ok(result.rows_affected())
+}
+
+#[derive(Debug, Clone)]
+pub struct NewPrivMessage {
+    pub sender_id: i64,
+    pub sender_name: String,
+    pub recipient_id: i64,
+    pub recipient_name: String,
+    pub subject: String,
+    pub body: String,
+    pub thread_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Created {
+    pub thread_id: i64,
+    pub own_id: i64,
+    pub foreign_id: i64,
+}
+
+pub async fn create(mail: &NewPrivMessage, db: &mut PgConnection) -> Result<Created, CoreError> {
+    let foreign = sqlx::query!(
+        r#"
+        INSERT INTO priv_messages
+            (owner_id, sender_id, recipient_id, sender_name, recipient_name, subject, body, is_read, thread_id,
+             created_at, updated_at)
+        VALUES
+            ($2, $1, $2, $3, $4, $5, $6, false, COALESCE($7, nextval('priv_messages_thread_id_seq')),
+             NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING priv_message_id, thread_id
+        "#,
+        mail.sender_id,
+        mail.recipient_id,
+        mail.sender_name,
+        mail.recipient_name,
+        mail.subject,
+        mail.body,
+        mail.thread_id
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    let own_id = sqlx::query_scalar!(
+        r#"
+        INSERT INTO priv_messages
+            (owner_id, sender_id, recipient_id, sender_name, recipient_name, subject, body, is_read, thread_id,
+             created_at, updated_at)
+        VALUES
+            ($1, $1, $2, $3, $4, $5, $6, true, $7, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING priv_message_id
+        "#,
+        mail.sender_id,
+        mail.recipient_id,
+        mail.sender_name,
+        mail.recipient_name,
+        mail.subject,
+        mail.body,
+        foreign.thread_id
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    Ok(Created {
+        thread_id: foreign.thread_id,
+        own_id,
+        foreign_id: foreign.priv_message_id,
+    })
+}
+
+pub fn validate(subject: &str, body: &str, max_length: usize) -> FieldErrors {
+    let mut errors = FieldErrors::new();
+
+    validations::required(&mut errors, "subject", Some(subject), "darf nicht leer sein");
+    validations::max_length(
+        &mut errors,
+        "subject",
+        Some(subject),
+        MAX_SUBJECT_LENGTH,
+        &format!("darf höchstens {MAX_SUBJECT_LENGTH} Zeichen lang sein"),
+    );
+
+    validations::required(&mut errors, "body", Some(body), "darf nicht leer sein");
+
+    if max_length > 0 {
+        validations::max_length(
+            &mut errors,
+            "body",
+            Some(body),
+            max_length,
+            &format!("darf höchstens {max_length} Zeichen lang sein"),
+        );
+    }
+
+    errors
+}
+
+pub fn answer_subject(subject: &str) -> String {
+    if subject.starts_with("RE: ") {
+        subject.to_owned()
+    } else {
+        format!("RE: {subject}")
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Regarding {
+    pub subject: String,
+    pub author: String,
+    pub user_id: Option<i64>,
+    pub created_at: DateTime,
+}
+
+pub async fn regarding(
+    message_id: i64,
+    forum_ids: &[i64],
+    db: impl PgExecutor<'_>,
+) -> Result<Option<Regarding>, CoreError> {
+    sqlx::query_as!(
+        Regarding,
+        r#"
+        SELECT m.subject, m.author, m.user_id, m.created_at
+        FROM messages m
+        JOIN threads t USING (thread_id)
+        WHERE
+            m.message_id = $1
+            AND m.forum_id = ANY($2)
+            AND NOT m.deleted
+            AND NOT m.draft
+            AND NOT t.deleted
+        "#,
+        message_id,
+        forum_ids
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
 }
 
 pub async fn count_mails(user_id: i64, db: impl PgExecutor<'_>) -> Result<CountResult, CoreError> {

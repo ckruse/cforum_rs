@@ -301,6 +301,17 @@ pub async fn get_active_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Op
         .map_err(CoreError::from)
 }
 
+pub async fn get_active_user_by_username(username: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+    sqlx::query_as!(
+        User,
+        "SELECT * FROM users WHERE LOWER(username) = LOWER($1) AND active AND NOT in_deletion",
+        username
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn reset_last_visit(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<DateTime>, CoreError> {
     sqlx::query_scalar!(
         r#"

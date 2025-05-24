@@ -348,6 +348,39 @@ pub fn mails_url(config: &Config) -> String {
     url
 }
 
+pub fn new_mail_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 9);
+    url.push_str("mails/new");
+
+    url
+}
+
+pub fn mail_thread_url(config: &Config, thread_id: i64) -> String {
+    let thread_id = thread_id.to_string();
+
+    let mut url = root_url_internal(config, 6 + thread_id.len());
+    url.push_str("mails/");
+    url.push_str(thread_id.as_str());
+
+    url
+}
+
+pub fn mail_url(config: &Config, thread_id: i64, priv_message_id: i64) -> String {
+    format!("{}#pm{priv_message_id}", mail_thread_url(config, thread_id))
+}
+
+pub fn mail_thread_action_url(config: &Config, thread_id: i64, action: &str) -> String {
+    let mut url = mail_thread_url(config, thread_id);
+    url.push('/');
+    url.push_str(action);
+
+    url
+}
+
+pub fn mail_action_url(config: &Config, thread_id: i64, priv_message_id: i64, action: &str) -> String {
+    format!("{}/{priv_message_id}/{action}", mail_thread_url(config, thread_id))
+}
+
 pub fn interesting_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 11);
     url.push_str("interesting");
