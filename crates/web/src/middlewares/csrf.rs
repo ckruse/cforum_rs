@@ -5,7 +5,6 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 
 use crate::error::WebError;
-use crate::middlewares::context::Ctx;
 
 #[cfg(test)]
 mod tests;
@@ -45,9 +44,5 @@ pub async fn protect(State(state): State<AppState>, request: Request, next: Next
         "cross-origin request rejected"
     );
 
-    let Some(ctx) = request.extensions().get::<Ctx>().cloned() else {
-        return WebError::Forbidden.into_response();
-    };
-
-    WebError::Forbidden.response(ctx)
+    WebError::Forbidden.into_response()
 }

@@ -5,7 +5,7 @@ use axum::{Json, debug_handler};
 use cf_domains::{AppState, profiles};
 use serde::{Deserialize, Serialize};
 
-use crate::error::WebError;
+use crate::error::ApiError;
 use crate::middlewares::context::Ctx;
 use crate::paths;
 
@@ -29,7 +29,7 @@ pub async fn users(
     State(state): State<AppState>,
     ctx: Ctx,
     Query(params): Query<UsersParams>,
-) -> Result<impl IntoResponse, WebError> {
+) -> Result<impl IntoResponse, ApiError> {
     let term = params.s.trim();
 
     let users = if term.is_empty() {

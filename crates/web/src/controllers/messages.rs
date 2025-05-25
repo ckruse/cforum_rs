@@ -158,7 +158,7 @@ pub async fn create(
 
     if let Err(retry_after) = hit_post_limit(&state, &ctx, ip).await {
         tracing::info!(%ip, "answer creation limit exceeded");
-        return Ok(WebError::TooManyRequests(retry_after).response(ctx));
+        return Err(WebError::TooManyRequests(retry_after));
     }
 
     let opts = CreateOptions {

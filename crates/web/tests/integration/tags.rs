@@ -101,7 +101,11 @@ async fn show_lists_visible_messages_and_related_tags(pool: PgPool) {
     assert!(body.contains("Häufig zusammen mit"));
     assert!(body.contains("/tags/css/feed.atom"));
 
-    assert_eq!(StatusCode::NOT_FOUND, get(&app, "/tags/unknown", None).await.status());
+    let response = get(&app, "/tags/unknown", None).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let body = super::body_text(response).await;
+    assert!(body.contains("<title>Seite konnte nicht gefunden werden – SELFHTML Forum</title>"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

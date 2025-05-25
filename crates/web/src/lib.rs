@@ -1,5 +1,4 @@
 use axum::Router;
-use axum::extract::Request;
 use axum::handler::Handler;
 use axum::http::{HeaderValue, header};
 use axum::middleware::{from_fn, from_fn_with_state};
@@ -40,7 +39,6 @@ pub use moka_store::MokaStore;
 pub use session_store::PostgresStore;
 
 use crate::error::WebError;
-use crate::middlewares::context::Ctx;
 
 const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
 pub(crate) const SESSION_COOKIE: &str = "cforum_session";
@@ -240,10 +238,6 @@ pub fn setup_session_stores(
     Ok((caching_store, postgres_store))
 }
 
-async fn not_found(request: Request) -> Response {
-    let Some(ctx) = request.extensions().get::<Ctx>().cloned() else {
-        return WebError::NotFound.into_response();
-    };
-
-    WebError::NotFound.response(ctx)
+async fn not_found() -> Response {
+    WebError::NotFound.into_response()
 }

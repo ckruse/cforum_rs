@@ -1,10 +1,13 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use askama::Template;
 use askama_web::WebTemplate;
+use axum::Json;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_core::CoreError;
+use serde_json::json;
 
 use crate::middlewares::context::Ctx;
 
@@ -89,18 +92,21 @@ impl IntoResponse for WebError {
         let status = self.status();
         let title = self.title();
 
-        if let WebError::TooManyRequests(duration) = self
+        let mut response = if let WebError::TooManyRequests(duration) = self
             && let Ok(duration) = header::HeaderValue::from_str(&retry_after(duration).to_string())
         {
             (status, [(header::RETRY_AFTER, duration)], title).into_response()
         } else {
             (status, title).into_response()
-        }
+        };
+
+        response.extensions_mut().insert(Arc::new(self));
+        response
     }
 }
 
 impl WebError {
-    pub fn response(self, ctx: Ctx) -> Response {
+    pub fn response(&self, ctx: Ctx) -> Response {
         let status = self.status();
         let title = self.title();
 
@@ -111,11 +117,36 @@ impl WebError {
         };
 
         if let WebError::TooManyRequests(duration) = self
-            && let Ok(duration) = header::HeaderValue::from_str(&retry_after(duration).to_string())
+            && let Ok(duration) = header::HeaderValue::from_str(&retry_after(*duration).to_string())
         {
             (status, [(header::RETRY_AFTER, duration)], tpl).into_response()
         } else {
             (status, tpl).into_response()
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct ApiError(WebError);
+
+impl<E: Into<WebError>> From<E> for ApiError {
+    fn from(value: E) -> Self {
+        Self(value.into())
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = self.0.status();
+        let body = Json(json!({ "error": self.0.title() }));
+        let cache_control = (header::CACHE_CONTROL, header::HeaderValue::from_static("private, no-cache"));
+
+        if let WebError::TooManyRequests(duration) = self.0
+            && let Ok(duration) = header::HeaderValue::from_str(&retry_after(duration).to_string())
+        {
+            (status, [cache_control, (header::RETRY_AFTER, duration)], body).into_response()
+        } else {
+            (status, [cache_control], body).into_response()
         }
     }
 }

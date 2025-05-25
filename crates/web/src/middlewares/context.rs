@@ -135,8 +135,13 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let mut response = if hidden_forum {
         WebError::NotFound.response(ctx)
     } else {
-        request.extensions_mut().insert(ctx);
-        next.run(request).await
+        request.extensions_mut().insert(ctx.clone());
+        let response = next.run(request).await;
+
+        match response.extensions().get::<Arc<WebError>>().cloned() {
+            Some(err) => err.response(ctx),
+            None => response,
+        }
     };
 
     if anonymous {
