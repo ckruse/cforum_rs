@@ -4,20 +4,24 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, debug_handler};
 use cf_domains::media::{self, UploadError};
-use cf_domains::{AppState, profiles};
+use cf_domains::{AppState, accounts, profiles, tags};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::error::ApiError;
 use crate::middlewares::context::Ctx;
 use crate::paths;
+use crate::views::{mails, message};
 
 const MAX_SUGGESTIONS: i64 = 10;
+const MAX_PREVIEW_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct UsersParams {
     #[serde(default)]
     s: String,
+    #[serde(default, rename = "match")]
+    matching: profiles::NameMatch,
 }
 
 #[derive(Debug, Serialize)]
@@ -39,7 +43,7 @@ pub async fn users(
         Vec::new()
     } else {
         let except = ctx.current_user.as_deref().map(|user| user.user_id);
-        profiles::suggest_users(term, except, MAX_SUGGESTIONS, &state.pool).await?
+        profiles::suggest_users(term, params.matching, except, MAX_SUGGESTIONS, &state.pool).await?
     };
 
     let found = users
@@ -52,6 +56,53 @@ pub async fn users(
         .collect::<Vec<_>>();
 
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(found)))
+}
+
+#[debug_handler]
+pub async fn tags(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
+    let choices = tags::list_suggestions(&state.pool).await?;
+
+    Ok(([(header::CACHE_CONTROL, "private, max-age=300")], Json(choices)))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PreviewKind {
+    Posting,
+    Mail,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PreviewRequest {
+    content: String,
+    kind: PreviewKind,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PreviewResponse {
+    html: String,
+}
+
+#[debug_handler]
+pub async fn preview(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Json(request): Json<PreviewRequest>,
+) -> Result<Response, ApiError> {
+    if request.content.len() > MAX_PREVIEW_BYTES {
+        return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
+    }
+
+    let html = match request.kind {
+        PreviewKind::Posting => {
+            let mentions = accounts::resolve_mentions(&request.content, &state.pool).await?;
+            message::preview_html(&ctx, &request.content, &mentions)
+        }
+
+        PreviewKind::Mail => mails::body_html(&ctx, &request.content, "preview"),
+    };
+
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(PreviewResponse { html })).into_response())
 }
 
 fn image_error(status: StatusCode, message: impl Into<String>) -> Response {

@@ -67,6 +67,11 @@ impl TestRequest {
         self.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
     }
 
+    pub fn json(mut self, value: &serde_json::Value) -> Self {
+        self.body = value.to_string().into_bytes();
+        self.header(header::CONTENT_TYPE, "application/json")
+    }
+
     pub fn multipart(mut self, name: &str, filename: &str, content: &[u8]) -> Self {
         const BOUNDARY: &str = "cf-test-boundary";
 

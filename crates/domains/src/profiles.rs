@@ -34,6 +34,14 @@ impl Column {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NameMatch {
+    #[default]
+    Contains,
+    Prefix,
+}
+
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct ListedUser {
     pub user_id: i64,
@@ -115,28 +123,40 @@ fn listed_users_query(term: Option<&str>) -> Result<SelectStatement, CoreError> 
     Ok(query.and_where_with_args("LOWER(username) LIKE LOWER($n) ESCAPE '\\'", vec![contains_pattern(term)])?)
 }
 
-fn contains_pattern(term: &str) -> String {
-    let mut pattern = String::with_capacity(term.len() + 2);
-    pattern.push('%');
+fn escape_like(term: &str) -> String {
+    let mut escaped = String::with_capacity(term.len());
 
     for c in term.chars() {
         if matches!(c, '\\' | '%' | '_') {
-            pattern.push('\\');
+            escaped.push('\\');
         }
 
-        pattern.push(c);
+        escaped.push(c);
     }
 
-    pattern.push('%');
-    pattern
+    escaped
+}
+
+fn contains_pattern(term: &str) -> String {
+    format!("%{}%", escape_like(term))
+}
+
+fn prefix_pattern(term: &str) -> String {
+    format!("{}%", escape_like(term))
 }
 
 pub async fn suggest_users(
     term: &str,
+    matching: NameMatch,
     except: Option<i64>,
     limit: i64,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<Author>, CoreError> {
+    let pattern = match matching {
+        NameMatch::Contains => contains_pattern(term),
+        NameMatch::Prefix => prefix_pattern(term),
+    };
+
     sqlx::query_as!(
         Author,
         r#"
@@ -150,7 +170,7 @@ pub async fn suggest_users(
         ORDER BY activity DESC, username
         LIMIT $3
         "#,
-        contains_pattern(term),
+        pattern,
         except,
         limit
     )

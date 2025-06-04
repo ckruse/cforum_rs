@@ -130,10 +130,16 @@ where
         .route("/notifications/{id}", get(controllers::notifications::show))
         .route("/notifications/{id}/unread", post(controllers::notifications::unread))
         .route("/notifications/{id}/delete", post(controllers::notifications::delete))
-        .route("/api/users", get(controllers::api::users))
-        .route(
-            "/api/images",
-            post(controllers::api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
+        .nest(
+            "/api",
+            Router::new()
+                .route("/users", get(controllers::api::users))
+                .route("/preview", post(controllers::api::preview))
+                .route("/tags", get(controllers::api::tags))
+                .route(
+                    "/images",
+                    post(controllers::api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
+                ),
         )
         .route("/images/{filename}", get(controllers::images::show))
         .route("/mails", get(controllers::mails::index).post(controllers::mails::create))

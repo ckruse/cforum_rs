@@ -33,6 +33,33 @@ pub async fn list_tags(db: impl PgExecutor<'_>) -> Result<Vec<Tag>, CoreError> {
         .map_err(CoreError::from)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct TagChoice {
+    pub tag_id: i64,
+    pub tag_name: String,
+    pub num_messages: i64,
+    pub synonyms: Vec<String>,
+}
+
+pub async fn list_suggestions(db: impl PgExecutor<'_>) -> Result<Vec<TagChoice>, CoreError> {
+    sqlx::query_as!(
+        TagChoice,
+        r#"
+        SELECT
+            t.tag_id,
+            t.tag_name,
+            t.num_messages,
+            ARRAY(SELECT s.synonym FROM tag_synonyms s WHERE s.tag_id = t.tag_id ORDER BY LOWER(s.synonym)) AS "synonyms!"
+        FROM tags t
+        WHERE t.suggest
+        ORDER BY t.num_messages DESC, LOWER(t.tag_name)
+        "#
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn get_tag_by_slug(slug: &str, db: impl PgExecutor<'_>) -> Result<Option<Tag>, CoreError> {
     sqlx::query_as!(Tag, "SELECT * FROM tags WHERE slug = $1", slug.to_lowercase())
         .fetch_optional(db)

@@ -1,12 +1,12 @@
 use axum::http::{StatusCode, header};
-use cf_fixtures::UserBuilder;
+use cf_fixtures::{TagBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::App;
 
-async fn suggestions(app: &App, path: &str, cookie: Option<String>) -> Value {
+async fn get_json(app: &App, path: &str, cookie: Option<String>) -> Value {
     let mut request = cf_fixtures::get(path);
 
     if let Some(cookie) = cookie {
@@ -35,17 +35,59 @@ async fn user_suggestions_match_active_users_by_substring(pool: PgPool) {
     UserBuilder::new().username("al_x").activity(1).create(&pool).await;
     let app = App::new(pool).await;
 
-    let anonymous = suggestions(&app, "/api/users?s=al", None).await;
+    let anonymous = get_json(&app, "/api/users?s=al", None).await;
     let session = super::logged_in_session(&app.store, &me).await;
-    let signed_in = suggestions(&app, "/api/users?s=al", Some(super::session_cookie(session))).await;
-    let wildcard = suggestions(&app, "/api/users?s=al_", None).await;
-    let empty = suggestions(&app, "/api/users?s=%20", None).await;
+    let signed_in = get_json(&app, "/api/users?s=al", Some(super::session_cookie(session))).await;
+    let prefix = get_json(&app, "/api/users?s=al&match=prefix", None).await;
+    let wildcard = get_json(&app, "/api/users?s=al_", None).await;
+    let empty = get_json(&app, "/api/users?s=%20", None).await;
 
     assert_eq!(vec!["Alma", "Alice", "Albert", "Natalie", "al_x"], names(&anonymous));
     assert_eq!(vec!["Alice", "Albert", "Natalie", "al_x"], names(&signed_in));
+    assert_eq!(vec!["Alma", "Alice", "Albert", "al_x"], names(&prefix));
     assert_eq!(vec!["al_x"], names(&wildcard));
     assert_eq!(Vec::<&str>::new(), names(&empty));
     assert!(anonymous[0].get("admin").is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn preview_renders_markdown(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::post("/api/preview")
+        .json(&json!({ "content": "Hallo *Welt*", "kind": "posting" }))
+        .send(&app.router)
+        .await;
+    let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+
+    assert!(body["html"].as_str().unwrap().contains("<em>Welt</em>"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn preview_refuses_oversized_content(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::post("/api/preview")
+        .json(&json!({ "content": "a".repeat(65 * 1024), "kind": "mail" }))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::PAYLOAD_TOO_LARGE, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn tags_come_with_their_synonyms(pool: PgPool) {
+    let tag = TagBuilder::new().tag_name("javascript").create(&pool).await;
+    sqlx::query!("INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, 'js')", tag.tag_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let app = App::new(pool).await;
+
+    let body = get_json(&app, "/api/tags", None).await;
+
+    assert_eq!("javascript", body[0]["tag_name"]);
+    assert_eq!(json!(["js"]), body[0]["synonyms"]);
 }
 
 fn png() -> Vec<u8> {
