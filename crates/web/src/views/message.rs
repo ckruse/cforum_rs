@@ -78,6 +78,7 @@ pub struct Control {
     pub url: String,
     pub post: bool,
     pub confirm: bool,
+    pub inline_answer: bool,
 }
 
 impl Control {
@@ -87,6 +88,7 @@ impl Control {
             url,
             post: false,
             confirm: false,
+            inline_answer: false,
         }
     }
 
@@ -96,11 +98,17 @@ impl Control {
             url,
             post: true,
             confirm: false,
+            inline_answer: false,
         }
     }
 
     fn confirmed(mut self) -> Self {
         self.confirm = true;
+        self
+    }
+
+    fn inline_answer(mut self) -> Self {
+        self.inline_answer = true;
         self
     }
 }
@@ -396,23 +404,26 @@ impl<'a> PostingBuilder<'a> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
-            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")));
+            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")).inline_answer());
 
             if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
-                links.push(Control::link(
-                    "Antwort mit Zitat verfassen",
-                    paths::with_params(
-                        &domain_paths::message_action_url(
-                            &self.ctx.config,
-                            self.forum,
-                            self.thread,
-                            message.message_id,
-                            "new",
+                links.push(
+                    Control::link(
+                        "Antwort mit Zitat verfassen",
+                        paths::with_params(
+                            &domain_paths::message_action_url(
+                                &self.ctx.config,
+                                self.forum,
+                                self.thread,
+                                message.message_id,
+                                "new",
+                            ),
+                            &self.ctx.url_flags,
+                            &[("with_quote", Some("yes"))],
                         ),
-                        &self.ctx.url_flags,
-                        &[("with_quote", Some("yes"))],
-                    ),
-                ));
+                    )
+                    .inline_answer(),
+                );
             }
         }
 

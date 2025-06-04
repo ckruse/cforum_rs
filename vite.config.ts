@@ -10,6 +10,13 @@ interface PrismComponents {
   languages: Record<string, { require?: string | string[]; alias?: string | string[] }>;
 }
 
+interface CompactEmoji {
+  unicode: string;
+  label: string;
+  group?: number;
+  tags?: string[];
+}
+
 const list = (value: string | string[] | undefined): string[] => [value ?? []].flat();
 
 const prismLanguages = (): Plugin => {
@@ -48,10 +55,33 @@ const prismLanguages = (): Plugin => {
   };
 };
 
+const emoji = (): Plugin => {
+  const id = "virtual:emoji";
+  const resolved = `\0${id}`;
+
+  return {
+    name: "emoji",
+    resolveId: (source) => (source === id ? resolved : undefined),
+    load(source) {
+      if (source !== resolved) {
+        return undefined;
+      }
+
+      const path = new URL("node_modules/emojibase-data/de/compact.json", import.meta.url);
+      const data = JSON.parse(readFileSync(path, "utf8")) as CompactEmoji[];
+      const slim = data
+        .filter((entry) => entry.group !== undefined && entry.group !== 2)
+        .map((entry) => [entry.unicode, entry.label, (entry.tags ?? []).join("\u0000")]);
+
+      return `export default ${JSON.stringify(slim)};\n`;
+    },
+  };
+};
+
 export default defineConfig({
   base: "/assets/",
   publicDir: false,
-  plugins: [prismLanguages()],
+  plugins: [prismLanguages(), emoji()],
   css: {
     transformer: "lightningcss",
     lightningcss: {

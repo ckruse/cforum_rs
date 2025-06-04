@@ -60,11 +60,13 @@
 
     {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}
 
-    <div class="cf-cgroup cf-textarea-only{% if !error_list("body").is_empty() %} has-error{% endif %}">
-      <label for="{{ field_id("body") }}">Inhalt der privaten Nachricht{{ form::field_errors("body") }}</label>
-      <textarea id="{{ field_id("body") }}" name="body" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("body", "") }}>
+    <cf-editor{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="mail" data-icons="{{ paths::asset_url(ctx.config, "images/") }}">
+      <div class="cf-cgroup cf-textarea-only{% if !error_list("body").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("body") }}">Inhalt der privaten Nachricht{{ form::field_errors("body") }}</label>
+        <textarea id="{{ field_id("body") }}" name="body" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("body", "") }}>
 {{ form_data.body }}</textarea>
-    </div>
+      </div>
+    </cf-editor>
 
     <div class="cf-hp" aria-hidden="true">
       <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>

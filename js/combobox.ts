@@ -3,6 +3,7 @@ import { announce } from "./announce";
 export interface Option<T> {
   label: string;
   image?: string | null;
+  hint?: string;
   value: T;
 }
 
@@ -19,7 +20,7 @@ export class Combobox<T> {
   private active = -1;
 
   constructor(
-    private readonly field: HTMLInputElement,
+    private readonly field: HTMLInputElement | HTMLTextAreaElement,
     label: string,
     private readonly onPick: (option: Option<T>) => void,
   ) {
@@ -32,12 +33,15 @@ export class Combobox<T> {
     this.list.setAttribute("aria-label", label);
     this.list.hidden = true;
 
-    field.setAttribute("role", "combobox");
+    if (field instanceof HTMLInputElement) {
+      field.setAttribute("role", "combobox");
+    }
+
     field.setAttribute("aria-autocomplete", "list");
     field.setAttribute("aria-controls", this.list.id);
     field.setAttribute("aria-expanded", "false");
 
-    field.addEventListener("keydown", (event) => this.keydown(event));
+    field.addEventListener("keydown", (event) => this.keydown(event as KeyboardEvent));
     field.addEventListener("blur", () => this.hide());
 
     this.list.addEventListener("mousedown", (event) => event.preventDefault());
@@ -55,7 +59,11 @@ export class Combobox<T> {
     return !this.list.hidden;
   }
 
-  show(options: Option<T>[]): void {
+  get current(): Option<T> | undefined {
+    return this.options[this.active];
+  }
+
+  show(options: Option<T>[], position?: { top: number; left: number }): void {
     if (options.length === 0) {
       this.hide();
       return;
@@ -66,6 +74,16 @@ export class Combobox<T> {
     this.options = options;
     this.active = -1;
     this.list.replaceChildren(...options.map((option, index) => this.item(option, index)));
+    this.list.classList.toggle("at-caret", position !== undefined);
+
+    if (position) {
+      this.list.style.top = `${position.top}px`;
+      this.list.style.left = `${position.left}px`;
+    } else {
+      this.list.style.removeProperty("top");
+      this.list.style.removeProperty("left");
+    }
+
     this.list.hidden = false;
     this.field.setAttribute("aria-expanded", "true");
     this.field.removeAttribute("aria-activedescendant");
@@ -105,6 +123,13 @@ export class Combobox<T> {
       item.prepend(image);
     }
 
+    if (option.hint) {
+      const hint = document.createElement("span");
+      hint.className = "hint";
+      hint.textContent = ` ${option.hint}`;
+      item.append(hint);
+    }
+
     return item;
   }
 
@@ -142,7 +167,7 @@ export class Combobox<T> {
         break;
 
       case "Enter": {
-        const option = this.options[this.active];
+        const option = this.current;
 
         if (option) {
           event.preventDefault();

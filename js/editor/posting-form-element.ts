@@ -1,0 +1,214 @@
+import { announce } from "../announce";
+import { markSubmitted } from "../drafts";
+import { debounce } from "./api";
+import {
+  collectFields,
+  differs,
+  readDraft,
+  removeDraft,
+  restoreFields,
+  writeDraft,
+  type Draft,
+} from "./drafts";
+import type { CfEditor } from "./editor-element";
+
+interface TagInput extends HTMLElement {
+  setTags(tags: string[]): void;
+}
+
+const dateFormat = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const restoreTagFields = (form: HTMLFormElement, tags: string[]): void => {
+  const inputs = form.querySelectorAll<HTMLInputElement>('input[name="tags"]');
+
+  for (const [index, input] of inputs.entries()) {
+    input.value = tags[index] ?? "";
+  }
+};
+
+export class CfPostingForm extends HTMLElement {
+  form!: HTMLFormElement;
+  private key = "";
+  private dirty = false;
+  private submitting = false;
+  private initial = "";
+
+  connectedCallback(): void {
+    if (!this.form && !this.setup()) {
+      return;
+    }
+
+    window.addEventListener("beforeunload", this.warn);
+  }
+
+  disconnectedCallback(): void {
+    window.removeEventListener("beforeunload", this.warn);
+  }
+
+  get changed(): boolean {
+    return this.dirty;
+  }
+
+  focusStart(): void {
+    const empty = [...this.form.querySelectorAll<HTMLInputElement>("input[required]")].find(
+      (input) => !input.value,
+    );
+
+    if (empty) {
+      empty.focus();
+      return;
+    }
+
+    this.querySelector<CfEditor>("cf-editor")?.focusWriting();
+  }
+
+  private setup(): boolean {
+    const form = this.querySelector("form");
+
+    if (!form) {
+      return false;
+    }
+
+    this.form = form;
+    this.key = this.dataset.draftKey ?? form.action;
+
+    queueMicrotask(() => {
+      this.initial = JSON.stringify(collectFields(form));
+
+      if (!this.hasAttribute("data-failed")) {
+        this.offerDraft();
+      }
+    });
+
+    const save = debounce(() => this.save(), 1000);
+
+    form.addEventListener("input", () => {
+      this.dirty = JSON.stringify(collectFields(form)) !== this.initial;
+      save();
+    });
+
+    form.addEventListener("submit", (event) => {
+      if (this.submitting) {
+        event.preventDefault();
+        return;
+      }
+
+      save.cancel();
+      this.save();
+      this.submitting = true;
+      markSubmitted(this.key);
+      this.busy(true);
+      announce("Beitrag wird gespeichert …");
+    });
+
+    form.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    window.addEventListener("pageshow", () => {
+      this.submitting = false;
+      this.busy(false);
+    });
+
+    if (this.hasAttribute("data-failed")) {
+      form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+
+    return true;
+  }
+
+  private readonly warn = (event: BeforeUnloadEvent): void => {
+    if (this.dirty && !this.submitting && this.isConnected) {
+      event.preventDefault();
+    }
+  };
+
+  private save(): void {
+    if (!this.dirty) {
+      removeDraft(localStorage, this.key);
+      return;
+    }
+
+    const now = Date.now();
+    writeDraft(localStorage, this.key, collectFields(this.form), now);
+    this.dispatchEvent(new CustomEvent<number>("cf:draft-saved", { detail: now }));
+  }
+
+  private busy(on: boolean): void {
+    const button = this.form.querySelector<HTMLButtonElement>(
+      "button[type=submit]:not([data-server-preview])",
+    );
+
+    if (!button) {
+      return;
+    }
+
+    button.toggleAttribute("data-busy", on);
+
+    if (on) {
+      button.setAttribute("aria-disabled", "true");
+    } else {
+      button.removeAttribute("aria-disabled");
+    }
+  }
+
+  private restore(draft: Draft): void {
+    const tags = restoreFields(this.form, draft.fields);
+    const tagInput = this.querySelector<TagInput>("cf-tag-input");
+
+    if (tagInput && "setTags" in tagInput) {
+      tagInput.setTags(tags);
+    } else {
+      restoreTagFields(this.form, tags);
+    }
+
+    this.form.querySelector("textarea")?.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  private offerDraft(): void {
+    const draft = readDraft(localStorage, this.key);
+
+    if (!draft || !differs(draft.fields, collectFields(this.form))) {
+      return;
+    }
+
+    const text = document.createElement("p");
+    text.textContent = `Es gibt einen nicht gespeicherten Entwurf vom ${dateFormat.format(draft.savedAt)}.`;
+
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "cf-primary-btn";
+    restore.textContent = "Entwurf wiederherstellen";
+
+    const discard = document.createElement("button");
+    discard.type = "button";
+    discard.className = "cf-btn";
+    discard.textContent = "Entwurf verwerfen";
+
+    const banner = document.createElement("div");
+    banner.className = "cf-draft-banner";
+    banner.setAttribute("role", "status");
+    banner.append(text, restore, discard);
+    this.form.prepend(banner);
+
+    restore.addEventListener("click", () => {
+      this.restore(draft);
+      banner.remove();
+      announce("Entwurf wiederhergestellt");
+      this.focusStart();
+    });
+
+    discard.addEventListener("click", () => {
+      removeDraft(localStorage, this.key);
+      banner.remove();
+      announce("Entwurf verworfen");
+      this.focusStart();
+    });
+  }
+}

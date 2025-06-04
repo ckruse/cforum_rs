@@ -1,0 +1,410 @@
+cf-posting-form,
+cf-editor,
+cf-tag-input {
+  display: block;
+}
+
+cf-editor.enhanced {
+  .cf-cgroup {
+    position: relative;
+  }
+
+  .cf-editor-views {
+    display: flex;
+    gap: 0.25rem;
+    margin-block-end: 0.5rem;
+
+    button {
+      padding: 6px 12px;
+      color: var(--foreground);
+      background: var(--background);
+      border: 1px solid var(--grey-border);
+      border-radius: var(--radius-small);
+      font: inherit;
+      line-height: 1.42857;
+      cursor: pointer;
+    }
+
+    button[aria-pressed="true"] {
+      color: white;
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+  }
+
+  .cf-editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    background: var(--grey-background);
+    border: 1px solid var(--grey-border);
+    border-block-end: 0;
+    border-radius: var(--corner-small) var(--corner-small) 0 0;
+
+    > :is(button, a) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: var(--target-touch);
+      min-block-size: var(--target-touch);
+      padding-inline: 0.5rem;
+      color: var(--foreground);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--corner-small);
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    > :is(button, a):hover,
+    > [aria-pressed="true"] {
+      background: var(--background);
+      border-color: var(--grey-border);
+    }
+
+    > :is(button, a):focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    img {
+      inline-size: 1rem;
+      block-size: 1rem;
+    }
+
+    > .cf-editor-help {
+      font-weight: bold;
+      color: #c32e04;
+      background: #feebe6;
+    }
+
+    > .cf-editor-help:hover {
+      border-color: #c32e04;
+    }
+  }
+
+  textarea {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    field-sizing: content;
+    min-block-size: 12lh;
+    max-block-size: 70vh;
+  }
+
+  .cf-editor-counter {
+    align-self: center;
+    margin-inline-start: auto;
+    padding: 0 0.25em;
+    font-variant-numeric: tabular-nums;
+    background: var(--background);
+    border-radius: var(--radius-small);
+
+    &[data-state="near"] {
+      color: var(--warning);
+      background: var(--warning-background);
+    }
+
+    &[data-state="short"],
+    &[data-state="long"] {
+      color: var(--error);
+      background: var(--error-background);
+    }
+  }
+
+  .cf-editor-draft-status {
+    margin: 0.25rem 0 0;
+    font-size: 0.875em;
+    color: var(--muted);
+  }
+
+  .cf-editor-preview {
+    margin-block: 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--grey-border);
+    border-radius: var(--radius-box);
+  }
+
+  .cf-editor-preview-title {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    color: var(--muted);
+  }
+}
+
+cf-editor.enhanced[data-view="write"] .cf-editor-preview,
+cf-editor.enhanced[data-view="preview"]
+  .cf-cgroup
+  > :is(.cf-editor-toolbar, textarea, .cf-editor-draft-status) {
+  display: none;
+}
+
+@media (min-width: 60em) {
+  cf-editor.enhanced .cf-editor-views {
+    display: none;
+  }
+
+  cf-editor.enhanced[data-view="write"] .cf-editor-preview,
+  cf-editor.enhanced[data-view="preview"]
+    .cf-cgroup
+    > :is(textarea, .cf-editor-draft-status) {
+    display: block;
+  }
+
+  cf-editor.enhanced[data-view="preview"] .cf-cgroup > .cf-editor-toolbar {
+    display: flex;
+  }
+}
+
+.cf-suggestions {
+  &.at-caret {
+    inset-inline: auto;
+    min-inline-size: 14em;
+    max-inline-size: min(24em, 100%);
+  }
+
+  &.in-dialog {
+    position: static;
+    max-block-size: 12em;
+  }
+
+  .hint {
+    font-size: 0.875em;
+    color: var(--muted);
+  }
+}
+
+cf-tag-input.enhanced {
+  .cf-tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cf-tag-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 0.4em 1.4em;
+    line-height: 1.6;
+    color: var(--thread-tag-fg);
+    background: var(--thread-tag);
+    border: 1px solid var(--thread-tag-border);
+    border-radius: var(--radius-small);
+
+    &.unknown {
+      border-style: dashed;
+      border-color: var(--invalid);
+    }
+
+    .note {
+      font-size: 0.8em;
+    }
+
+    button {
+      position: absolute;
+      inset: 0;
+      padding: 0 0.4em;
+      color: inherit;
+      text-align: end;
+      background: transparent;
+      border: 0;
+      border-radius: inherit;
+      font: inherit;
+      line-height: 1.6;
+      cursor: pointer;
+    }
+
+    button:hover {
+      color: var(--active-link);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+  }
+
+  .cf-tag-new {
+    position: relative;
+    margin-block-end: 0.25rem;
+  }
+
+  .cf-tag-status {
+    margin: 0.25rem 0 0.5rem;
+    font-size: 0.875em;
+    color: var(--muted);
+  }
+
+  .cf-tag-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.cf-draft-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--grey-background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  cf-editor .cf-editor-views button,
+  cf-tag-input .cf-tag-suggestions .cf-btn,
+  .cf-draft-banner button {
+    min-block-size: var(--target-touch);
+  }
+}
+
+.cf-editor-dialog {
+  inline-size: min(30em, calc(100vw - 2rem));
+  padding: 1rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--grey-border);
+  border-radius: var(--radius-box);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 40%);
+  }
+
+  h2 {
+    margin-block-start: 0;
+    font-size: 1.2rem;
+  }
+}
+
+.cf-inline-posting {
+  max-inline-size: var(--content-width);
+  margin-block: 1rem 2rem;
+  padding: 0.75rem;
+  border: 1px solid var(--thread-border);
+  border-radius: var(--radius-box);
+
+  > :is(h2, h3, h4, h5, h6) {
+    margin-block-start: 0;
+    font-size: 1.15rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  cf-editor .cf-editor-toolbar img {
+    filter: invert(1);
+  }
+
+  cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help {
+    color: #ffb39e;
+    background: #4a2219;
+  }
+
+  cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help:hover {
+    border-color: #ffb39e;
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-suggestions [role="option"][aria-selected="true"],
+  cf-editor.enhanced .cf-editor-views button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help {
+    color: LinkText;
+    border-color: LinkText;
+  }
+}
+
+cf-posting-form button[data-busy] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.cf-dropzone {
+  display: none;
+}
+
+.cf-dropzone-thumbnail {
+  display: block;
+  max-inline-size: 20em;
+  max-block-size: 20em;
+  margin-block-end: 0.5em;
+  object-fit: contain;
+
+  &:not([src]) {
+    display: none;
+  }
+}
+
+.cf-editor-upload-status {
+  margin: 0.25rem 0 0;
+  font-size: 0.875em;
+  color: var(--muted);
+
+  &[data-state="error"] {
+    color: var(--error);
+  }
+}
+
+@media (min-width: 48em) {
+  .cf-dropzone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 3em;
+    margin-block-start: 0.25em;
+    padding: 0.25em;
+    text-align: center;
+    background-color: var(--grey-background);
+    border: 1px solid var(--grey-border);
+    border-radius: var(--radius-box);
+
+    button {
+      flex: 1 1 auto;
+      block-size: 100%;
+      margin: 0;
+      padding: 0;
+      color: inherit;
+      cursor: pointer;
+      background-color: inherit;
+      border: 0;
+    }
+
+    &.loading {
+      background: url("/assets/images/ajax-loader.svg") no-repeat center scroll
+        transparent;
+      background-size: contain;
+
+      span {
+        visibility: hidden;
+      }
+    }
+
+    &.dragging {
+      position: fixed;
+      inset-block-start: 2.5%;
+      inset-inline-start: 2.5%;
+      z-index: 99999;
+      inline-size: 95%;
+      block-size: 95%;
+    }
+  }
+}

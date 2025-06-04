@@ -20,6 +20,7 @@
   "devDependencies": {
     "@types/prismjs": "1.26.5",
     "browserslist": "4.29.5",
+    "emojibase-data": "18.0.0",
     "happy-dom": "21.0.4",
     "lightningcss": "1.33.0",
     "oxfmt": "0.78.0",

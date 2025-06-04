@@ -15,22 +15,24 @@
 
   {% include "_posting_preview.html.j2" %}
 
-  <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::new_thread_url(ctx) }}" aria-labelledby="posting-form-title">
-    {% if !forums.is_empty() %}
-      <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
-        <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+  <cf-posting-form data-draft-key="{{ paths::new_thread_url(ctx) }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+    <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::new_thread_url(ctx) }}" aria-labelledby="posting-form-title">
+      {% if !forums.is_empty() %}
+        <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
+          <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>
 
-        <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
-          <option value="">Bitte ein Forum wählen</option>
-          {% for forum in forums %}
-            <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>
-              {{ forum.name }}
-            </option>
-          {% endfor %}
-        </select>
-      </div>
-    {% endif %}
+          <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
+            <option value="">Bitte ein Forum wählen</option>
+            {% for forum in forums %}
+              <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>
+                {{ forum.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
 
-    {% include "_posting_form.html.j2" %}
-  </form>
+      {% include "_posting_form.html.j2" %}
+    </form>
+  </cf-posting-form>
 {% endblock %}

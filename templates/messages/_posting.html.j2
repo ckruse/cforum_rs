@@ -5,7 +5,7 @@
     <button type="submit" class="cf-btn" aria-describedby="m{{ message.message_id }}-title"{% if action.confirm %} data-confirm="Sind Sie sicher?"{% endif %}>{{ action.label }}</button>
   </form>
   {%- else -%}
-  <a class="cf-btn" href="{{ action.url }}" rel="nofollow" aria-describedby="m{{ message.message_id }}-title">{{ action.label }}</a>
+  <a class="cf-btn" href="{{ action.url }}" rel="nofollow" aria-describedby="m{{ message.message_id }}-title"{% if action.inline_answer %} data-inline-answer{% endif %}>{{ action.label }}</a>
   {%- endif -%}
 {%- endmacro -%}
 

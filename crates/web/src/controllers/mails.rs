@@ -14,7 +14,7 @@ use cf_domains::accounts::{self, Author, ContextCount};
 use cf_domains::messages::composition;
 use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage};
 use cf_domains::settings::{self, Notify, SortOrder};
-use cf_domains::{AppState, paths as domain_paths, threads};
+use cf_domains::{AppState, media, paths as domain_paths, threads};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use sqlx::PgConnection;
@@ -233,6 +233,7 @@ struct NewTpl {
     parent: Option<MailView>,
     preview: Option<String>,
     max_length: i64,
+    upload_max: i64,
     cancel_url: String,
     subnav: Subnav,
 }
@@ -458,6 +459,7 @@ fn mail_form(
     NewTpl {
         title: "neue private Nachricht",
         max_length: ctx.settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(&ctx.settings) * 1024 * 1024,
         subnav: views::subnav(&ctx),
         cancel_url,
         form_data,

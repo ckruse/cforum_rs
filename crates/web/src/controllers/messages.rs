@@ -10,7 +10,7 @@ use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
-use cf_domains::{AppState, accounts, messages, tags};
+use cf_domains::{AppState, accounts, media, messages, tags};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -45,10 +45,13 @@ pub struct NewAnswerTpl {
     form_data: MessageInput,
     errors: FieldErrors,
     tag_inputs: Vec<(usize, String)>,
+    min_tags: i64,
     unknown_tags: Vec<String>,
     preview: Option<String>,
     show_author: bool,
+    min_length: i64,
     max_length: i64,
+    upload_max: i64,
     anonymous: bool,
     action_url: String,
     cancel_url: String,
@@ -211,9 +214,12 @@ fn answer_form(
     NewAnswerTpl {
         title: "Antwort verfassen",
         tag_inputs: form_data.tag_inputs(max_tags),
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
         show_author: ctx.current_user.is_none(),
         anonymous: ctx.current_user.is_none(),
+        min_length: settings.min_message_length.unwrap_or_default(),
         max_length: settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
         action_url: target.form_url(&ctx),
         cancel_url,
         parent,
@@ -269,6 +275,7 @@ pub struct RetagTpl {
     action_url: String,
     cancel_url: String,
     tag_inputs: Vec<(usize, String)>,
+    min_tags: i64,
     unknown_tags: Vec<String>,
     errors: FieldErrors,
 }
@@ -307,6 +314,7 @@ fn retag_form(
         cancel_url: target.message_url(),
         ctx: target.ctx.clone(),
         tag_inputs,
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
         unknown_tags,
         errors,
     }

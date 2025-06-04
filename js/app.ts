@@ -1,6 +1,8 @@
+import { settleDrafts } from "./drafts";
 import { highlightSelector, mathSelector, scrollableSelector } from "./posting-content/selectors";
 
 document.documentElement.classList.add("js");
+settleDrafts();
 
 if (document.querySelector("[data-tags-cloud]")) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
@@ -8,6 +10,10 @@ if (document.querySelector("[data-tags-cloud]")) {
 
 if (document.querySelector('input[data-user-selector="single"]')) {
   void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
+}
+
+if (document.querySelector("cf-editor, cf-posting-form, cf-tag-input, a[data-inline-answer]")) {
+  void import("./editor/index");
 }
 
 if (document.querySelector("form[data-validate]")) {

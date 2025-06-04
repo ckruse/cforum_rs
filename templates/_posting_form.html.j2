@@ -13,11 +13,13 @@
   {{ form::text_field("problematic_site", "problematische Seite", form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
 </fieldset>
 
-<div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
-  <label for="message_content">Beitragstext{{ form::field_errors("content") }}</label>
-  <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ max_length }}" required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
+<cf-editor data-min="{{ min_length }}" data-max="{{ max_length }}" data-upload-max="{{ upload_max }}" data-preview="posting" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+  <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
+    <label for="message_content">Beitragstext{{ form::field_errors("content") }}</label>
+    <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ max_length }}"{% if min_length > 0 %} minlength="{{ min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
 {{ form_data.content }}</textarea>
-</div>
+  </div>
+</cf-editor>
 
 {% include "_tag_inputs.html.j2" %}
 

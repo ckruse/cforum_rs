@@ -17,7 +17,7 @@ use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::create::create_thread;
-use cf_domains::{AppState, accounts, messages, notifications, paths as domain_paths, tags, threads};
+use cf_domains::{AppState, accounts, media, messages, notifications, paths as domain_paths, tags, threads};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -461,10 +461,13 @@ pub struct NewTpl {
     forums: Vec<Arc<Forum>>,
     errors: FieldErrors,
     tag_inputs: Vec<(usize, String)>,
+    min_tags: i64,
     unknown_tags: Vec<String>,
     preview: Option<String>,
     show_author: bool,
+    min_length: i64,
     max_length: i64,
+    upload_max: i64,
     anonymous: bool,
     cancel_url: String,
 }
@@ -628,9 +631,12 @@ fn new_thread_form(
     NewTpl {
         title: "neuen Thread erstellen",
         tag_inputs: form_data.tag_inputs(max_tags),
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
         show_author: ctx.current_user.is_none(),
         anonymous: ctx.current_user.is_none(),
+        min_length: settings.min_message_length.unwrap_or_default(),
         max_length: settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
         cancel_url: paths::forum_url(&ctx, ctx.current_forum.as_deref()),
         form_data,
         forums,

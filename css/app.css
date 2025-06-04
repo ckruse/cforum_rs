@@ -8,6 +8,7 @@
 @import "components/form.css" layer(components);
 @import "components/posting-form.css" layer(components);
 @import "components/user-selector.css" layer(components);
+@import "components/editor.css" layer(components);
 @import "pages/portal.css" layer(pages);
 @import "pages/message.css" layer(pages);
 @import "pages/archive.css" layer(pages);

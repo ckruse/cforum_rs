@@ -1,14 +1,16 @@
 {%- import "_form.html.j2" as form -%}
 
-<fieldset class="cf-form-tags"{{ form::described("tags", "") }}>
-  <legend>Tags{{ form::legend_errors("tags") }}</legend>
-  <ul class="cf-form-tagslist">
-    {% for (no, value) in tag_inputs %}
-      {%- let unknown = tag_unknown(value) %}
-      <li class="cf-cgroup{% if unknown %} has-error{% endif %}">
-        <label for="tags-{{ no }}">Tag {{ no }}</label>
-        <input id="tags-{{ no }}" name="tags" value="{{ value }}" maxlength="250" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"{% if unknown %} aria-invalid="true" aria-describedby="tags-errors"{% endif %}>
-      </li>
-    {% endfor %}
-  </ul>
-</fieldset>
+<cf-tag-input data-min="{{ min_tags }}" data-max="{{ tag_inputs.len() }}">
+  <fieldset class="cf-form-tags"{{ form::described("tags", "") }}>
+    <legend>Tags{{ form::legend_errors("tags") }}</legend>
+    <ul class="cf-form-tagslist">
+      {% for (no, value) in tag_inputs %}
+        {%- let unknown = tag_unknown(value) %}
+        <li class="cf-cgroup{% if unknown %} has-error{% endif %}">
+          <label for="tags-{{ no }}">Tag {{ no }}</label>
+          <input id="tags-{{ no }}" name="tags" value="{{ value }}" maxlength="250" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"{% if unknown %} aria-invalid="true" aria-describedby="tags-errors"{% endif %}>
+        </li>
+      {% endfor %}
+    </ul>
+  </fieldset>
+</cf-tag-input>
