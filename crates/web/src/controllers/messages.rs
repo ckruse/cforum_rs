@@ -18,7 +18,7 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
-use crate::jobs::messages::NotifyNewMessageJob;
+use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewMessageJob};
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
@@ -175,6 +175,7 @@ pub async fn create(
         create::create_answer(&target.thread, target.parent(), &input, &tags, &mentions, opts, &mut tx).await?;
     cf_jobs::enqueue(NotifyNewMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
 
     tx.commit().await?;
 

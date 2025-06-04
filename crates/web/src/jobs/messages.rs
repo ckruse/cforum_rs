@@ -12,10 +12,12 @@ use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
+mod index_message_images_job;
 mod notification_mailer_job;
 mod notify_new_message_job;
 mod notify_new_thread_job;
 
+pub use index_message_images_job::IndexMessageImagesJob;
 pub use notification_mailer_job::NotificationMailerJob;
 pub use notify_new_message_job::NotifyNewMessageJob;
 pub use notify_new_thread_job::NotifyNewThreadJob;

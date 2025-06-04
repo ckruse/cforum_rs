@@ -5,12 +5,14 @@ use url::Url;
 mod ast;
 mod fixes;
 mod html;
+mod images;
 pub mod legacy;
 mod mentions;
 mod plain;
 mod protect;
 mod signature;
 
+pub use images::image_sources;
 pub use mentions::{MentionCandidate, mention_candidates};
 pub use plain::plain;
 pub use signature::split as split_signature;

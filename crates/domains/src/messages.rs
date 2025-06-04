@@ -335,3 +335,27 @@ pub async fn unmark_interesting(user_id: i64, message_id: i64, db: impl PgExecut
 
     Ok(())
 }
+
+pub async fn delete_image_references(message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM messages_media WHERE message_id = $1", message_id)
+        .execute(db)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn add_image_references(
+    message_id: i64,
+    filenames: &[String],
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    sqlx::query!(
+        "INSERT INTO messages_media (message_id, medium_id) SELECT $1, medium_id FROM media WHERE filename = ANY($2)",
+        message_id,
+        filenames
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}

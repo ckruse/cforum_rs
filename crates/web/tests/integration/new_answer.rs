@@ -135,6 +135,7 @@ async fn anonymous_users_answer_messages(pool: PgPool) {
 
     assert_eq!(
         vec![
+            ("IndexMessageImagesJob".to_owned(), payload.clone()),
             ("IndexMessageJob".to_owned(), payload.clone()),
             ("NotifyNewMessageJob".to_owned(), payload)
         ],

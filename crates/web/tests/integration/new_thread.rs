@@ -175,6 +175,7 @@ async fn anonymous_users_create_threads(pool: PgPool) {
 
     assert_eq!(
         vec![
+            ("IndexMessageImagesJob".to_owned(), payload.clone()),
             ("IndexMessageJob".to_owned(), payload.clone()),
             ("NotifyNewThreadJob".to_owned(), payload)
         ],

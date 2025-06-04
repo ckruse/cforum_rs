@@ -25,7 +25,7 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, PageLink, hit_post_limit, writable_forums};
-use crate::jobs::messages::NotifyNewThreadJob;
+use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewThreadJob};
 use crate::message_input::MessageInput;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
@@ -596,6 +596,7 @@ pub async fn create(
     let (thread, message_id) = create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
     cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
 
     tx.commit().await?;
 
