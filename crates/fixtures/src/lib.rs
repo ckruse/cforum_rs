@@ -54,6 +54,7 @@ pub fn config() -> Config {
         blog_base_url: "http://blog.localhost:4001".to_owned(),
         static_dir: "./static".into(),
         uploads_dir: "./uploads".into(),
+        media_dir: std::env::temp_dir().join(format!("cf-test-media-{}-{}", std::process::id(), next_id())),
         avatar_url: "/uploads/users/avatars".to_owned(),
         cookie_key: cookie::Key::from(&[0; 64]),
         mail: MailConfig {

@@ -10,7 +10,7 @@ pub struct TestRequest {
     uri: String,
     headers: HeaderMap,
     cookies: Vec<String>,
-    body: String,
+    body: Vec<u8>,
 }
 
 pub fn get(uri: &str) -> TestRequest {
@@ -40,7 +40,7 @@ impl TestRequest {
             uri: uri.to_owned(),
             headers,
             cookies: Vec::new(),
-            body: String::new(),
+            body: Vec::new(),
         }
     }
 
@@ -61,8 +61,21 @@ impl TestRequest {
     }
 
     pub fn form(mut self, fields: &[(&str, &str)]) -> Self {
-        self.body = serde_urlencoded::to_string(fields).expect("form fields should be encodable");
+        self.body = serde_urlencoded::to_string(fields)
+            .expect("form fields should be encodable")
+            .into_bytes();
         self.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+    }
+
+    pub fn multipart(mut self, name: &str, filename: &str, content: &[u8]) -> Self {
+        const BOUNDARY: &str = "cf-test-boundary";
+
+        let head = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        );
+
+        self.body = [head.as_bytes(), content, format!("\r\n--{BOUNDARY}--\r\n").as_bytes()].concat();
+        self.header(header::CONTENT_TYPE, &format!("multipart/form-data; boundary={BOUNDARY}"))
     }
 
     pub fn build(self) -> Request<Body> {

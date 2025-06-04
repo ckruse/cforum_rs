@@ -21,6 +21,7 @@ pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod mail;
+pub mod media;
 pub mod messages;
 pub mod notifications;
 pub mod page_cache;

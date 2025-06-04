@@ -1,9 +1,12 @@
-use axum::extract::{Query, State};
-use axum::http::header;
-use axum::response::IntoResponse;
+use axum::extract::multipart::MultipartError;
+use axum::extract::{Multipart, Query, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use axum::{Json, debug_handler};
+use cf_domains::media::{self, UploadError};
 use cf_domains::{AppState, profiles};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::error::ApiError;
 use crate::middlewares::context::Ctx;
@@ -49,4 +52,97 @@ pub async fn users(
         .collect::<Vec<_>>();
 
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(found)))
+}
+
+fn image_error(status: StatusCode, message: impl Into<String>) -> Response {
+    let body = Json(json!({ "error": message.into() }));
+    (status, [(header::CACHE_CONTROL, "private, no-cache")], body).into_response()
+}
+
+enum ReadError {
+    TooLarge,
+    Multipart(MultipartError),
+}
+
+async fn read_image(
+    multipart: &mut Multipart,
+    limit: usize,
+) -> Result<Option<(Vec<u8>, Option<String>)>, ReadError> {
+    while let Some(mut field) = multipart.next_field().await.map_err(ReadError::Multipart)? {
+        if field.name() != Some("image") {
+            continue;
+        }
+
+        let orig_name = field.file_name().map(str::to_owned);
+        let mut bytes = Vec::new();
+
+        while let Some(chunk) = field.chunk().await.map_err(ReadError::Multipart)? {
+            if bytes.len() + chunk.len() > limit {
+                return Err(ReadError::TooLarge);
+            }
+
+            bytes.extend_from_slice(&chunk);
+        }
+
+        return Ok(Some((bytes, orig_name)));
+    }
+
+    Ok(None)
+}
+
+#[debug_handler]
+pub async fn upload_image(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    mut multipart: Multipart,
+) -> Result<Response, ApiError> {
+    let owner_id = ctx.current_user.as_deref().map(|user| user.user_id);
+
+    if owner_id.is_none() && media::guest_limit_reached(&state.pool).await? {
+        return Ok(image_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Gerade wurden zu viele Bilder ohne Anmeldung hochgeladen. Bitte versuche es später noch einmal oder \
+             melde dich an.",
+        ));
+    }
+
+    let max_mb = media::max_filesize_mb(&ctx.settings);
+    let limit = usize::try_from(max_mb * 1024 * 1024).unwrap_or(usize::MAX);
+
+    let image = match read_image(&mut multipart, limit).await {
+        Ok(image) => image,
+
+        Err(ReadError::Multipart(error)) if error.status() != StatusCode::PAYLOAD_TOO_LARGE => {
+            return Ok(image_error(
+                error.status(),
+                "Das Bild konnte nicht übertragen werden. Bitte versuche es noch einmal.",
+            ));
+        }
+
+        Err(_) => {
+            return Ok(image_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                format!("Das Bild ist zu groß (höchstens {max_mb} MB)."),
+            ));
+        }
+    };
+
+    let Some((bytes, orig_name)) = image.filter(|(bytes, _)| !bytes.is_empty()) else {
+        return Ok(image_error(StatusCode::UNPROCESSABLE_ENTITY, "Bitte wähle ein Bild aus."));
+    };
+
+    let filename =
+        match media::upload(&state.config.media_dir, &bytes, orig_name.as_deref(), owner_id, &state.pool).await {
+            Ok(filename) => filename,
+
+            Err(UploadError::Invalid(error)) => {
+                return Ok(image_error(StatusCode::UNPROCESSABLE_ENTITY, error.to_string()));
+            }
+
+            Err(UploadError::Failed(error)) => return Err(error.into()),
+        };
+
+    let location = cf_domains::paths::image_url(&ctx.config, &filename);
+
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(json!({ "location": location }))).into_response())
 }

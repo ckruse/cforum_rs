@@ -1,4 +1,5 @@
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::handler::Handler;
 use axum::http::{HeaderValue, header};
 use axum::middleware::{from_fn, from_fn_with_state};
@@ -130,6 +131,11 @@ where
         .route("/notifications/{id}/unread", post(controllers::notifications::unread))
         .route("/notifications/{id}/delete", post(controllers::notifications::delete))
         .route("/api/users", get(controllers::api::users))
+        .route(
+            "/api/images",
+            post(controllers::api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
+        )
+        .route("/images/{filename}", get(controllers::images::show))
         .route("/mails", get(controllers::mails::index).post(controllers::mails::create))
         .route("/mails/new", get(controllers::mails::new))
         .route("/mails/{thread_id}", get(controllers::mails::show))

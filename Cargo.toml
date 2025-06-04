@@ -32,6 +32,7 @@ comrak = { version = "1.0.0", default-features = false, features = ["attributes"
 detrim = "0.1.8"
 deunicode = "1.6.2"
 flate2 = "1.1.11"
+image = { version = "=0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 jiff = { version = "0.2.39", features = ["serde"] }
 jiff-sqlx = { version = "0.2.1", features = ["postgres", "serde"] }
 moka = { version = "0.12.16", features = ["future"] }
@@ -52,6 +53,7 @@ tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-t
 tracing = "0.1.44"
 url = "2.5.8"
 uuid = { version = "1.29.1", features = ["v4"] }
+webp = { version = "0.3.1", default-features = false }
 
 #
 # dev-only deps

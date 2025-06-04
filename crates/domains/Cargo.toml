@@ -13,6 +13,7 @@ arc-swap.workspace = true
 argon2.workspace = true
 async-trait.workspace = true
 deunicode.workspace = true
+image.workspace = true
 jiff-sqlx.workspace = true
 jiff.workspace = true
 lettre.workspace = true
@@ -26,6 +27,7 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
+webp.workspace = true
 
 bcrypt = "0.19.3"
 percent-encoding = "2.3.2"

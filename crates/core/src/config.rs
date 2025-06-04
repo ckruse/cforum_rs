@@ -45,6 +45,7 @@ pub struct Config {
     pub avatar_url: String,
     pub static_dir: PathBuf,
     pub uploads_dir: PathBuf,
+    pub media_dir: PathBuf,
     pub cookie_key: cookie::Key,
 
     pub mail: MailConfig,
@@ -120,6 +121,10 @@ pub fn from_env() -> Result<Config, ConfigError> {
     let trusted_proxies =
         parse_trusted_proxies(&env::var("TRUSTED_PROXIES").unwrap_or_else(|_| "127.0.0.1,::1".to_owned()))?;
 
+    let uploads_dir = env::var_os("UPLOADS_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "./uploads".into());
+
     Ok(Config {
         db_url: env::var("DATABASE_URL")
             .ok()
@@ -141,9 +146,10 @@ pub fn from_env() -> Result<Config, ConfigError> {
         static_dir: env::var_os("STATIC_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| "./static".into()),
-        uploads_dir: env::var_os("UPLOADS_DIR")
+        media_dir: env::var_os("MEDIA_DIR")
             .map(PathBuf::from)
-            .unwrap_or_else(|| "./uploads".into()),
+            .unwrap_or_else(|| uploads_dir.join("pictures")),
+        uploads_dir,
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")
             .map(PathBuf::from)

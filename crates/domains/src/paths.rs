@@ -499,6 +499,14 @@ pub fn new_thread_url(config: &Config, forum: Option<&Forum>) -> String {
     url
 }
 
+pub fn image_url(config: &Config, filename: &str) -> String {
+    let mut url = root_url_internal(config, 7 + filename.len());
+    url.push_str("images/");
+    url.push_str(filename);
+
+    url
+}
+
 pub fn tags_path(config: &Config) -> String {
     let mut url = root_url_internal(config, 4);
     url.push_str("tags");
