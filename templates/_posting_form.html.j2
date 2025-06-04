@@ -2,15 +2,15 @@
 
 <fieldset>
   <legend class="visually-hidden">Angaben zum Beitrag</legend>
-  {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}
+  {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
 
   {% if show_author %}
-    {{ form::text_field("author", "Autor", form_data.author, "text", 60, "", true, "", "autocomplete=\"name\"") }}
+    {{ form::text_field("author", "Autor", form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}
   {% endif %}
 
-  {{ form::text_field("email", "E-Mail-Adresse", form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"email\"") }}
-  {{ form::text_field("homepage", "Homepage", form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"url\"") }}
-  {{ form::text_field("problematic_site", "problematische Seite", form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "autocomplete=\"off\"") }}
+  {{ form::text_field("email", "E-Mail-Adresse", form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "minlength=\"6\" autocomplete=\"email\"") }}
+  {{ form::text_field("homepage", "Homepage", form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"url\"") }}
+  {{ form::text_field("problematic_site", "problematische Seite", form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
 </fieldset>
 
 <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">

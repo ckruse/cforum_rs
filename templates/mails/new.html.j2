@@ -46,7 +46,7 @@
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
   {% endif %}
 
-  <form class="cf-form cf-posting-form" method="post" action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">
+  <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">
     {%- if let Some(parent_id) = form_data.parent_id %}
       <input type="hidden" name="parent_id" value="{{ parent_id }}">
       {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", false, "", "readonly") }}

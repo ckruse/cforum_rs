@@ -15,7 +15,7 @@
 
   {% include "_posting_preview.html.j2" %}
 
-  <form class="cf-form cf-posting-form" method="post" action="{{ paths::new_thread_url(ctx) }}" aria-labelledby="posting-form-title">
+  <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::new_thread_url(ctx) }}" aria-labelledby="posting-form-title">
     {% if !forums.is_empty() %}
       <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
         <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>

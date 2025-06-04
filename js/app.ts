@@ -10,6 +10,14 @@ if (document.querySelector('input[data-user-selector="single"]')) {
   void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
 }
 
+if (document.querySelector("form[data-validate]")) {
+  void import("./form-validation").then(({ setupValidation }) => {
+    for (const form of document.querySelectorAll<HTMLFormElement>("form[data-validate]")) {
+      setupValidation(form);
+    }
+  });
+}
+
 if (document.querySelector("button[data-confirm]")) {
   void import("./confirm-button").then(({ setupConfirmButtons }) => setupConfirmButtons());
 }
