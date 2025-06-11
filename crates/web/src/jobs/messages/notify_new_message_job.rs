@@ -35,7 +35,8 @@ async fn notify(state: &AppState, message_id: i64) -> Result<(), NotifyError> {
     let mut conn = state.pool.acquire().await?;
 
     let mut notified = HashSet::new();
-    let mut recipients = mention_recipients(state, &message, &forum, &mut notified, &mut conn).await?;
+    let subject = format!("{} hat Sie in einem neuen Beitrag „{}“ erwähnt", message.author, message.subject);
+    let mut recipients = mention_recipients(state, &message, &forum, &subject, &[], &mut notified, &mut conn).await?;
 
     let parent_author = message
         .parent_id

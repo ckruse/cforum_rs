@@ -38,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_web::jobs::users::ResetPasswordMailerJob>()
         .register::<cf_web::jobs::messages::NotifyNewThreadJob>()
         .register::<cf_web::jobs::messages::NotifyNewMessageJob>()
+        .register::<cf_web::jobs::messages::NotifyMentionsJob>()
         .register::<cf_web::jobs::messages::NotificationMailerJob>()
         .register::<cf_web::jobs::mails::PrivMessageMailerJob>()
         .register::<cf_domains::search::IndexMessageJob>()

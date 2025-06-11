@@ -14,11 +14,13 @@ use sqlx::{Connection, PgConnection};
 
 mod index_message_images_job;
 mod notification_mailer_job;
+mod notify_mentions_job;
 mod notify_new_message_job;
 mod notify_new_thread_job;
 
 pub use index_message_images_job::IndexMessageImagesJob;
 pub use notification_mailer_job::NotificationMailerJob;
+pub use notify_mentions_job::NotifyMentionsJob;
 pub use notify_new_message_job::NotifyNewMessageJob;
 pub use notify_new_thread_job::NotifyNewThreadJob;
 
@@ -93,13 +95,15 @@ async fn mention_recipients(
     state: &AppState,
     message: &Message,
     forum: &Forum,
+    subject: &str,
+    previous: &[i64],
     notified: &mut HashSet<i64>,
     conn: &mut PgConnection,
 ) -> Result<Vec<Recipient>, NotifyError> {
     let mut recipients = Vec::new();
 
     for user_id in mentioned_users(message) {
-        if !may_read(user_id, forum, conn).await? {
+        if previous.contains(&user_id) || !may_read(user_id, forum, conn).await? {
             continue;
         }
 
@@ -113,7 +117,7 @@ async fn mention_recipients(
         if setting != Notify::No {
             recipients.push(Recipient {
                 user_id,
-                subject: format!("{} hat Sie in einem neuen Beitrag „{}“ erwähnt", message.author, message.subject),
+                subject: subject.to_owned(),
                 otype: ObjectType::MessageMention,
                 email: setting == Notify::Email,
             });
@@ -158,7 +162,7 @@ async fn deliver(
     Ok(())
 }
 
-fn mentioned_users(message: &Message) -> Vec<i64> {
+pub(crate) fn mentioned_users(message: &Message) -> Vec<i64> {
     let mut seen = HashSet::new();
 
     message

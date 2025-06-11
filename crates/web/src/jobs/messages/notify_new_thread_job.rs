@@ -34,7 +34,8 @@ async fn notify(state: &AppState, message_id: i64) -> Result<(), NotifyError> {
     let mut conn = state.pool.acquire().await?;
 
     let mut notified = HashSet::new();
-    let mut recipients = mention_recipients(state, &message, &forum, &mut notified, &mut conn).await?;
+    let subject = format!("{} hat Sie in einem neuen Beitrag „{}“ erwähnt", message.author, message.subject);
+    let mut recipients = mention_recipients(state, &message, &forum, &subject, &[], &mut notified, &mut conn).await?;
 
     for (user_id, setting) in notifications::new_thread_watchers(&mut *conn).await? {
         if Some(user_id) == message.user_id
