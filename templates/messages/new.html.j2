@@ -22,6 +22,7 @@
   <cf-posting-form data-draft-key="{{ action_url }}"{% if !errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       {% include "_posting_form.html.j2" %}
+      {% include "_posting_actions.html.j2" %}
     </form>
   </cf-posting-form>
 {% endblock %}
