@@ -311,7 +311,7 @@ fn retag_form(
 
     RetagTpl {
         title: format!("Tags neu vergeben: „{}“", target.message().subject),
-        action_url: target.form_url(),
+        action_url: target.action_url("retag"),
         cancel_url: target.message_url(),
         ctx: target.ctx.clone(),
         tag_inputs,

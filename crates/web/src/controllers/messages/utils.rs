@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
@@ -70,14 +72,37 @@ impl FromRequestParts<AppState> for Target {
     }
 }
 
-pub struct RetagTarget {
+pub trait TargetCheck {
+    const REQUIRE_LOGIN: bool;
+    const WITH_TAGS: bool;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError>;
+}
+
+pub struct Retag;
+
+impl TargetCheck for Retag {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = true;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        RetagMessage::new(ctx.actor(), forum, thread, message, &ctx.settings).check()?;
+
+        Ok(())
+    }
+}
+
+pub type RetagTarget = MessageTarget<Retag>;
+
+pub struct MessageTarget<C> {
     pub ctx: Ctx,
     pub thread: Thread,
     pub forum: Forum,
     pub mid: i64,
+    check: PhantomData<C>,
 }
 
-impl RetagTarget {
+impl<C> MessageTarget<C> {
     pub fn message(&self) -> &Message {
         self.thread
             .messages
@@ -86,14 +111,14 @@ impl RetagTarget {
             .expect("message is part of the thread")
     }
 
-    pub fn form_url(&self) -> String {
+    pub fn action_url(&self, action: &str) -> String {
         paths::message_action_url(
             &self.ctx.config,
             &self.ctx.url_flags,
             Some(&self.forum),
             &self.thread,
             self.mid,
-            "retag",
+            action,
         )
     }
 
@@ -102,11 +127,14 @@ impl RetagTarget {
     }
 }
 
-impl FromRequestParts<AppState> for RetagTarget {
+impl<C: TargetCheck> FromRequestParts<AppState> for MessageTarget<C> {
     type Rejection = WebError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        CurrentUser::from_request_parts(parts, state).await?;
+        if C::REQUIRE_LOGIN {
+            CurrentUser::from_request_parts(parts, state).await?;
+        }
+
         let ctx = Ctx::from_request_parts(parts, state).await?;
         let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
         let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
@@ -115,7 +143,8 @@ impl FromRequestParts<AppState> for RetagTarget {
             .slug(slug)
             .message_id(mid)
             .hide_invisible(false)
-            .with_tags(true)
+            .with_messages(true)
+            .with_tags(C::WITH_TAGS)
             .fetch_optional(&state.pool)
             .await?
             .ok_or(WebError::NotFound)?;
@@ -127,13 +156,14 @@ impl FromRequestParts<AppState> for RetagTarget {
             .find(|m| m.message_id == mid)
             .ok_or(WebError::NotFound)?;
 
-        RetagMessage::new(ctx.actor(), &forum, &thread, message, &ctx.settings).check()?;
+        C::check(&ctx, &forum, &thread, message)?;
 
         Ok(Self {
             ctx,
             thread,
             forum,
             mid,
+            check: PhantomData,
         })
     }
 }
