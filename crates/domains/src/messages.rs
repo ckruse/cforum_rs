@@ -16,6 +16,8 @@ pub mod composition;
 pub mod create;
 mod interesting;
 mod subscriptions;
+pub mod update;
+pub mod versions;
 
 pub use interesting::interesting_messages;
 pub use subscriptions::subscribed_messages;

@@ -1,0 +1,23 @@
+.cf-posting-content-diff {
+  white-space: pre-wrap;
+}
+
+.cf-posting-content-diff ins,
+.cf-version-legend ins,
+.cf-version-subject ins {
+  text-decoration: none;
+  color: var(--success);
+  background-color: var(--success-background);
+}
+
+.cf-posting-content-diff del,
+.cf-version-legend del,
+.cf-version-subject del {
+  text-decoration: none;
+  color: var(--error);
+  background-color: var(--error-background);
+}
+
+.cf-version .cf-message-header h2 {
+  margin-bottom: 0;
+}

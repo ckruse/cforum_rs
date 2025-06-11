@@ -28,6 +28,7 @@ pub struct MessageInput {
     #[serde(deserialize_with = "cf_core::serde_tools::option_string_number::deserialize")]
     pub forum_id: Option<i64>,
     pub save_identity: bool,
+    pub delete_previous_versions: bool,
     #[serde(with = "cf_core::serde_tools::yes_no")]
     pub preview: bool,
     pub website: String,
@@ -73,6 +74,39 @@ impl MessageInput {
             tags: parent.tags.iter().map(|tag| tag.tag_name.clone()).collect(),
             content: composition::compose(&ctx.settings, Some(&parent.author), &quoted),
             ..Self::from_env(ctx, cookies)
+        }
+    }
+
+    pub fn for_edit(ctx: &Ctx, message: &Message) -> Self {
+        Self {
+            subject: message.subject.clone(),
+            author: message.author.clone(),
+            email: message.email.clone().unwrap_or_default(),
+            homepage: message.homepage.clone().unwrap_or_default(),
+            problematic_site: message.problematic_site.clone().unwrap_or_default(),
+            tags: message.tags.iter().map(|tag| tag.tag_name.clone()).collect(),
+            content: markdown_content(ctx, message),
+            ..Default::default()
+        }
+    }
+
+    pub fn to_edited_message(&self, message: &Message, change_author: bool) -> NewMessage {
+        let author = if change_author {
+            self.author.clone()
+        } else {
+            message.author.clone()
+        };
+
+        NewMessage {
+            subject: self.subject.clone(),
+            author,
+            email: self.email.clone(),
+            homepage: self.homepage.clone(),
+            problematic_site: self.problematic_site.clone(),
+            content: normalize_content(&self.content),
+            tags: normalize_tags(&self.tags),
+            user_id: message.user_id,
+            uuid: message.uuid.clone(),
         }
     }
 

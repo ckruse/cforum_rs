@@ -189,6 +189,8 @@ where
                         .route("/", get(controllers::threads::show_thread))
                         .route("/{mid}", get(controllers::threads::show))
                         .route("/{mid}/new", get(controllers::messages::new).post(controllers::messages::create))
+                        .route("/{mid}/edit", get(controllers::messages::edit).post(controllers::messages::update))
+                        .route("/{mid}/versions", get(controllers::messages::versions))
                         .route("/{mid}/subscribe", post(controllers::messages::subscribe))
                         .route("/{mid}/unsubscribe", post(controllers::messages::unsubscribe))
                         .route("/{mid}/interesting", post(controllers::messages::interesting))

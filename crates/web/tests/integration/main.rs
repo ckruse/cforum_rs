@@ -18,6 +18,7 @@ mod api;
 mod archive;
 mod badges;
 mod csrf;
+mod edit;
 mod feeds;
 mod interesting;
 mod invisible_threads;

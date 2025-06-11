@@ -1,0 +1,41 @@
+{% extends "layout/app.html.j2" %}
+
+{% macro parts(list) -%}
+  {%- for part in list.iter() -%}
+    {%- if part.added() -%}<ins><span class="visually-hidden">[eingefügt: </span>{{ part.text }}<span class="visually-hidden">]</span></ins>
+    {%- else if part.removed() -%}<del><span class="visually-hidden">[entfernt: </span>{{ part.text }}<span class="visually-hidden">]</span></del>
+    {%- else -%}{{ part.text }}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endmacro %}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {% if stands.is_empty() %}
+    <p class="cf-no-data">keine Versionen gefunden</p>
+  {% else %}
+    <p class="cf-version-legend">Jeder Stand zeigt die Änderungen gegenüber dem nächstälteren Stand: <ins>eingefügt</ins>, <del>entfernt</del>.</p>
+
+    {% for stand in stands %}
+      <article class="cf-version" aria-labelledby="{{ stand.anchor }}-title">
+        <header class="cf-message-header">
+          <h2 id="{{ stand.anchor }}-title"><a href="{{ message_url }}">{{ stand.subject }}</a></h2>
+          <span class="edited-by">{{ stand.verb }}</span>
+          {% if let Some(url) = stand.author_url %}<a class="editor" href="{{ url }}">{{ stand.author }}</a>{% else %}<span class="editor">{{ stand.author }}</span>{% endif %}
+          <time datetime="{{ stand.datetime }}">{{ stand.date }}</time>
+        </header>
+
+        {% if !stand.subject_diff.is_empty() %}
+          <p class="cf-version-subject">Betreff: {% call parts(stand.subject_diff) %}{% endcall %}</p>
+        {% endif %}
+        {% if stand.unchanged %}
+          <p class="cf-no-data">Text und Betreff unverändert</p>
+        {% endif %}
+        <div class="cf-posting-content cf-posting-content-diff">{% call parts(stand.content) %}{% endcall %}</div>
+      </article>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

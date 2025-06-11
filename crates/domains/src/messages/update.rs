@@ -1,0 +1,163 @@
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use jiff_sqlx::{DateTime, ToSqlx};
+use sqlx::types::Json;
+use sqlx::{Connection, PgConnection, PgExecutor};
+
+use super::Message;
+use super::create::{self, NewMessage, optional};
+use crate::settings::Options;
+use crate::tags::ResolvedTags;
+
+#[derive(Debug, Clone)]
+pub struct Editor {
+    pub user_id: Option<i64>,
+    pub name: String,
+    pub change_author: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UpdateOptions {
+    pub create_tags: bool,
+    pub delete_versions: bool,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct MessageVersion {
+    pub message_version_id: i64,
+    pub message_id: i64,
+    pub subject: String,
+    pub content: String,
+    pub user_id: Option<i64>,
+    pub author: String,
+    pub created_at: DateTime,
+}
+
+pub async fn validate(
+    input: &NewMessage,
+    original: &Message,
+    tags: &ResolvedTags,
+    settings: &Options,
+    create_tags: bool,
+    db: impl PgExecutor<'_> + Copy,
+) -> Result<FieldErrors, CoreError> {
+    let mut errors = FieldErrors::new();
+
+    create::validate_author(&mut errors, input, settings);
+    create::validate_subject(&mut errors, input, settings);
+    create::validate_content(&mut errors, input, settings);
+    create::validate_contact(&mut errors, input, settings);
+    create::validate_tags(&mut errors, &input.tags, tags, settings, create_tags, db).await?;
+
+    if input.author != original.author && create::author_taken(&input.author, input.user_id, db).await? {
+        errors.add("author", "Dieser Name ist bereits vergeben.");
+    }
+
+    Ok(errors)
+}
+
+pub async fn update_message(
+    message_id: i64,
+    input: &NewMessage,
+    tags: &ResolvedTags,
+    mentions: &[(String, i64, bool)],
+    editor: &Editor,
+    opts: UpdateOptions,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    let old = sqlx::query!("SELECT subject, content FROM messages WHERE message_id = $1 FOR UPDATE", message_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    let mut old_tags = sqlx::query_scalar!("SELECT tag_id FROM messages_tags WHERE message_id = $1", message_id)
+        .fetch_all(&mut *tx)
+        .await?;
+    old_tags.sort_unstable();
+    old_tags.dedup();
+
+    let mut new_tags = tags.tags.iter().map(|tag| tag.tag_id).collect::<Vec<_>>();
+    new_tags.sort_unstable();
+    new_tags.dedup();
+
+    let tags_changed = old_tags != new_tags || !tags.unknown.is_empty();
+    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+
+    if opts.delete_versions {
+        sqlx::query!("DELETE FROM message_versions WHERE message_id = $1", message_id)
+            .execute(&mut *tx)
+            .await?;
+    } else if old.subject != input.subject || old.content != input.content || tags_changed {
+        sqlx::query!(
+            r#"
+            INSERT INTO message_versions (message_id, subject, content, user_id, author, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            "#,
+            message_id,
+            &old.subject,
+            &old.content,
+            editor.user_id,
+            &editor.name,
+            now
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    sqlx::query!(
+        r#"
+        UPDATE messages
+        SET subject = $2,
+            content = $3,
+            email = $4,
+            homepage = $5,
+            problematic_site = $6,
+            author = CASE WHEN $7 THEN $8 ELSE author END,
+            flags = jsonb_set(COALESCE(flags, '{}'::jsonb), '{mentions}', $9),
+            format = 'markdown',
+            editor_id = $10,
+            edit_author = $11,
+            updated_at = $12
+        WHERE message_id = $1
+        "#,
+        message_id,
+        &input.subject,
+        &input.content,
+        optional(&input.email),
+        optional(&input.homepage),
+        optional(&input.problematic_site),
+        editor.change_author,
+        &input.author,
+        Json(mentions) as _,
+        editor.user_id,
+        &editor.name,
+        now
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    create::retag(message_id, tags, opts.create_tags, &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
+pub async fn versions(message_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<MessageVersion>, CoreError> {
+    sqlx::query_as!(
+        MessageVersion,
+        r#"
+        SELECT message_version_id, message_id, subject, content, user_id, author, created_at
+        FROM message_versions
+        WHERE message_id = $1
+        ORDER BY created_at DESC, message_version_id DESC
+        "#,
+        message_id
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}

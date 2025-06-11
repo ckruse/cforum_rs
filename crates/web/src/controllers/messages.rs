@@ -7,7 +7,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
 use cf_domains::messages::create::{self, CreateOptions};
-use cf_domains::policies::{CreateTag, Policy};
+use cf_domains::messages::update::{self, Editor, UpdateOptions};
+use cf_domains::messages::versions as message_versions;
+use cf_domains::policies::{CreateTag, ModerateForum, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::{AppState, accounts, media, messages, tags};
@@ -18,18 +20,19 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
-use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewMessageJob};
+use crate::jobs::messages::{IndexMessageImagesJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users};
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
 use crate::return_url::ReturnTo;
 use crate::spam::{self, FormCheck};
+use crate::views::message::versions::{StandView, stand_view};
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::{identity, paths};
 
 mod utils;
 
-use utils::{MessageAction, RetagTarget, Target};
+use utils::{EditTarget, MessageAction, RetagTarget, Target, VersionsTarget};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -364,4 +367,177 @@ pub async fn retag(
     session.insert("flash", "Die Tags wurden neu vergeben.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[derive(Debug, Template, WebTemplate)]
+#[template(path = "messages/edit.html.j2")]
+pub struct EditTpl {
+    ctx: Ctx,
+    title: &'static str,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    tag_inputs: Vec<(usize, String)>,
+    min_tags: i64,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+    show_author: bool,
+    min_length: i64,
+    max_length: i64,
+    upload_max: i64,
+    anonymous: bool,
+    action_url: String,
+    cancel_url: String,
+    may_delete_versions: bool,
+}
+
+impl EditTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+
+    fn tag_unknown(&self, value: &str) -> bool {
+        self.unknown_tags.contains(&value.trim().to_lowercase())
+    }
+
+    fn preview_author(&self) -> &str {
+        &self.form_data.author
+    }
+}
+
+fn edit_form(
+    target: &EditTarget,
+    settings: &Options,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> EditTpl {
+    let ctx = &target.ctx;
+    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+
+    EditTpl {
+        title: "Beitrag bearbeiten",
+        tag_inputs: form_data.tag_inputs(max_tags),
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
+        show_author: ModerateForum::new(ctx.actor(), &target.forum).allowed(),
+        anonymous: false,
+        min_length: settings.min_message_length.unwrap_or_default(),
+        max_length: settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        action_url: target.action_url("edit"),
+        cancel_url: target.message_url(),
+        may_delete_versions: ctx.actor().admin(),
+        ctx: ctx.clone(),
+        form_data,
+        errors,
+        unknown_tags,
+        preview,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn edit(State(state): State<AppState>, target: EditTarget) -> Result<Response, WebError> {
+    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+    let form_data = MessageInput::for_edit(&target.ctx, target.message());
+
+    Ok(edit_form(&target, &settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn update(
+    State(state): State<AppState>,
+    session: Session,
+    ClientIp(ip): ClientIp,
+    target: EditTarget,
+    HtmlForm(data): HtmlForm<MessageInput>,
+) -> Result<Response, WebError> {
+    if !data.website.is_empty() {
+        tracing::info!(form = "edit_message", reason = "honeypot", %ip, "spam rejected");
+        return Ok(Redirect::to(&target.message_url()).into_response());
+    }
+
+    let ctx = &target.ctx;
+    let message = target.message();
+    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let create_tags = CreateTag::new(ctx.actor()).allowed();
+    let change_author = ModerateForum::new(ctx.actor(), &target.forum).allowed();
+    let input = data.to_edited_message(message, change_author);
+
+    let tags = tags::resolve(&input.tags, &state.pool).await?;
+    let errors = update::validate(&input, message, &tags, &settings, create_tags, &state.pool).await?;
+
+    if !errors.is_empty() {
+        let form = edit_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+    }
+
+    let mentions = accounts::resolve_mentions(&input.content, &state.pool).await?;
+
+    if data.preview {
+        let preview = preview_html(ctx, &input.content, &mentions);
+        return Ok(edit_form(&target, &settings, data, errors, Vec::new(), Some(preview)).into_response());
+    }
+
+    let editor = Editor {
+        user_id: ctx.current_user.as_deref().map(|user| user.user_id),
+        name: match ctx.current_user.as_deref() {
+            Some(user) => user.username.clone(),
+            None => message.author.clone(),
+        },
+        change_author,
+    };
+
+    let opts = UpdateOptions {
+        create_tags,
+        delete_versions: ctx.actor().admin() && data.delete_previous_versions,
+    };
+
+    let message_id = target.mid;
+    let previous = mentioned_users(message);
+    let mut tx = state.pool.begin().await?;
+
+    update::update_message(message_id, &input, &tags, &mentions, &editor, opts, &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;
+
+    tx.commit().await?;
+
+    state.page_cache.invalidate_all().await;
+    session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "messages/versions.html.j2")]
+pub struct VersionsTpl {
+    ctx: Ctx,
+    title: String,
+    message_url: String,
+    stands: Vec<StandView>,
+}
+
+#[debug_handler(state = AppState)]
+pub async fn versions(State(state): State<AppState>, target: VersionsTarget) -> Result<Response, WebError> {
+    let message = target.message();
+    let all = message_versions::stands(message, &update::versions(target.mid, &state.pool).await?);
+
+    let compared = tokio::task::spawn_blocking(move || message_versions::compare(all))
+        .await
+        .map_err(|err| WebError::Internal(err.to_string()))?;
+
+    let ctx = &target.ctx;
+
+    Ok(VersionsTpl {
+        title: format!("Versions-Historie des Beitrags „{}“", message.subject),
+        message_url: target.message_url(),
+        stands: compared.into_iter().map(|c| stand_view(ctx, c)).collect(),
+        ctx: ctx.clone(),
+    }
+    .into_response())
 }

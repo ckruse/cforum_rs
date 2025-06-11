@@ -64,7 +64,7 @@ pub async fn validate(
     Ok(errors)
 }
 
-fn validate_author(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
+pub(crate) fn validate_author(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let author = Some(input.author.as_str());
 
     validations::required(errors, "author", author, "Bitte gib deinen Namen an.");
@@ -73,7 +73,7 @@ fn validate_author(errors: &mut FieldErrors, input: &NewMessage, settings: &Opti
     validations::denylist(errors, "author", author, denylist(&settings.nick_black_list), SPAM);
 }
 
-fn validate_subject(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
+pub(crate) fn validate_subject(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let subject = Some(input.subject.as_str());
 
     validations::required(errors, "subject", subject, "Bitte gib einen Betreff an.");
@@ -82,7 +82,7 @@ fn validate_subject(errors: &mut FieldErrors, input: &NewMessage, settings: &Opt
     validations::denylist(errors, "subject", subject, denylist(&settings.subject_black_list), SPAM);
 }
 
-fn validate_content(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
+pub(crate) fn validate_content(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let content = Some(input.content.as_str());
     let min = settings.min_message_length.unwrap_or_default().max(0) as usize;
     let max = settings.max_message_length.unwrap_or(i64::MAX).max(0) as usize;
@@ -105,7 +105,7 @@ fn validate_content(errors: &mut FieldErrors, input: &NewMessage, settings: &Opt
     validations::denylist(errors, "content", content, denylist(&settings.content_black_list), SPAM);
 }
 
-fn validate_contact(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
+pub(crate) fn validate_contact(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let email = Some(input.email.as_str());
 
     validations::min_length(errors, "email", email, 6, "Die E-Mail-Adresse muss mindestens 6 Zeichen lang sein.");
@@ -164,7 +164,11 @@ fn denylist(patterns: &Option<Vec<String>>) -> &[String] {
     patterns.as_deref().unwrap_or_default()
 }
 
-async fn author_taken(author: &str, user_id: Option<i64>, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+pub(crate) async fn author_taken(
+    author: &str,
+    user_id: Option<i64>,
+    db: impl PgExecutor<'_>,
+) -> Result<bool, CoreError> {
     sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
@@ -338,6 +342,6 @@ pub fn ancestor_ids(thread: &Thread, message: &Message) -> Vec<i64> {
     ids
 }
 
-fn optional(value: &str) -> Option<&str> {
+pub(crate) fn optional(value: &str) -> Option<&str> {
     if value.is_empty() { None } else { Some(value) }
 }

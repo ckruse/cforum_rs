@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::policies::{AnswerMessage, Policy, RetagMessage};
+use cf_domains::policies::{AnswerMessage, EditMessage, Policy, RetagMessage};
 use cf_domains::threads::Thread;
 use sqlx::PgPool;
 use tower_sessions::Session;
@@ -80,6 +80,8 @@ pub trait TargetCheck {
 }
 
 pub struct Retag;
+pub struct Edit;
+pub struct Versions;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -92,7 +94,33 @@ impl TargetCheck for Retag {
     }
 }
 
+impl TargetCheck for Edit {
+    const REQUIRE_LOGIN: bool = false;
+    const WITH_TAGS: bool = true;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        EditMessage::new(ctx.actor(), forum, thread, message, &ctx.settings).check()?;
+
+        Ok(())
+    }
+}
+
+impl TargetCheck for Versions {
+    const REQUIRE_LOGIN: bool = false;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, _forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if message.deleted && !ctx.view_all() {
+            return Err(WebError::NotFound);
+        }
+
+        Ok(())
+    }
+}
+
 pub type RetagTarget = MessageTarget<Retag>;
+pub type EditTarget = MessageTarget<Edit>;
+pub type VersionsTarget = MessageTarget<Versions>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

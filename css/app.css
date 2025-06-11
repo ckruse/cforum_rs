@@ -17,6 +17,7 @@
 @import "pages/users.css" layer(pages);
 @import "pages/notifications.css" layer(pages);
 @import "pages/mails.css" layer(pages);
+@import "pages/versions.css" layer(pages);
 @import "components/thread-list.css" layer(components);
 @import "components/message-header.css" layer(components);
 @import "components/thread-message.css" layer(components);

@@ -19,6 +19,8 @@ use crate::middlewares::context::Ctx;
 use crate::views::threads::{author_highlights, is_original_poster, message_classes, score_str, score_title};
 use crate::{helpers, paths};
 
+pub mod versions;
+
 #[cfg(test)]
 mod tests;
 

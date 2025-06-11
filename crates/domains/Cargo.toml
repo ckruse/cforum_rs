@@ -21,6 +21,7 @@ moka.workspace = true
 rand.workspace = true
 serde.workspace = true
 sha2.workspace = true
+similar.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
