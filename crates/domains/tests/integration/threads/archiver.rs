@@ -1,0 +1,140 @@
+use cf_domains::forums::Forum;
+use cf_domains::settings::Options;
+use cf_domains::threads::{ArchiverJob, Flags};
+use cf_fixtures::{ForumBuilder, MessageBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_jobs::WorkerJob;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::DateTime;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+fn days_ago(days: i64) -> DateTime {
+    (Timestamp::now() - SignedDuration::from_hours(days * 24))
+        .to_zoned(TimeZone::UTC)
+        .datetime()
+        .into()
+}
+
+async fn forum_with(options: Options, db: &PgPool) -> Forum {
+    let forum = ForumBuilder::new().create(db).await;
+    SettingsBuilder::new().forum_id(forum.forum_id).options(options).create(db).await;
+    forum
+}
+
+async fn run(db: &PgPool) {
+    ArchiverJob
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<ArchiverJob>())
+        .await
+        .expect("job should succeed");
+}
+
+async fn archived_ids(db: &PgPool) -> Vec<i64> {
+    sqlx::query_scalar("SELECT thread_id FROM threads WHERE archived ORDER BY thread_id")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+async fn audit_acts(db: &PgPool) -> Vec<(i64, String)> {
+    sqlx::query_as("SELECT relid, act FROM auditing WHERE relation = 'threads' ORDER BY relid")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn archives_oldest_threads_above_max_threads(db: PgPool) {
+    let options = Options {
+        max_threads: Some(2),
+        ..Options::default()
+    };
+    let forum = forum_with(options, &db).await;
+    let user = UserBuilder::new().create(&db).await;
+
+    ThreadBuilder::new()
+        .forum(&forum)
+        .sticky(true)
+        .created_at(days_ago(10))
+        .create(&db)
+        .await;
+    let oldest = ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(days_ago(5))
+        .message(MessageBuilder::new().ip("192.168.1.1"))
+        .create(&db)
+        .await;
+    ThreadBuilder::new().forum(&forum).created_at(days_ago(1)).create(&db).await;
+
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(oldest.message_id)
+        .create(&db)
+        .await;
+
+    run(&db).await;
+
+    assert_eq!(vec![oldest.thread_id], archived_ids(&db).await);
+    assert_eq!(vec![(oldest.thread_id, "archive".to_owned())], audit_acts(&db).await);
+
+    let ip: Option<String> = sqlx::query_scalar("SELECT ip FROM messages WHERE message_id = $1")
+        .bind(oldest.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(None, ip);
+
+    let read: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM read_messages WHERE message_id = $1")
+        .bind(oldest.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(0, read);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deletes_expired_no_archive_threads(db: PgPool) {
+    let options = Options {
+        max_age_no_archive: Some(7),
+        ..Options::default()
+    };
+    let forum = forum_with(options, &db).await;
+
+    let expired = ThreadBuilder::new()
+        .forum(&forum)
+        .flags(Flags { no_archive: true })
+        .created_at(days_ago(8))
+        .create(&db)
+        .await;
+    let fresh = ThreadBuilder::new()
+        .forum(&forum)
+        .flags(Flags { no_archive: true })
+        .created_at(days_ago(1))
+        .create(&db)
+        .await;
+
+    run(&db).await;
+
+    let remaining: Vec<i64> = sqlx::query_scalar("SELECT thread_id FROM threads ORDER BY thread_id")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(vec![fresh.thread_id], remaining);
+    assert_eq!(vec![(expired.thread_id, "autodestroy".to_owned())], audit_acts(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn inactive_archiver_leaves_threads_alone(db: PgPool) {
+    let options = Options {
+        archiver_active: Some(false),
+        max_threads: Some(0),
+        ..Options::default()
+    };
+    let forum = forum_with(options, &db).await;
+    ThreadBuilder::new().forum(&forum).create(&db).await;
+
+    run(&db).await;
+
+    assert_eq!(Vec::<i64>::new(), archived_ids(&db).await);
+}

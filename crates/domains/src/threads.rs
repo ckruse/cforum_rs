@@ -5,17 +5,20 @@ use jiff_sqlx::DateTime;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
 
+use crate::auditing::{self, Auditable};
 use crate::messages::Message;
 use crate::settings::{OpenClose, SortOrder};
 use crate::visibility::Visibility;
 use crate::{accounts, messages, tags};
 
 pub mod archive;
+mod archiver_job;
 pub mod create;
 pub mod query;
 pub mod slug;
 pub mod tree;
 
+pub use archiver_job::ArchiverJob;
 pub use query::ThreadQuery;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -53,6 +56,26 @@ pub struct Thread {
     #[serde(skip)]
     #[sqlx(skip)]
     pub messages: Vec<Message>,
+}
+
+impl Auditable for Thread {
+    const RELATION: &'static str = "threads";
+
+    fn audit_id(&self) -> i64 {
+        self.thread_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let messages: Vec<Message> = sqlx::query_as("SELECT * FROM messages WHERE thread_id = $1 ORDER BY message_id")
+            .bind(self.thread_id)
+            .fetch_all(&mut *db)
+            .await?;
+
+        let mut json = auditing::to_json(self)?;
+        json["messages"] = auditing::to_json(&messages)?;
+
+        Ok(json)
+    }
 }
 
 impl Thread {

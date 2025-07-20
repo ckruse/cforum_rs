@@ -1,0 +1,294 @@
+use cf_core::CoreError;
+use cf_jobs::{CronJob, Job, WorkerJob};
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+
+use crate::AppState;
+use crate::auditing::{self, Act};
+use crate::forums::{self, Forum};
+use crate::settings::ArchiveBy;
+use crate::threads::Thread;
+
+#[derive(Serialize, Deserialize, Default)]
+pub struct ArchiverJob;
+
+impl Job for ArchiverJob {
+    const NAME: &'static str = "ArchiverJob";
+    const QUEUE: &'static str = "default";
+}
+
+impl CronJob for ArchiverJob {
+    const SCHEDULE: &'static str = "0 2 * * *";
+}
+
+#[derive(Debug, thiserror::Error)]
+enum JobError {
+    #[error("{0}")]
+    Core(#[from] CoreError),
+    #[error("{0}")]
+    Sqlx(#[from] sqlx::Error),
+}
+
+impl From<JobError> for cf_jobs::WorkerError {
+    fn from(value: JobError) -> Self {
+        cf_jobs::WorkerError::Retry(value.to_string())
+    }
+}
+
+impl WorkerJob<AppState> for ArchiverJob {
+    async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
+        let forums = forums::list_forums(&state.pool).await.map_err(JobError::from)?;
+        let mut changed = false;
+
+        for forum in forums {
+            changed |= archive_forum(&state, &forum).await?;
+        }
+
+        if changed {
+            state.page_cache.invalidate_all().await;
+        }
+
+        Ok(())
+    }
+}
+
+async fn archive_forum(state: &AppState, forum: &Forum) -> Result<bool, JobError> {
+    let settings = state.settings(Some(forum.forum_id));
+
+    if settings.archiver_active != Some(true) {
+        return Ok(false);
+    }
+
+    let mut changed = false;
+
+    if let Some(days) = settings.max_age_deleted
+        && days > 0
+    {
+        let threads = deleted_threads(forum.forum_id, days, &state.pool).await?;
+        changed |= archive_threads(&threads, &state.pool).await?;
+    }
+
+    if let Some(days) = settings.max_age_no_archive
+        && days > 0
+    {
+        let threads = no_archive_threads(forum.forum_id, days, &state.pool).await?;
+        changed |= archive_threads(&threads, &state.pool).await?;
+    }
+
+    if let Some(max_messages) = settings.max_messages_per_thread
+        && max_messages > 0
+    {
+        let threads = threads_exceeding_messages(forum.forum_id, max_messages, &state.pool).await?;
+        changed |= archive_threads(&threads, &state.pool).await?;
+    }
+
+    if let Some(max_threads) = settings.max_threads
+        && max_threads > 0
+    {
+        let archive_by = settings.archive_by.unwrap_or(ArchiveBy::OldestMessage);
+        let threads = threads_exceeding_forum_limit(forum.forum_id, max_threads, archive_by, &state.pool).await?;
+        changed |= archive_threads(&threads, &state.pool).await?;
+    }
+
+    Ok(changed)
+}
+
+async fn deleted_threads(forum_id: i64, days: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
+    let threads = sqlx::query_scalar!(
+        r#"
+        SELECT thread_id
+        FROM threads
+        WHERE
+            forum_id = $1
+            AND NOT archived
+            AND NOT sticky
+            AND deleted
+            AND latest_message < NOW() AT TIME ZONE 'utc' - make_interval(days => $2::int)
+        "#,
+        forum_id,
+        days as i32
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(threads)
+}
+
+async fn no_archive_threads(forum_id: i64, days: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
+    let threads = sqlx::query_scalar!(
+        r#"
+        SELECT thread_id
+        FROM threads
+        WHERE
+            forum_id = $1
+            AND NOT archived
+            AND NOT sticky
+            AND flags->>'no-archive' = 'yes'
+            AND latest_message < NOW() AT TIME ZONE 'utc' - make_interval(days => $2::int)
+        "#,
+        forum_id,
+        days as i32
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(threads)
+}
+
+async fn threads_exceeding_messages(forum_id: i64, max_messages: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
+    let threads = sqlx::query_scalar!(
+        r#"
+        SELECT thread_id
+        FROM threads
+        WHERE
+            forum_id = $1
+            AND NOT archived
+            AND NOT sticky
+            AND thread_id IN (
+                SELECT thread_id
+                FROM messages
+                WHERE forum_id = $1
+                GROUP BY thread_id
+                HAVING COUNT(*) > $2
+            )
+        "#,
+        forum_id,
+        max_messages
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(threads)
+}
+
+async fn threads_exceeding_forum_limit(
+    forum_id: i64,
+    max_threads: i64,
+    archive_by: ArchiveBy,
+    db: &PgPool,
+) -> Result<Vec<i64>, JobError> {
+    let count = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!" FROM threads WHERE forum_id = $1 AND NOT archived"#,
+        forum_id
+    )
+    .fetch_one(db)
+    .await?;
+
+    let limit = count - max_threads;
+
+    if limit <= 0 {
+        return Ok(Vec::new());
+    }
+
+    let threads = match archive_by {
+        ArchiveBy::OldestThread => {
+            sqlx::query_scalar!(
+                r#"
+                SELECT thread_id
+                FROM threads
+                WHERE forum_id = $1 AND NOT archived AND NOT sticky
+                ORDER BY thread_id
+                LIMIT $2
+                "#,
+                forum_id,
+                limit
+            )
+            .fetch_all(db)
+            .await?
+        }
+        ArchiveBy::OldestMessage => {
+            sqlx::query_scalar!(
+                r#"
+                SELECT thread_id
+                FROM threads
+                WHERE forum_id = $1 AND NOT archived AND NOT sticky
+                ORDER BY latest_message, thread_id
+                LIMIT $2
+                "#,
+                forum_id,
+                limit
+            )
+            .fetch_all(db)
+            .await?
+        }
+    };
+
+    Ok(threads)
+}
+
+async fn archive_threads(thread_ids: &[i64], db: &PgPool) -> Result<bool, JobError> {
+    for thread_id in thread_ids {
+        archive_thread(*thread_id, db).await?;
+    }
+
+    Ok(!thread_ids.is_empty())
+}
+
+async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<(), JobError> {
+    let mut tx = db.begin().await?;
+
+    let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1 FOR UPDATE")
+        .bind(thread_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    if thread.flags.no_archive {
+        auditing::audit(&thread, Act::Autodestroy, None, &mut tx).await?;
+
+        sqlx::query!(
+            r#"
+            DELETE FROM search_documents d
+            USING messages m, search_sections s
+            WHERE
+              s.search_section_id = d.search_section_id
+              AND s.section_type = 'forum'
+              AND m.message_id = d.reference_id
+              AND m.thread_id = $1
+            "#,
+            thread_id
+        )
+        .execute(&mut *tx)
+        .await?;
+
+        sqlx::query!("DELETE FROM threads WHERE thread_id = $1", thread_id)
+            .execute(&mut *tx)
+            .await?;
+    } else {
+        let thread: Thread = sqlx::query_as("UPDATE threads SET archived = true WHERE thread_id = $1 RETURNING *")
+            .bind(thread_id)
+            .fetch_one(&mut *tx)
+            .await?;
+
+        sqlx::query!("UPDATE messages SET ip = NULL WHERE thread_id = $1", thread_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query!(
+            "DELETE FROM subscriptions WHERE message_id IN (SELECT message_id FROM messages WHERE thread_id = $1)",
+            thread_id
+        )
+        .execute(&mut *tx)
+        .await?;
+
+        sqlx::query!(
+            "DELETE FROM read_messages WHERE message_id IN (SELECT message_id FROM messages WHERE thread_id = $1)",
+            thread_id
+        )
+        .execute(&mut *tx)
+        .await?;
+
+        sqlx::query!("DELETE FROM opened_closed_threads WHERE thread_id = $1", thread_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query!("DELETE FROM invisible_threads WHERE thread_id = $1", thread_id)
+            .execute(&mut *tx)
+            .await?;
+
+        auditing::audit(&thread, Act::Archive, None, &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    Ok(())
+}

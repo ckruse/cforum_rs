@@ -1,3 +1,4 @@
+mod archiver;
 mod create;
 
 use cf_domains::messages::Flags;
