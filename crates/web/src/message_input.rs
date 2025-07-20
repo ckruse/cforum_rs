@@ -124,7 +124,7 @@ impl MessageInput {
             problematic_site: self.problematic_site.clone(),
             content: normalize_content(&self.content),
             tags: normalize_tags(&self.tags),
-            user_id: ctx.current_user.as_deref().map(|user| user.user_id),
+            user_id: ctx.user_id(),
             uuid,
         }
     }

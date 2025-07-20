@@ -1,8 +1,10 @@
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use sqlx::{PgConnection, PgExecutor};
+use serde_json::json;
+use sqlx::{Acquire, PgConnection, PgExecutor, Postgres};
 
-use super::conflict_error;
+use super::{conflict_error, get_tag_by_id};
+use crate::auditing::{self, Act, Auditable};
 
 pub const MAX_SYNONYM_LENGTH: usize = 250;
 
@@ -11,6 +13,22 @@ pub struct Synonym {
     pub tag_synonym_id: i64,
     pub tag_id: i64,
     pub synonym: String,
+}
+
+impl Auditable for Synonym {
+    const RELATION: &'static str = "tag_synonyms";
+
+    fn audit_id(&self) -> i64 {
+        self.tag_synonym_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let tag = get_tag_by_id(self.tag_id, &mut *db)
+            .await?
+            .ok_or_else(|| CoreError::General(format!("tag {} of synonym not found", self.tag_id)))?;
+
+        Ok(json!({ "synonym": self.synonym, "tag": { "tag_name": tag.tag_name, "tag_id": tag.tag_id } }))
+    }
 }
 
 pub async fn list_synonyms(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Synonym>, CoreError> {
@@ -80,29 +98,68 @@ pub async fn synonym_problems(
     Ok(errors)
 }
 
-pub async fn create_synonym(tag_id: i64, synonym: &str, db: impl PgExecutor<'_>) -> Result<Synonym, CoreError> {
-    sqlx::query_as!(Synonym, "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) RETURNING *", tag_id, synonym)
-        .fetch_one(db)
-        .await
-        .map_err(|err| conflict_error(err, "synonym"))
+pub async fn create_synonym(
+    tag_id: i64,
+    synonym: &str,
+    user_id: Option<i64>,
+    db: impl Acquire<'_, Database = Postgres>,
+) -> Result<Synonym, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let synonym = sqlx::query_as!(
+        Synonym,
+        "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) RETURNING *",
+        tag_id,
+        synonym
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|err| conflict_error(err, "synonym"))?;
+
+    auditing::audit(&synonym, Act::Create, user_id, &mut tx).await?;
+    tx.commit().await?;
+
+    Ok(synonym)
 }
 
-pub async fn update_synonym(tag_synonym_id: i64, synonym: &str, db: impl PgExecutor<'_>) -> Result<Synonym, CoreError> {
-    sqlx::query_as!(
+pub async fn update_synonym(
+    tag_synonym_id: i64,
+    synonym: &str,
+    user_id: Option<i64>,
+    db: impl Acquire<'_, Database = Postgres>,
+) -> Result<Synonym, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let synonym = sqlx::query_as!(
         Synonym,
         "UPDATE tag_synonyms SET synonym = $2 WHERE tag_synonym_id = $1 RETURNING *",
         tag_synonym_id,
         synonym
     )
-    .fetch_one(db)
+    .fetch_one(&mut *tx)
     .await
-    .map_err(|err| conflict_error(err, "synonym"))
+    .map_err(|err| conflict_error(err, "synonym"))?;
+
+    auditing::audit(&synonym, Act::Update, user_id, &mut tx).await?;
+    tx.commit().await?;
+
+    Ok(synonym)
 }
 
-pub async fn delete_synonym(tag_synonym_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
-    sqlx::query!("DELETE FROM tag_synonyms WHERE tag_synonym_id = $1", tag_synonym_id)
-        .execute(db)
+pub async fn delete_synonym(
+    synonym: &Synonym,
+    user_id: Option<i64>,
+    db: impl Acquire<'_, Database = Postgres>,
+) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    auditing::audit(synonym, Act::Destroy, user_id, &mut tx).await?;
+
+    sqlx::query!("DELETE FROM tag_synonyms WHERE tag_synonym_id = $1", synonym.tag_synonym_id)
+        .execute(&mut *tx)
         .await?;
+
+    tx.commit().await?;
 
     Ok(())
 }

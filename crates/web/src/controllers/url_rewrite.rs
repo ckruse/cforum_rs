@@ -140,7 +140,7 @@ fn narrow(threads: Vec<Thread>, year: i16, month: Option<u8>) -> Vec<Thread> {
 fn rewrite_query(ctx: &Ctx) -> ThreadQuery {
     ThreadQuery::new()
         .forums(ctx.visible_forums.iter().map(|f| f.forum_id).collect())
-        .user_id(ctx.current_user.as_deref().map(|u| u.user_id))
+        .user_id(ctx.user_id())
         .view_all(ctx.view_all())
         .deleted(Deleted::Hide)
         .hide_invisible(false)

@@ -17,7 +17,7 @@ async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
 async fn merge_moves_messages_and_synonyms(db: PgPool) {
     let html = TagBuilder::new().tag_name("html").create(&db).await;
     let html5 = TagBuilder::new().tag_name("html5").create(&db).await;
-    synonyms::create_synonym(html5.tag_id, "h5", &db).await.unwrap();
+    synonyms::create_synonym(html5.tag_id, "h5", None, &db).await.unwrap();
 
     let both = ThreadBuilder::new().create(&db).await;
     let only_old = ThreadBuilder::new().create(&db).await;
@@ -35,7 +35,7 @@ async fn merge_moves_messages_and_synonyms(db: PgPool) {
     }
 
     let mut tx = db.begin().await.unwrap();
-    let message_ids = tags::merge(&html5, &html, &mut tx).await.unwrap();
+    let message_ids = tags::merge(&html5, &html, None, &mut tx).await.unwrap();
     tx.commit().await.unwrap();
 
     let mut expected_ids = vec![both.message_id, only_old.message_id];

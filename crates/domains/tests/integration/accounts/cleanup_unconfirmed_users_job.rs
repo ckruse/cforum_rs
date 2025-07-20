@@ -62,6 +62,13 @@ async fn marks_only_old_unconfirmed_users(db: PgPool) {
     assert!(!in_deletion(young.user_id, &db).await);
     assert!(!in_deletion(confirmed.user_id, &db).await);
     assert_eq!(vec![old.user_id], queued_deletions(&db).await);
+
+    let audits: Vec<(i64, String, Option<i64>)> =
+        sqlx::query_as("SELECT relid, act, user_id FROM auditing WHERE relation = 'users'")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(vec![(old.user_id, "autodestroy".to_owned(), None)], audits);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

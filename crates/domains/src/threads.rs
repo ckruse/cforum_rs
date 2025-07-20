@@ -25,7 +25,7 @@ pub struct Flags {
     pub no_archive: bool,
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
 pub struct Thread {
     pub thread_id: i64,
     pub forum_id: i64,
@@ -42,12 +42,15 @@ pub struct Thread {
     pub updated_at: DateTime,
     pub latest_message: DateTime,
 
+    #[serde(skip)]
     #[sqlx(default)]
     pub open_state: Option<OpenClose>,
 
+    #[serde(skip)]
     #[sqlx(default)]
     pub is_invisible: bool,
 
+    #[serde(skip)]
     #[sqlx(skip)]
     pub messages: Vec<Message>,
 }

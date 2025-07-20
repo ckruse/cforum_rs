@@ -3,9 +3,12 @@ use std::collections::HashMap;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_jobs::EnqueueOpts;
+use serde::Serialize;
+use serde_json::json;
 use sqlx::error::ErrorKind;
 use sqlx::{PgConnection, PgExecutor};
 
+use crate::auditing::{self, Act, Auditable};
 use crate::search::IndexMessageJob;
 use crate::slug::slugify;
 
@@ -17,13 +20,33 @@ pub use messages::{RelatedTag, messages_for_tag, related_tags};
 pub const MAX_NAME_LENGTH: usize = 250;
 const RESERVED_SLUGS: &[&str] = &["new"];
 
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
 pub struct Tag {
     pub tag_id: i64,
     pub tag_name: String,
     pub slug: String,
     pub suggest: bool,
     pub num_messages: i64,
+}
+
+impl Auditable for Tag {
+    const RELATION: &'static str = "tags";
+
+    fn audit_id(&self) -> i64 {
+        self.tag_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let synonyms = synonyms::list_synonyms(self.tag_id, &mut *db).await?;
+        let mut json = auditing::to_json(self)?;
+
+        json["synonyms"] = synonyms
+            .iter()
+            .map(|synonym| json!({ "synonym": synonym.synonym, "tag": { "tag_name": self.tag_name, "tag_id": self.tag_id } }))
+            .collect();
+
+        Ok(json)
+    }
 }
 
 pub async fn list_tags(db: impl PgExecutor<'_>) -> Result<Vec<Tag>, CoreError> {
@@ -163,8 +186,8 @@ pub async fn resolve(names: &[String], db: impl PgExecutor<'_>) -> Result<Resolv
     Ok(resolved)
 }
 
-pub async fn create(name: &str, slug: &str, db: impl PgExecutor<'_>) -> Result<Tag, CoreError> {
-    sqlx::query_as!(
+pub async fn create(name: &str, slug: &str, user_id: Option<i64>, db: &mut PgConnection) -> Result<Tag, CoreError> {
+    let tag = sqlx::query_as!(
         Tag,
         r#"
         INSERT INTO tags (tag_name, slug, suggest) VALUES ($1, $2, true)
@@ -174,9 +197,12 @@ pub async fn create(name: &str, slug: &str, db: impl PgExecutor<'_>) -> Result<T
         name,
         slug
     )
-    .fetch_one(db)
-    .await
-    .map_err(CoreError::from)
+    .fetch_one(&mut *db)
+    .await?;
+
+    auditing::audit(&tag, Act::Create, user_id, &mut *db).await?;
+
+    Ok(tag)
 }
 
 pub async fn new_tag_problems(names: &[String], db: impl PgExecutor<'_>) -> Result<Vec<String>, CoreError> {
@@ -293,25 +319,40 @@ pub async fn name_problems(name: &str, except: Option<i64>, db: &mut PgConnectio
     Ok(errors)
 }
 
-pub async fn create_tag(name: &str, suggest: bool, db: impl PgExecutor<'_>) -> Result<Tag, CoreError> {
+pub async fn create_tag(
+    name: &str,
+    suggest: bool,
+    user_id: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<Tag, CoreError> {
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
-    sqlx::query_as!(
+    let tag = sqlx::query_as!(
         Tag,
         "INSERT INTO tags (tag_name, slug, suggest) VALUES ($1, $2, $3) RETURNING *",
         name,
         slug,
         suggest
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await
-    .map_err(|err| conflict_error(err, "tag_name"))
+    .map_err(|err| conflict_error(err, "tag_name"))?;
+
+    auditing::audit(&tag, Act::Create, user_id, &mut *db).await?;
+
+    Ok(tag)
 }
 
-pub async fn update_tag(tag_id: i64, name: &str, suggest: bool, db: impl PgExecutor<'_>) -> Result<Tag, CoreError> {
+pub async fn update_tag(
+    tag_id: i64,
+    name: &str,
+    suggest: bool,
+    user_id: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<Tag, CoreError> {
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
-    sqlx::query_as!(
+    let tag = sqlx::query_as!(
         Tag,
         "UPDATE tags SET tag_name = $2, slug = $3, suggest = $4 WHERE tag_id = $1 RETURNING *",
         tag_id,
@@ -319,9 +360,13 @@ pub async fn update_tag(tag_id: i64, name: &str, suggest: bool, db: impl PgExecu
         slug,
         suggest
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await
-    .map_err(|err| conflict_error(err, "tag_name"))
+    .map_err(|err| conflict_error(err, "tag_name"))?;
+
+    auditing::audit(&tag, Act::Update, user_id, &mut *db).await?;
+
+    Ok(tag)
 }
 
 pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
@@ -331,7 +376,9 @@ pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64
         .map_err(CoreError::from)
 }
 
-pub async fn merge(old: &Tag, new: &Tag, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    auditing::audit(old, Act::Merge, user_id, &mut *db).await?;
+
     let message_ids = message_ids(old.tag_id, &mut *db).await?;
 
     sqlx::query!(
@@ -362,13 +409,17 @@ pub async fn merge(old: &Tag, new: &Tag, db: &mut PgConnection) -> Result<Vec<i6
     .execute(&mut *db)
     .await?;
 
+    auditing::audit(new, Act::Merge, user_id, &mut *db).await?;
+
     Ok(message_ids)
 }
 
-pub async fn delete_tag(tag_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
-    let message_ids = message_ids(tag_id, &mut *db).await?;
+pub async fn delete_tag(tag: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    let message_ids = message_ids(tag.tag_id, &mut *db).await?;
 
-    sqlx::query!("DELETE FROM tags WHERE tag_id = $1", tag_id)
+    auditing::audit(tag, Act::Destroy, user_id, &mut *db).await?;
+
+    sqlx::query!("DELETE FROM tags WHERE tag_id = $1", tag.tag_id)
         .execute(&mut *db)
         .await?;
 

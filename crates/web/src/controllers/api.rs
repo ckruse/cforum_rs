@@ -42,7 +42,7 @@ pub async fn users(
     let users = if term.is_empty() {
         Vec::new()
     } else {
-        let except = ctx.current_user.as_deref().map(|user| user.user_id);
+        let except = ctx.user_id();
         profiles::suggest_users(term, params.matching, except, MAX_SUGGESTIONS, &state.pool).await?
     };
 
@@ -147,7 +147,7 @@ pub async fn upload_image(
     ctx: Ctx,
     mut multipart: Multipart,
 ) -> Result<Response, ApiError> {
-    let owner_id = ctx.current_user.as_deref().map(|user| user.user_id);
+    let owner_id = ctx.user_id();
 
     if owner_id.is_none() && media::guest_limit_reached(&state.pool).await? {
         return Ok(image_error(

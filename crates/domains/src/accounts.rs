@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use cf_core::CoreError;
 use jiff::SignedDuration;
 use jiff_sqlx::DateTime;
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
@@ -23,7 +24,8 @@ pub use passwords::*;
 pub use registrations::*;
 pub use remember::*;
 
-use crate::badges::BadgeType;
+use crate::auditing::Auditable;
+use crate::badges::{Badge, BadgeType};
 use crate::groups::{self, Permission};
 use crate::settings::{self, Options};
 
@@ -61,6 +63,51 @@ pub struct User {
     pub confirmation_captcha: Option<String>,
     pub last_visit: Option<DateTime>,
     pub inactivity_notification_sent_at: Option<DateTime>,
+}
+
+impl Auditable for User {
+    const RELATION: &'static str = "users";
+
+    fn audit_id(&self) -> i64 {
+        self.user_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let badges = sqlx::query_as!(
+            Badge,
+            r#"
+            SELECT b.*
+            FROM badges b
+            JOIN badges_users bu USING (badge_id)
+            WHERE bu.user_id = $1
+            ORDER BY b.badge_id
+            "#,
+            self.user_id
+        )
+        .fetch_all(&mut *db)
+        .await?;
+
+        Ok(json!({
+            "user_id": self.user_id,
+            "username": self.username,
+            "email": self.email,
+            "admin": self.admin,
+            "active": self.active,
+            "in_deletion": self.in_deletion,
+            "confirmed_at": self.confirmed_at,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "avatar_file_name": self.avatar_file_name,
+            "avatar_content_type": self.avatar_content_type,
+            "avatar_file_size": self.avatar_file_size,
+            "avatar_updated_at": self.avatar_updated_at,
+            "score": self.score,
+            "activity": self.activity,
+            "last_visit": self.last_visit,
+            "inactivity_notification_sent_at": self.inactivity_notification_sent_at,
+            "badges": badges,
+        }))
+    }
 }
 
 impl Debug for User {

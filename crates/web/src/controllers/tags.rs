@@ -321,7 +321,7 @@ pub async fn create(
         return Ok(unprocessable(new_form(ctx, data.tag_name, suggest, errors)));
     }
 
-    let tag = match tags::create_tag(&data.tag_name, suggest, &mut *tx).await {
+    let tag = match tags::create_tag(&data.tag_name, suggest, ctx.user_id(), &mut tx).await {
         Ok(tag) => tag,
         Err(CoreError::Validation(errors)) => {
             return Ok(unprocessable(new_form(ctx, data.tag_name, suggest, errors)));
@@ -358,7 +358,7 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
         return Ok(unprocessable(form));
     }
 
-    let tag = match tags::update_tag(action.tag.tag_id, &data.tag_name, suggest, &mut *tx).await {
+    let tag = match tags::update_tag(action.tag.tag_id, &data.tag_name, suggest, action.ctx.user_id(), &mut tx).await {
         Ok(tag) => tag,
         Err(CoreError::Validation(errors)) => {
             let form = edit_form(action.ctx.clone(), &action.tag, data.tag_name, suggest, errors);
@@ -466,7 +466,7 @@ pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Re
         return Ok(unprocessable(form));
     };
 
-    let message_ids = tags::merge(&action.tag, &target, &mut tx).await?;
+    let message_ids = tags::merge(&action.tag, &target, action.ctx.user_id(), &mut tx).await?;
     tags::reindex(&message_ids, &mut tx).await?;
     tx.commit().await?;
 
@@ -530,7 +530,7 @@ pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> 
     }
 
     let mut tx = action.state.pool.begin().await?;
-    let message_ids = tags::delete_tag(tag.tag_id, &mut tx).await?;
+    let message_ids = tags::delete_tag(tag, action.ctx.user_id(), &mut tx).await?;
     tags::reindex(&message_ids, &mut tx).await?;
     tx.commit().await?;
 
@@ -616,7 +616,7 @@ pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymF
     let mut errors = synonyms::synonym_problems(&data.synonym, None, &mut conn).await?;
 
     if errors.is_empty() {
-        match synonyms::create_synonym(action.tag.tag_id, &data.synonym, &mut *conn).await {
+        match synonyms::create_synonym(action.tag.tag_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
             Ok(_) => {}
             Err(CoreError::Validation(conflict)) => errors = conflict,
             Err(err) => return Err(err.into()),
@@ -656,7 +656,7 @@ pub async fn update_synonym(
     let mut errors = synonyms::synonym_problems(&data.synonym, Some(synonym_id), &mut conn).await?;
 
     if errors.is_empty() {
-        match synonyms::update_synonym(synonym_id, &data.synonym, &mut *conn).await {
+        match synonyms::update_synonym(synonym_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
             Ok(_) => {}
             Err(CoreError::Validation(conflict)) => errors = conflict,
             Err(err) => return Err(err.into()),
@@ -704,7 +704,7 @@ pub async fn delete_synonym(
         .into_response());
     }
 
-    synonyms::delete_synonym(synonym.tag_synonym_id, &action.state.pool).await?;
+    synonyms::delete_synonym(&synonym, action.ctx.user_id(), &action.state.pool).await?;
 
     let flash = format!("Das Synonym „{}“ wurde gelöscht.", synonym.synonym);
     action

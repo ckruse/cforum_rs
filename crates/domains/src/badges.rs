@@ -1,10 +1,12 @@
 use cf_core::CoreError;
 use jiff_sqlx::DateTime;
+use serde::Serialize;
 use sqlx::PgExecutor;
 
 use crate::accounts::HasAvatar;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "badge_medal_type_t", rename_all = "lowercase")]
 pub enum BadgeMedalType {
     Bronze,
@@ -30,7 +32,8 @@ impl BadgeMedalType {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "varchar")]
 pub enum BadgeType {
     #[sqlx(rename = "upvote")]
@@ -55,7 +58,7 @@ pub enum BadgeType {
     Custom,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Badge {
     pub badge_id: i32,
     pub score_needed: Option<i32>,

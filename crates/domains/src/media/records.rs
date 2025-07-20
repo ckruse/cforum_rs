@@ -1,13 +1,39 @@
 use cf_core::CoreError;
+use jiff_sqlx::DateTime;
+use serde::Serialize;
 use sqlx::{Acquire, PgConnection, PgExecutor};
 
 use super::{ResizeImageJob, is_scalable};
+use crate::auditing::{self, Act, Auditable};
 
 pub(super) struct NewMedium<'a> {
     pub filename: &'a str,
     pub orig_name: &'a str,
     pub content_type: &'a str,
     pub owner_id: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub(super) struct Medium {
+    pub medium_id: i64,
+    pub filename: String,
+    pub orig_name: String,
+    pub content_type: String,
+    pub owner_id: Option<i64>,
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
+}
+
+impl Auditable for Medium {
+    const RELATION: &'static str = "media";
+
+    fn audit_id(&self) -> i64 {
+        self.medium_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }
 
 pub(super) struct Delivery {
@@ -18,11 +44,12 @@ pub(super) struct Delivery {
 pub(super) async fn create(new: &NewMedium<'_>, db: &mut PgConnection) -> Result<i64, CoreError> {
     let mut tx = db.begin().await?;
 
-    let medium_id = sqlx::query_scalar!(
+    let medium = sqlx::query_as!(
+        Medium,
         r#"
         INSERT INTO media (filename, orig_name, content_type, owner_id, created_at, updated_at)
         VALUES ($1, $2, $3, $4::bigint, NOW(), NOW())
-        RETURNING medium_id
+        RETURNING medium_id, filename, orig_name, content_type, owner_id::bigint AS "owner_id?", created_at, updated_at
         "#,
         new.filename,
         new.orig_name,
@@ -33,12 +60,14 @@ pub(super) async fn create(new: &NewMedium<'_>, db: &mut PgConnection) -> Result
     .await?;
 
     if is_scalable(new.content_type) {
-        ResizeImageJob::enqueue(medium_id, &mut tx).await?;
+        ResizeImageJob::enqueue(medium.medium_id, &mut tx).await?;
     }
+
+    auditing::audit(&medium, Act::Create, new.owner_id, &mut tx).await?;
 
     tx.commit().await?;
 
-    Ok(medium_id)
+    Ok(medium.medium_id)
 }
 
 pub(super) async fn delivery(filename: &str, db: impl PgExecutor<'_>) -> Result<Option<Delivery>, CoreError> {

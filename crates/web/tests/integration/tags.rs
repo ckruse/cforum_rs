@@ -159,6 +159,25 @@ async fn create_and_update(pool: PgPool) {
 
     let updated = tags::get_tag_by_id(created.tag_id, &pool).await.unwrap().unwrap();
     assert_eq!(("HTML5", true), (updated.tag_name.as_str(), updated.suggest));
+
+    let audits: Vec<(String, Option<i64>, Option<String>)> = sqlx::query_as(
+        r#"
+        SELECT act, user_id, contents->>'tag_name'
+        FROM auditing
+        WHERE relation = 'tags' AND relid = $1
+        ORDER BY auditing_id
+        "#,
+    )
+    .bind(created.tag_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    let expected = vec![
+        ("create".to_owned(), Some(admin.user_id), Some("HTML 5".to_owned())),
+        ("update".to_owned(), Some(admin.user_id), Some("HTML5".to_owned())),
+    ];
+    assert_eq!(expected, audits);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -176,6 +195,13 @@ async fn merge_and_delete(pool: PgPool) {
     let response = post(&app, "/tags/html5/merge", &admin, &[("existing_tag_id", &html.tag_id.to_string())]).await;
     assert_eq!(Some("http://localhost:4001/tags/html"), super::location(&response));
     assert_eq!(StatusCode::NOT_FOUND, get(&app, "/tags/html5", None).await.status());
+
+    let merged: Vec<i64> =
+        sqlx::query_scalar("SELECT relid FROM auditing WHERE relation = 'tags' AND act = 'merge' ORDER BY auditing_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(vec![html5.tag_id, html.tag_id], merged);
 
     let response = post(&app, "/tags/html/delete", &admin, &[]).await;
     assert_eq!(StatusCode::OK, response.status());

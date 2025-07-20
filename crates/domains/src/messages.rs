@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::accounts::{self, Author};
-use crate::tags::Tag;
+use crate::auditing::{self, Auditable};
+use crate::tags::{self, Tag};
 use crate::threads::Thread;
 use crate::visibility::Visibility;
 
@@ -22,7 +23,8 @@ pub mod versions;
 pub use interesting::interesting_messages;
 pub use subscriptions::subscribed_messages;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, sqlx::Type)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, sqlx::Type)]
+#[serde(rename_all = "kebab-case")]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
 pub enum MessageFormat {
     Cforum,
@@ -71,7 +73,7 @@ impl Flags {
     }
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
 pub struct Message {
     pub message_id: i64,
     pub thread_id: i64,
@@ -108,17 +110,48 @@ pub struct Message {
     pub thumbnail_alt: Option<String>,
     pub excerpt: Option<String>,
 
+    #[serde(skip)]
     #[sqlx(default)]
     pub is_read: bool,
+    #[serde(skip)]
     #[sqlx(default)]
     pub is_subscribed: bool,
+    #[serde(skip)]
     #[sqlx(default)]
     pub is_interesting: bool,
 
+    #[serde(skip)]
     #[sqlx(skip)]
     pub user: Option<Arc<Author>>,
+    #[serde(skip)]
     #[sqlx(skip)]
     pub tags: Vec<Tag>,
+}
+
+impl Auditable for Message {
+    const RELATION: &'static str = "messages";
+
+    fn audit_id(&self) -> i64 {
+        self.message_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let tags = tags::list_for_messages(&[self.message_id], &mut *db)
+            .await?
+            .remove(&self.message_id)
+            .unwrap_or_default();
+
+        let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1")
+            .bind(self.thread_id)
+            .fetch_one(&mut *db)
+            .await?;
+
+        let mut json = auditing::to_json(self)?;
+        json["tags"] = auditing::to_json(&tags)?;
+        json["thread"] = auditing::to_json(&thread)?;
+
+        Ok(json)
+    }
 }
 
 impl Message {

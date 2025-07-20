@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::accounts::delete_user;
+use crate::auditing::Act;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct CleanupUnconfirmedUsersJob;
@@ -35,7 +36,7 @@ impl WorkerJob<AppState> for CleanupUnconfirmedUsersJob {
         .await?;
 
         for user_id in users {
-            delete_user(user_id, &mut tx)
+            delete_user(user_id, Act::Autodestroy, None, &mut tx)
                 .await
                 .map_err(|e| WorkerError::Retry(e.to_string()))?;
         }

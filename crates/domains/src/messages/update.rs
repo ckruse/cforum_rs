@@ -8,6 +8,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
 use super::create::{self, NewMessage, optional};
+use crate::auditing::{self, Act};
 use crate::settings::Options;
 use crate::tags::ResolvedTags;
 
@@ -107,7 +108,7 @@ pub async fn update_message(
         .await?;
     }
 
-    sqlx::query!(
+    let message: Message = sqlx::query_as(
         r#"
         UPDATE messages
         SET subject = $2,
@@ -122,24 +123,26 @@ pub async fn update_message(
             edit_author = $11,
             updated_at = $12
         WHERE message_id = $1
+        RETURNING *
         "#,
-        message_id,
-        &input.subject,
-        &input.content,
-        optional(&input.email),
-        optional(&input.homepage),
-        optional(&input.problematic_site),
-        editor.change_author,
-        &input.author,
-        Json(mentions) as _,
-        editor.user_id,
-        &editor.name,
-        now
     )
-    .execute(&mut *tx)
+    .bind(message_id)
+    .bind(&input.subject)
+    .bind(&input.content)
+    .bind(optional(&input.email))
+    .bind(optional(&input.homepage))
+    .bind(optional(&input.problematic_site))
+    .bind(editor.change_author)
+    .bind(&input.author)
+    .bind(Json(mentions))
+    .bind(editor.user_id)
+    .bind(&editor.name)
+    .bind(now)
+    .fetch_one(&mut *tx)
     .await?;
 
-    create::retag(message_id, tags, opts.create_tags, &mut tx).await?;
+    create::replace_tags(message_id, tags, opts.create_tags, editor.user_id, &mut tx).await?;
+    auditing::audit(&message, Act::Update, editor.user_id, &mut tx).await?;
 
     tx.commit().await?;
 

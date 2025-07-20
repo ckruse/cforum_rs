@@ -8,6 +8,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
+use crate::auditing::{self, Act};
 use crate::messages::subscribe;
 use crate::settings::{Autosubscribe, Options};
 use crate::slug::slugify;
@@ -196,12 +197,15 @@ pub async fn create_answer(
 
     let message_id = next_message_id(&mut tx).await?;
 
-    insert_message(thread, message_id, Some(parent.message_id), input, mentions, Timestamp::now(), &mut tx).await?;
-    insert_tags(message_id, tags, opts.create_tags, &mut tx).await?;
+    let message =
+        insert_message(thread, message_id, Some(parent.message_id), input, mentions, Timestamp::now(), &mut tx).await?;
+    insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
     if let Some(user_id) = input.user_id {
         autosubscribe(user_id, opts.autosubscribe, thread, parent, message_id, &mut tx).await?;
     }
+
+    auditing::audit(&message, Act::Create, input.user_id, &mut tx).await?;
 
     tx.commit().await?;
 
@@ -223,55 +227,74 @@ pub(crate) async fn insert_message(
     mentions: &[(String, i64, bool)],
     now: Timestamp,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Message, CoreError> {
     let created_at = now.to_zoned(TimeZone::UTC).datetime().to_sqlx();
 
-    sqlx::query!(
+    sqlx::query_as(
         r#"
         INSERT INTO messages (
           message_id, thread_id, forum_id, parent_id, user_id, uuid, author, email, homepage,
           subject, content, problematic_site, flags, format, created_at, updated_at
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'markdown', $14, $14)
+        RETURNING *
         "#,
-        message_id,
-        thread.thread_id,
-        thread.forum_id,
-        parent_id,
-        input.user_id,
-        input.uuid.as_deref(),
-        &input.author,
-        optional(&input.email),
-        optional(&input.homepage),
-        &input.subject,
-        &input.content,
-        optional(&input.problematic_site),
-        Json(MessageFlags { mentions }) as _,
-        created_at
     )
-    .execute(db)
-    .await?;
+    .bind(message_id)
+    .bind(thread.thread_id)
+    .bind(thread.forum_id)
+    .bind(parent_id)
+    .bind(input.user_id)
+    .bind(input.uuid.as_deref())
+    .bind(&input.author)
+    .bind(optional(&input.email))
+    .bind(optional(&input.homepage))
+    .bind(&input.subject)
+    .bind(&input.content)
+    .bind(optional(&input.problematic_site))
+    .bind(Json(MessageFlags { mentions }))
+    .bind(created_at)
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn retag(
+    message: &Message,
+    tags: &ResolvedTags,
+    create_tags: bool,
+    user_id: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    replace_tags(message.message_id, tags, create_tags, user_id, &mut tx).await?;
+    auditing::audit(message, Act::Retag, user_id, &mut tx).await?;
+
+    tx.commit().await?;
 
     Ok(())
 }
 
-pub async fn retag(
+pub(crate) async fn replace_tags(
     message_id: i64,
     tags: &ResolvedTags,
     create_tags: bool,
+    user_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
     sqlx::query!("DELETE FROM messages_tags WHERE message_id = $1", message_id)
         .execute(&mut *db)
         .await?;
 
-    insert_tags(message_id, tags, create_tags, db).await
+    insert_tags(message_id, tags, create_tags, user_id, db).await
 }
 
 pub(crate) async fn insert_tags(
     message_id: i64,
     tags: &ResolvedTags,
     create_tags: bool,
+    user_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
     let mut tag_ids = tags.tags.iter().map(|tag| tag.tag_id).collect::<Vec<_>>();
@@ -279,7 +302,7 @@ pub(crate) async fn insert_tags(
     if create_tags {
         for name in &tags.unknown {
             let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
-            tag_ids.push(tags::create(name, &slug, &mut *db).await?.tag_id);
+            tag_ids.push(tags::create(name, &slug, user_id, &mut *db).await?.tag_id);
         }
     }
 

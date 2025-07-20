@@ -124,7 +124,7 @@ impl ThreadBuilder {
             .await
             .expect("failed to insert root message fixture");
 
-        let thread = sqlx::query_as::<_, Thread>("SELECT * FROM threads WHERE thread_id = $1")
+        let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1")
             .bind(thread_id)
             .fetch_one(&mut *tx)
             .await

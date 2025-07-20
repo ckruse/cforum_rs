@@ -1,8 +1,9 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
-use sqlx::{Connection, PgConnection, PgExecutor};
+use sqlx::{Acquire, PgConnection, PgExecutor, Postgres};
 
 use super::{User, authentication, generate_token, hash_token, validate_password};
+use crate::auditing::{self, Act};
 
 mod cleanup_unconfirmed_users_job;
 
@@ -125,6 +126,7 @@ pub async fn create_user(
 
     match result {
         Ok(user) => {
+            auditing::audit(&user, Act::Create, None, &mut tx).await?;
             tx.commit().await?;
             Ok(Create::Created(user))
         }
@@ -144,10 +146,11 @@ pub async fn create_user(
     }
 }
 
-pub async fn confirm_user(token: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+pub async fn confirm_user(token: &str, db: impl Acquire<'_, Database = Postgres>) -> Result<Option<User>, CoreError> {
     let token = hash_token(token);
+    let mut tx = db.begin().await?;
 
-    sqlx::query_as!(
+    let user = sqlx::query_as!(
         User,
         r#"
         UPDATE users
@@ -163,9 +166,16 @@ pub async fn confirm_user(token: &str, db: impl PgExecutor<'_>) -> Result<Option
         "#,
         token
     )
-    .fetch_optional(db)
-    .await
-    .map_err(CoreError::from)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if let Some(user) = &user {
+        auditing::audit(user, Act::Confirm, Some(user.user_id), &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    Ok(user)
 }
 
 pub async fn rate_limit_confirmation_mail(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {

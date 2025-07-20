@@ -79,6 +79,10 @@ impl Ctx {
         self.current_user.as_ref().is_some_and(|u| u.admin)
     }
 
+    pub fn user_id(&self) -> Option<i64> {
+        self.current_user.as_ref().map(|u| u.user_id)
+    }
+
     pub fn with_counts(&self, counts: ContextCount) -> Self {
         Self(Arc::new(Inner {
             counts,

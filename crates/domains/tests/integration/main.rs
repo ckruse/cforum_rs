@@ -1,5 +1,6 @@
 mod abilities;
 mod accounts;
+mod auditing;
 mod authentication;
 mod messages;
 mod notifications;

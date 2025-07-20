@@ -94,7 +94,8 @@ async fn slug_attempts_are_limited(db: PgPool) {
 async fn creating_an_existing_tag_returns_it(db: PgPool) {
     let existing = TagBuilder::new().tag_name("CSS").slug("css").create(&db).await;
 
-    let tag = tags::create("css", "css", &db).await.unwrap();
+    let mut conn = db.acquire().await.unwrap();
+    let tag = tags::create("css", "css", None, &mut conn).await.unwrap();
 
     assert_eq!(existing.tag_id, tag.tag_id);
 }

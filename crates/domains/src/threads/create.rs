@@ -6,6 +6,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection};
 
 use super::{Flags, Thread, slug};
+use crate::auditing::{self, Act};
 use crate::messages;
 use crate::messages::create::{self, CreateOptions, NewMessage};
 use crate::settings::Autosubscribe;
@@ -27,14 +28,16 @@ pub async fn create_thread(
     let message_id = create::next_message_id(&mut tx).await?;
 
     let thread = insert_thread(forum_id, message_id, &input.subject, now, &mut tx).await?;
-    create::insert_message(&thread, message_id, None, input, mentions, now, &mut tx).await?;
-    create::insert_tags(message_id, tags, opts.create_tags, &mut tx).await?;
+    let message = create::insert_message(&thread, message_id, None, input, mentions, now, &mut tx).await?;
+    create::insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
     if opts.autosubscribe != Autosubscribe::No
         && let Some(user_id) = input.user_id
     {
         messages::subscribe(user_id, message_id, &mut *tx).await?;
     }
+
+    auditing::audit(&message, Act::Create, input.user_id, &mut tx).await?;
 
     tx.commit().await?;
 

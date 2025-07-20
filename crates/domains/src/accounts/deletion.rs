@@ -2,19 +2,35 @@ use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
+use super::User;
+use crate::auditing::{self, Act};
+
 mod delete_user_job;
 
 pub use delete_user_job::DeleteUserJob;
 
-pub async fn delete_user(user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn delete_user(
+    user_id: i64,
+    act: Act,
+    actor_id: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
 
-    sqlx::query!(
-        "UPDATE users SET active = false, in_deletion = true, session_version = session_version + 1 WHERE user_id = $1",
+    let user = sqlx::query_as!(
+        User,
+        r#"
+        UPDATE users
+        SET active = false, in_deletion = true, session_version = session_version + 1
+        WHERE user_id = $1
+        RETURNING *
+        "#,
         user_id
     )
-    .execute(&mut *tx)
+    .fetch_one(&mut *tx)
     .await?;
+
+    auditing::audit(&user, act, actor_id, &mut tx).await?;
 
     sqlx::query!("DELETE FROM remember_tokens WHERE user_id = $1", user_id)
         .execute(&mut *tx)

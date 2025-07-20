@@ -47,7 +47,8 @@ async fn main() -> anyhow::Result<()> {
         // System jobs
         .register::<cf_domains::accounts::DeleteUserJob>()
         .register_cron::<cf_domains::accounts::CleanupUnconfirmedUsersJob>()
-        .register_cron::<cf_domains::accounts::CleanTokensJob>();
+        .register_cron::<cf_domains::accounts::CleanTokensJob>()
+        .register_cron::<cf_domains::auditing::AuditingCleanupJob>();
 
     let handle = registry.start().await?;
 

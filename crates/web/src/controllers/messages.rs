@@ -359,7 +359,7 @@ pub async fn retag(
     }
 
     let mut tx = state.pool.begin().await?;
-    create::retag(target.mid, &tags, create_tags, &mut tx).await?;
+    create::retag(target.message(), &tags, create_tags, ctx.user_id(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
@@ -483,7 +483,7 @@ pub async fn update(
     }
 
     let editor = Editor {
-        user_id: ctx.current_user.as_deref().map(|user| user.user_id),
+        user_id: ctx.user_id(),
         name: match ctx.current_user.as_deref() {
             Some(user) => user.username.clone(),
             None => message.author.clone(),

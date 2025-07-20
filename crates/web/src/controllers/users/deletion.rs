@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, User};
+use cf_domains::auditing::Act;
 use cf_domains::{AppState, paths as domain_paths, profiles};
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -96,8 +97,9 @@ pub async fn delete(
         return Ok(rejected(ctx, user, own, errors));
     }
 
+    let actor_id = ctx.user_id();
     let mut conn = state.pool.acquire().await?;
-    accounts::delete_user(user.user_id, &mut conn).await?;
+    accounts::delete_user(user.user_id, Act::Destroy, actor_id, &mut conn).await?;
     state.users.invalidate(&user.user_id).await;
 
     if own {
