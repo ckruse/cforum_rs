@@ -40,10 +40,10 @@
       </details>
     </li>
 
-    <li><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == cf_domains::paths::search_url(ctx.config) %} aria-current="page"{% endif %}>Suche</a></li>
-    <li><a href="{{ crate::paths::help_url(ctx) }}"{% if ctx.original_path == cf_domains::paths::help_url(ctx.config) %} aria-current="page"{% endif %}>Hilfe</a></li>
+    <li><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == "/search" %} aria-current="page"{% endif %}>Suche</a></li>
+    <li><a href="{{ crate::paths::help_url(ctx) }}"{% if ctx.original_path == "/help" %} aria-current="page"{% endif %}>Hilfe</a></li>
 
-    {% if ctx.original_path != cf_domains::paths::search_url(ctx.config) %}
+    {% if ctx.original_path != "/search" %}
       <li class="search">
         <form method="get" action="{{ crate::paths::search_url(ctx) }}" role="search">
           {#% for section in ctx.header_search_sections %}
