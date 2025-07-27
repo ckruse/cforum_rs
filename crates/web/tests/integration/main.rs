@@ -20,6 +20,7 @@ mod badges;
 mod csrf;
 mod edit;
 mod feeds;
+mod help;
 mod interesting;
 mod invisible_threads;
 mod jobs;

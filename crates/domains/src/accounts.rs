@@ -359,6 +359,50 @@ pub async fn get_active_user_by_username(username: &str, db: impl PgExecutor<'_>
     .map_err(CoreError::from)
 }
 
+#[derive(Debug, Clone)]
+pub struct Moderator {
+    pub user_id: i64,
+    pub username: String,
+    pub avatar_file_name: Option<String>,
+    pub avatar_updated_at: Option<DateTime>,
+}
+
+impl HasAvatar for Moderator {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
+}
+
+pub async fn list_moderators(db: impl PgExecutor<'_>) -> Result<Vec<Moderator>, CoreError> {
+    sqlx::query_as!(
+        Moderator,
+        r#"SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at
+             FROM users u
+            WHERE u.active AND NOT u.in_deletion
+              AND (u.admin
+                   OR u.user_id IN (SELECT gu.user_id
+                                      FROM groups_users gu
+                                      JOIN forums_groups_permissions p USING (group_id)
+                                     WHERE p.permission = 'moderate')
+                   OR u.user_id IN (SELECT bu.user_id
+                                      FROM badges_users bu
+                                      JOIN badges b USING (badge_id)
+                                     WHERE b.badge_type = 'moderator_tools' AND bu.active))
+            ORDER BY lower(u.username), u.user_id"#
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn reset_last_visit(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<DateTime>, CoreError> {
     sqlx::query_scalar!(
         r#"

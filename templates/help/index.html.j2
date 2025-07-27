@@ -1,0 +1,212 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "badges/_medal.html.j2" as medal -%}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <div class="cf-help">
+    <section id="forum-charta" aria-labelledby="forum-charta-title">
+      <h2 class="cf-heading" id="forum-charta-title">Charta</h2>
+
+      <p>Das SELFHTML-Forum versteht sich als Ort für Lernende und Lehrende, für Anfänger und für Profis. Klar, dass es
+        dort auch mal zu Missverständnissen, Auseinandersetzungen oder hitzigen Debatten kommen kann. Um diese nicht
+        ausarten zu lassen haben wir eine
+        <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Charta_des_SELFHTML-Forums">Charta</a> entwickelt, einen
+        Verhaltenskodex, an den sich bitte jeder halten möge.</p>
+    </section>
+
+    <section id="markdown" aria-labelledby="markdown-title">
+      <h2 class="cf-heading" id="markdown-title">Formatierung der Beiträge</h2>
+
+      <p>Das SELFHTML-Forum nutzt <a href="https://de.wikipedia.org/wiki/Markdown">Markdown</a> zur Formatierung der
+        Beiträge. Eine
+        <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Bedienung">Übersicht über die Formatierungsmöglichkeiten</a>
+        gibt es im SELFHTML-Wiki.</p>
+    </section>
+
+    <section id="kontakt" aria-labelledby="kontakt-title">
+      <h2 class="cf-heading" id="kontakt-title">Kontaktmöglichkeiten</h2>
+
+      <dl>
+        <dt>Anregungen, Fehlermeldungen oder Kritik das Forum betreffend richten Sie bitte an</dt>
+        <dd><a href="mailto:forum@selfhtml.org">forum@selfhtml.org</a></dd>
+
+        <dt>Eine Issue bei Github eröffnen Sie unter</dt>
+        <dd><a href="https://github.com/ckruse/cforum_ex/issues">github.com/ckruse/cforum_ex/issues</a></dd>
+
+        <dt>Für allgemeine Fragen wenden Sie sich an den Verein SELFHTML e.V.</dt>
+        <dd><a href="mailto:projekt@selfhtml.org">projekt@selfhtml.org</a></dd>
+      </dl>
+    </section>
+
+    <section id="tags" aria-labelledby="tags-title">
+      <h2 class="cf-heading" id="tags-title">Tags</h2>
+
+      <p>Das SELFHTML-Forum nutzt zur Kategorisierung von Beiträgen sogenannte Tags. Diese Tags oder auch Schlagworte
+        helfen den Lesern des Forums eine Frage oder eine Antwort thematisch einzuordnen und können als
+        <a href="{{ crate::paths::search_url(ctx) }}">Such-Kriterium</a> genutzt werden. Es gibt eine
+        <a href="{{ cf_domains::paths::tags_path(ctx.config) }}">Liste aller verwendeten Tags</a>.</p>
+    </section>
+
+    <section id="search" aria-labelledby="search-title">
+      <h2 class="cf-heading" id="search-title">Suche</h2>
+
+      <p>Es ist möglich, die Beiträge des Forums zu <a href="{{ crate::paths::search_url(ctx) }}">durchsuchen</a>.
+        Die Suche berücksichtigt neben den aktuellen Beiträge ggf. auch bereits
+        <a href="{{ crate::paths::archive_url(ctx, None) }}">archivierte</a> Beiträge. Die Suchergebnisse werden per
+        Default nach Relevanz sortiert; das bedeutet, dass Beiträge mit vielen positiven Bewertungen vor Beiträgen mit
+        weniger positiven Bewertungen gelistet werden und Beiträge mit passenderen Suchtreffern vor Beiträgen mit
+        weniger passenden Suchtreffern erscheinen.</p>
+    </section>
+
+    <section id="archive" aria-labelledby="archive-title">
+      <h2 class="cf-heading" id="archive-title">Archiv</h2>
+
+      <p>Seit 1998 werden die Beiträge dieses Forums für die Nachwelt
+        <a href="{{ crate::paths::archive_url(ctx, None) }}">archiviert</a>, am 26.&nbsp;Juli&nbsp;1998 schrieb Stefan
+        Münz den <a href="https://forum.selfhtml.org/self/1998/jul/26/willkommen-im-forum/1#m1">ersten Forumsbeitrag</a>.
+        Es ist interessant, in alten Beiträgen zu schmökern, das Archiv spiegelt schließlich nicht nur die Geschichte von
+        SELFHTML sondern auch zwei Jahrzehnte Webentwicklung wider.</p>
+    </section>
+
+    <section id="moderators" aria-labelledby="moderators-title">
+      <h2 class="cf-heading" id="moderators-title">Moderatoren des SELFHTML-Forums</h2>
+
+      {%- if moderators.is_empty() %}
+      <p class="cf-no-data">Zur Zeit gibt es keine Moderatoren.</p>
+      {%- else %}
+      <p>Zur Zeit gibt es {{ moderators.len() }} {% if moderators.len() == 1 %}Moderator{% else %}Moderatoren{% endif %}:</p>
+
+      <ul class="cf-help-moderators" role="list">
+        {%- for moderator in moderators %}
+        <li>
+          <a href="{{ crate::paths::user_url(ctx, moderator.user_id.clone()) }}">
+            {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*moderator)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+            {{ moderator.username -}}
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+
+      <p>Weitere Informationen zu den Moderatoren sind
+        <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Moderatoren">im SELFHTML-Wiki</a> einsehbar.</p>
+    </section>
+
+    <section id="scoring-rules" aria-labelledby="scoring-rules-title">
+      <h2 class="cf-heading" id="scoring-rules-title">Bewertungsregeln</h2>
+
+      <p>Im SELFHTML-Forum gibt es die Möglichkeit, Beiträge zu bewerten, sowohl positiv als auch negativ. Für jede
+        positive Bewertung bekommt der Schreiber des Postings 10 Punkte, für jede negative Bewertung bekommt der
+        Schreiber des Postings -1 Punkt. Die Zahl der Punkte kann nicht unter -1 fallen. Bewerten können alle
+        registrierten Benutzer mit mindestens 50 Punkten.
+        <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Bewertungsregeln">Nähere Informationen zu den Bewertungsregeln</a>
+        gibt es im SELFHTML-Wiki.</p>
+    </section>
+  </div>
+
+  <section class="cf-help-more" aria-labelledby="more-title">
+    <h2 class="cf-heading" id="more-title">Weitere Informationen</h2>
+
+    <div class="cf-help">
+      <section id="users" aria-labelledby="users-title">
+        <h3 id="users-title">Benutzer des SELFHTML-Forums</h3>
+
+        <p>Das SELFHTML-Forum kann man grundsätzlich anonym nutzen. Doch der volle Komfort sowie verschiedene
+          Nutzer-Rechte erschliessen sich einem erst, wenn man sich
+          <a href="{{ crate::paths::new_registration_url(ctx) }}" rel="nofollow">registriert</a>. Beachten Sie hierbei
+          unsere <a href="https://wiki.selfhtml.org/wiki/SELFHTML/Datenschutz">Datenschutz-Bestimmungen</a>. Es gibt
+          auch eine <a href="{{ cf_domains::paths::users_url(ctx.config) }}">Liste aller registrierten Benutzer</a>.</p>
+      </section>
+
+      <section id="badges" class="cf-help-badges" aria-labelledby="badges-title">
+        <h3 id="badges-title">Rechte-System im Forum</h3>
+
+        <p>Die Rechte-Vergabe im Forum funktioniert derzeit über ein Medaillen-System. Erreicht ein Nutzer eine
+          bestimmte Anzahl von Punkten, so erwirbt er eine Medaille, an die ein bestimmtes Recht gebunden ist. Diese
+          Medaille bleibt auch dann erhalten, wenn die Punkte des Nutzers unter die erforderliche Punktezahl fällt.
+          Dabei wird unterschieden in Gold-, Silber- und Bronze-Medaillen.</p>
+
+        <div class="cf-help-badge-groups">
+          {%- for group in badge_groups %}
+          <section id="badge-group-{{ group.badge_group_id }}" aria-labelledby="badge-group-{{ group.badge_group_id }}-title">
+            <h4 id="badge-group-{{ group.badge_group_id }}-title">{{ group.name }}</h4>
+
+            <dl class="cf-help-badge-list">
+              {%- for entry in group.badges %}
+              <dt>{% call medal::image(entry.badge.badge_medal_type) %}{% endcall %} <a href="{{ cf_domains::paths::badge_url(ctx.config, entry.badge.slug) }}">{{ entry.badge.name }}</a></dt>
+              <dd>
+                {%- if let Some(score) = entry.badge.score_needed %}<strong>{{ score }} Punkte:</strong>{% endif %}
+                {%- if let Some(description) = entry.description %}{{ description|safe }}{% endif %}
+              </dd>
+              {%- endfor %}
+            </dl>
+          </section>
+          {%- endfor %}
+        </div>
+      </section>
+
+      <section id="cites" aria-labelledby="cites-title">
+        <h3 id="cites-title">Zitatesammlung</h3>
+
+        <p>Das SELFHTML-Forum gibt es
+          <a href="https://forum.selfhtml.org/self/1998/jul/26/willkommen-im-forum/1#m1">seit dem 26.&nbsp;Juli&nbsp;1998</a>.
+          In dieser Zeit gab es immer wieder lustige Sprüche oder kluge Wahrheiten, die die Community als erhaltenswert
+          betrachtet. Zu diesem Zweck wurde eine Zitatesammlung entwickelt. Dort kann jeder Zitate vorschlagen. Ob ein
+          Zitat in die Sammlung aufgenommen wird, entscheidet die Community. Die
+          <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Regeln_f%C3%BCr_die_Zitatesammlung">näheren Regeln zur Zitate-Sammlung</a>
+          sind im SELFHTML-Wiki einsehbar.</p>
+
+        {%- if cite_months.is_empty() %}
+        <p class="cf-no-data">In den letzten 12 Monaten sind keine neuen Zitate hinzugekommen.</p>
+        {%- else %}
+        <p>Nachfolgende Grafik zeigt, wieviele neue Zitate in den letzten 12 Monaten hinzugekommen sind.</p>
+
+        <figure class="cf-activity-chart" aria-labelledby="cites-description">
+          <figcaption id="cites-description">{{ chart_description }}</figcaption>
+          <div class="chart" hidden></div>
+          <table class="cf-activity-table" role="table" aria-label="Neue Zitate pro Monat">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Monat</th>
+                <th scope="col" role="columnheader" class="numeric">neue Zitate</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {%- for month in cite_months %}
+              <tr role="row">
+                <th scope="row" role="rowheader"><time datetime="{{ month.datetime }}">{{ month.name }}</time></th>
+                <td role="cell" class="numeric" data-value="{{ month.value }}">{{ month.count }}</td>
+              </tr>
+              {%- endfor %}
+            </tbody>
+          </table>
+        </figure>
+        {%- endif %}
+      </section>
+
+      <section id="impressum" aria-labelledby="impressum-title">
+        <h3 id="impressum-title">Impressum</h3>
+
+        <p>Rechtliche Hinweise finden Sie auf den Seiten des Impressums:</p>
+
+        <ul>
+          <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML/Impressum">Impressum</a></li>
+          <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML/Datenschutz">Datenschutz-Bestimmungen</a></li>
+          <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML/Impressum#Nutzungsbedingungen_Bilderupload_SELFHTML-Forum">Nutzungsbedingungen Bilderupload</a></li>
+        </ul>
+      </section>
+
+      <section id="donate" aria-labelledby="donate-title">
+        <h3 id="donate-title">SELFHTML unterstützen</h3>
+
+        <p>Sie können das Projekt sowohl inhaltlich als auch finanziell unterstützen: Die Mitarbeit im
+          <a href="https://wiki.selfhtml.org/wiki/SELFHTML">SELFHTML-Wiki</a> oder das kompetente Beantworten von
+          Fragen in diesem Forum ist weder an eine Mitgliedschaft noch an eine Anmeldung gebunden. Falls Sie eine Spende
+          in Erwägung ziehen wollen, haben wir die notwendigen
+          <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden">Informationen</a> für Sie zusammengestellt.</p>
+      </section>
+    </div>
+  </section>
+{% endblock %}

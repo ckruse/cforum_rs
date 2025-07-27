@@ -185,10 +185,14 @@ pub fn months(counts: &[MonthCount]) -> Vec<Month> {
         return Vec::new();
     };
 
-    let mut months = Vec::new();
-    let (mut year, mut month) = (first.year, first.month);
+    months_between(counts, (first.year, first.month), (last.year, last.month))
+}
 
-    while (year, month) <= (last.year, last.month) {
+pub fn months_between(counts: &[MonthCount], first: (i32, i32), last: (i32, i32)) -> Vec<Month> {
+    let mut months = Vec::new();
+    let (mut year, mut month) = first;
+
+    while (year, month) <= last {
         let value = counts
             .iter()
             .find(|c| c.year == year && c.month == month)

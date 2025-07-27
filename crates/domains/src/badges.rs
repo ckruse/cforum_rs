@@ -153,3 +153,57 @@ pub async fn list_holders(badge_id: i32, db: impl PgExecutor<'_>) -> Result<Vec<
     .await
     .map_err(CoreError::from)
 }
+
+#[derive(Debug, Clone)]
+pub struct BadgeGroup {
+    pub badge_group_id: i32,
+    pub name: String,
+    pub badges: Vec<Badge>,
+}
+
+pub async fn list_badge_groups(db: impl PgExecutor<'_>) -> Result<Vec<BadgeGroup>, CoreError> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT
+            bg.badge_group_id, bg.name AS group_name,
+            b.badge_id, b.score_needed, b.name, b.description, b.slug,
+            b.badge_medal_type AS "badge_medal_type: BadgeMedalType",
+            b.badge_type AS "badge_type: BadgeType",
+            b."order", b.created_at, b.updated_at
+        FROM badge_groups bg
+        JOIN badges_badge_groups bbg USING (badge_group_id)
+        JOIN badges b USING (badge_id)
+        ORDER BY bg.name, bg.badge_group_id, b."order", b.badge_id
+        "#
+    )
+    .fetch_all(db)
+    .await?;
+
+    let mut groups: Vec<BadgeGroup> = Vec::new();
+
+    for row in rows {
+        let badge = Badge {
+            badge_id: row.badge_id,
+            score_needed: row.score_needed,
+            name: row.name,
+            description: row.description,
+            slug: row.slug,
+            badge_medal_type: row.badge_medal_type,
+            badge_type: row.badge_type,
+            order: row.order,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        };
+
+        match groups.last_mut() {
+            Some(group) if group.badge_group_id == row.badge_group_id => group.badges.push(badge),
+            _ => groups.push(BadgeGroup {
+                badge_group_id: row.badge_group_id,
+                name: row.group_name,
+                badges: vec![badge],
+            }),
+        }
+    }
+
+    Ok(groups)
+}

@@ -19,6 +19,7 @@ pub mod abilities;
 pub mod accounts;
 pub mod auditing;
 pub mod badges;
+pub mod cites;
 pub mod forums;
 pub mod groups;
 pub mod mail;

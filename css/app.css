@@ -14,6 +14,7 @@
 @import "pages/archive.css" layer(pages);
 @import "pages/tags.css" layer(pages);
 @import "pages/badges.css" layer(pages);
+@import "pages/help.css" layer(pages);
 @import "pages/users.css" layer(pages);
 @import "pages/notifications.css" layer(pages);
 @import "pages/mails.css" layer(pages);

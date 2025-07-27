@@ -148,6 +148,7 @@ where
         .route("/mails/{thread_id}/delete", post(controllers::mails::delete_thread))
         .route("/mails/{thread_id}/{id}/unread", post(controllers::mails::unread))
         .route("/mails/{thread_id}/{id}/delete", post(controllers::mails::delete))
+        .route("/help", get(controllers::help::index))
         .route("/badges", get(controllers::badges::index))
         .route("/badges/{slug}", get(controllers::badges::show))
         .nest(

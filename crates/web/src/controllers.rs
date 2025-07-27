@@ -2,6 +2,7 @@ pub mod api;
 pub mod archive;
 pub mod badges;
 pub mod feeds;
+pub mod help;
 pub mod images;
 pub mod interesting;
 pub mod invisible_threads;
