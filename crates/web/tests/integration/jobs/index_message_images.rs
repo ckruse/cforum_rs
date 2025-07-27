@@ -6,7 +6,8 @@ use sqlx::PgPool;
 
 async fn medium(filename: &str, db: &PgPool) -> i64 {
     sqlx::query_scalar(
-        "INSERT INTO media (filename, orig_name, content_type, created_at, updated_at) VALUES ($1, $1, 'image/png', NOW(), NOW()) RETURNING medium_id",
+        "INSERT INTO media (filename, orig_name, content_type, created_at, updated_at) VALUES ($1, $1, 'image/png', \
+         NOW(), NOW()) RETURNING medium_id",
     )
     .bind(filename)
     .fetch_one(db)
@@ -23,7 +24,11 @@ async fn replaces_references_with_embedded_images(pool: PgPool) {
     let stale = medium("stale.png", &pool).await;
 
     let content = "[![A](/images/a.png?size=medium)](/images/a.png)\n\n![B](/images/b.svg)\n\n![X](/images/unknown.png) ![E](https://example.org/a.png)";
-    let message = MessageBuilder::new().thread(&thread).content(content).create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .content(content)
+        .create(&pool)
+        .await;
 
     sqlx::query("INSERT INTO messages_media (message_id, medium_id) VALUES ($1, $2)")
         .bind(message.message_id)

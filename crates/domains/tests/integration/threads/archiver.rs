@@ -18,7 +18,11 @@ fn days_ago(days: i64) -> DateTime {
 
 async fn forum_with(options: Options, db: &PgPool) -> Forum {
     let forum = ForumBuilder::new().create(db).await;
-    SettingsBuilder::new().forum_id(forum.forum_id).options(options).create(db).await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(options)
+        .create(db)
+        .await;
     forum
 }
 
@@ -64,7 +68,11 @@ async fn archives_oldest_threads_above_max_threads(db: PgPool) {
         .message(MessageBuilder::new().ip("192.168.1.1"))
         .create(&db)
         .await;
-    ThreadBuilder::new().forum(&forum).created_at(days_ago(1)).create(&db).await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(days_ago(1))
+        .create(&db)
+        .await;
 
     ReadMessageBuilder::new()
         .user(&user)

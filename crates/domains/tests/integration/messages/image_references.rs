@@ -5,7 +5,8 @@ use sqlx::PgPool;
 
 async fn medium(filename: &str, db: &PgPool) -> i64 {
     sqlx::query_scalar(
-        "INSERT INTO media (filename, orig_name, content_type, created_at, updated_at) VALUES ($1, $1, 'image/png', NOW(), NOW()) RETURNING medium_id",
+        "INSERT INTO media (filename, orig_name, content_type, created_at, updated_at) VALUES ($1, $1, 'image/png', \
+         NOW(), NOW()) RETURNING medium_id",
     )
     .bind(filename)
     .fetch_one(db)

@@ -159,7 +159,9 @@ async fn confirm_user_rejects_user_in_deletion(db: PgPool) {
     let token = confirmation_token(user.user_id, &db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn).await.unwrap();
+    accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
+        .await
+        .unwrap();
 
     assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
 }

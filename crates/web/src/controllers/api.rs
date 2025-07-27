@@ -115,10 +115,7 @@ enum ReadError {
     Multipart(MultipartError),
 }
 
-async fn read_image(
-    multipart: &mut Multipart,
-    limit: usize,
-) -> Result<Option<(Vec<u8>, Option<String>)>, ReadError> {
+async fn read_image(multipart: &mut Multipart, limit: usize) -> Result<Option<(Vec<u8>, Option<String>)>, ReadError> {
     while let Some(mut field) = multipart.next_field().await.map_err(ReadError::Multipart)? {
         if field.name() != Some("image") {
             continue;

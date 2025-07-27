@@ -23,7 +23,9 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
     state.users.insert(user.user_id, Arc::new(session_user)).await;
 
     let mut conn = db.acquire().await.unwrap();
-    accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn).await.unwrap();
+    accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
+        .await
+        .unwrap();
 
     DeleteUserJob { user_id: user.user_id }
         .execute(state.clone(), &cf_fixtures::job_model::<DeleteUserJob>())
