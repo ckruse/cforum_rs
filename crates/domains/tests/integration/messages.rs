@@ -377,3 +377,35 @@ async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: Pg
     assert!(page.messages.iter().all(|m| m.message.is_subscribed));
     assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_all_read_marks_only_relevant_messages_of_given_forums(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let other_forum = ForumBuilder::new().create(&db).await;
+
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+    MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
+    MessageBuilder::new().thread(&thread).draft(true).create(&db).await;
+    ThreadBuilder::new().forum(&forum).archived(true).create(&db).await;
+    ThreadBuilder::new().forum(&other_forum).create(&db).await;
+    ReadMessageBuilder::new()
+        .user(&user)
+        .message_id(thread.message_id)
+        .create(&db)
+        .await;
+
+    messages::mark_all_read(user.user_id, &[forum.forum_id], &db)
+        .await
+        .unwrap();
+
+    let read: Vec<i64> =
+        sqlx::query_scalar("SELECT message_id FROM read_messages WHERE user_id = $1 ORDER BY message_id")
+            .bind(user.user_id)
+            .fetch_all(&db)
+            .await
+            .unwrap();
+
+    assert_eq!(vec![thread.message_id, answer.message_id], read);
+}

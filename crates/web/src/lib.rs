@@ -181,6 +181,7 @@ where
                 .route("/feeds/rss", get(controllers::feeds::rss_index))
                 .route("/feeds/rss/{thread_id}", get(controllers::feeds::rss_show))
                 .route("/new", get(controllers::threads::new).post(controllers::threads::create))
+                .route("/mark-all-read", post(controllers::messages::mark_all_read))
                 .route("/{year}", get(controllers::archive::months))
                 .route("/{year}/{month}", get(controllers::archive::threads))
                 .nest(

@@ -24,6 +24,7 @@ mod interesting;
 mod invisible_threads;
 mod jobs;
 mod mails;
+mod mark_all_read;
 mod messages;
 mod new_answer;
 mod new_thread;

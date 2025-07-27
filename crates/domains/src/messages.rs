@@ -394,3 +394,26 @@ pub async fn add_image_references(
 
     Ok(())
 }
+
+pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        INSERT INTO read_messages (message_id, user_id)
+        SELECT messages.message_id, $1
+        FROM messages
+        INNER JOIN threads USING (thread_id)
+        WHERE
+            messages.forum_id = ANY($2)
+            AND NOT threads.archived
+            AND NOT messages.deleted
+            AND NOT messages.draft
+        ON CONFLICT DO NOTHING
+        "#,
+        user_id,
+        forum_ids
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}

@@ -2,7 +2,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
@@ -22,10 +22,12 @@ use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
 use crate::jobs::messages::{IndexMessageImagesJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users};
 use crate::message_input::{MessageInput, normalize_tags};
+use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
-use crate::return_url::ReturnTo;
+use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
+use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::{identity, paths};
@@ -540,4 +542,22 @@ pub async fn versions(State(state): State<AppState>, target: VersionsTarget) -> 
         ctx: ctx.clone(),
     }
     .into_response())
+}
+
+#[debug_handler]
+pub async fn mark_all_read(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ctx: Ctx,
+    headers: HeaderMap,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let forum_ids = list_forum_ids(&ctx);
+
+    messages::mark_all_read(user.user_id, &forum_ids, &state.pool).await?;
+
+    let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
+    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, None);
+
+    Ok(Redirect::to(&url).into_response())
 }
