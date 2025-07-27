@@ -24,7 +24,7 @@ pub mod versions;
 #[cfg(test)]
 mod tests;
 
-const VOTING_RULES_URL: &str = "https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Bewertungsregeln";
+const VOTING_RULES_URL: &str = "https://wiki.selfhtml.org/wiki/Hilfe:Forum/Bewertungsregeln";
 const FLAG_MAIL: &str = "mailto:projekt@selfhtml.org";
 
 #[derive(Template)]
