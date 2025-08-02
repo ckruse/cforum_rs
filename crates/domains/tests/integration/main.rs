@@ -2,6 +2,7 @@ mod abilities;
 mod accounts;
 mod auditing;
 mod authentication;
+mod cites;
 mod messages;
 mod notifications;
 mod priv_messages;

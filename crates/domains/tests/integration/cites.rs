@@ -1,0 +1,99 @@
+use cf_domains::cites::{Cite, CiteQuery};
+use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+fn cite_ids(cites: &[Cite]) -> Vec<i64> {
+    cites.iter().map(|c| c.cite_id).collect()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn filters_by_archived_state_newest_first(db: PgPool) {
+    let older = CiteBuilder::new().archived(true).create(&db).await;
+    let newer = CiteBuilder::new().archived(true).create(&db).await;
+    CiteBuilder::new().create(&db).await;
+
+    let cites = CiteQuery::new().archived(true).fetch_all(&db).await.unwrap();
+
+    assert_eq!(cite_ids(&cites), vec![newer.cite_id, older.cite_id]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn not_voted_by_skips_voted_cites(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let voted = CiteBuilder::new().create(&db).await;
+    let undecided = CiteBuilder::new().create(&db).await;
+    CiteVoteBuilder::new().cite(&voted).user(&user).create(&db).await;
+
+    let cites = CiteQuery::new()
+        .not_voted_by(user.user_id)
+        .fetch_all(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(cite_ids(&cites), vec![undecided.cite_id]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fetch_page_paginates_and_rejects_overflow(db: PgPool) {
+    let first = CiteBuilder::new().create(&db).await;
+    let second = CiteBuilder::new().create(&db).await;
+    let third = CiteBuilder::new().create(&db).await;
+
+    let page = CiteQuery::new().fetch_page(Some(1), 2, &db).await.unwrap().unwrap();
+    assert_eq!(cite_ids(&page.cites), vec![third.cite_id, second.cite_id]);
+    assert_eq!((page.total, page.pages), (3, 2));
+
+    let page = CiteQuery::new().fetch_page(Some(2), 2, &db).await.unwrap().unwrap();
+    assert_eq!(cite_ids(&page.cites), vec![first.cite_id]);
+
+    assert!(CiteQuery::new().fetch_page(Some(3), 2, &db).await.unwrap().is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn loads_relations_only_when_requested(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let creator = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let message = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    let cite = CiteBuilder::new()
+        .user(&user)
+        .creator(&creator)
+        .message(&message)
+        .create(&db)
+        .await;
+    CiteVoteBuilder::new().cite(&cite).user(&voter).create(&db).await;
+
+    let loaded = CiteQuery::new()
+        .cite_id(cite.cite_id)
+        .with_votes(true)
+        .with_users(true)
+        .with_message(true)
+        .fetch_optional(&db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(loaded.votes.iter().map(|v| v.user_id).collect::<Vec<_>>(), vec![voter.user_id]);
+    assert_eq!(loaded.user.map(|u| u.user_id), Some(user.user_id));
+    assert_eq!(loaded.creator_user.map(|u| u.user_id), Some(creator.user_id));
+
+    let loaded_message = loaded.message.unwrap();
+    assert_eq!(loaded_message.message.message_id, message.message_id);
+    assert_eq!(loaded_message.thread.thread_id, thread.thread_id);
+
+    let bare = CiteQuery::new()
+        .cite_id(cite.cite_id)
+        .fetch_optional(&db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(bare.votes.is_empty());
+    assert!(bare.user.is_none());
+    assert!(bare.creator_user.is_none());
+    assert!(bare.message.is_none());
+}

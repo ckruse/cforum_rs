@@ -1,0 +1,6 @@
+ALTER TABLE cites
+  ALTER COLUMN user_id TYPE BIGINT,
+  ALTER COLUMN message_id TYPE BIGINT,
+  ALTER COLUMN creator_user_id TYPE BIGINT;
+
+ALTER TABLE cites_votes ALTER COLUMN user_id TYPE BIGINT;

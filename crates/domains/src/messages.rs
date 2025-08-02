@@ -208,6 +208,29 @@ pub(crate) async fn with_threads(
         .collect())
 }
 
+pub(crate) async fn load_with_threads(
+    message_ids: Vec<i64>,
+    viewer: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<HashMap<i64, MessageWithThread>, CoreError> {
+    let messages: Vec<Message> = with_user_flags(
+        sql::select()
+            .select("m.*")
+            .from("messages m")
+            .and_where_with_args("m.message_id = ANY($n)", vec![message_ids])?,
+        viewer,
+    )?
+    .into_query_as()
+    .fetch_all(&mut *db)
+    .await?;
+
+    Ok(with_threads(messages, db)
+        .await?
+        .into_iter()
+        .map(|entry| (entry.message.message_id, entry))
+        .collect())
+}
+
 pub async fn list_for_threads(
     thread_ids: &[i64],
     vis: &Visibility,

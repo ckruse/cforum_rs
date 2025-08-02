@@ -11,6 +11,7 @@ use tower_cookies::cookie;
 
 mod accounts;
 mod badges;
+mod cites;
 mod forums;
 mod groups;
 mod messages;
@@ -23,6 +24,7 @@ mod threads;
 
 pub use accounts::UserBuilder;
 pub use badges::{BadgeBuilder, BadgeUserBuilder};
+pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
 pub use messages::{InterestingMessageBuilder, MessageBuilder, ReadMessageBuilder, SubscriptionBuilder};
