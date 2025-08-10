@@ -40,6 +40,7 @@
       </details>
     </li>
 
+    <li class="cites"><a href="{{ cf_domains::paths::cites_url(ctx.config) }}"{% if ctx.original_path == "/cites" %} aria-current="page"{% endif %}>Zitatesammlung</a>{% if ctx.current_user.is_some() %} <span>(<a href="{{ cf_domains::paths::cites_voting_url(ctx.config) }}"{% if ctx.original_path == "/cites/voting" %} aria-current="page"{% endif %}>{{ ctx.counts.cites }}</a>)</span>{% endif %}</li>
     <li><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == "/search" %} aria-current="page"{% endif %}>Suche</a></li>
     <li><a href="{{ crate::paths::help_url(ctx) }}"{% if ctx.original_path == "/help" %} aria-current="page"{% endif %}>Hilfe</a></li>
 

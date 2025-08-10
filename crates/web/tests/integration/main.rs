@@ -17,6 +17,7 @@ use tower_sessions::session::{Id, Record};
 mod api;
 mod archive;
 mod badges;
+mod cites;
 mod csrf;
 mod edit;
 mod feeds;

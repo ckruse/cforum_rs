@@ -21,3 +21,6 @@
 
 [macros.table-overrides.'search_sections']
 'section_type' = "crate::search::sections::SectionType"
+
+[macros.table-overrides.'cites_votes']
+'vote_type' = "crate::cites::CiteVoteType"

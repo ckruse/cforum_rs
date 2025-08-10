@@ -1,10 +1,22 @@
-use cf_domains::cites::{Cite, CiteQuery};
+use cf_domains::cites::{self, Cite, CiteQuery, CiteVoteType};
 use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 fn cite_ids(cites: &[Cite]) -> Vec<i64> {
     cites.iter().map(|c| c.cite_id).collect()
+}
+
+async fn vote_types(cite_id: i64, db: &PgPool) -> Vec<Option<CiteVoteType>> {
+    let cite = CiteQuery::new()
+        .cite_id(cite_id)
+        .with_votes(true)
+        .fetch_optional(db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    cite.votes.into_iter().map(|v| v.vote_type).collect()
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -96,4 +108,26 @@ async fn loads_relations_only_when_requested(db: PgPool) {
     assert!(bare.user.is_none());
     assert!(bare.creator_user.is_none());
     assert!(bare.message.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn vote_sets_takes_back_and_replaces_votes(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let cite = CiteBuilder::new().create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Up, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Up)]);
+
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Down)]);
+
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![]);
 }

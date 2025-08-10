@@ -1,0 +1,19 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+{%- import "cites/_cite.html.j2" as cite -%}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {%- if cites.is_empty() %}
+  <p class="cf-no-data">bisher keine Zitate</p>
+  {%- else %}
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  {%- for view in cites %}
+  {{ cite::cite(view) }}
+  {%- endfor %}
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

@@ -624,9 +624,13 @@ pub(crate) fn score_title(message: &Message) -> String {
 }
 
 pub(crate) fn score_str(message: &Message) -> String {
-    let score = message.upvotes - message.downvotes;
+    format_score(message.upvotes.into(), message.downvotes.into())
+}
 
-    if message.upvotes + message.downvotes == 0 {
+pub(crate) fn format_score(upvotes: i64, downvotes: i64) -> String {
+    let score = upvotes - downvotes;
+
+    if upvotes + downvotes == 0 {
         "–".to_owned()
     } else if score == 0 {
         "±0".to_owned()

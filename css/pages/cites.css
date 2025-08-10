@@ -1,0 +1,40 @@
+.cf-cite {
+  .posting-header > header {
+    flex: 1 1 auto;
+  }
+
+  .cf-cite-header {
+    line-height: 1.6em;
+  }
+
+  .cf-cite-header h2,
+  .cf-cite-header h3 {
+    display: inline;
+    margin: 0;
+    font-size: 1em;
+    font-weight: bold;
+    line-height: inherit;
+
+    & a {
+      text-decoration: none;
+    }
+
+    & a:hover,
+    & a:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  .cf-cite-header h2:has(+ h3)::after {
+    content: ":";
+  }
+
+  .cf-cite-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: baseline;
+    margin-block: 0.5rem;
+    color: var(--muted);
+  }
+}

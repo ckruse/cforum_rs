@@ -1,5 +1,5 @@
 use cf_domains::accounts;
-use cf_fixtures::{NotificationBuilder, PrivMessageBuilder, UserBuilder};
+use cf_fixtures::{CiteBuilder, CiteVoteBuilder, NotificationBuilder, PrivMessageBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -52,4 +52,18 @@ async fn count_infos_counts_unread_notifications_and_mails_of_user(db: PgPool) {
 
     assert_eq!(2, counts.notifications);
     assert_eq!(1, counts.mails);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn count_infos_counts_undecided_cites_of_user(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    CiteBuilder::new().create(&db).await;
+    CiteBuilder::new().archived(true).create(&db).await;
+    let voted = CiteBuilder::new().create(&db).await;
+    CiteVoteBuilder::new().cite(&voted).user(&user).create(&db).await;
+
+    let counts = accounts::count_infos(user.user_id, &db).await.unwrap();
+
+    assert_eq!(1, counts.cites);
 }

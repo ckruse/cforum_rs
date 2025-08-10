@@ -65,6 +65,7 @@ pub async fn load_authors(user_ids: &[i64], db: impl PgExecutor<'_>) -> Result<H
 pub struct ContextCount {
     pub notifications: i64,
     pub mails: i64,
+    pub cites: i64,
 }
 
 pub async fn count_infos(user_id: i64, db: impl PgExecutor<'_>) -> Result<ContextCount, CoreError> {
@@ -73,7 +74,14 @@ pub async fn count_infos(user_id: i64, db: impl PgExecutor<'_>) -> Result<Contex
         r#"
         SELECT
             (SELECT COUNT(*) FROM notifications WHERE recipient_id = $1 AND is_read = false) AS "notifications!",
-            (SELECT COUNT(*) FROM priv_messages WHERE owner_id = $1 AND is_read = false) AS "mails!"
+            (SELECT COUNT(*) FROM priv_messages WHERE owner_id = $1 AND is_read = false) AS "mails!",
+            (
+                SELECT COUNT(*)
+                FROM cites c
+                WHERE
+                    NOT c.archived
+                    AND NOT EXISTS (SELECT 1 FROM cites_votes v WHERE v.cite_id = c.cite_id AND v.user_id = $1)
+            ) AS "cites!"
         "#,
         user_id
     )

@@ -4,10 +4,12 @@ use crate::accounts::SessionUser;
 use crate::badges::BadgeType;
 use crate::messages::Message;
 
+pub mod cites;
 pub mod forums;
 pub mod messages;
 pub mod tags;
 
+pub use cites::VoteCite;
 pub use forums::{CreateThread, ModerateForum, ReadForum};
 pub use messages::{AcceptMessage, AnswerMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};

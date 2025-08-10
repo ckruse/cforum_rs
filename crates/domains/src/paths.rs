@@ -476,6 +476,37 @@ pub fn badge_url(config: &Config, badge_slug: &str) -> String {
     url
 }
 
+pub fn cites_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 5);
+    url.push_str("cites");
+
+    url
+}
+
+pub fn cites_voting_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 12);
+    url.push_str("cites/voting");
+
+    url
+}
+
+pub fn cite_vote_url(config: &Config, cite_id: i64) -> String {
+    let mut url = cite_url(config, cite_id);
+    url.push_str("/vote");
+
+    url
+}
+
+pub fn cite_url(config: &Config, cite_id: i64) -> String {
+    let cite_id = cite_id.to_string();
+
+    let mut url = root_url_internal(config, 6 + cite_id.len());
+    url.push_str("cites/");
+    url.push_str(cite_id.as_str());
+
+    url
+}
+
 pub fn events_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 6);
     url.push_str("events");

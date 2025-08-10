@@ -1,4 +1,5 @@
 pub mod badges;
+pub mod cites;
 pub mod feeds;
 pub mod help;
 pub mod mails;

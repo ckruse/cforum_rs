@@ -1,0 +1,63 @@
+{% macro author_link(user, name) -%}
+  {%- if let Some(user) = user -%}
+    <a href="{{ crate::paths::user_url(ctx, user.user_id.clone()) }}">
+      {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(user.as_ref())) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+      {{ name -}}
+    </a>
+  {%- else -%}
+    {{ name }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro vote_button(cite_id, voting, button, value) -%}
+  <form method="post" action="{{ button.url }}" class="cf-inline-form">
+    <input type="hidden" name="return_to" value="{{ voting.return_to }}">
+    <button type="submit" name="type" value="{{ value }}" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="cite-{{ cite_id }}-title" title="{{ button.label }}">
+      <span class="visually-hidden">{{ button.label }}</span>
+    </button>
+  </form>
+{%- endmacro %}
+
+{% macro cite(view) -%}
+<article class="cf-thread-message cf-cite h-cite" id="cite-{{ view.cite.cite_id }}" aria-labelledby="cite-{{ view.cite.cite_id }}-title">
+  <div class="posting-header">
+    <header class="cf-cite-header">
+      <h2 id="cite-{{ view.cite.cite_id }}-title"><a href="{{ cf_domains::paths::cite_url(ctx.config, view.cite.cite_id.clone()) }}">Zitat #{{ view.cite.cite_id }}</a></h2>
+
+      {%- if let Some(origin) = view.origin %}
+      <h3 class="origin"><a class="p-name u-uid u-url" href="{{ origin.url }}">{{ origin.title }}</a></h3>
+      {%- endif %}
+
+      <div class="details">
+        <span class="author p-author h-card">{{ author_link(view.cite.user, view.cite.author) }}</span>
+
+        <time datetime="{{ helpers::iso_datetime(view.cite.cite_date) }}" class="dt-published">
+          {%- if let Some(origin) = view.origin -%}
+            <a href="{{ origin.url }}">{{ helpers::posting_date_post(ctx, view.cite.cite_date) }}</a>
+          {%- else -%}
+            {{ helpers::posting_date_post(ctx, view.cite.cite_date) }}
+          {%- endif -%}
+        </time>
+      </div>
+    </header>
+
+    {%- if let Some(voting) = view.voting %}
+    <div class="cf-voting-area" role="group" aria-labelledby="cite-{{ view.cite.cite_id }}-votes-label">
+      <span class="visually-hidden" id="cite-{{ view.cite.cite_id }}-votes-label">Bewertung von Zitat #{{ view.cite.cite_id }}</span>
+      {{ vote_button(view.cite.cite_id, voting, voting.down, "down") }}
+      <span class="votes"><span aria-hidden="true">{{ voting.score }}</span><span class="visually-hidden">{{ voting.score_title }}</span></span>
+      {{ vote_button(view.cite.cite_id, voting, voting.up, "up") }}
+    </div>
+    {%- endif %}
+  </div>
+
+  <div class="cf-posting-content cf-cite-content p-content">{{ view.content|safe }}</div>
+
+  <div class="cf-cite-footer">
+    {%- if let Some(creator) = view.cite.creator %}
+    erstellt von <span class="author">{{ author_link(view.cite.creator_user, creator) }}</span>
+    {%- endif %}
+    <time datetime="{{ helpers::iso_datetime(view.cite.created_at) }}" class="dt-accessed">{{ helpers::posting_date_post(ctx, view.cite.created_at) }}</time>
+  </div>
+</article>
+{%- endmacro %}
