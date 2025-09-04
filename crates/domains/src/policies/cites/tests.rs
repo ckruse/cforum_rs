@@ -78,3 +78,16 @@ fn only_signed_in_users_may_create_cites() {
     assert!(CreateCite::new(Actor::new(Some(&user), None)).allowed());
     assert!(!CreateCite::new(Actor::default()).allowed());
 }
+
+#[test]
+fn only_admins_may_edit_cites() {
+    let user = user();
+    let admin = SessionUser {
+        admin: true,
+        ..user.clone()
+    };
+
+    assert!(EditCite::new(Actor::new(Some(&admin), None)).allowed());
+    assert!(!EditCite::new(Actor::new(Some(&user), None)).allowed());
+    assert!(!EditCite::new(Actor::default()).allowed());
+}

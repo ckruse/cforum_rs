@@ -1,4 +1,4 @@
-use cf_domains::cites::{self, Cite, CiteInput, CiteQuery, CiteVoteType, NewCite};
+use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, NewCite};
 use cf_domains::settings::Options;
 use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -156,7 +156,7 @@ async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
         cite: "Ein Zitat".to_owned(),
     };
 
-    let (errors, source) = cites::validate(&input, &config, &Options::default(), &[forum.forum_id], &db)
+    let (errors, source) = cites::validate(&input, &config, &Options::default(), &[forum.forum_id], None, &db)
         .await
         .unwrap();
     assert!(errors.is_empty());
@@ -179,6 +179,41 @@ async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
 
     let audits: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'cites' AND relid = $1 AND act = 'create'")
+            .bind(cite.cite_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(audits, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn update_with_external_url_unlinks_message(db: PgPool) {
+    let admin = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let message = MessageBuilder::new().thread(&thread).create(&db).await;
+    let cite = CiteBuilder::new().message(&message).create(&db).await;
+
+    let changes = CiteChanges {
+        input: CiteInput {
+            url: "https://example.org/".to_owned(),
+            author: "Jemand".to_owned(),
+            cite: "Geändert".to_owned(),
+        },
+        creator: "Einreicher".to_owned(),
+        source: None,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let updated = cites::update(&cite, &changes, admin.user_id, &mut conn).await.unwrap();
+
+    assert_eq!(
+        (updated.url.as_str(), updated.author.as_str(), updated.message_id, updated.user_id),
+        ("https://example.org/", "Jemand", None, None)
+    );
+
+    let audits: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'cites' AND relid = $1 AND act = 'update'")
             .bind(cite.cite_id)
             .fetch_one(&db)
             .await

@@ -497,6 +497,13 @@ pub fn new_cite_url(config: &Config) -> String {
     url
 }
 
+pub fn edit_cite_url(config: &Config, cite_id: i64) -> String {
+    let mut url = cite_url(config, cite_id);
+    url.push_str("/edit");
+
+    url
+}
+
 pub fn cite_vote_url(config: &Config, cite_id: i64) -> String {
     let mut url = cite_url(config, cite_id);
     url.push_str("/vote");

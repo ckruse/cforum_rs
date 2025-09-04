@@ -36,3 +36,19 @@ impl Policy for CreateCite<'_> {
         self.actor.user.is_some()
     }
 }
+
+pub struct EditCite<'a> {
+    actor: Actor<'a>,
+}
+
+impl<'a> EditCite<'a> {
+    pub fn new(actor: Actor<'a>) -> Self {
+        Self { actor }
+    }
+}
+
+impl Policy for EditCite<'_> {
+    fn allowed(&self) -> bool {
+        self.actor.admin()
+    }
+}

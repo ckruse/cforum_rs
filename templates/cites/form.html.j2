@@ -14,6 +14,9 @@
   <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="cite-form-title">
     {{ form::text_field("url", "URL", input.url, "url", 0, "", true, "", "") }}
     {{ form::text_field("author", "Autor", input.author, "text", 0, "", false, "bei Beiträgen aus dem Forum wird der Autor des Beitrags übernommen", "") }}
+    {%- if let Some(creator) = creator %}
+    {{ form::text_field("creator", "Eingereicht von", creator, "text", 0, "", true, "", "") }}
+    {%- endif %}
     {{ form::textarea("cite", "Zitat", input.cite, "", "", cite_attributes()) }}
 
     <p class="form-actions">

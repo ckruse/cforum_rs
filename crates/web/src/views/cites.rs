@@ -1,7 +1,7 @@
 use cf_domains::cites::{Cite, CiteVoteType};
 use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
-use cf_domains::policies::{Policy, VoteCite};
+use cf_domains::policies::{EditCite, Policy, VoteCite};
 
 use crate::helpers;
 use crate::middlewares::context::Ctx;
@@ -14,6 +14,7 @@ pub struct CiteView {
     pub content: String,
     pub origin: Option<Origin>,
     pub voting: Option<CiteVoting>,
+    pub edit_url: Option<String>,
 }
 
 #[derive(Debug)]
@@ -36,12 +37,18 @@ pub fn cite_view(ctx: &Ctx, cite: Cite, return_to: &str) -> CiteView {
     let content = cf_markdown::render(&cite.cite, &markdown_config(ctx), Some(&doc_id), &[]);
     let origin = origin(ctx, &cite);
     let voting = voting(ctx, &cite, return_to);
+    let edit_url = if EditCite::new(ctx.actor()).allowed() {
+        Some(domain_paths::edit_cite_url(&ctx.config, cite.cite_id))
+    } else {
+        None
+    };
 
     CiteView {
         cite,
         content,
         origin,
         voting,
+        edit_url,
     }
 }
 

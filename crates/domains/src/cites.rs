@@ -130,6 +130,13 @@ pub struct CiteSource {
 }
 
 #[derive(Debug)]
+pub struct CiteChanges {
+    pub input: CiteInput,
+    pub creator: String,
+    pub source: Option<CiteSource>,
+}
+
+#[derive(Debug)]
 pub struct NewCite {
     pub input: CiteInput,
     pub creator: String,
@@ -173,6 +180,7 @@ pub async fn validate(
     config: &Config,
     settings: &Options,
     forum_ids: &[i64],
+    current_url: Option<&str>,
     db: impl PgExecutor<'_>,
 ) -> Result<(FieldErrors, Option<CiteSource>), CoreError> {
     let mut errors = FieldErrors::new();
@@ -181,22 +189,24 @@ pub async fn validate(
     let cite = Some(input.cite.as_str());
     let max = settings.max_message_length.unwrap_or(i64::MAX).max(0) as usize;
 
-    validations::required(&mut errors, "url", url, "Bitte gib eine URL an.");
-    validations::url_format(
-        &mut errors,
-        "url",
-        url,
-        "Die URL muss mit http:// oder https:// beginnen.",
-        "Die URL ist ungültig.",
-    );
+    if current_url != Some(input.url.as_str()) {
+        validations::required(&mut errors, "url", url, "Bitte gib eine URL an.");
+        validations::url_format(
+            &mut errors,
+            "url",
+            url,
+            "Die URL muss mit http:// oder https:// beginnen.",
+            "Die URL ist ungültig.",
+        );
 
-    if errors.is_empty()
-        && let Some(message_id) = message_id_from_url(config, &input.url)
-    {
-        source = self::source(message_id, forum_ids, db).await?;
+        if errors.is_empty()
+            && let Some(message_id) = message_id_from_url(config, &input.url)
+        {
+            source = self::source(message_id, forum_ids, db).await?;
 
-        if source.is_none() {
-            errors.add("url", "Dieser Beitrag wurde nicht gefunden.");
+            if source.is_none() {
+                errors.add("url", "Dieser Beitrag wurde nicht gefunden.");
+            }
         }
     }
 
@@ -248,6 +258,49 @@ pub async fn create(new: &NewCite, db: &mut PgConnection) -> Result<Cite, CoreEr
     tx.commit().await?;
 
     Ok(cite)
+}
+
+pub async fn update(
+    cite: &Cite,
+    changes: &CiteChanges,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Cite, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let (author, cite_user_id, message_id, cite_date) = match &changes.source {
+        Some(source) => (source.author.as_str(), source.user_id, Some(source.message_id), source.created_at),
+        None if changes.input.url == cite.url => {
+            (changes.input.author.as_str(), cite.user_id, cite.message_id, cite.cite_date)
+        }
+        None => (changes.input.author.as_str(), None, None, cite.cite_date),
+    };
+
+    let updated: Cite = sqlx::query_as(
+        r#"
+        UPDATE cites
+        SET url = $2, author = $3, creator = $4, cite = $5, user_id = $6, message_id = $7, cite_date = $8,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE cite_id = $1
+        RETURNING *
+        "#,
+    )
+    .bind(cite.cite_id)
+    .bind(&changes.input.url)
+    .bind(author)
+    .bind(&changes.creator)
+    .bind(&changes.input.cite)
+    .bind(cite_user_id)
+    .bind(message_id)
+    .bind(cite_date)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    auditing::audit(&updated, Act::Update, Some(user_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(updated)
 }
 
 pub async fn vote(cite_id: i64, user_id: i64, vote_type: CiteVoteType, db: &mut PgConnection) -> Result<(), CoreError> {

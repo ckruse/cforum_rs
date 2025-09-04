@@ -5,9 +5,9 @@ use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
-use cf_core::validations::FieldErrors;
-use cf_domains::cites::{self, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
-use cf_domains::policies::{CreateCite, Policy, VoteCite};
+use cf_core::validations::{self, FieldErrors};
+use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
+use cf_domains::policies::{CreateCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -112,6 +112,14 @@ fn subnav(ctx: &Ctx) -> Subnav {
     )
 }
 
+async fn fetch_cite(state: &AppState, cite_id: i64) -> Result<Cite, WebError> {
+    CiteQuery::new()
+        .cite_id(cite_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct VoteForm {
     r#type: CiteVoteType,
@@ -129,11 +137,7 @@ pub async fn vote(
     Path(cite_id): Path<i64>,
     Form(form): Form<VoteForm>,
 ) -> Result<Response, WebError> {
-    let cite = CiteQuery::new()
-        .cite_id(cite_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)?;
+    let cite = fetch_cite(&state, cite_id).await?;
 
     VoteCite::new(ctx.actor(), &cite).check()?;
 
@@ -189,6 +193,8 @@ pub struct CiteForm {
     author: String,
     #[serde(default, deserialize_with = "detrim::string")]
     cite: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    creator: String,
 }
 
 impl From<CiteForm> for CiteInput {
@@ -205,11 +211,12 @@ impl From<CiteForm> for CiteInput {
 #[template(path = "cites/form.html.j2")]
 struct FormTpl {
     ctx: Ctx,
-    title: &'static str,
+    title: String,
     action_url: String,
     cancel_url: String,
     submit: &'static str,
     input: CiteInput,
+    creator: Option<String>,
     max_length: i64,
     errors: FieldErrors,
 }
@@ -234,13 +241,28 @@ impl FormTpl {
 
 fn new_form(ctx: Ctx, input: CiteInput, errors: FieldErrors) -> FormTpl {
     FormTpl {
-        title: "Neues Zitat vorschlagen",
+        title: "Neues Zitat vorschlagen".to_owned(),
         action_url: domain_paths::cites_url(&ctx.config),
         cancel_url: domain_paths::cites_url(&ctx.config),
         submit: "Zitat vorschlagen",
         max_length: ctx.settings.max_message_length.unwrap_or_default(),
         ctx,
         input,
+        creator: None,
+        errors,
+    }
+}
+
+fn edit_form(ctx: Ctx, cite: &Cite, input: CiteInput, creator: String, errors: FieldErrors) -> FormTpl {
+    FormTpl {
+        title: format!("Zitat #{} bearbeiten", cite.cite_id),
+        action_url: domain_paths::cite_url(&ctx.config, cite.cite_id),
+        cancel_url: domain_paths::cite_url(&ctx.config, cite.cite_id),
+        submit: "Zitat speichern",
+        max_length: ctx.settings.max_message_length.unwrap_or_default(),
+        ctx,
+        input,
+        creator: Some(creator),
         errors,
     }
 }
@@ -264,7 +286,7 @@ pub async fn create(
 
     let input = CiteInput::from(form);
     let forum_ids = ctx.visible_forums.iter().map(|f| f.forum_id).collect::<Vec<_>>();
-    let (errors, source) = cites::validate(&input, &ctx.config, &ctx.settings, &forum_ids, &state.pool).await?;
+    let (errors, source) = cites::validate(&input, &ctx.config, &ctx.settings, &forum_ids, None, &state.pool).await?;
 
     if !errors.is_empty() {
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, new_form(ctx, input, errors)).into_response());
@@ -288,13 +310,75 @@ pub async fn create(
 }
 
 #[debug_handler]
-pub async fn edit() -> impl IntoResponse {
-    ""
+pub async fn edit(
+    State(state): State<AppState>,
+    _user: CurrentUser,
+    ctx: Ctx,
+    Path(cite_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let cite = fetch_cite(&state, cite_id).await?;
+
+    EditCite::new(ctx.actor()).check()?;
+
+    let input = CiteInput {
+        url: cite.url.clone(),
+        author: cite.author.clone(),
+        cite: cite.cite.clone(),
+    };
+    let creator = cite.creator.clone().unwrap_or_default();
+
+    Ok(edit_form(ctx, &cite, input, creator, FieldErrors::new()).into_response())
 }
 
 #[debug_handler]
-pub async fn update() -> impl IntoResponse {
-    ""
+pub async fn update(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ctx: Ctx,
+    session: Session,
+    Path(cite_id): Path<i64>,
+    HtmlForm(form): HtmlForm<CiteForm>,
+) -> Result<Response, WebError> {
+    let cite = fetch_cite(&state, cite_id).await?;
+
+    EditCite::new(ctx.actor()).check()?;
+
+    let CiteForm {
+        url,
+        author,
+        cite: text,
+        creator,
+    } = form;
+    let input = CiteInput {
+        url,
+        author,
+        cite: text,
+    };
+    let forum_ids = ctx.visible_forums.iter().map(|f| f.forum_id).collect::<Vec<_>>();
+    let (mut errors, source) =
+        cites::validate(&input, &ctx.config, &ctx.settings, &forum_ids, Some(&cite.url), &state.pool).await?;
+
+    validations::required(
+        &mut errors,
+        "creator",
+        Some(creator.as_str()),
+        "Bitte gib an, wer das Zitat eingereicht hat.",
+    );
+
+    if !errors.is_empty() {
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, edit_form(ctx, &cite, input, creator, errors)).into_response());
+    }
+
+    let changes = CiteChanges { input, creator, source };
+
+    let mut conn = state.pool.acquire().await?;
+    cites::update(&cite, &changes, user.user_id, &mut conn).await?;
+
+    session
+        .insert("flash", "Das Zitat wurde erfolgreich gespeichert.")
+        .await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite.cite_id)))
 }
 
 #[debug_handler]

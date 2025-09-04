@@ -59,5 +59,11 @@
     {%- endif %}
     <time datetime="{{ helpers::iso_datetime(view.cite.created_at) }}" class="dt-accessed">{{ helpers::posting_date_post(ctx, view.cite.created_at) }}</time>
   </div>
+
+  {%- if let Some(url) = view.edit_url %}
+  <div class="cf-cite-actions">
+    <a class="cf-btn" href="{{ url }}">bearbeiten</a>
+  </div>
+  {%- endif %}
 </article>
 {%- endmacro %}
