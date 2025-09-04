@@ -20,3 +20,19 @@ impl Policy for VoteCite<'_> {
         self.actor.user.is_some() && !self.cite.archived
     }
 }
+
+pub struct CreateCite<'a> {
+    actor: Actor<'a>,
+}
+
+impl<'a> CreateCite<'a> {
+    pub fn new(actor: Actor<'a>) -> Self {
+        Self { actor }
+    }
+}
+
+impl Policy for CreateCite<'_> {
+    fn allowed(&self) -> bool {
+        self.actor.user.is_some()
+    }
+}

@@ -1,4 +1,5 @@
-use cf_domains::cites::{self, Cite, CiteQuery, CiteVoteType};
+use cf_domains::cites::{self, Cite, CiteInput, CiteQuery, CiteVoteType, NewCite};
+use cf_domains::settings::Options;
 use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -130,4 +131,57 @@ async fn vote_sets_takes_back_and_replaces_votes(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(vote_types(cite.cite_id, &db).await, vec![]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
+    let config = cf_fixtures::config();
+    let author = UserBuilder::new().create(&db).await;
+    let creator = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().slug("html").create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/23/zitat")
+        .create(&db)
+        .await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    let input = CiteInput {
+        url: cf_domains::paths::message_url(&config, Some(&forum), &thread, message.message_id),
+        author: String::new(),
+        cite: "Ein Zitat".to_owned(),
+    };
+
+    let (errors, source) = cites::validate(&input, &config, &Options::default(), &[forum.forum_id], &db)
+        .await
+        .unwrap();
+    assert!(errors.is_empty());
+
+    let new_cite = NewCite {
+        input,
+        creator: creator.username.clone(),
+        creator_user_id: creator.user_id,
+        source,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let cite = cites::create(&new_cite, &mut conn).await.unwrap();
+
+    assert_eq!(
+        (cite.author.as_str(), cite.user_id, cite.message_id, cite.cite_date),
+        (message.author.as_str(), Some(author.user_id), Some(message.message_id), message.created_at)
+    );
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Up)]);
+
+    let audits: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'cites' AND relid = $1 AND act = 'create'")
+            .bind(cite.cite_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(audits, 1);
 }

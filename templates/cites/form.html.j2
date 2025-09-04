@@ -1,0 +1,24 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="cite-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="cite-form-title">
+    {{ form::text_field("url", "URL", input.url, "url", 0, "", true, "", "") }}
+    {{ form::text_field("author", "Autor", input.author, "text", 0, "", false, "bei Beiträgen aus dem Forum wird der Autor des Beitrags übernommen", "") }}
+    {{ form::textarea("cite", "Zitat", input.cite, "", "", cite_attributes()) }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">{{ submit }}</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

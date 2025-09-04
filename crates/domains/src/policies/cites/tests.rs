@@ -70,3 +70,11 @@ fn signed_in_users_may_vote_on_open_cites_only() {
     assert!(!VoteCite::new(signed_in, &cite(true)).allowed());
     assert!(!VoteCite::new(Actor::default(), &cite(false)).allowed());
 }
+
+#[test]
+fn only_signed_in_users_may_create_cites() {
+    let user = user();
+
+    assert!(CreateCite::new(Actor::new(Some(&user), None)).allowed());
+    assert!(!CreateCite::new(Actor::default()).allowed());
+}

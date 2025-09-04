@@ -1,19 +1,27 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use cf_core::CoreError;
+use cf_core::config::Config;
+use cf_core::validations::{self, FieldErrors};
 use jiff_sqlx::DateTime;
-use serde::Deserialize;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
 use sqlx::{Acquire, PgConnection, PgExecutor};
 
 use crate::accounts::Author;
+use crate::auditing::{self, Act, Auditable};
 use crate::messages::MessageWithThread;
+use crate::paths;
 use crate::profiles::MonthCount;
+use crate::settings::Options;
 
 mod query;
+#[cfg(test)]
+mod tests;
 
 pub use query::CiteQuery;
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Cite {
     pub cite_id: i64,
     pub old_id: Option<i32>,
@@ -31,14 +39,30 @@ pub struct Cite {
     pub cite_date: DateTime,
     pub archived: bool,
 
+    #[serde(skip)]
     #[sqlx(skip)]
     pub user: Option<Arc<Author>>,
+    #[serde(skip)]
     #[sqlx(skip)]
     pub creator_user: Option<Arc<Author>>,
+    #[serde(skip)]
     #[sqlx(skip)]
     pub message: Option<Arc<MessageWithThread>>,
+    #[serde(skip)]
     #[sqlx(skip)]
     pub votes: Vec<CiteVote>,
+}
+
+impl Auditable for Cite {
+    const RELATION: &'static str = "cites";
+
+    fn audit_id(&self) -> i64 {
+        self.cite_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }
 
 impl Cite {
@@ -62,7 +86,7 @@ impl Cite {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[repr(i32)]
 pub enum CiteVoteType {
@@ -88,6 +112,142 @@ pub struct CitePage {
     pub total: i64,
     pub pages: i64,
     pub per_page: i64,
+}
+
+#[derive(Debug, Default)]
+pub struct CiteInput {
+    pub url: String,
+    pub author: String,
+    pub cite: String,
+}
+
+#[derive(Debug)]
+pub struct CiteSource {
+    pub message_id: i64,
+    pub user_id: Option<i64>,
+    pub author: String,
+    pub created_at: DateTime,
+}
+
+#[derive(Debug)]
+pub struct NewCite {
+    pub input: CiteInput,
+    pub creator: String,
+    pub creator_user_id: i64,
+    pub source: Option<CiteSource>,
+}
+
+static MESSAGE_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[\w-]+/\d{4,}/[a-z]{3}/\d{1,2}/[^/]+/(\d+)$").unwrap());
+
+pub fn message_id_from_url(config: &Config, url: &str) -> Option<i64> {
+    let path = url.strip_prefix(&paths::root_url(config))?;
+    let path = path.split(['#', '?']).next()?;
+
+    MESSAGE_PATH.captures(path)?.get(1)?.as_str().parse().ok()
+}
+
+pub async fn source(
+    message_id: i64,
+    forum_ids: &[i64],
+    db: impl PgExecutor<'_>,
+) -> Result<Option<CiteSource>, CoreError> {
+    sqlx::query_as!(
+        CiteSource,
+        r#"
+        SELECT m.message_id, m.user_id, m.author, m.created_at
+        FROM messages m
+        INNER JOIN threads t USING (thread_id)
+        WHERE m.message_id = $1 AND t.forum_id = ANY($2) AND NOT m.deleted AND NOT m.draft
+        "#,
+        message_id,
+        forum_ids
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn validate(
+    input: &CiteInput,
+    config: &Config,
+    settings: &Options,
+    forum_ids: &[i64],
+    db: impl PgExecutor<'_>,
+) -> Result<(FieldErrors, Option<CiteSource>), CoreError> {
+    let mut errors = FieldErrors::new();
+    let mut source = None;
+    let url = Some(input.url.as_str());
+    let cite = Some(input.cite.as_str());
+    let max = settings.max_message_length.unwrap_or(i64::MAX).max(0) as usize;
+
+    validations::required(&mut errors, "url", url, "Bitte gib eine URL an.");
+    validations::url_format(
+        &mut errors,
+        "url",
+        url,
+        "Die URL muss mit http:// oder https:// beginnen.",
+        "Die URL ist ungültig.",
+    );
+
+    if errors.is_empty()
+        && let Some(message_id) = message_id_from_url(config, &input.url)
+    {
+        source = self::source(message_id, forum_ids, db).await?;
+
+        if source.is_none() {
+            errors.add("url", "Dieser Beitrag wurde nicht gefunden.");
+        }
+    }
+
+    if source.is_none() {
+        validations::required(&mut errors, "author", Some(input.author.as_str()), "Bitte gib einen Autor an.");
+    }
+
+    validations::required(&mut errors, "cite", cite, "Bitte gib einen Zitattext an.");
+    validations::max_length(
+        &mut errors,
+        "cite",
+        cite,
+        max,
+        &format!("Der Zitattext darf höchstens {max} Zeichen lang sein."),
+    );
+
+    Ok((errors, source))
+}
+
+pub async fn create(new: &NewCite, db: &mut PgConnection) -> Result<Cite, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let (author, user_id, message_id, cite_date) = match &new.source {
+        Some(source) => (source.author.as_str(), source.user_id, Some(source.message_id), Some(source.created_at)),
+        None => (new.input.author.as_str(), None, None, None),
+    };
+
+    let cite: Cite = sqlx::query_as(
+        r#"
+        INSERT INTO cites (url, author, cite, creator, creator_user_id, user_id, message_id, cite_date, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, NOW() AT TIME ZONE 'utc'), NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING *
+        "#,
+    )
+    .bind(&new.input.url)
+    .bind(author)
+    .bind(&new.input.cite)
+    .bind(&new.creator)
+    .bind(new.creator_user_id)
+    .bind(user_id)
+    .bind(message_id)
+    .bind(cite_date)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    vote(cite.cite_id, new.creator_user_id, CiteVoteType::Up, &mut tx).await?;
+    auditing::audit(&cite, Act::Create, Some(new.creator_user_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(cite)
 }
 
 pub async fn vote(cite_id: i64, user_id: i64, vote_type: CiteVoteType, db: &mut PgConnection) -> Result<(), CoreError> {

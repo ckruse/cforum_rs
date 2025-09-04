@@ -9,7 +9,7 @@ pub mod forums;
 pub mod messages;
 pub mod tags;
 
-pub use cites::VoteCite;
+pub use cites::{CreateCite, VoteCite};
 pub use forums::{CreateThread, ModerateForum, ReadForum};
 pub use messages::{AcceptMessage, AnswerMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};

@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use cf_domains::cites::CiteQuery;
 use cf_fixtures::{CiteBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -74,4 +75,56 @@ async fn voting_on_archived_cite_is_forbidden(pool: PgPool) {
         .await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_is_forbidden_for_anonymous_users(pool: PgPool) {
+    let app = App::new(pool).await;
+    let response = cf_fixtures::get("/cites/new").send(&app.router).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_suggests_cite_and_redirects_to_it(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post("/cites")
+        .form(&[
+            ("url", "https://example.org/"),
+            ("author", "Jemand"),
+            ("cite", "Ein Zitat"),
+        ])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let cite = CiteQuery::new()
+        .archived(false)
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .remove(0);
+
+    assert_eq!(super::location(&response), Some(format!("http://localhost:4001/cites/{}", cite.cite_id).as_str()));
+    assert_eq!(cite.creator_user_id, Some(user.user_id));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_without_cite_text_is_unprocessable(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post("/cites")
+        .form(&[("url", "https://example.org/"), ("author", "Jemand"), ("cite", "")])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
