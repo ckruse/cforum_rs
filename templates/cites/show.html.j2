@@ -1,0 +1,12 @@
+{% extends "layout/app.html.j2" %}
+{%- import "cites/_cite.html.j2" as cite -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ cite::cite(cite) }}
+{% endblock %}

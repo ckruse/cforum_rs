@@ -128,3 +128,26 @@ async fn create_without_cite_text_is_unprocessable(pool: PgPool) {
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn show_renders_cite_or_not_found(pool: PgPool) {
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let response = cf_fixtures::get(&format!("/cites/{}", cite.cite_id))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert!(
+        super::body_text(response)
+            .await
+            .contains(&format!("Zitat #{}", cite.cite_id))
+    );
+
+    let response = cf_fixtures::get(&format!("/cites/{}", cite.cite_id + 1))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+}

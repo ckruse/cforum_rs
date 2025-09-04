@@ -83,6 +83,16 @@ async fn list(
         .map(|cite| cite_view(&ctx, cite, &current_url))
         .collect();
 
+    Ok(IndexTpl {
+        title,
+        cites,
+        page_links,
+        subnav: subnav(&ctx),
+        ctx,
+    })
+}
+
+fn subnav(ctx: &Ctx) -> Subnav {
     let mut actions = Vec::new();
 
     if CreateCite::new(ctx.actor()).allowed() {
@@ -93,19 +103,13 @@ async fn list(
         actions.push(NavLink::new("Zitate bewerten", domain_paths::cites_voting_url(&ctx.config)));
     }
 
-    Ok(IndexTpl {
-        title,
-        cites,
-        page_links,
-        subnav: Subnav::build(
-            &ctx,
-            PageNav {
-                actions,
-                ..PageNav::default()
-            },
-        ),
+    Subnav::build(
         ctx,
-    })
+        PageNav {
+            actions,
+            ..PageNav::default()
+        },
+    )
 }
 
 #[derive(Debug, Deserialize)]
@@ -145,9 +149,36 @@ pub async fn vote(
     Ok(Redirect::to(&target).into_response())
 }
 
+#[derive(Template, WebTemplate)]
+#[template(path = "cites/show.html.j2")]
+struct ShowTpl {
+    ctx: Ctx,
+    title: String,
+    cite: CiteView,
+    subnav: Subnav,
+}
+
 #[debug_handler]
-pub async fn show() -> impl IntoResponse {
-    ""
+pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(cite_id): Path<i64>) -> Result<Response, WebError> {
+    let cite = CiteQuery::new()
+        .cite_id(cite_id)
+        .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
+        .with_votes(true)
+        .with_users(true)
+        .with_message(true)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let current_url = domain_paths::cite_url(&ctx.config, cite.cite_id);
+
+    Ok(ShowTpl {
+        title: format!("Zitat #{}", cite.cite_id),
+        cite: cite_view(&ctx, cite, &current_url),
+        subnav: subnav(&ctx),
+        ctx,
+    }
+    .into_response())
 }
 
 #[derive(Debug, Deserialize)]
