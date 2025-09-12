@@ -105,7 +105,7 @@ pub(super) async fn index_message(
     let document = Document {
         section_id,
         reference_id: message.message_id,
-        forum_id: message.forum_id,
+        forum_id: Some(message.forum_id),
         user_id: message.user_id,
         url: &url,
         relevance: relevance(base, message),

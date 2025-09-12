@@ -8,6 +8,7 @@ use sqlx::PgPool;
 
 mod index_message_images;
 mod notify_mentions;
+mod notify_new_cite;
 mod notify_new_message;
 mod notify_new_thread;
 mod resend_user_confirmation_mailer;

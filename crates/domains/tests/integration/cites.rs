@@ -1,6 +1,14 @@
-use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, NewCite};
+use cf_domains::cites::{
+    self, Cite, CiteArchiverJob, CiteChanges, CiteInput, CiteQuery, CiteVoteType, IndexCiteJob, NewCite,
+    ReindexCitesJob,
+};
+use cf_domains::paths;
 use cf_domains::settings::Options;
 use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_jobs::WorkerJob;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -254,4 +262,108 @@ async fn delete_removes_cite_with_votes_and_audits(db: PgPool) {
             .await
             .unwrap();
     assert_eq!(audits, 1);
+}
+
+fn weeks_ago(weeks: i64) -> DateTime {
+    (Timestamp::now() - SignedDuration::from_hours(weeks * 7 * 24))
+        .to_zoned(TimeZone::UTC)
+        .datetime()
+        .into()
+}
+
+async fn cite_documents(db: &PgPool) -> Vec<(Option<i64>, String, String)> {
+    sqlx::query_as(
+        r#"
+        SELECT d.reference_id, d.title, d.url
+        FROM search_documents d
+        INNER JOIN search_sections s USING (search_section_id)
+        WHERE s.section_type = 'cites'
+        ORDER BY d.reference_id
+        "#,
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn archiver_archives_upvoted_and_discards_unvoted_old_cites(db: PgPool) {
+    let voter = UserBuilder::new().create(&db).await;
+    let upvoted = CiteBuilder::new().created_at(weeks_ago(3)).create(&db).await;
+    CiteVoteBuilder::new().cite(&upvoted).user(&voter).create(&db).await;
+    let unvoted = CiteBuilder::new().created_at(weeks_ago(3)).create(&db).await;
+    let young = CiteBuilder::new().create(&db).await;
+
+    CiteArchiverJob
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<CiteArchiverJob>())
+        .await
+        .expect("job should succeed");
+
+    let remaining: Vec<(i64, bool)> = sqlx::query_as("SELECT cite_id, archived FROM cites ORDER BY cite_id")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(remaining, vec![(upvoted.cite_id, true), (young.cite_id, false)]);
+
+    let audits: Vec<(i64, String)> =
+        sqlx::query_as("SELECT relid, act FROM auditing WHERE relation = 'cites' ORDER BY relid")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        audits,
+        vec![(upvoted.cite_id, "archive".to_owned()), (unvoted.cite_id, "archive-del".to_owned())]
+    );
+
+    let jobs: Vec<serde_json::Value> = sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'IndexCiteJob'")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(jobs, vec![serde_json::json!({ "cite_id": upvoted.cite_id })]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn index_cite_job_creates_section_and_document(db: PgPool) {
+    let cite = CiteBuilder::new().create(&db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    IndexCiteJob { cite_id: cite.cite_id }
+        .execute(state.clone(), &cf_fixtures::job_model::<IndexCiteJob>())
+        .await
+        .expect("cite should be indexed");
+
+    assert_eq!(
+        cite_documents(&db).await,
+        vec![(
+            Some(cite.cite_id),
+            format!("Zitat #{}", cite.cite_id),
+            paths::cite_url(&state.config, cite.cite_id)
+        )]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn reindex_cites_job_indexes_cites_and_removes_orphans(db: PgPool) {
+    let orphan = CiteBuilder::new().create(&db).await;
+    let cite = CiteBuilder::new().create(&db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    IndexCiteJob { cite_id: orphan.cite_id }
+        .execute(state.clone(), &cf_fixtures::job_model::<IndexCiteJob>())
+        .await
+        .expect("cite should be indexed");
+
+    sqlx::query("DELETE FROM cites WHERE cite_id = $1")
+        .bind(orphan.cite_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    ReindexCitesJob::default()
+        .execute(state.clone(), &cf_fixtures::job_model::<ReindexCitesJob>())
+        .await
+        .expect("cites should be reindexed");
+
+    let ids = cite_documents(&db).await.into_iter().map(|(id, _, _)| id).collect::<Vec<_>>();
+    assert_eq!(ids, vec![Some(cite.cite_id)]);
 }

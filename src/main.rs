@@ -44,12 +44,17 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_domains::search::IndexMessageJob>()
         .register::<cf_domains::media::ResizeImageJob>()
         .register::<cf_domains::search::ReindexMessagesJob>()
+        .register::<cf_domains::cites::IndexCiteJob>()
+        .register::<cf_domains::cites::ReindexCitesJob>()
+        .register::<cf_web::jobs::cites::NotifyNewCiteJob>()
+        .register::<cf_web::jobs::cites::CiteNotificationMailerJob>()
         // System jobs
         .register::<cf_domains::accounts::DeleteUserJob>()
         .register_cron::<cf_domains::accounts::CleanupUnconfirmedUsersJob>()
         .register_cron::<cf_domains::accounts::CleanTokensJob>()
         .register_cron::<cf_domains::auditing::AuditingCleanupJob>()
-        .register_cron::<cf_domains::threads::ArchiverJob>();
+        .register_cron::<cf_domains::threads::ArchiverJob>()
+        .register_cron::<cf_domains::cites::CiteArchiverJob>();
 
     let handle = registry.start().await?;
 

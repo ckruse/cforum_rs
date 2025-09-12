@@ -112,6 +112,20 @@ async fn create_suggests_cite_and_redirects_to_it(pool: PgPool) {
 
     assert_eq!(super::location(&response), Some(format!("http://localhost:4001/cites/{}", cite.cite_id).as_str()));
     assert_eq!(cite.creator_user_id, Some(user.user_id));
+
+    let jobs: Vec<(String, serde_json::Value)> = sqlx::query_as("SELECT job_name, payload FROM jobs ORDER BY job_name")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let payload = serde_json::json!({ "cite_id": cite.cite_id });
+
+    assert_eq!(
+        jobs,
+        vec![
+            ("IndexCiteJob".to_owned(), payload.clone()),
+            ("NotifyNewCiteJob".to_owned(), payload)
+        ]
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

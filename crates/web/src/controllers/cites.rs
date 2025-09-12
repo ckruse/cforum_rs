@@ -6,14 +6,18 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::{self, FieldErrors};
-use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
+use cf_domains::cites::{
+    self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, IndexCiteJob, NewCite,
+};
 use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
+use crate::jobs::cites::NotifyNewCiteJob;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::return_url::return_url;
@@ -303,14 +307,18 @@ pub async fn create(
         source,
     };
 
-    let mut conn = state.pool.acquire().await?;
-    let cite = cites::create(&new_cite, &mut conn).await?;
+    let mut tx = state.pool.begin().await?;
+    let cite = cites::create(&new_cite, &mut tx).await?;
+    let cite_id = cite.cite_id;
+    cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(NotifyNewCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
+    tx.commit().await?;
 
     session
         .insert("flash", "Das Zitat wurde erfolgreich vorgeschlagen.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite.cite_id)))
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite_id)))
 }
 
 #[debug_handler]
@@ -375,8 +383,10 @@ pub async fn update(
 
     let changes = CiteChanges { input, creator, source };
 
-    let mut conn = state.pool.acquire().await?;
-    cites::update(&cite, &changes, user.user_id, &mut conn).await?;
+    let mut tx = state.pool.begin().await?;
+    cites::update(&cite, &changes, user.user_id, &mut tx).await?;
+    cf_jobs::enqueue(IndexCiteJob { cite_id: cite.cite_id }, EnqueueOpts::default(), &mut tx).await?;
+    tx.commit().await?;
 
     session
         .insert("flash", "Das Zitat wurde erfolgreich gespeichert.")

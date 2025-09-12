@@ -52,3 +52,25 @@ pub async fn create_forum_section(forum: &Forum, db: impl PgExecutor<'_>) -> Res
     .await
     .map_err(CoreError::from)
 }
+
+pub fn find_cites_section(sections: &[Arc<SearchSection>]) -> Option<i32> {
+    sections
+        .iter()
+        .find(|section| section.section_type == SectionType::Cites)
+        .map(|section| section.search_section_id)
+}
+
+pub async fn create_cites_section(db: impl PgExecutor<'_>) -> Result<Option<SearchSection>, CoreError> {
+    sqlx::query_as!(
+        SearchSection,
+        r#"
+        INSERT INTO search_sections (name, position, section_type)
+        VALUES ('Zitate', -1, 'cites')
+        ON CONFLICT (name) DO NOTHING
+        RETURNING *
+        "#
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}

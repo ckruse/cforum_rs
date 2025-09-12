@@ -256,6 +256,32 @@ pub async fn new_thread_watchers(db: impl PgExecutor<'_>) -> Result<Vec<(i64, No
     Ok(watchers)
 }
 
+pub async fn cite_watchers(
+    creator_user_id: Option<i64>,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<(i64, Notify)>, CoreError> {
+    let watchers = sqlx::query!(
+        r#"
+        SELECT s.user_id AS "user_id!", s.options
+        FROM settings s
+        INNER JOIN users u USING (user_id)
+        WHERE
+          u.active
+          AND s.user_id IS DISTINCT FROM $1
+          AND s.options->>'notify_on_cite' IN ('yes', 'email')
+        ORDER BY s.user_id
+        "#,
+        creator_user_id
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .filter_map(|row| Some((row.user_id, row.options.0.notify_on_cite?)))
+    .collect();
+
+    Ok(watchers)
+}
+
 pub async fn subscribers(message_ids: &[i64], db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
     sqlx::query_scalar!(
         r#"

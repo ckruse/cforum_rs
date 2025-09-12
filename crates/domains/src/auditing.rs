@@ -15,6 +15,7 @@ pub enum Act {
     Retag,
     Confirm,
     Archive,
+    ArchiveDelete,
 }
 
 impl Act {
@@ -28,6 +29,7 @@ impl Act {
             Act::Retag => "retag",
             Act::Confirm => "confirm",
             Act::Archive => "archive",
+            Act::ArchiveDelete => "archive-del",
         }
     }
 }

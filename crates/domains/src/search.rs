@@ -19,7 +19,7 @@ pub const SEARCH_DICT: &str = "german";
 pub struct Document<'a> {
     pub section_id: i32,
     pub reference_id: i64,
-    pub forum_id: i64,
+    pub forum_id: Option<i64>,
     pub user_id: Option<i64>,
     pub url: &'a str,
     pub relevance: f64,

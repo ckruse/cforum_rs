@@ -15,11 +15,18 @@ use crate::paths;
 use crate::profiles::MonthCount;
 use crate::settings::Options;
 
+mod archiver_job;
+mod index_cite_job;
 mod query;
+mod reindex_cites_job;
+
 #[cfg(test)]
 mod tests;
 
+pub use archiver_job::CiteArchiverJob;
+pub use index_cite_job::IndexCiteJob;
 pub use query::CiteQuery;
+pub use reindex_cites_job::ReindexCitesJob;
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Cite {
@@ -314,9 +321,13 @@ pub async fn update(
 }
 
 pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    remove(cite, Act::Destroy, Some(user_id), db).await
+}
+
+async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnection) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
 
-    auditing::audit(cite, Act::Destroy, Some(user_id), &mut tx).await?;
+    auditing::audit(cite, act, user_id, &mut tx).await?;
 
     sqlx::query!(
         r#"

@@ -1,0 +1,18 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>{{ subject }}</p>
+
+<p>Zum Zitat: <a href="{{ url }}">{{ url }}</a></p>
+
+<hr>
+
+{{ content|safe }}
+
+<hr>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}
