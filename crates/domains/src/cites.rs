@@ -226,6 +226,16 @@ pub async fn validate(
     Ok((errors, source))
 }
 
+pub async fn get_cite(cite_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Cite>, CoreError> {
+    CiteQuery::new()
+        .cite_id(cite_id)
+        .build()?
+        .into_query_as()
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
 pub async fn create(new: &NewCite, db: &mut PgConnection) -> Result<Cite, CoreError> {
     let mut tx = db.begin().await?;
 

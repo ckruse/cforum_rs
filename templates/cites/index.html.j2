@@ -15,7 +15,7 @@
   {{ pager::pagination(page_links, "Seiten oben") }}
 
   {%- for view in cites %}
-  {{ cite::cite(view) }}
+  {{ cite::cite(view, true) }}
   {%- endfor %}
 
   {{ pager::pagination(page_links, "Seiten unten") }}

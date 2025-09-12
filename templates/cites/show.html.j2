@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block content %}
-  <h1>{{ title }}</h1>
+  <h1 id="cite-{{ cite.cite.cite_id }}-title">{{ title }}</h1>
 
-  {{ cite::cite(cite) }}
+  {{ cite::cite(cite, false) }}
 {% endblock %}

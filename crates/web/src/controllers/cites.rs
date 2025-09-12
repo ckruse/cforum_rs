@@ -112,14 +112,6 @@ fn subnav(ctx: &Ctx) -> Subnav {
     )
 }
 
-async fn fetch_cite(state: &AppState, cite_id: i64) -> Result<Cite, WebError> {
-    CiteQuery::new()
-        .cite_id(cite_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(WebError::NotFound)
-}
-
 #[derive(Debug, Deserialize)]
 pub struct VoteForm {
     r#type: CiteVoteType,
@@ -137,7 +129,7 @@ pub async fn vote(
     Path(cite_id): Path<i64>,
     Form(form): Form<VoteForm>,
 ) -> Result<Response, WebError> {
-    let cite = fetch_cite(&state, cite_id).await?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     VoteCite::new(ctx.actor(), &cite).check()?;
 
@@ -230,6 +222,18 @@ impl FormTpl {
         format!("cite_{name}")
     }
 
+    fn error_fields(&self) -> Vec<(&'static str, &'static str)> {
+        [
+            ("url", "URL"),
+            ("author", "Autor"),
+            ("creator", "Eingereicht von"),
+            ("cite", "Zitat"),
+        ]
+        .into_iter()
+        .filter(|(name, _)| !self.errors.get(name).is_empty())
+        .collect()
+    }
+
     fn cite_attributes(&self) -> String {
         if self.max_length > 0 {
             format!("maxlength=\"{}\" required", self.max_length)
@@ -316,7 +320,7 @@ pub async fn edit(
     ctx: Ctx,
     Path(cite_id): Path<i64>,
 ) -> Result<Response, WebError> {
-    let cite = fetch_cite(&state, cite_id).await?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     EditCite::new(ctx.actor()).check()?;
 
@@ -339,7 +343,7 @@ pub async fn update(
     Path(cite_id): Path<i64>,
     HtmlForm(form): HtmlForm<CiteForm>,
 ) -> Result<Response, WebError> {
-    let cite = fetch_cite(&state, cite_id).await?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     EditCite::new(ctx.actor()).check()?;
 
@@ -398,7 +402,7 @@ pub async fn delete_confirm(
     ctx: Ctx,
     Path(cite_id): Path<i64>,
 ) -> Result<Response, WebError> {
-    let cite = fetch_cite(&state, cite_id).await?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     DeleteCite::new(ctx.actor()).check()?;
 
@@ -420,7 +424,7 @@ pub async fn delete(
     session: Session,
     Path(cite_id): Path<i64>,
 ) -> Result<Response, WebError> {
-    let cite = fetch_cite(&state, cite_id).await?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     DeleteCite::new(ctx.actor()).check()?;
 

@@ -37,4 +37,19 @@
     margin-block: 0.5rem;
     color: var(--muted);
   }
+
+  .cf-cite-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    margin-block: 0.5rem 0;
+
+    .cf-btn,
+    .cf-destructive-btn {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--target-touch);
+      text-decoration: none;
+    }
+  }
 }

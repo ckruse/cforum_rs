@@ -18,11 +18,13 @@
   </form>
 {%- endmacro %}
 
-{% macro cite(view) -%}
+{% macro cite(view, with_title) -%}
 <article class="cf-thread-message cf-cite h-cite" id="cite-{{ view.cite.cite_id }}" aria-labelledby="cite-{{ view.cite.cite_id }}-title">
   <div class="posting-header">
     <header class="cf-cite-header">
+      {%- if with_title %}
       <h2 id="cite-{{ view.cite.cite_id }}-title"><a href="{{ cf_domains::paths::cite_url(ctx.config, view.cite.cite_id.clone()) }}">Zitat #{{ view.cite.cite_id }}</a></h2>
+      {%- endif %}
 
       {%- if let Some(origin) = view.origin %}
       <h3 class="origin"><a class="p-name u-uid u-url" href="{{ origin.url }}">{{ origin.title }}</a></h3>
@@ -63,10 +65,10 @@
   {%- if view.edit_url.is_some() || view.delete_url.is_some() %}
   <div class="cf-cite-actions">
     {%- if let Some(url) = view.edit_url %}
-    <a class="cf-btn" href="{{ url }}">bearbeiten</a>
+    <a class="cf-btn" href="{{ url }}" aria-describedby="cite-{{ view.cite.cite_id }}-title">bearbeiten</a>
     {%- endif %}
     {%- if let Some(url) = view.delete_url %}
-    <a class="cf-destructive-btn" href="{{ url }}">löschen</a>
+    <a class="cf-destructive-btn" href="{{ url }}" aria-describedby="cite-{{ view.cite.cite_id }}-title">löschen</a>
     {%- endif %}
   </div>
   {%- endif %}
