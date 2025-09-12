@@ -2,6 +2,7 @@ use cf_domains::cites::{Cite, CiteVoteType};
 use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{DeleteCite, EditCite, Policy, VoteCite};
+use serde::Serialize;
 
 use crate::helpers;
 use crate::middlewares::context::Ctx;
@@ -25,6 +26,14 @@ pub struct CiteVoting {
     pub score: String,
     pub score_title: String,
     pub return_to: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VoteResult {
+    pub score: String,
+    pub score_title: String,
+    pub vote: Option<CiteVoteType>,
+    pub message: &'static str,
 }
 
 #[derive(Debug)]
@@ -85,6 +94,17 @@ fn voting(ctx: &Ctx, cite: &Cite, return_to: &str) -> Option<CiteVoting> {
         score,
         return_to: return_to.to_owned(),
     })
+}
+
+pub fn vote_result(ctx: &Ctx, cite: &Cite) -> VoteResult {
+    let score = format_score(cite.upvotes(), cite.downvotes());
+
+    VoteResult {
+        score_title: format!("Bewertung: {score}"),
+        score,
+        vote: ctx.current_user.as_ref().and_then(|u| cite.vote_of(u.user_id)),
+        message: "Die Bewertung wurde gespeichert.",
+    }
 }
 
 fn origin(ctx: &Ctx, cite: &Cite) -> Option<Origin> {

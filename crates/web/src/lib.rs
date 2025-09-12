@@ -136,6 +136,7 @@ where
                 .route("/users", get(controllers::api::users))
                 .route("/preview", post(controllers::api::preview))
                 .route("/tags", get(controllers::api::tags))
+                .route("/cites/{id}/vote", post(controllers::api::vote_cite))
                 .route(
                     "/images",
                     post(controllers::api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),

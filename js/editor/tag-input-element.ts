@@ -1,6 +1,6 @@
 import { announce } from "../announce";
 import { Combobox } from "../combobox";
-import { debounce, getJson } from "./api";
+import { debounce, getJson } from "../utils";
 import { matchingTags, normalizeTag, resolveTag, suggestFromText, type TagChoice } from "./tags";
 
 let tagList: Promise<TagChoice[]> | undefined;

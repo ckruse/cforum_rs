@@ -11,7 +11,7 @@
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
   {% endif %}
 
-  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="cite-form-title">
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="cite-form-title"{% if creator.is_none() %} data-cite-form="{{ cf_domains::paths::root_url(ctx.config) }}"{% endif %}>
     {{ form::text_field("url", "URL", input.url, "url", 0, "", true, "", "") }}
     {{ form::text_field("author", "Autor", input.author, "text", 0, "", false, "bei Beiträgen aus dem Forum wird der Autor des Beitrags übernommen", "") }}
     {%- if let Some(creator) = creator %}

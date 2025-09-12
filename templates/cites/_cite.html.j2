@@ -19,7 +19,7 @@
 {%- endmacro %}
 
 {% macro cite(view, with_title) -%}
-<article class="cf-thread-message cf-cite h-cite" id="cite-{{ view.cite.cite_id }}" aria-labelledby="cite-{{ view.cite.cite_id }}-title">
+<article class="cf-thread-message cf-cite h-cite" id="cite-{{ view.cite.cite_id }}" data-cite-id="{{ view.cite.cite_id }}" aria-labelledby="cite-{{ view.cite.cite_id }}-title">
   <div class="posting-header">
     <header class="cf-cite-header">
       {%- if with_title %}

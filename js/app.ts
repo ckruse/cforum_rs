@@ -28,6 +28,13 @@ if (document.querySelector("button[data-confirm]")) {
   void import("./confirm-button").then(({ setupConfirmButtons }) => setupConfirmButtons());
 }
 
+if (document.querySelector("form[data-cite-form], .cf-cite .cf-voting-area")) {
+  void import("./cites").then(({ setupCiteForm, setupCiteVoting }) => {
+    setupCiteForm();
+    setupCiteVoting();
+  });
+}
+
 if (document.querySelector('input[type="password"]')) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
 }

@@ -1,16 +1,19 @@
 use axum::extract::multipart::MultipartError;
-use axum::extract::{Multipart, Query, State};
+use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, debug_handler};
+use cf_domains::cites::{self, CiteQuery, CiteVoteType};
 use cf_domains::media::{self, UploadError};
+use cf_domains::policies::{Policy, VoteCite};
 use cf_domains::{AppState, accounts, profiles, tags};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, WebError};
 use crate::middlewares::context::Ctx;
 use crate::paths;
+use crate::views::cites::vote_result;
 use crate::views::{mails, message};
 
 const MAX_SUGGESTIONS: i64 = 10;
@@ -63,6 +66,36 @@ pub async fn tags(State(state): State<AppState>) -> Result<impl IntoResponse, Ap
     let choices = tags::list_suggestions(&state.pool).await?;
 
     Ok(([(header::CACHE_CONTROL, "private, max-age=300")], Json(choices)))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CiteVoteRequest {
+    r#type: CiteVoteType,
+}
+
+#[debug_handler]
+pub async fn vote_cite(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(cite_id): Path<i64>,
+    Json(request): Json<CiteVoteRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    let user = ctx.current_user.clone().ok_or(WebError::Forbidden)?;
+    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
+
+    VoteCite::new(ctx.actor(), &cite).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    cites::vote(cite.cite_id, user.user_id, request.r#type, &mut conn).await?;
+
+    let cite = CiteQuery::new()
+        .cite_id(cite_id)
+        .with_votes(true)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(vote_result(&ctx, &cite))))
 }
 
 #[derive(Debug, Deserialize)]

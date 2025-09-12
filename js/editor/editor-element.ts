@@ -1,6 +1,6 @@
 import { announce } from "../announce";
 import { Combobox, type Option } from "../combobox";
-import { debounce, getJson, postFile } from "./api";
+import { debounce, getJson, postFile } from "../utils";
 import { caretOffset } from "./caret";
 import { searchEmoji } from "./emoji";
 import type { PreviewKind } from "./preview";

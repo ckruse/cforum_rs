@@ -1,6 +1,6 @@
 import { announce } from "../announce";
 import { markSubmitted } from "../drafts";
-import { debounce } from "./api";
+import { debounce } from "../utils";
 import {
   collectFields,
   differs,
