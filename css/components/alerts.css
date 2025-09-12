@@ -54,7 +54,7 @@
   display: none;
 }
 
-#alerts-container.js {
+.js #alerts-container {
   position: fixed;
   inset-inline: 0;
   inset-block-start: 2em;
@@ -70,7 +70,7 @@
 }
 
 @media (min-width: 35em) {
-  #alerts-container.js {
+  .js #alerts-container {
     padding-inline: 2em;
   }
 }

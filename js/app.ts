@@ -1,8 +1,10 @@
+import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
 import { highlightSelector, mathSelector, scrollableSelector } from "./posting-content/selectors";
 
 document.documentElement.classList.add("js");
 settleDrafts();
+setupAlerts();
 
 if (document.querySelector("[data-tags-cloud]")) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
