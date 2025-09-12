@@ -80,7 +80,7 @@ fn only_signed_in_users_may_create_cites() {
 }
 
 #[test]
-fn only_admins_may_edit_cites() {
+fn only_admins_may_edit_and_delete_cites() {
     let user = user();
     let admin = SessionUser {
         admin: true,
@@ -90,4 +90,8 @@ fn only_admins_may_edit_cites() {
     assert!(EditCite::new(Actor::new(Some(&admin), None)).allowed());
     assert!(!EditCite::new(Actor::new(Some(&user), None)).allowed());
     assert!(!EditCite::new(Actor::default()).allowed());
+
+    assert!(DeleteCite::new(Actor::new(Some(&admin), None)).allowed());
+    assert!(!DeleteCite::new(Actor::new(Some(&user), None)).allowed());
+    assert!(!DeleteCite::new(Actor::default()).allowed());
 }

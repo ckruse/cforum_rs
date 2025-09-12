@@ -52,3 +52,19 @@ impl Policy for EditCite<'_> {
         self.actor.admin()
     }
 }
+
+pub struct DeleteCite<'a> {
+    actor: Actor<'a>,
+}
+
+impl<'a> DeleteCite<'a> {
+    pub fn new(actor: Actor<'a>) -> Self {
+        Self { actor }
+    }
+}
+
+impl Policy for DeleteCite<'_> {
+    fn allowed(&self) -> bool {
+        self.actor.admin()
+    }
+}

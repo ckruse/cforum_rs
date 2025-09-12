@@ -303,6 +303,35 @@ pub async fn update(
     Ok(updated)
 }
 
+pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    auditing::audit(cite, Act::Destroy, Some(user_id), &mut tx).await?;
+
+    sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE reference_id = $1
+          AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'cites')
+        "#,
+        cite.cite_id
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query!("DELETE FROM notifications WHERE oid = $1 AND otype = 'cite:create'", cite.cite_id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query!("DELETE FROM cites WHERE cite_id = $1", cite.cite_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
 pub async fn vote(cite_id: i64, user_id: i64, vote_type: CiteVoteType, db: &mut PgConnection) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
 

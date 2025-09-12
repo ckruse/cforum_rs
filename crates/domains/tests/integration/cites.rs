@@ -220,3 +220,38 @@ async fn update_with_external_url_unlinks_message(db: PgPool) {
             .unwrap();
     assert_eq!(audits, 1);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_removes_cite_with_votes_and_audits(db: PgPool) {
+    let admin = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let cite = CiteBuilder::new().create(&db).await;
+    CiteVoteBuilder::new().cite(&cite).user(&voter).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    cites::delete(&cite, admin.user_id, &mut conn).await.unwrap();
+
+    assert!(
+        CiteQuery::new()
+            .cite_id(cite.cite_id)
+            .fetch_optional(&db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let votes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM cites_votes WHERE cite_id = $1")
+        .bind(cite.cite_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(votes, 0);
+
+    let audits: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'cites' AND relid = $1 AND act = 'destroy'")
+            .bind(cite.cite_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(audits, 1);
+}

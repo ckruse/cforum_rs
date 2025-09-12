@@ -60,9 +60,14 @@
     <time datetime="{{ helpers::iso_datetime(view.cite.created_at) }}" class="dt-accessed">{{ helpers::posting_date_post(ctx, view.cite.created_at) }}</time>
   </div>
 
-  {%- if let Some(url) = view.edit_url %}
+  {%- if view.edit_url.is_some() || view.delete_url.is_some() %}
   <div class="cf-cite-actions">
+    {%- if let Some(url) = view.edit_url %}
     <a class="cf-btn" href="{{ url }}">bearbeiten</a>
+    {%- endif %}
+    {%- if let Some(url) = view.delete_url %}
+    <a class="cf-destructive-btn" href="{{ url }}">löschen</a>
+    {%- endif %}
   </div>
   {%- endif %}
 </article>

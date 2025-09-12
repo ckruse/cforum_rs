@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <p>Soll Zitat #{{ cite_id }} wirklich gelöscht werden?</p>
+  <p id="confirm-details">Das Zitat und seine Bewertungen werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="confirm-title" aria-describedby="confirm-details">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Zitat löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

@@ -504,6 +504,13 @@ pub fn edit_cite_url(config: &Config, cite_id: i64) -> String {
     url
 }
 
+pub fn delete_cite_url(config: &Config, cite_id: i64) -> String {
+    let mut url = cite_url(config, cite_id);
+    url.push_str("/delete");
+
+    url
+}
+
 pub fn cite_vote_url(config: &Config, cite_id: i64) -> String {
     let mut url = cite_url(config, cite_id);
     url.push_str("/vote");

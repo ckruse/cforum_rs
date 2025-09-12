@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::{self, FieldErrors};
 use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
-use cf_domains::policies::{CreateCite, EditCite, Policy, VoteCite};
+use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -381,12 +381,53 @@ pub async fn update(
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite.cite_id)))
 }
 
-#[debug_handler]
-pub async fn delete_confirm() -> impl IntoResponse {
-    ""
+#[derive(Template, WebTemplate)]
+#[template(path = "cites/confirm_delete.html.j2")]
+struct ConfirmDeleteTpl {
+    ctx: Ctx,
+    title: String,
+    cite_id: i64,
+    action_url: String,
+    cancel_url: String,
 }
 
 #[debug_handler]
-pub async fn delete() -> impl IntoResponse {
-    ""
+pub async fn delete_confirm(
+    State(state): State<AppState>,
+    _user: CurrentUser,
+    ctx: Ctx,
+    Path(cite_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let cite = fetch_cite(&state, cite_id).await?;
+
+    DeleteCite::new(ctx.actor()).check()?;
+
+    Ok(ConfirmDeleteTpl {
+        title: format!("Zitat #{} löschen", cite.cite_id),
+        cite_id: cite.cite_id,
+        action_url: domain_paths::delete_cite_url(&ctx.config, cite.cite_id),
+        cancel_url: domain_paths::cite_url(&ctx.config, cite.cite_id),
+        ctx,
+    }
+    .into_response())
+}
+
+#[debug_handler]
+pub async fn delete(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ctx: Ctx,
+    session: Session,
+    Path(cite_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let cite = fetch_cite(&state, cite_id).await?;
+
+    DeleteCite::new(ctx.actor()).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    cites::delete(&cite, user.user_id, &mut conn).await?;
+
+    session.insert("flash", "Das Zitat wurde gelöscht.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cites_url(&ctx.config)))
 }

@@ -197,3 +197,44 @@ async fn update_saves_changes_and_redirects(pool: PgPool) {
 
     assert_eq!((updated.cite.as_str(), updated.creator.as_deref()), ("Geändertes Zitat", Some("Einreicher")));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_is_forbidden_for_non_admins(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&format!("/cites/{}/delete", cite.cite_id))
+        .form(&[])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_removes_cite_and_redirects_to_index(pool: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::post(&format!("/cites/{}/delete", cite.cite_id))
+        .form(&[])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(super::location(&response), Some("http://localhost:4001/cites"));
+    assert!(
+        CiteQuery::new()
+            .cite_id(cite.cite_id)
+            .fetch_optional(&pool)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

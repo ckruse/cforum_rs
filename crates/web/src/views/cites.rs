@@ -1,7 +1,7 @@
 use cf_domains::cites::{Cite, CiteVoteType};
 use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
-use cf_domains::policies::{EditCite, Policy, VoteCite};
+use cf_domains::policies::{DeleteCite, EditCite, Policy, VoteCite};
 
 use crate::helpers;
 use crate::middlewares::context::Ctx;
@@ -15,6 +15,7 @@ pub struct CiteView {
     pub origin: Option<Origin>,
     pub voting: Option<CiteVoting>,
     pub edit_url: Option<String>,
+    pub delete_url: Option<String>,
 }
 
 #[derive(Debug)]
@@ -42,6 +43,11 @@ pub fn cite_view(ctx: &Ctx, cite: Cite, return_to: &str) -> CiteView {
     } else {
         None
     };
+    let delete_url = if DeleteCite::new(ctx.actor()).allowed() {
+        Some(domain_paths::delete_cite_url(&ctx.config, cite.cite_id))
+    } else {
+        None
+    };
 
     CiteView {
         cite,
@@ -49,6 +55,7 @@ pub fn cite_view(ctx: &Ctx, cite: Cite, return_to: &str) -> CiteView {
         origin,
         voting,
         edit_url,
+        delete_url,
     }
 }
 
