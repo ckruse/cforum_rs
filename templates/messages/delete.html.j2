@@ -1,0 +1,37 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe den <a href="#{% if error_list("reason").is_empty() %}custom_reason{% else %}reason-off-topic{% endif %}">Grund</a>.</div>
+  {% endif %}
+
+  <p id="delete-details">Der Beitrag und alle Antworten darauf werden gelöscht. Ein öffentlicher Grund wird am Beitrag angezeigt.</p>
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="delete-title" aria-describedby="delete-details">
+    <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "") }}>
+      <legend>Grund{{ form::legend_errors("reason") }}</legend>
+      {{ form::radio("reason", input.reason, "off-topic", "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.") }}
+      {{ form::radio("reason", input.reason, "not-constructive", "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei.") }}
+      {{ form::radio("reason", input.reason, "illegal", "Beitrag ist rechtlich problematisch.") }}
+      {{ form::radio("reason", input.reason, "duplicate", "Der Beitrag ist ein Duplikat eines anderen Beitrags.") }}
+      {{ form::radio("reason", input.reason, "spam", "Beitrag ist Spam.") }}
+      {{ form::radio("reason", input.reason, "custom", "eigener Grund") }}
+      {%- if ctx.is_admin() %}
+      {{ form::radio("reason", input.reason, "none", "ohne öffentlichen Grund") }}
+      {%- endif %}
+    </fieldset>
+
+    {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Beitrag löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

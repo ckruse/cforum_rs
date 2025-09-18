@@ -199,6 +199,11 @@ where
                         .route("/{mid}/interesting", post(controllers::messages::interesting))
                         .route("/{mid}/boring", post(controllers::messages::boring))
                         .route("/{mid}/retag", get(controllers::messages::edit_tags).post(controllers::messages::retag))
+                        .route(
+                            "/{mid}/delete",
+                            get(controllers::messages::delete_confirm).post(controllers::messages::delete),
+                        )
+                        .route("/{mid}/restore", post(controllers::messages::restore))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
                         .route("/hide", post(controllers::threads::hide))

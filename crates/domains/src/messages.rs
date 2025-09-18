@@ -15,6 +15,7 @@ use crate::visibility::Visibility;
 
 pub mod composition;
 pub mod create;
+pub mod deletion;
 mod interesting;
 mod subscriptions;
 pub mod update;

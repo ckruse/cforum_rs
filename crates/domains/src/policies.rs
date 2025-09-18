@@ -11,7 +11,7 @@ pub mod tags;
 
 pub use cites::{CreateCite, DeleteCite, EditCite, VoteCite};
 pub use forums::{CreateThread, ModerateForum, ReadForum};
-pub use messages::{AcceptMessage, AnswerMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
+pub use messages::{AcceptMessage, AnswerMessage, DeleteMessage, EditMessage, RetagMessage, VoteMessage, VoteType};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};
 
 pub trait Policy {

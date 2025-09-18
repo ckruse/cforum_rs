@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::policies::{AnswerMessage, EditMessage, Policy, RetagMessage};
+use cf_domains::policies::{AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage};
 use cf_domains::threads::Thread;
 use sqlx::PgPool;
 use tower_sessions::Session;
@@ -82,6 +82,7 @@ pub trait TargetCheck {
 pub struct Retag;
 pub struct Edit;
 pub struct Versions;
+pub struct Moderate;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -118,9 +119,21 @@ impl TargetCheck for Versions {
     }
 }
 
+impl TargetCheck for Moderate {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread, _message: &Message) -> Result<(), WebError> {
+        ModerateForum::new(ctx.actor(), forum).check()?;
+
+        Ok(())
+    }
+}
+
 pub type RetagTarget = MessageTarget<Retag>;
 pub type EditTarget = MessageTarget<Edit>;
 pub type VersionsTarget = MessageTarget<Versions>;
+pub type ModerateTarget = MessageTarget<Moderate>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

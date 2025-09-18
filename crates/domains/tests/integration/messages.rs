@@ -11,6 +11,7 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 mod create;
+mod deletion;
 mod image_references;
 
 fn hours_ago(hours: i64) -> DateTime {

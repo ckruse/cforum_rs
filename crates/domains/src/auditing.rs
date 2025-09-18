@@ -16,6 +16,7 @@ pub enum Act {
     Confirm,
     Archive,
     ArchiveDelete,
+    Restore,
 }
 
 impl Act {
@@ -30,6 +31,7 @@ impl Act {
             Act::Confirm => "confirm",
             Act::Archive => "archive",
             Act::ArchiveDelete => "archive-del",
+            Act::Restore => "restore",
         }
     }
 }

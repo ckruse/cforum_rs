@@ -557,9 +557,9 @@ impl<'a> PostingBuilder<'a> {
             actions.push(
                 Control::post("diesen Beitrag wiederherstellen", self.message_action(message, "restore")).confirmed(),
             );
+        } else {
+            actions.push(Control::link("diesen Beitrag löschen", self.message_action(message, "delete")));
         }
-
-        actions.push(Control::post("diesen Beitrag löschen", self.message_action(message, "delete")).confirmed());
 
         if message.flags.no_answer() {
             actions.push(
@@ -785,19 +785,23 @@ fn web_url(url: &str) -> Option<&str> {
     }
 }
 
+pub(crate) const MODERATION_REASONS: [(&str, &str); 5] = [
+    ("off-topic", "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs."),
+    (
+        "not-constructive",
+        "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei.",
+    ),
+    ("illegal", "Beitrag ist rechtlich problematisch."),
+    ("duplicate", "Der Beitrag ist ein Duplikat eines anderen Beitrags."),
+    ("spam", "Beitrag ist Spam."),
+];
+
 fn moderation_text(message: &Message) -> Option<String> {
     let reason = message.flags.reason.as_deref().filter(|r| !r.is_empty())?;
-
-    let reason = match reason {
-        "off-topic" => "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.",
-        "not-constructive" => {
-            "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei."
-        }
-        "illegal" => "Beitrag ist rechtlich problematisch.",
-        "duplicate" => "Der Beitrag ist ein Duplikat eines anderen Beitrags.",
-        "spam" => "Beitrag ist Spam.",
-        custom => custom,
-    };
+    let reason = MODERATION_REASONS
+        .iter()
+        .find(|(key, _)| *key == reason)
+        .map_or(reason, |(_, text)| text);
 
     if message.deleted {
         Some(format!("Dieser Beitrag wurde gelöscht: {reason}"))

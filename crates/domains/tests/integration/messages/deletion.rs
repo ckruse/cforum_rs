@@ -1,0 +1,83 @@
+use cf_domains::messages::deletion;
+use cf_domains::notifications::ObjectType;
+use cf_fixtures::{MessageBuilder, NotificationBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+async fn states(message_ids: &[i64], db: &PgPool) -> Vec<(i64, bool, Option<String>)> {
+    sqlx::query_as(
+        "SELECT message_id, deleted, flags->>'reason' FROM messages WHERE message_id = ANY($1) ORDER BY message_id",
+    )
+    .bind(message_ids)
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'messages' AND relid = $1 AND act = $2")
+        .bind(message_id)
+        .bind(act)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let recipient = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = MessageBuilder::new().thread(&thread).create(&db).await;
+    let deleted = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&deleted).create(&db).await;
+    NotificationBuilder::new()
+        .recipient(&recipient)
+        .oid(answer.message_id)
+        .otype(ObjectType::MessageAnswer)
+        .create(&db)
+        .await;
+
+    let mut conn = db.acquire().await.unwrap();
+    deletion::delete(&deleted, Some("spam"), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        states(&[root.message_id, deleted.message_id, answer.message_id], &db).await,
+        vec![
+            (root.message_id, false, None),
+            (deleted.message_id, true, Some("spam".to_owned())),
+            (answer.message_id, true, None),
+        ]
+    );
+
+    let notifications: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notifications WHERE recipient_id = $1")
+        .bind(recipient.user_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(notifications, 0);
+    assert_eq!(audits(deleted.message_id, "destroy", &db).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = MessageBuilder::new().thread(&thread).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    deletion::delete(&root, Some("spam"), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+    let restored = deletion::restore(&root, moderator.user_id, &mut conn).await.unwrap();
+
+    assert_eq!(restored.len(), 2);
+    assert_eq!(
+        states(&[root.message_id, answer.message_id], &db).await,
+        vec![(root.message_id, false, None), (answer.message_id, false, None)]
+    );
+    assert_eq!(audits(root.message_id, "restore", &db).await, 1);
+}

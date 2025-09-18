@@ -1,0 +1,97 @@
+use axum::body::Body;
+use axum::http::{Response, StatusCode};
+use cf_domains::accounts::User;
+use cf_domains::badges::BadgeType;
+use cf_domains::forums::Forum;
+use cf_domains::groups::PermissionType;
+use cf_domains::messages::Message;
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+use super::App;
+
+const SLUG: &str = "/2023/nov/23/loeschen";
+
+struct Setup {
+    forum: Forum,
+    message: Message,
+}
+
+async fn setup(pool: &PgPool) -> Setup {
+    let forum = ForumBuilder::new()
+        .slug("self")
+        .standard_permission(PermissionType::Write)
+        .create(pool)
+        .await;
+    let thread = ThreadBuilder::new().forum(&forum).slug(SLUG).create(pool).await;
+    let message = MessageBuilder::new().thread(&thread).create(pool).await;
+
+    Setup { forum, message }
+}
+
+async fn moderator(pool: &PgPool) -> User {
+    let user = UserBuilder::new().username("Moderator").create(pool).await;
+    let badge = BadgeBuilder::new()
+        .badge_type(BadgeType::ModeratorTools)
+        .create(pool)
+        .await;
+    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
+
+    user
+}
+
+async fn delete(app: &App, setup: &Setup, user: &User, form: &[(&str, &str)]) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+    let path = format!("/{}{SLUG}/{}/delete", setup.forum.slug, setup.message.message_id);
+
+    cf_fixtures::post(&path)
+        .form(form)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn stored(pool: &PgPool, message: &Message) -> (bool, Option<String>) {
+    sqlx::query_as("SELECT deleted, flags->>'reason' FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn strangers_may_not_delete(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = delete(&app, &setup, &user, &[("reason", "spam")]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(stored(&pool, &setup.message).await, (false, None));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn moderators_delete_with_public_reason(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = delete(&app, &setup, &moderator, &[("reason", "custom"), ("custom_reason", "Doppelpost")]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(stored(&pool, &setup.message).await, (true, Some("Doppelpost".to_owned())));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_admins_delete_without_public_reason(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = delete(&app, &setup, &moderator, &[("reason", "none")]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(stored(&pool, &setup.message).await, (false, None));
+}

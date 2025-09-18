@@ -8,8 +8,8 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
-use cf_domains::messages::versions as message_versions;
-use cf_domains::policies::{CreateTag, ModerateForum, Policy};
+use cf_domains::messages::{deletion, versions as message_versions};
+use cf_domains::policies::{CreateTag, DeleteMessage, ModerateForum, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::{AppState, accounts, media, messages, tags};
@@ -29,12 +29,12 @@ use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
-use crate::views::message::{PostingBuilder, preview_html};
+use crate::views::message::{MODERATION_REASONS, PostingBuilder, preview_html};
 use crate::{identity, paths};
 
 mod utils;
 
-use utils::{EditTarget, MessageAction, RetagTarget, Target, VersionsTarget};
+use utils::{EditTarget, MessageAction, ModerateTarget, RetagTarget, Target, VersionsTarget};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -560,4 +560,111 @@ pub async fn mark_all_read(
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, None);
 
     Ok(Redirect::to(&url).into_response())
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DeleteForm {
+    #[serde(default)]
+    reason: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    custom_reason: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "messages/delete.html.j2")]
+pub struct DeleteTpl {
+    ctx: Ctx,
+    title: String,
+    action_url: String,
+    cancel_url: String,
+    input: DeleteForm,
+    errors: FieldErrors,
+}
+
+impl DeleteTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+}
+
+fn delete_form(target: &ModerateTarget, input: DeleteForm, errors: FieldErrors) -> DeleteTpl {
+    DeleteTpl {
+        title: format!("Beitrag „{}“ löschen", target.message().subject),
+        action_url: target.action_url("delete"),
+        cancel_url: target.message_url(),
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+fn public_reason(form: &DeleteForm) -> Result<Option<&str>, FieldErrors> {
+    let mut errors = FieldErrors::new();
+
+    match form.reason.as_str() {
+        "none" => return Ok(None),
+        "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte gib einen Grund an."),
+        "custom" => return Ok(Some(&form.custom_reason)),
+        key if MODERATION_REASONS.iter().any(|(k, _)| *k == key) => return Ok(Some(key)),
+        _ => errors.add("reason", "Bitte wähle einen Grund aus."),
+    }
+
+    Err(errors)
+}
+
+#[debug_handler(state = AppState)]
+pub async fn delete_confirm(target: ModerateTarget) -> Result<Response, WebError> {
+    Ok(delete_form(&target, DeleteForm::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn delete(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+    HtmlForm(form): HtmlForm<DeleteForm>,
+) -> Result<Response, WebError> {
+    let reason = match public_reason(&form) {
+        Ok(reason) => reason,
+        Err(errors) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, delete_form(&target, form, errors)).into_response());
+        }
+    };
+
+    DeleteMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    deletion::delete(target.message(), reason, user.user_id, &mut conn).await?;
+
+    state.page_cache.invalidate_all().await;
+    session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[debug_handler(state = AppState)]
+pub async fn restore(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+) -> Result<Response, WebError> {
+    let mut tx = state.pool.begin().await?;
+
+    for message_id in deletion::restore(target.message(), user.user_id, &mut tx).await? {
+        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+        cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    state.page_cache.invalidate_all().await;
+    session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
 }

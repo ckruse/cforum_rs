@@ -19,6 +19,7 @@ mod archive;
 mod badges;
 mod cites;
 mod csrf;
+mod deletion;
 mod edit;
 mod feeds;
 mod help;
