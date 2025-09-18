@@ -513,13 +513,13 @@ fn age_minutes_counts_full_minutes() {
 }
 
 #[test]
-fn deleting_without_public_reason_needs_admin() {
+fn moderating_without_public_reason_needs_admin() {
     let moderator = user(3, &[BadgeType::ModeratorTools]);
     let admin = admin();
     let other = user(OTHER, &[]);
 
-    assert!(DeleteMessage::new(signed_in(&moderator), &forum(), true).allowed());
-    assert!(!DeleteMessage::new(signed_in(&moderator), &forum(), false).allowed());
-    assert!(DeleteMessage::new(signed_in(&admin), &forum(), false).allowed());
-    assert!(!DeleteMessage::new(signed_in(&other), &forum(), true).allowed());
+    assert!(ModerateMessage::new(signed_in(&moderator), &forum(), true).allowed());
+    assert!(!ModerateMessage::new(signed_in(&moderator), &forum(), false).allowed());
+    assert!(ModerateMessage::new(signed_in(&admin), &forum(), false).allowed());
+    assert!(!ModerateMessage::new(signed_in(&other), &forum(), true).allowed());
 }

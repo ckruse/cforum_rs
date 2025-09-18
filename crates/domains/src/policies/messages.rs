@@ -160,13 +160,13 @@ impl Policy for RetagMessage<'_> {
     }
 }
 
-pub struct DeleteMessage<'a> {
+pub struct ModerateMessage<'a> {
     actor: Actor<'a>,
     forum: &'a Forum,
     with_reason: bool,
 }
 
-impl<'a> DeleteMessage<'a> {
+impl<'a> ModerateMessage<'a> {
     pub fn new(actor: Actor<'a>, forum: &'a Forum, with_reason: bool) -> Self {
         Self {
             actor,
@@ -176,7 +176,7 @@ impl<'a> DeleteMessage<'a> {
     }
 }
 
-impl Policy for DeleteMessage<'_> {
+impl Policy for ModerateMessage<'_> {
     fn allowed(&self) -> bool {
         if self.with_reason {
             ModerateForum::new(self.actor, self.forum).allowed()

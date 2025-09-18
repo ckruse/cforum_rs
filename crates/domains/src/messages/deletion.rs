@@ -1,7 +1,7 @@
 use cf_core::CoreError;
 use sqlx::{Connection, PgConnection};
 
-use super::Message;
+use super::{Message, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::notifications::ObjectType;
 
@@ -96,22 +96,4 @@ pub async fn restore(message: &Message, user_id: i64, db: &mut PgConnection) -> 
     tx.commit().await?;
 
     Ok(subtree)
-}
-
-async fn subtree_ids(message_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
-    let ids = sqlx::query_scalar!(
-        r#"
-        WITH RECURSIVE subtree AS (
-            SELECT message_id FROM messages WHERE message_id = $1
-            UNION ALL
-            SELECT m.message_id FROM messages m JOIN subtree s ON m.parent_id = s.message_id
-        )
-        SELECT message_id AS "message_id!" FROM subtree
-        "#,
-        message_id
-    )
-    .fetch_all(db)
-    .await?;
-
-    Ok(ids)
 }

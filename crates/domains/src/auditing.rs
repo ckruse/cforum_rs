@@ -17,6 +17,8 @@ pub enum Act {
     Archive,
     ArchiveDelete,
     Restore,
+    FlagNoAnswer,
+    UnflagNoAnswer,
 }
 
 impl Act {
@@ -32,6 +34,8 @@ impl Act {
             Act::Archive => "archive",
             Act::ArchiveDelete => "archive-del",
             Act::Restore => "restore",
+            Act::FlagNoAnswer => "flag-no-answer",
+            Act::UnflagNoAnswer => "unflag-no-answer",
         }
     }
 }

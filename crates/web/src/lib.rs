@@ -204,6 +204,11 @@ where
                             get(controllers::messages::delete_confirm).post(controllers::messages::delete),
                         )
                         .route("/{mid}/restore", post(controllers::messages::restore))
+                        .route(
+                            "/{mid}/no-answer",
+                            get(controllers::messages::no_answer_confirm).post(controllers::messages::no_answer),
+                        )
+                        .route("/{mid}/answer", post(controllers::messages::answer))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
                         .route("/hide", post(controllers::threads::hide))

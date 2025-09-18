@@ -17,6 +17,7 @@ pub mod composition;
 pub mod create;
 pub mod deletion;
 mod interesting;
+pub mod no_answer;
 mod subscriptions;
 pub mod update;
 pub mod versions;
@@ -440,4 +441,22 @@ pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<
     .await?;
 
     Ok(())
+}
+
+pub(crate) async fn subtree_ids(message_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    let ids = sqlx::query_scalar!(
+        r#"
+        WITH RECURSIVE subtree AS (
+            SELECT message_id FROM messages WHERE message_id = $1
+            UNION ALL
+            SELECT m.message_id FROM messages m JOIN subtree s ON m.parent_id = s.message_id
+        )
+        SELECT message_id AS "message_id!" FROM subtree
+        "#,
+        message_id
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(ids)
 }

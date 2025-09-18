@@ -567,10 +567,10 @@ impl<'a> PostingBuilder<'a> {
                     .confirmed(),
             );
         } else {
-            actions.push(
-                Control::post("antworten auf diesen Beitrag verbieten", self.message_action(message, "no-answer"))
-                    .confirmed(),
-            );
+            actions.push(Control::link(
+                "antworten auf diesen Beitrag verbieten",
+                self.message_action(message, "no-answer"),
+            ));
         }
 
         if message.parent_id.is_some() {

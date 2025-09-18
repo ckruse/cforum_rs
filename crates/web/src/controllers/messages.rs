@@ -8,9 +8,9 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
-use cf_domains::messages::{deletion, versions as message_versions};
+use cf_domains::messages::{deletion, no_answer, versions as message_versions};
 use cf_domains::page_cache::invalidate_thread;
-use cf_domains::policies::{CreateTag, DeleteMessage, ModerateForum, Policy};
+use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::{AppState, accounts, media, messages, tags};
@@ -564,7 +564,7 @@ pub async fn mark_all_read(
 }
 
 #[derive(Debug, Default, Deserialize)]
-pub struct DeleteForm {
+pub struct ReasonForm {
     #[serde(default)]
     reason: String,
     #[serde(default, deserialize_with = "detrim::string")]
@@ -572,17 +572,19 @@ pub struct DeleteForm {
 }
 
 #[derive(Template, WebTemplate)]
-#[template(path = "messages/delete.html.j2")]
-pub struct DeleteTpl {
+#[template(path = "messages/moderate.html.j2")]
+pub struct ModerateTpl {
     ctx: Ctx,
     title: String,
+    details: &'static str,
+    submit_label: &'static str,
     action_url: String,
     cancel_url: String,
-    input: DeleteForm,
+    input: ReasonForm,
     errors: FieldErrors,
 }
 
-impl DeleteTpl {
+impl ModerateTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
         self.errors.get(name)
     }
@@ -592,9 +594,12 @@ impl DeleteTpl {
     }
 }
 
-fn delete_form(target: &ModerateTarget, input: DeleteForm, errors: FieldErrors) -> DeleteTpl {
-    DeleteTpl {
+fn delete_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
+    ModerateTpl {
         title: format!("Beitrag „{}“ löschen", target.message().subject),
+        details: "Der Beitrag und alle Antworten darauf werden gelöscht. Ein öffentlicher Grund wird am Beitrag \
+                  angezeigt.",
+        submit_label: "Beitrag löschen",
         action_url: target.action_url("delete"),
         cancel_url: target.message_url(),
         ctx: target.ctx.clone(),
@@ -603,7 +608,21 @@ fn delete_form(target: &ModerateTarget, input: DeleteForm, errors: FieldErrors) 
     }
 }
 
-fn public_reason(form: &DeleteForm) -> Result<Option<&str>, FieldErrors> {
+fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
+    ModerateTpl {
+        title: format!("Antworten auf „{}“ verbieten", target.message().subject),
+        details: "Auf den Beitrag und alle Antworten darauf kann nicht mehr geantwortet werden. Ein öffentlicher \
+                  Grund wird am Beitrag angezeigt.",
+        submit_label: "Antworten verbieten",
+        action_url: target.action_url("no-answer"),
+        cancel_url: target.message_url(),
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+fn public_reason(form: &ReasonForm) -> Result<Option<&str>, FieldErrors> {
     let mut errors = FieldErrors::new();
 
     match form.reason.as_str() {
@@ -619,7 +638,7 @@ fn public_reason(form: &DeleteForm) -> Result<Option<&str>, FieldErrors> {
 
 #[debug_handler(state = AppState)]
 pub async fn delete_confirm(target: ModerateTarget) -> Result<Response, WebError> {
-    Ok(delete_form(&target, DeleteForm::default(), FieldErrors::new()).into_response())
+    Ok(delete_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
 }
 
 #[debug_handler(state = AppState)]
@@ -628,7 +647,7 @@ pub async fn delete(
     CurrentUser(user): CurrentUser,
     session: Session,
     target: ModerateTarget,
-    HtmlForm(form): HtmlForm<DeleteForm>,
+    HtmlForm(form): HtmlForm<ReasonForm>,
 ) -> Result<Response, WebError> {
     let reason = match public_reason(&form) {
         Ok(reason) => reason,
@@ -637,13 +656,64 @@ pub async fn delete(
         }
     };
 
-    DeleteMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
+    ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
     let mut conn = state.pool.acquire().await?;
     deletion::delete(target.message(), reason, user.user_id, &mut conn).await?;
 
     invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
     session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[debug_handler(state = AppState)]
+pub async fn no_answer_confirm(target: ModerateTarget) -> Result<Response, WebError> {
+    Ok(no_answer_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn no_answer(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+    HtmlForm(form): HtmlForm<ReasonForm>,
+) -> Result<Response, WebError> {
+    let reason = match public_reason(&form) {
+        Ok(reason) => reason,
+        Err(errors) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, no_answer_form(&target, form, errors)).into_response());
+        }
+    };
+
+    ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    no_answer::forbid(target.message(), reason, user.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+    session
+        .insert("flash", "Antworten auf den Beitrag wurden verboten.")
+        .await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[debug_handler(state = AppState)]
+pub async fn answer(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    no_answer::allow(target.message(), user.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+    session
+        .insert("flash", "Antworten auf den Beitrag sind wieder erlaubt.")
+        .await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
 }

@@ -1,0 +1,69 @@
+use cf_domains::messages::no_answer;
+use cf_fixtures::{MessageBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+async fn states(message_ids: &[i64], db: &PgPool) -> Vec<(i64, Option<String>, Option<String>)> {
+    sqlx::query_as(
+        "SELECT message_id, flags->>'no-answer-admin', flags->>'reason' FROM messages WHERE message_id = ANY($1) \
+         ORDER BY message_id",
+    )
+    .bind(message_ids)
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'messages' AND relid = $1 AND act = $2")
+        .bind(message_id)
+        .bind(act)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn forbid_flags_subtree_and_keeps_reason_on_root_only(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = MessageBuilder::new().thread(&thread).create(&db).await;
+    let closed = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&closed).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    no_answer::forbid(&closed, Some("off-topic"), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let yes = Some("yes".to_owned());
+    assert_eq!(
+        states(&[root.message_id, closed.message_id, answer.message_id], &db).await,
+        vec![
+            (root.message_id, None, None),
+            (closed.message_id, yes.clone(), Some("off-topic".to_owned())),
+            (answer.message_id, yes, None),
+        ]
+    );
+    assert_eq!(audits(closed.message_id, "flag-no-answer", &db).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn allow_unflags_subtree_and_drops_reason(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = MessageBuilder::new().thread(&thread).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    no_answer::forbid(&root, Some("spam"), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+    no_answer::allow(&root, moderator.user_id, &mut conn).await.unwrap();
+
+    assert_eq!(
+        states(&[root.message_id, answer.message_id], &db).await,
+        vec![(root.message_id, None, None), (answer.message_id, None, None)]
+    );
+    assert_eq!(audits(root.message_id, "unflag-no-answer", &db).await, 1);
+}
