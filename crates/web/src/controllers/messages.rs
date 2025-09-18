@@ -9,6 +9,7 @@ use cf_core::validations::FieldErrors;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::messages::{deletion, versions as message_versions};
+use cf_domains::page_cache::invalidate_thread;
 use cf_domains::policies::{CreateTag, DeleteMessage, ModerateForum, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
@@ -184,7 +185,7 @@ pub async fn create(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
 
     if data.save_identity
         && let Some(uuid) = &uuid
@@ -365,7 +366,7 @@ pub async fn retag(
     cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &target.forum, &target.thread, &target.message().tags).await?;
     session.insert("flash", "Die Tags wurden neu vergeben.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
@@ -509,7 +510,7 @@ pub async fn update(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &target.forum, &target.thread, &target.message().tags).await?;
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
@@ -641,7 +642,7 @@ pub async fn delete(
     let mut conn = state.pool.acquire().await?;
     deletion::delete(target.message(), reason, user.user_id, &mut conn).await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
     session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
@@ -663,7 +664,7 @@ pub async fn restore(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
     session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))

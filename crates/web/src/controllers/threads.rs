@@ -12,7 +12,7 @@ use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::notifications::ObjectType;
-use cf_domains::page_cache::CachePolicy;
+use cf_domains::page_cache::{CachePolicy, invalidate_thread};
 use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, SortOrder, SortThreads, StandardView};
@@ -600,7 +600,7 @@ pub async fn create(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    invalidate_thread(&state, &forum, &thread, &[]).await?;
 
     if data.save_identity
         && let Some(uuid) = &uuid

@@ -7,12 +7,20 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use sha2::{Digest, Sha256};
+use tokio::io::AsyncReadExt;
 use tokio::sync::watch;
+
+mod invalidation;
+mod sweeper_job;
 
 #[cfg(test)]
 mod tests;
 
+pub use invalidation::invalidate_thread;
+pub use sweeper_job::PageCacheSweeperJob;
+
 const MAGIC: &[u8; 4] = b"CFPC";
+const TMP_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 const VERSION: u8 = 2;
 const ETAG_LEN: usize = 16;
 const HEADER_LEN: usize = MAGIC.len() + 1 + 8 + 8 + 4 + ETAG_LEN + 2;
@@ -202,6 +210,66 @@ fn now() -> i64 {
     Timestamp::now().as_second()
 }
 
+async fn remove_dir(dir: &Path) {
+    match tokio::fs::remove_dir_all(dir).await {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => tracing::warn!(error = ?e, dir = %dir.display(), "could not invalidate page cache"),
+    }
+}
+
+async fn read_dir(dir: &Path) -> Option<tokio::fs::ReadDir> {
+    match tokio::fs::read_dir(dir).await {
+        Ok(entries) => Some(entries),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+
+        Err(e) => {
+            tracing::warn!(error = ?e, dir = %dir.display(), "could not read page cache directory");
+            None
+        }
+    }
+}
+
+async fn stale(path: &Path, now: i64) -> bool {
+    match path.extension().and_then(|ext| ext.to_str()) {
+        Some("page") => page_expired(path, now).await,
+        Some("tmp") => tmp_abandoned(path).await,
+        _ => false,
+    }
+}
+
+async fn page_expired(path: &Path, now: i64) -> bool {
+    let Ok(mut file) = tokio::fs::File::open(path).await else {
+        return false;
+    };
+
+    let mut header = [0; HEADER_LEN];
+
+    if file.read_exact(&mut header).await.is_err() {
+        return true;
+    }
+
+    match expires_at(&header) {
+        Some(expires_at) => expires_at != 0 && expires_at <= now,
+        None => true,
+    }
+}
+
+fn expires_at(header: &[u8; HEADER_LEN]) -> Option<i64> {
+    if &header[..MAGIC.len()] != MAGIC || header[MAGIC.len()] != VERSION {
+        return None;
+    }
+
+    header[5..13].try_into().ok().map(i64::from_le_bytes)
+}
+
+async fn tmp_abandoned(path: &Path) -> bool {
+    tokio::fs::metadata(path)
+        .await
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|modified| modified.elapsed().is_ok_and(|age| age > TMP_MAX_AGE))
+}
+
 pub enum Slot<'a> {
     Leader(LeaderGuard<'a>),
     Follower(watch::Receiver<()>),
@@ -343,12 +411,54 @@ impl PageCache {
                 continue;
             }
 
-            let dir = page_dir(&self.dir, site, path);
+            remove_dir(&page_dir(&self.dir, site, path)).await;
+        }
+    }
 
-            match tokio::fs::remove_dir_all(&dir).await {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => tracing::warn!(error = ?e, dir = %dir.display(), "could not invalidate page cache"),
+    pub async fn invalidate_tree(&self, site: Site, path: &str) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+
+        let segments = path.trim_matches('/');
+
+        if !valid_path(path) || segments.is_empty() {
+            tracing::warn!(path, "not invalidating invalid page cache tree");
+            return;
+        }
+
+        remove_dir(&self.dir.join(site.dir_name()).join(segments)).await;
+    }
+
+    pub async fn sweep(&self) {
+        let now = now();
+        let mut dirs = Site::ALL.map(|site| self.dir.join(site.dir_name())).to_vec();
+
+        while let Some(dir) = dirs.pop() {
+            let Some(mut entries) = read_dir(&dir).await else {
+                continue;
+            };
+
+            while let Ok(Some(entry)) = entries.next_entry().await {
+                let path = entry.path();
+
+                match entry.file_type().await {
+                    Ok(file_type) if file_type.is_dir() => dirs.push(path),
+
+                    Ok(_) if stale(&path, now).await => {
+                        let _ = tokio::fs::remove_file(&path).await;
+                    }
+
+                    _ => {}
+                }
+            }
+        }
+
+        let Some(mut entries) = read_dir(&self.dir).await else {
+            return;
+        };
+
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            if entry.file_name().to_string_lossy().starts_with(".trash-") {
+                remove_dir(&entry.path()).await;
             }
         }
     }

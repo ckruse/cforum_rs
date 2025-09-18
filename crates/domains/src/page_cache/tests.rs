@@ -238,3 +238,51 @@ async fn acquire_coalesces_concurrent_renders() {
     assert!(follower.changed().await.is_err());
     assert!(matches!(cache.acquire(&key), Slot::Leader(_)));
 }
+
+#[tokio::test]
+async fn invalidate_tree_removes_pages_below_the_path() {
+    let dir = TempDir::new();
+    let cache = PageCache::new(dir.0.clone());
+    let message = key("/self/2023/nov/23/thread/1", "_");
+    let answer = key("/self/2023/nov/23/thread/2", "rm=nested");
+    let other = key("/self/2023/nov/23/other/3", "_");
+    let month = key("/self/2023/nov", "_");
+
+    for key in [&message, &answer, &other, &month] {
+        cache
+            .store(key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+            .await;
+    }
+
+    cache.invalidate_tree(Site::Forum, "/self/2023/nov/23/thread").await;
+
+    assert_eq!(None, cache.get(&message).await);
+    assert_eq!(None, cache.get(&answer).await);
+    assert!(cache.get(&other).await.is_some());
+    assert!(cache.get(&month).await.is_some());
+}
+
+#[tokio::test]
+async fn sweep_removes_expired_pages() {
+    let dir = TempDir::new();
+    let cache = PageCache::new(dir.0.clone());
+    let expired = key("/self/2023/nov/23/thread/1", "_");
+    let valid = key("/self/2023/nov/23/thread/2", "_");
+
+    let expired_policy = CachePolicy {
+        ttl: Some(Duration::ZERO),
+        max_age: None,
+    };
+
+    cache
+        .store(&expired, "text/html", b"page".to_vec(), expired_policy, cache.generation())
+        .await;
+    cache
+        .store(&valid, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+        .await;
+
+    cache.sweep().await;
+
+    assert!(!expired.file_path(&dir.0).exists());
+    assert!(valid.file_path(&dir.0).exists());
+}

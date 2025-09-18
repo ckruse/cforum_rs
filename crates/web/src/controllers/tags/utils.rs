@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use cf_domains::AppState;
+use cf_domains::page_cache::Site;
 use cf_domains::tags::{self, Tag};
 use tower_sessions::Session;
 
@@ -21,8 +22,12 @@ pub struct TagAction {
 }
 
 impl TagAction {
+    pub async fn invalidate_tag_page(&self) {
+        let path = format!("/tags/{}", self.tag.slug);
+        self.state.page_cache.invalidate(Site::Forum, &[&path]).await;
+    }
+
     pub async fn redirect(&self, flash: &str, url: &str) -> Result<Response, WebError> {
-        self.state.page_cache.invalidate_all().await;
         self.session.insert("flash", flash).await?;
 
         Ok(helpers::redirect(StatusCode::SEE_OTHER, url))

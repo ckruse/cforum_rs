@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::page_cache::CachePolicy;
+use cf_domains::page_cache::{CachePolicy, Site};
 use cf_domains::policies::{CreateTag, EditTag, EditTagSynonyms, Policy};
 use cf_domains::tags::synonyms::{self, Synonym};
 use cf_domains::tags::{RelatedTag, Tag};
@@ -331,7 +331,7 @@ pub async fn create(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate_all().await;
+    state.page_cache.invalidate(Site::Forum, &["/tags"]).await;
     session.insert("flash", "Das Tag wurde erfolgreich angelegt.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &paths::show_tag_path(&ctx.config, &tag)))
@@ -373,6 +373,8 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
     }
 
     tx.commit().await?;
+
+    action.state.page_cache.invalidate_all().await;
 
     action
         .redirect("Das Tag wurde erfolgreich gespeichert.", &paths::show_tag_path(&action.ctx.config, &tag))
@@ -475,6 +477,8 @@ pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Re
         action.tag.tag_name, target.tag_name
     );
 
+    action.state.page_cache.invalidate_all().await;
+
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &target))
         .await
@@ -535,6 +539,7 @@ pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> 
     tx.commit().await?;
 
     let flash = format!("Das Tag „{}“ wurde gelöscht.", tag.tag_name);
+    action.state.page_cache.invalidate_all().await;
     action.redirect(&flash, &paths::tags_path(&action.ctx.config)).await
 }
 
@@ -628,6 +633,7 @@ pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymF
     }
 
     let flash = format!("Das Synonym „{}“ wurde angelegt.", data.synonym);
+    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &action.tag))
         .await
@@ -669,6 +675,7 @@ pub async fn update_synonym(
     }
 
     let flash = format!("Das Synonym „{}“ wurde gespeichert.", data.synonym);
+    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &action.tag))
         .await
@@ -707,6 +714,7 @@ pub async fn delete_synonym(
     synonyms::delete_synonym(&synonym, action.ctx.user_id(), &action.state.pool).await?;
 
     let flash = format!("Das Synonym „{}“ wurde gelöscht.", synonym.synonym);
+    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, tag))
         .await

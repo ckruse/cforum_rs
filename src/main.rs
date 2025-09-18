@@ -54,7 +54,8 @@ async fn main() -> anyhow::Result<()> {
         .register_cron::<cf_domains::accounts::CleanTokensJob>()
         .register_cron::<cf_domains::auditing::AuditingCleanupJob>()
         .register_cron::<cf_domains::threads::ArchiverJob>()
-        .register_cron::<cf_domains::cites::CiteArchiverJob>();
+        .register_cron::<cf_domains::cites::CiteArchiverJob>()
+        .register_cron::<cf_domains::page_cache::PageCacheSweeperJob>();
 
     let handle = registry.start().await?;
 

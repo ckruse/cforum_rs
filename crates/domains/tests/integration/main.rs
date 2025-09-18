@@ -5,6 +5,7 @@ mod authentication;
 mod cites;
 mod messages;
 mod notifications;
+mod page_cache;
 mod priv_messages;
 mod search;
 mod settings;
