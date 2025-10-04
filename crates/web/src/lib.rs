@@ -208,6 +208,10 @@ where
                             "/{mid}/no-answer",
                             get(controllers::messages::no_answer_confirm).post(controllers::messages::no_answer),
                         )
+                        .route(
+                            "/{mid}/flag",
+                            get(controllers::messages::flag_confirm).post(controllers::messages::flag),
+                        )
                         .route("/{mid}/answer", post(controllers::messages::answer))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))

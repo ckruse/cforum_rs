@@ -4,6 +4,7 @@ mod auditing;
 mod authentication;
 mod cites;
 mod messages;
+mod moderation_queue;
 mod notifications;
 mod page_cache;
 mod priv_messages;

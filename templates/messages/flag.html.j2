@@ -1,0 +1,31 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="flag-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe den <a href="#{% if !error_list("reason").is_empty() %}reason-off-topic{% else if !error_list("duplicate_url").is_empty() %}duplicate_url{% else %}custom_reason{% endif %}">Grund</a>.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" data-validate data-flag-form action="{{ action_url }}" aria-labelledby="flag-title">
+    <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "") }}>
+      <legend>Grund{{ form::legend_errors("reason") }}</legend>
+      {%- for reason in reasons %}
+      {{ form::radio("reason", input.reason, reason.as_str(), reason_label(reason)) }}
+      {%- endfor %}
+    </fieldset>
+
+    {{ form::text_field("duplicate_url", "URL des Original-Beitrags", input.duplicate_url, "url", 0, "", false, "wird nur bei „Duplikat“ verwendet", "") }}
+
+    {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", "wird nur bei „sonstiger Grund“ verwendet", "") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Beitrag melden</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

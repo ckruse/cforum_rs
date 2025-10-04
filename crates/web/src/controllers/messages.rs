@@ -739,3 +739,108 @@ pub async fn restore(
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
 }
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FlagForm {
+    #[serde(default)]
+    reason: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    duplicate_url: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    custom_reason: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "messages/flag.html.j2")]
+pub struct FlagTpl {
+    ctx: Ctx,
+    title: String,
+    reasons: [Reason; 6],
+    action_url: String,
+    cancel_url: String,
+    input: ReportInput,
+    errors: FieldErrors,
+}
+
+impl FlagTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+
+    fn reason_label(&self, reason: &Reason) -> &'static str {
+        flag_reason_label(*reason)
+    }
+}
+
+impl From<FlagForm> for ReportInput {
+    fn from(form: FlagForm) -> Self {
+        ReportInput {
+            reason: form.reason,
+            duplicate_url: form.duplicate_url,
+            custom_reason: form.custom_reason,
+        }
+    }
+}
+
+fn flag_form(target: &FlagTarget, input: ReportInput, errors: FieldErrors) -> FlagTpl {
+    let message = target.message();
+
+    FlagTpl {
+        title: format!("Beitrag „{}“ von {} melden", message.subject, message.author),
+        reasons: Reason::ALL,
+        action_url: target.action_url("flag"),
+        cancel_url: target.message_url(),
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn flag_confirm(target: FlagTarget) -> Result<Response, WebError> {
+    Ok(flag_form(&target, ReportInput::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn flag(
+    State(state): State<AppState>,
+    session: Session,
+    target: FlagTarget,
+    HtmlForm(form): HtmlForm<FlagForm>,
+) -> Result<Response, WebError> {
+    let input = ReportInput::from(form);
+    let mut tx = state.pool.begin().await?;
+
+    let entry = match moderation_queue::report(target.message(), &input, &mut tx).await {
+        Ok(entry) => entry,
+
+        Err(CoreError::Validation(errors)) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, flag_form(&target, input, errors)).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
+
+    if let Some(entry) = entry {
+        cf_jobs::enqueue(
+            ModerationMailerJob {
+                entry_id: entry.moderation_queue_entry_id,
+            },
+            EnqueueOpts::default(),
+            &mut tx,
+        )
+        .await?;
+    }
+
+    tx.commit().await?;
+
+    session
+        .insert("flash", "Der Beitrag wurde erfolgreich gemeldet.")
+        .await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}

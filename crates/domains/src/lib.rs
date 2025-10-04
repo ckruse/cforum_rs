@@ -25,6 +25,7 @@ pub mod groups;
 pub mod mail;
 pub mod media;
 pub mod messages;
+pub mod moderation_queue;
 pub mod notifications;
 pub mod page_cache;
 pub mod paths;

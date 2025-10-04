@@ -22,6 +22,7 @@ mod csrf;
 mod deletion;
 mod edit;
 mod feeds;
+mod flag;
 mod help;
 mod interesting;
 mod invisible_threads;

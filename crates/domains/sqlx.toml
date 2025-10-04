@@ -24,3 +24,7 @@
 
 [macros.table-overrides.'cites_votes']
 'vote_type' = "crate::cites::CiteVoteType"
+
+[macros.table-overrides.'moderation_queue']
+'reason' = "crate::moderation_queue::Reason"
+'resolution_action' = "crate::moderation_queue::ResulutionAction"

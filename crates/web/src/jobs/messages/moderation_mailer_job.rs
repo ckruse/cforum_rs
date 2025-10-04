@@ -1,0 +1,153 @@
+use askama::Template;
+use cf_core::CoreError;
+use cf_domains::mail::{Mail, MailError};
+use cf_domains::settings::Notify;
+use cf_domains::{AppState, accounts, moderation_queue, paths};
+use cf_jobs::{Job, WorkerJob};
+use serde::{Deserialize, Serialize};
+
+use super::{load_message, may_read, user_options};
+use crate::views::message::report_reason;
+
+#[derive(Serialize, Deserialize)]
+pub struct ModerationMailerJob {
+    pub entry_id: i64,
+}
+
+impl Job for ModerationMailerJob {
+    const NAME: &'static str = "ModerationMailerJob";
+    const QUEUE: &'static str = "mailers";
+}
+
+#[derive(thiserror::Error, Debug)]
+enum JobError {
+    #[error("core error: {0}")]
+    Core(#[from] CoreError),
+
+    #[error("database error: {0}")]
+    Db(#[from] sqlx::Error),
+
+    #[error("forum #{0} not found")]
+    ForumNotFound(i64),
+
+    #[error("Template error: {0}")]
+    TemplateError(#[from] askama::Error),
+
+    #[error("error sending mail: {0}")]
+    MailError(#[from] MailError),
+}
+
+impl From<JobError> for cf_jobs::WorkerError {
+    fn from(value: JobError) -> Self {
+        match value {
+            JobError::ForumNotFound(_) | JobError::TemplateError(_) => Self::Permanent(value.to_string()),
+            _ => Self::Retry(value.to_string()),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "notifications/moderation_mail.html.j2")]
+struct Html<'a> {
+    username: &'a str,
+    subject: &'a str,
+    url: &'a str,
+    reason: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "notifications/moderation_mail.txt.j2")]
+struct Txt<'a> {
+    username: &'a str,
+    subject: &'a str,
+    url: &'a str,
+    reason: &'a str,
+}
+
+impl WorkerJob<AppState> for ModerationMailerJob {
+    async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
+        let mut conn = state.pool.acquire().await.map_err(JobError::from)?;
+
+        let Some(entry) = moderation_queue::get_entry(self.entry_id, &mut conn)
+            .await
+            .map_err(JobError::from)?
+        else {
+            return Ok(());
+        };
+
+        let Some((thread, message)) = load_message(&state, entry.message_id).await.map_err(JobError::from)? else {
+            return Ok(());
+        };
+
+        let forum = state
+            .forums()
+            .iter()
+            .find(|forum| forum.forum_id == message.forum_id)
+            .cloned()
+            .ok_or(JobError::ForumNotFound(message.forum_id))?;
+
+        let url = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
+        let reason = report_reason(&entry);
+
+        for user_id in moderation_queue::moderator_candidates(&forum, &mut conn)
+            .await
+            .map_err(JobError::from)?
+        {
+            if !may_read(user_id, &forum, &mut conn).await.map_err(JobError::from)? {
+                continue;
+            }
+
+            let options = user_options(&state, user_id, forum.forum_id, &mut conn)
+                .await
+                .map_err(JobError::from)?;
+
+            if options.notify_on_flagged != Some(Notify::Email) {
+                continue;
+            }
+
+            let Some(user) = accounts::get_active_user(user_id, &mut *conn)
+                .await
+                .map_err(JobError::from)?
+            else {
+                continue;
+            };
+
+            let Some(to_email) = user.email else {
+                continue;
+            };
+
+            let html = Html {
+                username: &user.username,
+                subject: &message.subject,
+                url: &url,
+                reason: &reason,
+            }
+            .render()
+            .map_err(JobError::from)?;
+
+            let text = Txt {
+                username: &user.username,
+                subject: &message.subject,
+                url: &url,
+                reason: &reason,
+            }
+            .render()
+            .map_err(JobError::from)?;
+
+            state
+                .outbox
+                .send(Mail {
+                    to_email,
+                    to_name: user.username,
+                    bcc_sender: false,
+                    subject: format!("Beitrag gemeldet: „{}“", message.subject),
+                    html,
+                    text,
+                })
+                .await
+                .map_err(JobError::from)?;
+        }
+
+        Ok(())
+    }
+}

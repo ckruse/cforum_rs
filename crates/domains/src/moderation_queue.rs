@@ -1,0 +1,268 @@
+use cf_core::CoreError;
+use cf_core::validations::{self, FieldErrors};
+use jiff_sqlx::DateTime;
+use sqlx::{Connection, PgConnection};
+
+use crate::forums::Forum;
+use crate::messages::Message;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "varchar", rename_all = "kebab-case")]
+pub enum Reason {
+    OffTopic,
+    NotConstructive,
+    Illegal,
+    Duplicate,
+    Spam,
+    Custom,
+}
+
+impl Reason {
+    pub const ALL: [Self; 6] = [
+        Self::OffTopic,
+        Self::NotConstructive,
+        Self::Illegal,
+        Self::Duplicate,
+        Self::Spam,
+        Self::Custom,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OffTopic => "off-topic",
+            Self::NotConstructive => "not-constructive",
+            Self::Illegal => "illegal",
+            Self::Duplicate => "duplicate",
+            Self::Spam => "spam",
+            Self::Custom => "custom",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.as_str() == value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "varchar", rename_all = "kebab-case")]
+pub enum ResulutionAction {
+    None,
+    Delete,
+    Manual,
+    Close,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub moderation_queue_entry_id: i64,
+    pub message_id: i64,
+    pub reason: Reason,
+    pub duplicate_url: Option<String>,
+    pub custom_reason: Option<String>,
+    pub cleared: bool,
+    pub reported: i32,
+
+    pub closer_id: Option<i64>,
+    pub closer_name: Option<String>,
+
+    pub resolution: Option<String>,
+    pub resolution_action: Option<ResulutionAction>,
+
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
+}
+
+#[derive(Debug, Default)]
+pub struct ReportInput {
+    pub reason: String,
+    pub duplicate_url: String,
+    pub custom_reason: String,
+}
+
+impl ReportInput {
+    fn reason(&self) -> Option<Reason> {
+        Reason::parse(&self.reason)
+    }
+
+    fn duplicate_url(&self) -> Option<&str> {
+        if self.reason() == Some(Reason::Duplicate) {
+            Some(&self.duplicate_url)
+        } else {
+            None
+        }
+    }
+
+    fn custom_reason(&self) -> Option<&str> {
+        if self.reason() == Some(Reason::Custom) {
+            Some(&self.custom_reason)
+        } else {
+            None
+        }
+    }
+}
+
+pub fn validate(input: &ReportInput) -> FieldErrors {
+    let mut errors = FieldErrors::new();
+
+    match input.reason() {
+        Some(Reason::Duplicate) => {
+            validations::required(
+                &mut errors,
+                "duplicate_url",
+                Some(&input.duplicate_url),
+                "Bitte gib die URL des Original-Beitrags an.",
+            );
+
+            validations::url_format(
+                &mut errors,
+                "duplicate_url",
+                Some(&input.duplicate_url),
+                "Bitte gib eine http(s)-URL an.",
+                "Bitte gib eine gültige URL an.",
+            );
+        }
+
+        Some(Reason::Custom) => {
+            validations::required(&mut errors, "custom_reason", Some(&input.custom_reason), "Bitte gib einen Grund an.")
+        }
+
+        Some(_) => {}
+        None => errors.add("reason", "Bitte wähle einen Grund aus."),
+    }
+
+    errors
+}
+
+pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnection) -> Result<Option<Entry>, CoreError> {
+    validate(input).into_result()?;
+
+    let reason = input.reason().expect("validated reason");
+    let mut tx = db.begin().await?;
+
+    let inserted = sqlx::query_as!(
+        Entry,
+        r#"
+        INSERT INTO moderation_queue (message_id, reported, reason, duplicate_url, custom_reason, created_at, updated_at)
+        VALUES ($1, 1, $2, $3, $4, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        ON CONFLICT (message_id) DO NOTHING
+        RETURNING *
+        "#,
+        message.message_id,
+        reason as Reason,
+        input.duplicate_url(),
+        input.custom_reason()
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if let Some(entry) = inserted {
+        tx.commit().await?;
+        return Ok(Some(entry));
+    }
+
+    let existing = sqlx::query_as!(
+        Entry,
+        r#"
+        SELECT *
+        FROM moderation_queue
+        WHERE message_id = $1
+        FOR UPDATE
+        "#,
+        message.message_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let same_reason = existing.reason == reason
+        && existing.duplicate_url.as_deref() == input.duplicate_url()
+        && existing.custom_reason.as_deref() == input.custom_reason();
+
+    let reopen = existing.cleared && !same_reason;
+
+    let entry = if reopen {
+        let entry = sqlx::query_as!(
+            Entry,
+            r#"
+            UPDATE moderation_queue
+            SET reported = reported + 1, cleared = false, reason = $2, duplicate_url = $3, custom_reason = $4,
+                resolution = NULL, resolution_action = NULL, closer_id = NULL, closer_name = NULL,
+                updated_at = NOW() AT TIME ZONE 'utc'
+            WHERE moderation_queue_entry_id = $1
+            RETURNING *
+            "#,
+            existing.moderation_queue_entry_id,
+            reason as Reason,
+            input.duplicate_url(),
+            input.custom_reason()
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+
+        Some(entry)
+    } else {
+        sqlx::query!(
+            r#"
+            UPDATE moderation_queue
+            SET reported = reported + 1, updated_at = NOW() AT TIME ZONE 'utc'
+            WHERE moderation_queue_entry_id = $1
+            "#,
+            existing.moderation_queue_entry_id
+        )
+        .execute(&mut *tx)
+        .await?;
+
+        None
+    };
+
+    tx.commit().await?;
+
+    Ok(entry)
+}
+
+pub async fn moderator_candidates(forum: &Forum, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+    let ids = sqlx::query_scalar!(
+        r#"
+        SELECT u.user_id
+        FROM users u
+        WHERE u.active
+          AND NOT u.in_deletion
+          AND (
+            u.admin
+            OR EXISTS (
+              SELECT 1
+              FROM groups_users gu
+              JOIN forums_groups_permissions p USING (group_id)
+              WHERE gu.user_id = u.user_id AND p.forum_id = $1 AND p.permission = 'moderate'
+            )
+            OR EXISTS (
+              SELECT 1
+              FROM badges_users bu
+              JOIN badges b USING (badge_id)
+              WHERE bu.user_id = u.user_id AND bu.active AND b.badge_type = 'moderator_tools'
+            )
+          )
+        ORDER BY u.user_id
+        "#,
+        forum.forum_id
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(ids)
+}
+
+pub async fn get_entry(entry_id: i64, db: &mut PgConnection) -> Result<Option<Entry>, CoreError> {
+    let entry = sqlx::query_as!(
+        Entry,
+        r#"
+        SELECT *
+        FROM moderation_queue
+        WHERE moderation_queue_entry_id = $1
+        "#,
+        entry_id
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(entry)
+}

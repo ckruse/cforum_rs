@@ -37,6 +37,10 @@ if (document.querySelector("form[data-cite-form], .cf-cite .cf-voting-area")) {
   });
 }
 
+if (document.querySelector("form[data-flag-form]")) {
+  void import("./flag").then(({ setupFlagForm }) => setupFlagForm());
+}
+
 if (document.querySelector('input[type="password"]')) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
 }

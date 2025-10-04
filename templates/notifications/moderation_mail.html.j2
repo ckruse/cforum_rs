@@ -1,0 +1,14 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>Für den Beitrag „{{ subject }}“ wurde ein neuer Moderations-Eintrag erstellt.</p>
+
+<p>Grund: {{ reason }}</p>
+
+<p>Zum Beitrag: <a href="{{ url }}">{{ url }}</a></p>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}

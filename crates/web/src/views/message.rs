@@ -4,6 +4,7 @@ use askama::Template;
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, MessageFormat};
+use cf_domains::moderation_queue::{Entry, Reason};
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{
     AcceptMessage, Actor, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
@@ -795,6 +796,32 @@ pub(crate) const MODERATION_REASONS: [(&str, &str); 5] = [
     ("duplicate", "Der Beitrag ist ein Duplikat eines anderen Beitrags."),
     ("spam", "Beitrag ist Spam."),
 ];
+
+pub(crate) fn flag_reason_label(reason: Reason) -> &'static str {
+    match reason {
+        Reason::OffTopic => "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.",
+        Reason::NotConstructive => {
+            "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei."
+        }
+        Reason::Illegal => "Beitrag ist rechtlich problematisch.",
+        Reason::Duplicate => "Der Beitrag ist ein Duplikat eines anderen Beitrags.",
+        Reason::Spam => "Beitrag ist Spam.",
+        Reason::Custom => "sonstiger Grund",
+    }
+}
+
+pub(crate) fn report_reason(entry: &Entry) -> String {
+    match entry.reason {
+        Reason::OffTopic => "Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs".to_owned(),
+        Reason::NotConstructive => "Beitrag ist unkonstruktiv".to_owned(),
+        Reason::Illegal => "Beitrag ist rechtlich problematisch.".to_owned(),
+        Reason::Spam => "Beitrag ist Spam.".to_owned(),
+        Reason::Custom => entry.custom_reason.clone().unwrap_or_default(),
+        Reason::Duplicate => {
+            format!("Beitrag ist ein Duplikat von {}", entry.duplicate_url.as_deref().unwrap_or_default())
+        }
+    }
+}
 
 fn moderation_text(message: &Message) -> Option<String> {
     let reason = message.flags.reason.as_deref().filter(|r| !r.is_empty())?;
