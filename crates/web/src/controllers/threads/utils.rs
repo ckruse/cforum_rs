@@ -6,14 +6,14 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
-use cf_domains::policies::{CreateThread, Policy};
+use cf_domains::policies::{CreateThread, ModerateForum, Policy};
 use cf_domains::settings::{OpenClose, SortOrder};
 use cf_domains::threads::{Thread, tree};
 use sqlx::PgPool;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::writable_forums;
+use crate::helpers::{self, writable_forums};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::ThreadSlug;
@@ -39,6 +39,13 @@ impl ThreadAction {
         let url = return_url(&self.ctx.config, &self.headers, return_to, &fallback, Some(&anchor));
 
         Ok(Redirect::to(&url).into_response())
+    }
+
+    pub fn moderated_forum(&self) -> Result<&Forum, WebError> {
+        let forum = helpers::thread_forum(&self.ctx, &self.thread).ok_or(WebError::NotFound)?;
+        ModerateForum::new(self.ctx.actor(), forum).check()?;
+
+        Ok(forum)
     }
 }
 

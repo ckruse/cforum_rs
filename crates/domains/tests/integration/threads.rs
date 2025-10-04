@@ -1,5 +1,6 @@
 mod archiver;
 mod create;
+mod moderation;
 
 use cf_domains::messages::Flags;
 use cf_domains::settings::{OpenClose, SortThreads};

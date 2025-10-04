@@ -44,6 +44,7 @@ mod sessions;
 mod spam;
 mod subscriptions;
 mod tags;
+mod thread_moderation;
 mod threads;
 mod url_rewrite;
 mod users;

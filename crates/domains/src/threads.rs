@@ -14,6 +14,7 @@ use crate::{accounts, messages, tags};
 pub mod archive;
 mod archiver_job;
 pub mod create;
+pub mod moderation;
 pub mod query;
 pub mod slug;
 pub mod tree;

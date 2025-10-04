@@ -18,6 +18,7 @@ use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::create::create_thread;
+use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, media, messages, notifications, paths as domain_paths, tags, threads};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -456,6 +457,70 @@ pub async fn mark_read(action: ThreadAction, Form(params): Form<ReturnTo>) -> Re
 
     action
         .redirect("Der Thread wurde erfolgreich als gelesen markiert.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn sticky(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let forum = action.moderated_forum()?;
+    let mut conn = state.pool.acquire().await?;
+    moderation::stick(&action.thread, action.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    action
+        .redirect("Der Thread wurde angepinnt.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn unsticky(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let forum = action.moderated_forum()?;
+    let mut conn = state.pool.acquire().await?;
+    moderation::unstick(&action.thread, action.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    action
+        .redirect("Der Thread ist nicht mehr angepinnt.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn no_archive(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let forum = action.moderated_forum()?;
+    let mut conn = state.pool.acquire().await?;
+    moderation::forbid_archive(&action.thread, action.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    action
+        .redirect("Der Thread wird beim Archivieren gelöscht.", params.return_to.as_deref())
+        .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn do_archive(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let forum = action.moderated_forum()?;
+    let mut conn = state.pool.acquire().await?;
+    moderation::allow_archive(&action.thread, action.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    action
+        .redirect("Der Thread wird archiviert.", params.return_to.as_deref())
         .await
 }
 

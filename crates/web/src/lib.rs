@@ -215,6 +215,10 @@ where
                         .route("/{mid}/answer", post(controllers::messages::answer))
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
+                        .route("/sticky", post(controllers::threads::sticky))
+                        .route("/unsticky", post(controllers::threads::unsticky))
+                        .route("/no-archive", post(controllers::threads::no_archive))
+                        .route("/do-archive", post(controllers::threads::do_archive))
                         .route("/hide", post(controllers::threads::hide))
                         .route("/unhide", post(controllers::threads::unhide))
                         .route("/mark-read", post(controllers::threads::mark_read)),

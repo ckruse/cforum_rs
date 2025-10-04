@@ -19,6 +19,10 @@ pub enum Act {
     Restore,
     FlagNoAnswer,
     UnflagNoAnswer,
+    Sticky,
+    Unsticky,
+    NoArchive,
+    DoArchive,
 }
 
 impl Act {
@@ -36,6 +40,10 @@ impl Act {
             Act::Restore => "restore",
             Act::FlagNoAnswer => "flag-no-answer",
             Act::UnflagNoAnswer => "unflag-no-answer",
+            Act::Sticky => "sticky",
+            Act::Unsticky => "unsticky",
+            Act::NoArchive => "no-archive-yes",
+            Act::DoArchive => "no-archive-no",
         }
     }
 }
