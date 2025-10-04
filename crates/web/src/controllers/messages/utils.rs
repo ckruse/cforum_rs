@@ -83,6 +83,7 @@ pub struct Retag;
 pub struct Edit;
 pub struct Versions;
 pub struct Moderate;
+pub struct Flag;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -130,10 +131,28 @@ impl TargetCheck for Moderate {
     }
 }
 
+impl TargetCheck for Flag {
+    const REQUIRE_LOGIN: bool = false;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, _forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if message.deleted && !ctx.view_all() {
+            return Err(WebError::NotFound);
+        }
+
+        if thread.archived {
+            return Err(WebError::Forbidden);
+        }
+
+        Ok(())
+    }
+}
+
 pub type RetagTarget = MessageTarget<Retag>;
 pub type EditTarget = MessageTarget<Edit>;
 pub type VersionsTarget = MessageTarget<Versions>;
 pub type ModerateTarget = MessageTarget<Moderate>;
+pub type FlagTarget = MessageTarget<Flag>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

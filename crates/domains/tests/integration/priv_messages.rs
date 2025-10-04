@@ -1,3 +1,4 @@
+use cf_core::CoreError;
 use cf_domains::accounts::User;
 use cf_domains::priv_messages::{self, Column, NewPrivMessage};
 use cf_fixtures::{PrivMessageBuilder, UserBuilder};
@@ -37,10 +38,10 @@ async fn create_stores_a_copy_for_sender_and_recipient(db: PgPool) {
     let recipient = UserBuilder::new().create(&db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    let created = priv_messages::create(&new_mail(&sender, &recipient, None), &mut conn)
+    let created = priv_messages::create(&new_mail(&sender, &recipient, None), 0, &mut conn)
         .await
         .unwrap();
-    let answer = priv_messages::create(&new_mail(&recipient, &sender, Some(created.thread_id)), &mut conn)
+    let answer = priv_messages::create(&new_mail(&recipient, &sender, Some(created.thread_id)), 0, &mut conn)
         .await
         .unwrap();
 
@@ -111,7 +112,7 @@ async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
     let recipient = UserBuilder::new().create(&db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    let created = priv_messages::create(&new_mail(&sender, &recipient, None), &mut conn)
+    let created = priv_messages::create(&new_mail(&sender, &recipient, None), 0, &mut conn)
         .await
         .unwrap();
 
@@ -132,4 +133,14 @@ async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
             .unwrap()
             .len()
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_rejects_mails_to_oneself(db: PgPool) {
+    let sender = UserBuilder::new().create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let result = priv_messages::create(&new_mail(&sender, &sender, None), 0, &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))));
 }

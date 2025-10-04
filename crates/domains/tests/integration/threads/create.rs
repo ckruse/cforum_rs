@@ -3,6 +3,7 @@ use std::time::Duration;
 use cf_core::CoreError;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{CreateOptions, NewMessage};
+use cf_domains::settings::{Autosubscribe, Options};
 use cf_domains::tags::{self, ResolvedTags};
 use cf_domains::threads::create;
 use cf_domains::threads::slug::thread_slug;
@@ -28,7 +29,14 @@ async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains
         &new_thread(subject),
         &ResolvedTags::default(),
         &[],
-        CreateOptions::default(),
+        CreateOptions {
+            create_tags: false,
+            autosubscribe: Autosubscribe::No,
+            settings: &Options {
+                min_tags_per_message: None,
+                ..Options::default()
+            },
+        },
         &mut conn,
     )
     .await

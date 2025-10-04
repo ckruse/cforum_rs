@@ -314,7 +314,9 @@ pub struct Created {
     pub foreign_id: i64,
 }
 
-pub async fn create(mail: &NewPrivMessage, db: &mut PgConnection) -> Result<Created, CoreError> {
+pub async fn create(mail: &NewPrivMessage, max_length: usize, db: &mut PgConnection) -> Result<Created, CoreError> {
+    validate(&mail.subject, &mail.body, mail.sender_id, Some(mail.recipient_id), max_length).into_result()?;
+
     let foreign = sqlx::query!(
         r#"
         INSERT INTO priv_messages
@@ -363,8 +365,18 @@ pub async fn create(mail: &NewPrivMessage, db: &mut PgConnection) -> Result<Crea
     })
 }
 
-pub fn validate(subject: &str, body: &str, max_length: usize) -> FieldErrors {
+pub fn validate(
+    subject: &str,
+    body: &str,
+    sender_id: i64,
+    recipient_id: Option<i64>,
+    max_length: usize,
+) -> FieldErrors {
     let mut errors = FieldErrors::new();
+
+    if recipient_id == Some(sender_id) {
+        errors.add("recipient", "darf nicht dein eigenes Konto sein");
+    }
 
     validations::required(&mut errors, "subject", Some(subject), "darf nicht leer sein");
     validations::max_length(

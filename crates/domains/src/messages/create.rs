@@ -32,10 +32,11 @@ pub struct NewMessage {
     pub uuid: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CreateOptions {
+#[derive(Debug, Clone, Copy)]
+pub struct CreateOptions<'a> {
     pub create_tags: bool,
     pub autosubscribe: Autosubscribe,
+    pub settings: &'a Options,
 }
 
 #[derive(Serialize)]
@@ -48,7 +49,7 @@ pub async fn validate(
     tags: &ResolvedTags,
     settings: &Options,
     create_tags: bool,
-    db: impl PgExecutor<'_> + Copy,
+    db: &mut PgConnection,
 ) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
@@ -56,9 +57,9 @@ pub async fn validate(
     validate_subject(&mut errors, input, settings);
     validate_content(&mut errors, input, settings);
     validate_contact(&mut errors, input, settings);
-    validate_tags(&mut errors, &input.tags, tags, settings, create_tags, db).await?;
+    validate_tags(&mut errors, &input.tags, tags, settings, create_tags, &mut *db).await?;
 
-    if author_taken(&input.author, input.user_id, db).await? {
+    if author_taken(&input.author, input.user_id, &mut *db).await? {
         errors.add("author", "Dieser Name ist bereits vergeben.");
     }
 
@@ -190,10 +191,14 @@ pub async fn create_answer(
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
-    opts: CreateOptions,
+    opts: CreateOptions<'_>,
     db: &mut PgConnection,
 ) -> Result<i64, CoreError> {
     let mut tx = db.begin().await?;
+
+    validate(input, tags, opts.settings, opts.create_tags, &mut tx)
+        .await?
+        .into_result()?;
 
     let message_id = next_message_id(&mut tx).await?;
 
@@ -261,12 +266,18 @@ pub(crate) async fn insert_message(
 
 pub async fn retag(
     message: &Message,
+    names: &[String],
     tags: &ResolvedTags,
     create_tags: bool,
+    settings: &Options,
     user_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
+
+    let mut errors = FieldErrors::new();
+    validate_tags(&mut errors, names, tags, settings, create_tags, &mut *tx).await?;
+    errors.into_result()?;
 
     replace_tags(message.message_id, tags, create_tags, user_id, &mut tx).await?;
     auditing::audit(message, Act::Retag, user_id, &mut tx).await?;

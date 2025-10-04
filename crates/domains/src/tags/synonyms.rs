@@ -106,6 +106,8 @@ pub async fn create_synonym(
 ) -> Result<Synonym, CoreError> {
     let mut tx = db.begin().await?;
 
+    synonym_problems(synonym, None, &mut tx).await?.into_result()?;
+
     let synonym = sqlx::query_as!(
         Synonym,
         "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) RETURNING *",
@@ -129,6 +131,10 @@ pub async fn update_synonym(
     db: impl Acquire<'_, Database = Postgres>,
 ) -> Result<Synonym, CoreError> {
     let mut tx = db.begin().await?;
+
+    synonym_problems(synonym, Some(tag_synonym_id), &mut tx)
+        .await?
+        .into_result()?;
 
     let synonym = sqlx::query_as!(
         Synonym,

@@ -1,3 +1,4 @@
+use cf_core::CoreError;
 use cf_domains::cites::{
     self, Cite, CiteArchiverJob, CiteChanges, CiteInput, CiteQuery, CiteVoteType, IndexCiteJob, NewCite,
     ReindexCitesJob,
@@ -164,20 +165,16 @@ async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
         cite: "Ein Zitat".to_owned(),
     };
 
-    let (errors, source) = cites::validate(&input, &config, &Options::default(), &[forum.forum_id], None, &db)
-        .await
-        .unwrap();
-    assert!(errors.is_empty());
-
     let new_cite = NewCite {
         input,
         creator: creator.username.clone(),
         creator_user_id: creator.user_id,
-        source,
     };
 
     let mut conn = db.acquire().await.unwrap();
-    let cite = cites::create(&new_cite, &mut conn).await.unwrap();
+    let cite = cites::create(&new_cite, &config, &Options::default(), &[forum.forum_id], &mut conn)
+        .await
+        .unwrap();
 
     assert_eq!(
         (cite.author.as_str(), cite.user_id, cite.message_id, cite.cite_date),
@@ -196,6 +193,7 @@ async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn update_with_external_url_unlinks_message(db: PgPool) {
+    let config = cf_fixtures::config();
     let admin = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -209,11 +207,13 @@ async fn update_with_external_url_unlinks_message(db: PgPool) {
             cite: "Geändert".to_owned(),
         },
         creator: "Einreicher".to_owned(),
-        source: None,
     };
 
     let mut conn = db.acquire().await.unwrap();
-    let updated = cites::update(&cite, &changes, admin.user_id, &mut conn).await.unwrap();
+    let updated =
+        cites::update(&cite, &changes, admin.user_id, &config, &Options::default(), &[forum.forum_id], &mut conn)
+            .await
+            .unwrap();
 
     assert_eq!(
         (updated.url.as_str(), updated.author.as_str(), updated.message_id, updated.user_id),
@@ -312,7 +312,10 @@ async fn archiver_archives_upvoted_and_discards_unvoted_old_cites(db: PgPool) {
             .unwrap();
     assert_eq!(
         audits,
-        vec![(upvoted.cite_id, "archive".to_owned()), (unvoted.cite_id, "archive-del".to_owned())]
+        vec![
+            (upvoted.cite_id, "archive".to_owned()),
+            (unvoted.cite_id, "archive-del".to_owned())
+        ]
     );
 
     let jobs: Vec<serde_json::Value> = sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'IndexCiteJob'")
@@ -334,11 +337,7 @@ async fn index_cite_job_creates_section_and_document(db: PgPool) {
 
     assert_eq!(
         cite_documents(&db).await,
-        vec![(
-            Some(cite.cite_id),
-            format!("Zitat #{}", cite.cite_id),
-            paths::cite_url(&state.config, cite.cite_id)
-        )]
+        vec![(Some(cite.cite_id), format!("Zitat #{}", cite.cite_id), paths::cite_url(&state.config, cite.cite_id))]
     );
 }
 
@@ -348,10 +347,12 @@ async fn reindex_cites_job_indexes_cites_and_removes_orphans(db: PgPool) {
     let cite = CiteBuilder::new().create(&db).await;
     let state = cf_fixtures::app_state(db.clone()).await;
 
-    IndexCiteJob { cite_id: orphan.cite_id }
-        .execute(state.clone(), &cf_fixtures::job_model::<IndexCiteJob>())
-        .await
-        .expect("cite should be indexed");
+    IndexCiteJob {
+        cite_id: orphan.cite_id,
+    }
+    .execute(state.clone(), &cf_fixtures::job_model::<IndexCiteJob>())
+    .await
+    .expect("cite should be indexed");
 
     sqlx::query("DELETE FROM cites WHERE cite_id = $1")
         .bind(orphan.cite_id)
@@ -364,6 +365,29 @@ async fn reindex_cites_job_indexes_cites_and_removes_orphans(db: PgPool) {
         .await
         .expect("cites should be reindexed");
 
-    let ids = cite_documents(&db).await.into_iter().map(|(id, _, _)| id).collect::<Vec<_>>();
+    let ids = cite_documents(&db)
+        .await
+        .into_iter()
+        .map(|(id, _, _)| id)
+        .collect::<Vec<_>>();
     assert_eq!(ids, vec![Some(cite.cite_id)]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_rejects_invalid_input(db: PgPool) {
+    let creator = UserBuilder::new().create(&db).await;
+    let new_cite = NewCite {
+        input: CiteInput {
+            url: "https://example.org/".to_owned(),
+            author: "Jemand".to_owned(),
+            cite: String::new(),
+        },
+        creator: creator.username.clone(),
+        creator_user_id: creator.user_id,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let result = cites::create(&new_cite, &cf_fixtures::config(), &Options::default(), &[], &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))));
 }

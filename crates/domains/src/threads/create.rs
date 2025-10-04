@@ -19,10 +19,15 @@ pub async fn create_thread(
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
-    opts: CreateOptions,
+    opts: CreateOptions<'_>,
     db: &mut PgConnection,
 ) -> Result<(Thread, i64), CoreError> {
     let mut tx = db.begin().await?;
+
+    create::validate(input, tags, opts.settings, opts.create_tags, &mut tx)
+        .await?
+        .into_result()?;
+
     let now = Timestamp::now();
 
     let message_id = create::next_message_id(&mut tx).await?;

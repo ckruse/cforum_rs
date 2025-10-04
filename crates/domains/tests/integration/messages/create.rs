@@ -1,7 +1,8 @@
+use cf_core::CoreError;
 use cf_domains::accounts::User;
 use cf_domains::messages::Message;
 use cf_domains::messages::create::{self, CreateOptions, NewMessage};
-use cf_domains::settings::Autosubscribe;
+use cf_domains::settings::{Autosubscribe, Options};
 use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_fixtures::{MessageBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
@@ -33,9 +34,14 @@ async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscr
         ..Default::default()
     };
 
+    let settings = Options {
+        min_tags_per_message: None,
+        ..Options::default()
+    };
     let opts = CreateOptions {
         create_tags: false,
         autosubscribe: mode,
+        settings: &settings,
     };
 
     let mut conn = db.acquire().await.unwrap();
@@ -95,4 +101,28 @@ async fn autosubscribe_is_skipped_when_an_ancestor_is_subscribed(db: PgPool) {
     answer(&thread, &parent, &user, Autosubscribe::Yes, &db).await;
 
     assert_eq!(vec![thread.message_id], subscriptions(&db, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn create_answer_rejects_invalid_input(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let input = NewMessage {
+        author: "Hans Hase".to_owned(),
+        content: "Das ist eine Antwort.".to_owned(),
+        ..Default::default()
+    };
+    let settings = Options {
+        min_tags_per_message: None,
+        ..Options::default()
+    };
+    let opts = CreateOptions {
+        create_tags: false,
+        autosubscribe: Autosubscribe::No,
+        settings: &settings,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let result = create::create_answer(&thread, &parent, &input, &ResolvedTags::default(), &[], opts, &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))));
 }

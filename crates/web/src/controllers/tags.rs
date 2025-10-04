@@ -315,11 +315,6 @@ pub async fn create(
 
     let suggest = data.suggest();
     let mut tx = state.pool.begin().await?;
-    let errors = tags::name_problems(&data.tag_name, None, &mut tx).await?;
-
-    if !errors.is_empty() {
-        return Ok(unprocessable(new_form(ctx, data.tag_name, suggest, errors)));
-    }
 
     let tag = match tags::create_tag(&data.tag_name, suggest, ctx.user_id(), &mut tx).await {
         Ok(tag) => tag,
@@ -351,12 +346,6 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
 
     let suggest = data.suggest();
     let mut tx = action.state.pool.begin().await?;
-    let errors = tags::name_problems(&data.tag_name, Some(action.tag.tag_id), &mut tx).await?;
-
-    if !errors.is_empty() {
-        let form = edit_form(action.ctx.clone(), &action.tag, data.tag_name, suggest, errors);
-        return Ok(unprocessable(form));
-    }
 
     let tag = match tags::update_tag(action.tag.tag_id, &data.tag_name, suggest, action.ctx.user_id(), &mut tx).await {
         Ok(tag) => tag,
@@ -618,18 +607,15 @@ pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymF
     EditTagSynonyms::new(action.ctx.actor()).check()?;
 
     let mut conn = action.state.pool.acquire().await?;
-    let mut errors = synonyms::synonym_problems(&data.synonym, None, &mut conn).await?;
 
-    if errors.is_empty() {
-        match synonyms::create_synonym(action.tag.tag_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
-            Ok(_) => {}
-            Err(CoreError::Validation(conflict)) => errors = conflict,
-            Err(err) => return Err(err.into()),
+    match synonyms::create_synonym(action.tag.tag_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
+        Ok(_) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            return Ok(unprocessable(new_synonym_form(action.ctx.clone(), action.tag.clone(), data.synonym, errors)));
         }
-    }
 
-    if !errors.is_empty() {
-        return Ok(unprocessable(new_synonym_form(action.ctx.clone(), action.tag.clone(), data.synonym, errors)));
+        Err(err) => return Err(err.into()),
     }
 
     let flash = format!("Das Synonym „{}“ wurde angelegt.", data.synonym);
@@ -659,19 +645,16 @@ pub async fn update_synonym(
 
     let existing = load_synonym(&action, synonym_id).await?;
     let mut conn = action.state.pool.acquire().await?;
-    let mut errors = synonyms::synonym_problems(&data.synonym, Some(synonym_id), &mut conn).await?;
 
-    if errors.is_empty() {
-        match synonyms::update_synonym(synonym_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
-            Ok(_) => {}
-            Err(CoreError::Validation(conflict)) => errors = conflict,
-            Err(err) => return Err(err.into()),
+    match synonyms::update_synonym(synonym_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
+        Ok(_) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            let form = edit_synonym_form(action.ctx.clone(), action.tag.clone(), &existing, data.synonym, errors);
+            return Ok(unprocessable(form));
         }
-    }
 
-    if !errors.is_empty() {
-        let form = edit_synonym_form(action.ctx.clone(), action.tag.clone(), &existing, data.synonym, errors);
-        return Ok(unprocessable(form));
+        Err(err) => return Err(err.into()),
     }
 
     let flash = format!("Das Synonym „{}“ wurde gespeichert.", data.synonym);

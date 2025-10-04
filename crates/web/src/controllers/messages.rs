@@ -5,10 +5,12 @@ use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
+use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
+use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::page_cache::invalidate_thread;
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::search::IndexMessageJob;
@@ -21,7 +23,9 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
-use crate::jobs::messages::{IndexMessageImagesJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users};
+use crate::jobs::messages::{
+    IndexMessageImagesJob, ModerationMailerJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users,
+};
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
@@ -30,12 +34,12 @@ use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
-use crate::views::message::{MODERATION_REASONS, PostingBuilder, preview_html};
+use crate::views::message::{MODERATION_REASONS, PostingBuilder, flag_reason_label, preview_html};
 use crate::{identity, paths};
 
 mod utils;
 
-use utils::{EditTarget, MessageAction, ModerateTarget, RetagTarget, Target, VersionsTarget};
+use utils::{EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, Target, VersionsTarget};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -148,7 +152,7 @@ pub async fn create(
     let input = data.to_new_message(&ctx, uuid.clone());
 
     let tags = tags::resolve(&input.tags, &state.pool).await?;
-    let errors = create::validate(&input, &tags, &settings, create_tags, &state.pool).await?;
+    let errors = create::validate(&input, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
         return Ok((
@@ -173,12 +177,23 @@ pub async fn create(
     let opts = CreateOptions {
         create_tags,
         autosubscribe: settings.autosubscribe_on_post.unwrap_or_default(),
+        settings: &settings,
     };
 
     let mut tx = state.pool.begin().await?;
 
     let message_id =
-        create::create_answer(&target.thread, target.parent(), &input, &tags, &mentions, opts, &mut tx).await?;
+        match create::create_answer(&target.thread, target.parent(), &input, &tags, &mentions, opts, &mut tx).await {
+            Ok(message_id) => message_id,
+
+            Err(CoreError::Validation(errors)) => {
+                let form = answer_form(ctx, &settings, &target, data, errors, tags.unknown.clone(), None);
+                return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+            }
+
+            Err(err) => return Err(err.into()),
+        };
+
     cf_jobs::enqueue(NotifyNewMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
@@ -353,16 +368,19 @@ pub async fn retag(
     let names = normalize_tags(&data.tags);
 
     let tags = tags::resolve(&names, &state.pool).await?;
-    let mut errors = FieldErrors::new();
-    create::validate_tags(&mut errors, &names, &tags, &settings, create_tags, &state.pool).await?;
+    let mut tx = state.pool.begin().await?;
 
-    if !errors.is_empty() {
-        let form = retag_form(&target, &settings, &data.tags, tags.unknown.clone(), errors);
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+    match create::retag(target.message(), &names, &tags, create_tags, &settings, ctx.user_id(), &mut tx).await {
+        Ok(()) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            let form = retag_form(&target, &settings, &data.tags, tags.unknown.clone(), errors);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
     }
 
-    let mut tx = state.pool.begin().await?;
-    create::retag(target.message(), &tags, create_tags, ctx.user_id(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
@@ -471,7 +489,8 @@ pub async fn update(
     let input = data.to_edited_message(message, change_author);
 
     let tags = tags::resolve(&input.tags, &state.pool).await?;
-    let errors = update::validate(&input, message, &tags, &settings, create_tags, &state.pool).await?;
+    let errors =
+        update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
         let form = edit_form(&target, &settings, data, errors, tags.unknown.clone(), None);
@@ -497,13 +516,24 @@ pub async fn update(
     let opts = UpdateOptions {
         create_tags,
         delete_versions: ctx.actor().admin() && data.delete_previous_versions,
+        settings: &settings,
     };
 
     let message_id = target.mid;
     let previous = mentioned_users(message);
     let mut tx = state.pool.begin().await?;
 
-    update::update_message(message_id, &input, &tags, &mentions, &editor, opts, &mut tx).await?;
+    match update::update_message(message, &input, &tags, &mentions, &editor, opts, &mut tx).await {
+        Ok(()) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            let form = edit_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    }
+
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;

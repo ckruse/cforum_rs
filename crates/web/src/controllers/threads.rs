@@ -8,6 +8,7 @@ use axum::extract::{Form, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
+use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
@@ -564,7 +565,7 @@ pub async fn create(
     let input = data.to_new_message(&ctx, uuid.clone());
 
     let tags = tags::resolve(&input.tags, &state.pool).await?;
-    let errors = create::validate(&input, &tags, &settings, create_tags, &state.pool).await?;
+    let errors = create::validate(&input, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
         return Ok((
@@ -589,11 +590,22 @@ pub async fn create(
     let opts = CreateOptions {
         create_tags,
         autosubscribe: settings.autosubscribe_on_post.unwrap_or_default(),
+        settings: &settings,
     };
 
     let mut tx = state.pool.begin().await?;
 
-    let (thread, message_id) = create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await?;
+    let (thread, message_id) = match create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await {
+        Ok(created) => created,
+
+        Err(CoreError::Validation(errors)) => {
+            let form = new_thread_form(ctx, &settings, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
+
     cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;

@@ -374,19 +374,15 @@ pub async fn create(
 
     let max_length = ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
     let body = normalize_content(&data.body);
-    let mut errors = priv_messages::validate(&data.subject, &body, max_length);
-
     let recipient = match &parent {
         Some(parent) => answer_recipient(parent, &state).await?,
         None => named_recipient(&data.recipient, &state).await?,
     };
 
-    let recipient = match recipient {
-        Ok(recipient) if recipient.user_id == user.user_id => {
-            errors.add("recipient", "darf nicht dein eigenes Konto sein");
-            None
-        }
+    let recipient_id = recipient.as_ref().ok().map(|recipient| recipient.user_id);
+    let mut errors = priv_messages::validate(&data.subject, &body, user.user_id, recipient_id, max_length);
 
+    let recipient = match recipient {
         Ok(recipient) => {
             data.recipient_avatar = paths::avatar_url(&ctx.config, Some(&recipient));
             Some(recipient)
@@ -419,14 +415,23 @@ pub async fn create(
         sender_name: user.username.clone(),
         recipient_id: recipient.user_id,
         recipient_name: recipient.username,
-        subject: data.subject,
+        subject: data.subject.clone(),
         body,
-        thread_id: parent.map(|parent| parent.thread_id),
+        thread_id: parent.as_ref().map(|parent| parent.thread_id),
     };
 
     let mut tx = state.pool.begin().await?;
 
-    let created = priv_messages::create(&mail, &mut tx).await?;
+    let created = match priv_messages::create(&mail, max_length, &mut tx).await {
+        Ok(created) => created,
+
+        Err(CoreError::Validation(errors)) => {
+            let parent = parent.map(|mail| MailView::new(&ctx, mail));
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, mail_form(ctx, data, errors, parent, None)).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
 
     if wants_mail(&state, recipient.user_id, &mut tx).await? {
         let job = PrivMessageMailerJob {

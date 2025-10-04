@@ -325,6 +325,8 @@ pub async fn create_tag(
     user_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<Tag, CoreError> {
+    name_problems(name, None, &mut *db).await?.into_result()?;
+
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
     let tag = sqlx::query_as!(
@@ -350,6 +352,8 @@ pub async fn update_tag(
     user_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<Tag, CoreError> {
+    name_problems(name, Some(tag_id), &mut *db).await?.into_result()?;
+
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
     let tag = sqlx::query_as!(

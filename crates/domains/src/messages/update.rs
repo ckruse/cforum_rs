@@ -19,10 +19,11 @@ pub struct Editor {
     pub change_author: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct UpdateOptions {
+#[derive(Debug, Clone, Copy)]
+pub struct UpdateOptions<'a> {
     pub create_tags: bool,
     pub delete_versions: bool,
+    pub settings: &'a Options,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -42,7 +43,7 @@ pub async fn validate(
     tags: &ResolvedTags,
     settings: &Options,
     create_tags: bool,
-    db: impl PgExecutor<'_> + Copy,
+    db: &mut PgConnection,
 ) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
@@ -50,9 +51,9 @@ pub async fn validate(
     create::validate_subject(&mut errors, input, settings);
     create::validate_content(&mut errors, input, settings);
     create::validate_contact(&mut errors, input, settings);
-    create::validate_tags(&mut errors, &input.tags, tags, settings, create_tags, db).await?;
+    create::validate_tags(&mut errors, &input.tags, tags, settings, create_tags, &mut *db).await?;
 
-    if input.author != original.author && create::author_taken(&input.author, input.user_id, db).await? {
+    if input.author != original.author && create::author_taken(&input.author, input.user_id, &mut *db).await? {
         errors.add("author", "Dieser Name ist bereits vergeben.");
     }
 
@@ -60,15 +61,20 @@ pub async fn validate(
 }
 
 pub async fn update_message(
-    message_id: i64,
+    original: &Message,
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
     editor: &Editor,
-    opts: UpdateOptions,
+    opts: UpdateOptions<'_>,
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
+    let message_id = original.message_id;
     let mut tx = db.begin().await?;
+
+    validate(input, original, tags, opts.settings, opts.create_tags, &mut tx)
+        .await?
+        .into_result()?;
 
     let old = sqlx::query!("SELECT subject, content FROM messages WHERE message_id = $1 FOR UPDATE", message_id)
         .fetch_one(&mut *tx)

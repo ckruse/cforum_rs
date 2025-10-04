@@ -140,7 +140,6 @@ pub struct CiteSource {
 pub struct CiteChanges {
     pub input: CiteInput,
     pub creator: String,
-    pub source: Option<CiteSource>,
 }
 
 #[derive(Debug)]
@@ -148,7 +147,6 @@ pub struct NewCite {
     pub input: CiteInput,
     pub creator: String,
     pub creator_user_id: i64,
-    pub source: Option<CiteSource>,
 }
 
 static MESSAGE_PATH: LazyLock<Regex> =
@@ -243,10 +241,19 @@ pub async fn get_cite(cite_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Ci
         .map_err(CoreError::from)
 }
 
-pub async fn create(new: &NewCite, db: &mut PgConnection) -> Result<Cite, CoreError> {
+pub async fn create(
+    new: &NewCite,
+    config: &Config,
+    settings: &Options,
+    forum_ids: &[i64],
+    db: &mut PgConnection,
+) -> Result<Cite, CoreError> {
     let mut tx = db.begin().await?;
 
-    let (author, user_id, message_id, cite_date) = match &new.source {
+    let (errors, source) = validate(&new.input, config, settings, forum_ids, None, &mut *tx).await?;
+    errors.into_result()?;
+
+    let (author, user_id, message_id, cite_date) = match &source {
         Some(source) => (source.author.as_str(), source.user_id, Some(source.message_id), Some(source.created_at)),
         None => (new.input.author.as_str(), None, None, None),
     };
@@ -277,15 +284,41 @@ pub async fn create(new: &NewCite, db: &mut PgConnection) -> Result<Cite, CoreEr
     Ok(cite)
 }
 
+async fn validate_changes(
+    changes: &CiteChanges,
+    cite: &Cite,
+    config: &Config,
+    settings: &Options,
+    forum_ids: &[i64],
+    db: impl PgExecutor<'_>,
+) -> Result<(FieldErrors, Option<CiteSource>), CoreError> {
+    let (mut errors, source) = validate(&changes.input, config, settings, forum_ids, Some(&cite.url), db).await?;
+
+    validations::required(
+        &mut errors,
+        "creator",
+        Some(changes.creator.as_str()),
+        "Bitte gib an, wer das Zitat eingereicht hat.",
+    );
+
+    Ok((errors, source))
+}
+
 pub async fn update(
     cite: &Cite,
     changes: &CiteChanges,
     user_id: i64,
+    config: &Config,
+    settings: &Options,
+    forum_ids: &[i64],
     db: &mut PgConnection,
 ) -> Result<Cite, CoreError> {
     let mut tx = db.begin().await?;
 
-    let (author, cite_user_id, message_id, cite_date) = match &changes.source {
+    let (errors, source) = validate_changes(changes, cite, config, settings, forum_ids, &mut *tx).await?;
+    errors.into_result()?;
+
+    let (author, cite_user_id, message_id, cite_date) = match &source {
         Some(source) => (source.author.as_str(), source.user_id, Some(source.message_id), source.created_at),
         None if changes.input.url == cite.url => {
             (changes.input.author.as_str(), cite.user_id, cite.message_id, cite.cite_date)

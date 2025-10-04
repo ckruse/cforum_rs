@@ -5,7 +5,8 @@ use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
-use cf_core::validations::{self, FieldErrors};
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
 use cf_domains::cites::{
     self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, IndexCiteJob, NewCite,
 };
@@ -292,23 +293,25 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     CreateCite::new(ctx.actor()).check()?;
 
-    let input = CiteInput::from(form);
     let forum_ids = ctx.visible_forums.iter().map(|f| f.forum_id).collect::<Vec<_>>();
-    let (errors, source) = cites::validate(&input, &ctx.config, &ctx.settings, &forum_ids, None, &state.pool).await?;
-
-    if !errors.is_empty() {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, new_form(ctx, input, errors)).into_response());
-    }
-
     let new_cite = NewCite {
-        input,
+        input: CiteInput::from(form),
         creator: user.username.clone(),
         creator_user_id: user.user_id,
-        source,
     };
 
     let mut tx = state.pool.begin().await?;
-    let cite = cites::create(&new_cite, &mut tx).await?;
+
+    let cite = match cites::create(&new_cite, &ctx.config, &ctx.settings, &forum_ids, &mut tx).await {
+        Ok(cite) => cite,
+
+        Err(CoreError::Validation(errors)) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, new_form(ctx, new_cite.input, errors)).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
+
     let cite_id = cite.cite_id;
     cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(NotifyNewCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
@@ -367,24 +370,21 @@ pub async fn update(
         cite: text,
     };
     let forum_ids = ctx.visible_forums.iter().map(|f| f.forum_id).collect::<Vec<_>>();
-    let (mut errors, source) =
-        cites::validate(&input, &ctx.config, &ctx.settings, &forum_ids, Some(&cite.url), &state.pool).await?;
-
-    validations::required(
-        &mut errors,
-        "creator",
-        Some(creator.as_str()),
-        "Bitte gib an, wer das Zitat eingereicht hat.",
-    );
-
-    if !errors.is_empty() {
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, edit_form(ctx, &cite, input, creator, errors)).into_response());
-    }
-
-    let changes = CiteChanges { input, creator, source };
+    let changes = CiteChanges { input, creator };
 
     let mut tx = state.pool.begin().await?;
-    cites::update(&cite, &changes, user.user_id, &mut tx).await?;
+
+    match cites::update(&cite, &changes, user.user_id, &ctx.config, &ctx.settings, &forum_ids, &mut tx).await {
+        Ok(_) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            let form = edit_form(ctx, &cite, changes.input, changes.creator, errors);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    }
+
     cf_jobs::enqueue(IndexCiteJob { cite_id: cite.cite_id }, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
