@@ -233,7 +233,13 @@ async fn closed_messages_cannot_be_answered(pool: PgPool) {
 async fn no_answer_messages_cannot_be_answered(pool: PgPool) {
     let flags = Flags {
         no_answer: true,
-        ..Default::default()
+        mentions: Vec::new(),
+        no_answer_admin: None,
+        accepted: false,
+        flagged: None,
+        flagged_dup_url: None,
+        reason: None,
+        custom_reason: None,
     };
     let setup = setup(&pool, false, flags).await;
     let app = App::new(pool.clone()).await;

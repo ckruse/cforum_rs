@@ -51,7 +51,14 @@ impl MessageInput {
                 .or_else(|| cookie_value(cookies, HOMEPAGE_COOKIE))
                 .unwrap_or_default(),
             content: composition::compose(&ctx.settings, None, ""),
-            ..Default::default()
+            subject: String::new(),
+            problematic_site: String::new(),
+            tags: Vec::new(),
+            forum_id: None,
+            save_identity: false,
+            delete_previous_versions: false,
+            preview: false,
+            website: String::new(),
         }
     }
 
@@ -86,7 +93,11 @@ impl MessageInput {
             problematic_site: message.problematic_site.clone().unwrap_or_default(),
             tags: message.tags.iter().map(|tag| tag.tag_name.clone()).collect(),
             content: markdown_content(ctx, message),
-            ..Default::default()
+            forum_id: None,
+            save_identity: false,
+            delete_previous_versions: false,
+            preview: false,
+            website: String::new(),
         }
     }
 

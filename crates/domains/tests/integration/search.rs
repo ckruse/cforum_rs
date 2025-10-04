@@ -166,7 +166,7 @@ async fn resumes_after_last_indexed_thread(db: PgPool) {
 
     let job = ReindexMessagesJob {
         after_thread_id: first.thread_id,
-        ..Default::default()
+        search_section_ids: Vec::new(),
     };
 
     let mut conn = db.acquire().await.unwrap();
@@ -225,7 +225,7 @@ async fn reindexes_only_given_sections(db: PgPool) {
 
     ReindexMessagesJob {
         search_section_ids: vec![section_id],
-        ..Default::default()
+        after_thread_id: 0,
     }
     .execute(state.clone(), &cf_fixtures::job_model::<ReindexMessagesJob>())
     .await

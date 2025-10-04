@@ -2,8 +2,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::notifications::Notification;
-use cf_domains::settings::Options;
-use cf_fixtures::{NotificationBuilder, SettingsBuilder, UserBuilder};
+use cf_fixtures::{NotificationBuilder, OptionsBuilder, SettingsBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -93,10 +92,7 @@ async fn show_marks_read_when_deleting_is_disabled(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()
         .user_id(user.user_id)
-        .options(Options {
-            delete_read_notifications: Some(false),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().delete_read_notifications(Some(false)).build())
         .create(&pool)
         .await;
     let shown = notification(&pool, &user, "/badges/foo").await;

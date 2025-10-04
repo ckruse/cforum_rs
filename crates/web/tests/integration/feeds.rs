@@ -55,7 +55,13 @@ async fn thread_at(pool: &PgPool, forum: &Forum, slug: &str, subject: &str, crea
 fn deleted_flags() -> Flags {
     Flags {
         reason: Some("spam".to_owned()),
-        ..Default::default()
+        mentions: Vec::new(),
+        no_answer_admin: None,
+        no_answer: false,
+        accepted: false,
+        flagged: None,
+        flagged_dup_url: None,
+        custom_reason: None,
     }
 }
 

@@ -272,7 +272,9 @@ pub async fn new(
             subject: priv_messages::answer_subject(&mail.subject),
             body: composition::compose(settings, Some(&mail.sender_name), &quoted),
             parent_id: Some(mail.priv_message_id),
-            ..Default::default()
+            preview: false,
+            website: String::new(),
+            recipient_avatar: None,
         };
 
         parent = Some(mail);
@@ -300,7 +302,9 @@ pub async fn new(
                 helpers::format_date(&message.created_at, settings.date_format_post.as_deref())
             ),
             body: composition::compose(settings, Some(&message.author), ""),
-            ..Default::default()
+            parent_id: None,
+            preview: false,
+            website: String::new(),
         }
     } else if let Some(recipient_id) = params.recipient_id {
         let recipient = accounts::get_active_user(recipient_id, &state.pool)
@@ -311,12 +315,20 @@ pub async fn new(
             body: composition::compose(settings, Some(&recipient.username), ""),
             recipient_avatar: paths::avatar_url(&ctx.config, Some(&recipient)),
             recipient: recipient.username,
-            ..Default::default()
+            subject: String::new(),
+            parent_id: None,
+            preview: false,
+            website: String::new(),
         }
     } else {
         MailInput {
             body: composition::compose(settings, Some(DEFAULT_GREETING_NAME), ""),
-            ..Default::default()
+            recipient: String::new(),
+            subject: String::new(),
+            parent_id: None,
+            preview: false,
+            website: String::new(),
+            recipient_avatar: None,
         }
     };
 

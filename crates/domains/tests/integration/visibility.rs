@@ -25,7 +25,13 @@ async fn visible_message_ids(thread: &Thread, vis: &Visibility, db: &PgPool) -> 
 fn deleted_with_reason() -> MessageBuilder {
     MessageBuilder::new().deleted(true).flags(Flags {
         reason: Some("spam".to_owned()),
-        ..Default::default()
+        mentions: Vec::new(),
+        no_answer_admin: None,
+        no_answer: false,
+        accepted: false,
+        flagged: None,
+        flagged_dup_url: None,
+        custom_reason: None,
     })
 }
 
@@ -50,7 +56,9 @@ async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
 
     let vis = Visibility {
         deleted: Deleted::ShowWithReason,
-        ..Default::default()
+        forum_ids: Vec::new(),
+        user_id: None,
+        view_all: false,
     };
     let ids = visible_message_ids(&thread, &vis, &db).await;
 
@@ -77,7 +85,9 @@ async fn shows_only_own_drafts(db: PgPool) {
 
     let vis = Visibility {
         user_id: Some(user.user_id),
-        ..Default::default()
+        forum_ids: Vec::new(),
+        view_all: false,
+        deleted: Deleted::Hide,
     };
     assert_eq!(vec![thread.message_id, own_draft.message_id], visible_message_ids(&thread, &vis, &db).await);
 
@@ -92,7 +102,9 @@ async fn view_all_shows_everything(db: PgPool) {
 
     let vis = Visibility {
         view_all: true,
-        ..Default::default()
+        forum_ids: Vec::new(),
+        user_id: None,
+        deleted: Deleted::Hide,
     };
     let ids = visible_message_ids(&thread, &vis, &db).await;
 

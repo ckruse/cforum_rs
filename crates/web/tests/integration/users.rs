@@ -1,9 +1,9 @@
 use axum::http::StatusCode;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
-use cf_domains::settings::Options;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder,
+    UserBuilder,
 };
 use jiff::civil::date;
 use pretty_assertions::assert_eq;
@@ -130,10 +130,11 @@ async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
     for user in [&fresh, &veteran] {
         SettingsBuilder::new()
             .user_id(user.user_id)
-            .options(Options {
-                url: Some("https://example.org/home".to_owned()),
-                ..Options::default()
-            })
+            .options(
+                OptionsBuilder::new()
+                    .url(Some("https://example.org/home".to_owned()))
+                    .build(),
+            )
             .create(&pool)
             .await;
     }

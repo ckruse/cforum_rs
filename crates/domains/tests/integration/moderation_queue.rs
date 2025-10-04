@@ -8,7 +8,7 @@ fn input(reason: &str, custom_reason: &str) -> ReportInput {
     ReportInput {
         reason: reason.to_owned(),
         custom_reason: custom_reason.to_owned(),
-        ..ReportInput::default()
+        duplicate_url: String::new(),
     }
 }
 

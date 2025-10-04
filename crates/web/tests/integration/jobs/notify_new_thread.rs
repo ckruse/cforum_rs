@@ -4,7 +4,7 @@ use cf_domains::groups::PermissionType;
 use cf_domains::messages::Flags;
 use cf_domains::settings::{Notify, Options};
 use cf_domains::threads::Thread;
-use cf_fixtures::{ForumBuilder, MessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use cf_web::jobs::messages::{NotificationMailerJob, NotifyNewThreadJob};
 use pretty_assertions::assert_eq;
@@ -31,10 +31,7 @@ async fn user(pool: &PgPool, username: &str, options: Options) -> User {
 }
 
 fn watching(notify: Notify) -> Options {
-    Options {
-        notify_on_new_thread: Some(notify),
-        ..Default::default()
-    }
+    OptionsBuilder::new().notify_on_new_thread(Some(notify)).build()
 }
 
 async fn thread(pool: &PgPool, forum: &Forum, author: &User, mentioned: &[&User]) -> Thread {
@@ -43,7 +40,13 @@ async fn thread(pool: &PgPool, forum: &Forum, author: &User, mentioned: &[&User]
             .iter()
             .map(|user| (user.username.clone(), user.user_id, false))
             .collect(),
-        ..Default::default()
+        no_answer_admin: None,
+        no_answer: false,
+        accepted: false,
+        flagged: None,
+        flagged_dup_url: None,
+        reason: None,
+        custom_reason: None,
     };
 
     let message = MessageBuilder::new()

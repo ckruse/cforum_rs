@@ -9,7 +9,7 @@ use cf_domains::notifications::ObjectType;
 use cf_domains::settings::{Options, StandardView};
 use cf_domains::threads::Thread;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, NotificationBuilder, SettingsBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, NotificationBuilder, OptionsBuilder, SettingsBuilder,
     SubscriptionBuilder, ThreadBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
@@ -160,10 +160,9 @@ async fn renders_highlighted_mentions_with_status(pool: PgPool) {
     let mentioned = UserBuilder::new().username("Gerda").create(&pool).await;
     let viewer = user_with(
         &pool,
-        Options {
-            highlighted_users: vec!["gerda".to_owned()],
-            ..Options::default()
-        },
+        OptionsBuilder::new()
+            .highlighted_users(vec!["gerda".to_owned()])
+            .build(),
     )
     .await;
     let answer = MessageBuilder::new()
@@ -172,7 +171,13 @@ async fn renders_highlighted_mentions_with_status(pool: PgPool) {
         .content("Hallo @Gerda!")
         .flags(Flags {
             mentions: vec![("Gerda".to_owned(), mentioned.user_id, false)],
-            ..Flags::default()
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            reason: None,
+            custom_reason: None,
         })
         .create(&pool)
         .await;
@@ -301,7 +306,13 @@ async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
         .content("geheimer Inhalt")
         .flags(Flags {
             reason: Some("spam".to_owned()),
-            ..Flags::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         })
         .create(&pool)
         .await;
@@ -368,10 +379,9 @@ async fn standard_view_setting_applies_to_signed_in_users(pool: PgPool) {
     let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
     let user = user_with(
         &pool,
-        Options {
-            standard_view: Some(StandardView::ThreadView),
-            ..Default::default()
-        },
+        OptionsBuilder::new()
+            .standard_view(Some(StandardView::ThreadView))
+            .build(),
     )
     .await;
     let app = App::new(pool).await;
@@ -478,14 +488,7 @@ async fn showing_deletes_notifications_of_shown_messages(pool: PgPool) {
 async fn notifications_stay_when_deleting_is_disabled(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
-    let user = user_with(
-        &pool,
-        Options {
-            delete_read_notifications: Some(false),
-            ..Default::default()
-        },
-    )
-    .await;
+    let user = user_with(&pool, OptionsBuilder::new().delete_read_notifications(Some(false)).build()).await;
     NotificationBuilder::new()
         .recipient(&user)
         .oid(thread.message_id)

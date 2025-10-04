@@ -2,10 +2,10 @@ use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
-use cf_domains::settings::{OpenClose, Options};
+use cf_domains::settings::OpenClose;
 use cf_fixtures::{
-    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OpenedClosedThreadBuilder, ReadMessageBuilder,
-    SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
+    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OpenedClosedThreadBuilder, OptionsBuilder,
+    ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
 };
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -140,10 +140,7 @@ async fn paginates_threads(pool: PgPool) {
     let forum = public_forum(&pool, "paged").await;
     SettingsBuilder::new()
         .forum_id(forum.forum_id)
-        .options(Options {
-            pagination: Some(2),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().pagination(Some(2)).build())
         .create(&pool)
         .await;
 
@@ -176,10 +173,7 @@ async fn hides_read_threads(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()
         .user_id(user.user_id)
-        .options(Options {
-            hide_read_threads: Some(true),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().hide_read_threads(Some(true)).build())
         .create(&pool)
         .await;
     let read = ThreadBuilder::new()
@@ -251,10 +245,7 @@ async fn invalid_pages_are_not_found(pool: PgPool) {
     let forum = public_forum(&pool, "pages").await;
     SettingsBuilder::new()
         .forum_id(forum.forum_id)
-        .options(Options {
-            pagination: Some(2),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().pagination(Some(2)).build())
         .create(&pool)
         .await;
 
@@ -292,10 +283,7 @@ async fn url_flags_are_carried_along(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()
         .user_id(user.user_id)
-        .options(Options {
-            hide_read_threads: Some(true),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().hide_read_threads(Some(true)).build())
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new()
@@ -443,10 +431,7 @@ async fn open_and_close_read_thread_with_close_when_read(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()
         .user_id(user.user_id)
-        .options(Options {
-            open_close_close_when_read: Some(true),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().open_close_close_when_read(Some(true)).build())
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new()

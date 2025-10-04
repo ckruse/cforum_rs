@@ -1,5 +1,5 @@
 use cf_domains::messages::{self, UnreadCount};
-use cf_domains::visibility::Visibility;
+use cf_domains::visibility::{Deleted, Visibility};
 use cf_fixtures::{
     ForumBuilder, InterestingMessageBuilder, InvisibleThreadBuilder, MessageBuilder, ReadMessageBuilder,
     SubscriptionBuilder, ThreadBuilder, UserBuilder,
@@ -14,6 +14,15 @@ mod create;
 mod deletion;
 mod image_references;
 mod no_answer;
+
+fn visibility(forum_ids: Vec<i64>, user_id: Option<i64>) -> Visibility {
+    Visibility {
+        forum_ids,
+        user_id,
+        view_all: false,
+        deleted: Deleted::Hide,
+    }
+}
 
 fn hours_ago(hours: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(hours))
@@ -68,10 +77,7 @@ async fn list_for_threads_loads_user_states(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(Vec::new(), Some(user.user_id));
     let messages = messages::list_for_threads(&[thread.thread_id], &vis, &db)
         .await
         .unwrap();
@@ -124,11 +130,7 @@ async fn count_unread_by_forum_counts_only_relevant_unread_messages(db: PgPool) 
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id, empty_forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id, empty_forum.forum_id], Some(user.user_id));
     let counts = messages::count_unread_by_forum(&vis, &db).await.unwrap();
 
     assert_eq!(1, counts.len());
@@ -146,10 +148,7 @@ async fn count_unread_by_forum_is_empty_for_anonymous_users(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     ThreadBuilder::new().forum(&forum).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let counts = messages::count_unread_by_forum(&vis, &db).await.unwrap();
 
     assert!(counts.is_empty());
@@ -307,11 +306,7 @@ async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![thread.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![thread.forum_id], Some(user.user_id));
     let mut conn = db.acquire().await.unwrap();
     let page = messages::interesting_messages(user.user_id, &vis, 1, 10, &mut conn)
         .await
@@ -362,11 +357,7 @@ async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: Pg
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![thread.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![thread.forum_id], Some(user.user_id));
     let mut conn = db.acquire().await.unwrap();
     let page = messages::subscribed_messages(user.user_id, &vis, 1, 10, &mut conn)
         .await

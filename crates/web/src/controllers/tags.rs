@@ -117,7 +117,14 @@ pub async fn index(
             &ctx,
             PageNav {
                 actions,
-                ..PageNav::default()
+                forum_current: false,
+                readmode_toggle: None,
+                sort_links: Vec::new(),
+                thread: None,
+                view_all_base: None,
+                archive: false,
+                mark_all_read: None,
+                read_toggle: None,
             },
         ),
         visible: tags.iter().filter(|tag| tag.visible).count(),

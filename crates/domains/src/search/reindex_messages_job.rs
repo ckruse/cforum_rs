@@ -9,7 +9,7 @@ use sqlx::PgConnection;
 use super::index_message_job::{JobError, index_message};
 use crate::AppState;
 use crate::threads::{self, Thread};
-use crate::visibility::Visibility;
+use crate::visibility::{Deleted, Visibility};
 
 const BATCH_SIZE: i64 = 500;
 const BATCH_PAUSE: Duration = Duration::from_secs(1);
@@ -39,7 +39,9 @@ async fn reindex(job: &ReindexMessagesJob, state: &AppState, job_id: i64) -> Res
     let forums = state.forums();
     let visibility = Visibility {
         forum_ids: forum_ids(job, state)?,
-        ..Default::default()
+        user_id: None,
+        view_all: false,
+        deleted: Deleted::Hide,
     };
 
     let mut after = job.after_thread_id;

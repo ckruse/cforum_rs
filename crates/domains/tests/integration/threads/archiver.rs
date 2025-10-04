@@ -1,7 +1,9 @@
 use cf_domains::forums::Forum;
 use cf_domains::settings::Options;
 use cf_domains::threads::{ArchiverJob, Flags};
-use cf_fixtures::{ForumBuilder, MessageBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+};
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -49,10 +51,7 @@ async fn audit_acts(db: &PgPool) -> Vec<(i64, String)> {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn archives_oldest_threads_above_max_threads(db: PgPool) {
-    let options = Options {
-        max_threads: Some(2),
-        ..Options::default()
-    };
+    let options = OptionsBuilder::new().max_threads(Some(2)).build();
     let forum = forum_with(options, &db).await;
     let user = UserBuilder::new().create(&db).await;
 
@@ -102,10 +101,7 @@ async fn archives_oldest_threads_above_max_threads(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn deletes_expired_no_archive_threads(db: PgPool) {
-    let options = Options {
-        max_age_no_archive: Some(7),
-        ..Options::default()
-    };
+    let options = OptionsBuilder::new().max_age_no_archive(Some(7)).build();
     let forum = forum_with(options, &db).await;
 
     let expired = ThreadBuilder::new()
@@ -134,11 +130,10 @@ async fn deletes_expired_no_archive_threads(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn inactive_archiver_leaves_threads_alone(db: PgPool) {
-    let options = Options {
-        archiver_active: Some(false),
-        max_threads: Some(0),
-        ..Options::default()
-    };
+    let options = OptionsBuilder::new()
+        .archiver_active(Some(false))
+        .max_threads(Some(0))
+        .build();
     let forum = forum_with(options, &db).await;
     ThreadBuilder::new().forum(&forum).create(&db).await;
 

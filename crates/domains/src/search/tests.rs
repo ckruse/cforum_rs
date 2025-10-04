@@ -20,7 +20,13 @@ fn message() -> Message {
         format: MessageFormat::Markdown,
         flags: sqlx::types::Json(Flags {
             accepted: true,
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            flagged: None,
+            flagged_dup_url: None,
+            reason: None,
+            custom_reason: None,
         }),
         created_at,
         updated_at: created_at,

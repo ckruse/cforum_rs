@@ -158,7 +158,9 @@ async fn list_threads(
                 None
             },
             read_toggle: read_toggle(user_id, hide_read_setting, &base_url, flags, &ctx, &params),
-            ..PageNav::default()
+            readmode_toggle: None,
+            actions: Vec::new(),
+            thread: None,
         },
     );
 
@@ -356,7 +358,11 @@ pub async fn show(
             thread: Some(&thread),
             view_all_base: Some(view_all_base),
             archive: true,
-            ..PageNav::default()
+            forum_current: false,
+            actions: Vec::new(),
+            sort_links: Vec::new(),
+            mark_all_read: None,
+            read_toggle: None,
         },
     );
 

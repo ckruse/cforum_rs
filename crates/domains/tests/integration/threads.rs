@@ -15,6 +15,15 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+fn visibility(forum_ids: Vec<i64>, user_id: Option<i64>) -> Visibility {
+    Visibility {
+        forum_ids,
+        user_id,
+        view_all: false,
+        deleted: Deleted::Hide,
+    }
+}
+
 fn hours_ago(hours: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(hours))
         .to_zoned(TimeZone::UTC)
@@ -53,10 +62,7 @@ async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id, other_forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id, other_forum.forum_id], None);
     let threads = ThreadQuery::new()
         .visibility(vis)
         .include_archived(false)
@@ -86,11 +92,7 @@ async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
     let threads = ThreadQuery::new()
         .visibility(vis)
         .include_archived(false)
@@ -134,15 +136,18 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
         .forum(&forum)
         .message(MessageBuilder::new().flags(Flags {
             no_answer: true,
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            reason: None,
+            custom_reason: None,
         }))
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let threads = ThreadQuery::new()
         .visibility(vis)
         .include_archived(false)
@@ -175,10 +180,7 @@ async fn list_by_tid_includes_archived_threads(db: PgPool) {
         .await;
     ThreadBuilder::new().forum(&forum).tid(4712).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let threads = ThreadQuery::new()
         .visibility(vis)
         .tid(4711)
@@ -197,10 +199,7 @@ async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
     let answer = MessageBuilder::new().thread(&thread).create(&db).await;
     let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     let found = ThreadQuery::new()
         .visibility(vis.clone())
@@ -236,10 +235,7 @@ async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
         .await;
     let second = ThreadBuilder::new().forum(&forum).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let mut threads = vec![first.clone(), second.clone()];
     let mut conn = db.acquire().await.unwrap();
     threads::load_messages(&mut threads, &vis, &mut conn).await.unwrap();
@@ -283,10 +279,7 @@ async fn list_threads_shows_sticky_threads_on_every_page(db: PgPool) {
         normal.push(thread.thread_id);
     }
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     let first = list_query(vis.clone())
         .fetch_page(None, Some(3), &db)
@@ -323,10 +316,7 @@ async fn list_threads_without_paging_returns_all_threads(db: PgPool) {
             .await;
     }
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     let page = list_query(vis).fetch_page(None, None, &db).await.unwrap().unwrap();
 
@@ -343,10 +333,7 @@ async fn list_threads_restricts_to_forums(db: PgPool) {
     ThreadBuilder::new().forum(&other_forum).create(&db).await;
     ThreadBuilder::new().forum(&forum).archived(true).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let page = list_query(vis).fetch_page(None, Some(3), &db).await.unwrap().unwrap();
 
     assert_eq!(vec![thread.thread_id], thread_ids(&page.threads));
@@ -373,7 +360,13 @@ async fn list_threads_hides_read_threads(db: PgPool) {
         .deleted(true)
         .flags(Flags {
             reason: Some("spam".to_owned()),
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         })
         .create(&db)
         .await;
@@ -384,11 +377,7 @@ async fn list_threads_hides_read_threads(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
 
     let all = list_query(vis.clone())
         .fetch_page(None, Some(3), &db)
@@ -426,10 +415,7 @@ async fn list_threads_loads_tags(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let page = list_query(vis).fetch_page(None, Some(3), &db).await.unwrap().unwrap();
 
     let tag_ids = page.threads[0]
@@ -487,7 +473,7 @@ async fn list_threads_with_view_all_shows_everything_but_keeps_paging(db: PgPool
         forum_ids: vec![forum.forum_id],
         user_id: Some(user.user_id),
         view_all: true,
-        ..Default::default()
+        deleted: Deleted::Hide,
     };
 
     let page = list_query(vis.clone())
@@ -522,10 +508,7 @@ async fn list_threads_returns_none_for_pages_past_the_end(db: PgPool) {
             .await;
     }
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     for page in [3, i64::MAX] {
         let result = list_query(vis.clone())
@@ -550,10 +533,7 @@ async fn list_threads_returns_none_for_pages_past_the_end(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn list_threads_has_one_page_for_empty_forums(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     let first = list_query(vis.clone())
         .fetch_page(None, Some(3), &db)
@@ -586,10 +566,7 @@ async fn slug_query_loads_thread_with_messages(db: PgPool) {
     ThreadBuilder::new().forum(&forum).create(&db).await;
     let answer = MessageBuilder::new().thread(&thread).create(&db).await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let found = slug_query(vis, "/2023/nov/17/some-thread")
         .fetch_optional(&db)
         .await
@@ -610,10 +587,7 @@ async fn slug_query_restricts_to_forums(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
     let found = slug_query(vis, "/2023/nov/17/other-forum")
         .fetch_optional(&db)
         .await
@@ -637,11 +611,7 @@ async fn slug_query_finds_invisible_threads_when_not_hidden(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
 
     let found = slug_query(vis.clone(), "/2023/nov/17/invisible")
         .fetch_optional(&db)
@@ -678,11 +648,7 @@ async fn slug_query_finds_read_threads(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
     let found = slug_query(vis, "/2023/nov/17/read")
         .fetch_optional(&db)
         .await
@@ -704,10 +670,7 @@ async fn slug_query_respects_include_archived(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], None);
 
     let found = slug_query(vis.clone(), "/2023/nov/17/archived")
         .fetch_optional(&db)
@@ -731,7 +694,13 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
         .slug("/2023/nov/17/with-reason")
         .message(MessageBuilder::new().deleted(true).flags(Flags {
             reason: Some("spam".to_owned()),
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         }))
         .create(&db)
         .await;
@@ -745,7 +714,8 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
     let hide = Visibility {
         forum_ids: vec![forum.forum_id],
         deleted: Deleted::Hide,
-        ..Default::default()
+        user_id: None,
+        view_all: false,
     };
     let show = Visibility {
         deleted: Deleted::ShowWithReason,
@@ -809,11 +779,7 @@ async fn mark_thread_read_marks_all_visible_messages(db: PgPool) {
         .create(&db)
         .await;
 
-    let vis = Visibility {
-        forum_ids: vec![forum.forum_id],
-        user_id: Some(user.user_id),
-        ..Default::default()
-    };
+    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
     let loaded = load_by_slug(&vis, "/2023/nov/17/mark-read", &db).await;
 
     let mut marked = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();

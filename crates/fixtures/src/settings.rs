@@ -1,4 +1,4 @@
-use cf_domains::settings::{Options, Settings};
+use cf_domains::settings::{Notify, Options, Settings, StandardView};
 use cf_query_builder::InsertStatement;
 use sqlx::error::BoxDynError;
 use sqlx::{Acquire, Postgres};
@@ -53,5 +53,100 @@ impl SettingsBuilder {
             .returning("*");
 
         Ok(q)
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct OptionsBuilder {
+    options: Options,
+}
+
+impl OptionsBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn url(mut self, url: Option<String>) -> Self {
+        self.options.url = url;
+        self
+    }
+
+    pub fn standard_view(mut self, standard_view: Option<StandardView>) -> Self {
+        self.options.standard_view = standard_view;
+        self
+    }
+
+    pub fn hide_read_threads(mut self, hide_read_threads: Option<bool>) -> Self {
+        self.options.hide_read_threads = hide_read_threads;
+        self
+    }
+
+    pub fn open_close_close_when_read(mut self, open_close_close_when_read: Option<bool>) -> Self {
+        self.options.open_close_close_when_read = open_close_close_when_read;
+        self
+    }
+
+    pub fn highlighted_users(mut self, highlighted_users: Vec<String>) -> Self {
+        self.options.highlighted_users = highlighted_users;
+        self
+    }
+
+    pub fn notify_on_new_thread(mut self, notify_on_new_thread: Option<Notify>) -> Self {
+        self.options.notify_on_new_thread = notify_on_new_thread;
+        self
+    }
+
+    pub fn notify_on_new_mail(mut self, notify_on_new_mail: Option<Notify>) -> Self {
+        self.options.notify_on_new_mail = notify_on_new_mail;
+        self
+    }
+
+    pub fn notify_on_cite(mut self, notify_on_cite: Option<Notify>) -> Self {
+        self.options.notify_on_cite = notify_on_cite;
+        self
+    }
+
+    pub fn delete_read_notifications(mut self, delete_read_notifications: Option<bool>) -> Self {
+        self.options.delete_read_notifications = delete_read_notifications;
+        self
+    }
+
+    pub fn pagination(mut self, pagination: Option<i64>) -> Self {
+        self.options.pagination = pagination;
+        self
+    }
+
+    pub fn max_message_length(mut self, max_message_length: Option<i64>) -> Self {
+        self.options.max_message_length = max_message_length;
+        self
+    }
+
+    pub fn min_tags_per_message(mut self, min_tags_per_message: Option<i64>) -> Self {
+        self.options.min_tags_per_message = min_tags_per_message;
+        self
+    }
+
+    pub fn content_black_list(mut self, content_black_list: Option<Vec<String>>) -> Self {
+        self.options.content_black_list = content_black_list;
+        self
+    }
+
+    pub fn archiver_active(mut self, archiver_active: Option<bool>) -> Self {
+        self.options.archiver_active = archiver_active;
+        self
+    }
+
+    pub fn max_threads(mut self, max_threads: Option<i64>) -> Self {
+        self.options.max_threads = max_threads;
+        self
+    }
+
+    pub fn max_age_no_archive(mut self, max_age_no_archive: Option<i64>) -> Self {
+        self.options.max_age_no_archive = max_age_no_archive;
+        self
+    }
+
+    pub fn build(self) -> Options {
+        self.options
     }
 }

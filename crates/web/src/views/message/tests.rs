@@ -21,7 +21,13 @@ fn message(deleted: bool, reason: Option<&str>) -> Message {
         format: MessageFormat::Markdown,
         flags: sqlx::types::Json(Flags {
             reason: reason.map(str::to_owned),
-            ..Flags::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         }),
         created_at,
         updated_at: created_at,

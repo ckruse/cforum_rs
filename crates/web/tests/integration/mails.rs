@@ -2,8 +2,8 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::priv_messages::PrivMessage;
-use cf_domains::settings::{Notify, Options};
-use cf_fixtures::{PrivMessageBuilder, SettingsBuilder, UserBuilder};
+use cf_domains::settings::Notify;
+use cf_fixtures::{OptionsBuilder, PrivMessageBuilder, SettingsBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -89,10 +89,7 @@ async fn create_stores_both_copies_and_mails_only_on_request(pool: PgPool) {
         .await;
     SettingsBuilder::new()
         .user_id(notified.user_id)
-        .options(Options {
-            notify_on_new_mail: Some(Notify::Email),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().notify_on_new_mail(Some(Notify::Email)).build())
         .create(&pool)
         .await;
     let app = App::new(pool.clone()).await;

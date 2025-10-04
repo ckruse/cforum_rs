@@ -37,7 +37,9 @@ fn config(failed_after: Option<SignedDuration>) -> PruneConfig {
     PruneConfig {
         succeeded_after: Some(MIN_RETENTION),
         failed_after,
-        ..PruneConfig::default()
+        batch_size: 1000,
+        max_batches: 50,
+        interval: std::time::Duration::from_secs(60 * 60),
     }
 }
 

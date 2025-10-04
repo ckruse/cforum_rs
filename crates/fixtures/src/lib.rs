@@ -31,7 +31,7 @@ pub use messages::{InterestingMessageBuilder, MessageBuilder, ReadMessageBuilder
 pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
 pub use requests::{TestRequest, get, head, options, post};
-pub use settings::SettingsBuilder;
+pub use settings::{OptionsBuilder, SettingsBuilder};
 pub use tags::{MessageTagBuilder, TagBuilder};
 pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};
 

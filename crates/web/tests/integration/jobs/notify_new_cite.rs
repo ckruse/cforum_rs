@@ -1,6 +1,6 @@
 use cf_domains::accounts::User;
-use cf_domains::settings::{Notify, Options};
-use cf_fixtures::{CiteBuilder, SettingsBuilder, UserBuilder};
+use cf_domains::settings::Notify;
+use cf_fixtures::{CiteBuilder, OptionsBuilder, SettingsBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use cf_web::jobs::cites::{CiteNotificationMailerJob, NotifyNewCiteJob};
 use pretty_assertions::assert_eq;
@@ -15,10 +15,7 @@ async fn user(pool: &PgPool, username: &str, notify: Notify) -> User {
 
     SettingsBuilder::new()
         .user_id(user.user_id)
-        .options(Options {
-            notify_on_cite: Some(notify),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().notify_on_cite(Some(notify)).build())
         .create(pool)
         .await;
 

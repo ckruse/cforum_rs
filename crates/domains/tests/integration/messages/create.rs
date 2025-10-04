@@ -2,10 +2,10 @@ use cf_core::CoreError;
 use cf_domains::accounts::User;
 use cf_domains::messages::Message;
 use cf_domains::messages::create::{self, CreateOptions, NewMessage};
-use cf_domains::settings::{Autosubscribe, Options};
+use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::{Thread, ThreadQuery};
-use cf_fixtures::{MessageBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{MessageBuilder, OptionsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -31,13 +31,14 @@ async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscr
         author: user.username.clone(),
         content: "Das ist eine Antwort.".to_owned(),
         user_id: Some(user.user_id),
-        ..Default::default()
+        email: String::new(),
+        homepage: String::new(),
+        problematic_site: String::new(),
+        tags: Vec::new(),
+        uuid: None,
     };
 
-    let settings = Options {
-        min_tags_per_message: None,
-        ..Options::default()
-    };
+    let settings = OptionsBuilder::new().min_tags_per_message(None).build();
     let opts = CreateOptions {
         create_tags: false,
         autosubscribe: mode,
@@ -109,12 +110,15 @@ async fn create_answer_rejects_invalid_input(db: PgPool) {
     let input = NewMessage {
         author: "Hans Hase".to_owned(),
         content: "Das ist eine Antwort.".to_owned(),
-        ..Default::default()
+        subject: String::new(),
+        email: String::new(),
+        homepage: String::new(),
+        problematic_site: String::new(),
+        tags: Vec::new(),
+        user_id: None,
+        uuid: None,
     };
-    let settings = Options {
-        min_tags_per_message: None,
-        ..Options::default()
-    };
+    let settings = OptionsBuilder::new().min_tags_per_message(None).build();
     let opts = CreateOptions {
         create_tags: false,
         autosubscribe: Autosubscribe::No,

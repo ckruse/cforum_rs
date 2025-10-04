@@ -3,11 +3,11 @@ use std::time::Duration;
 use cf_core::CoreError;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{CreateOptions, NewMessage};
-use cf_domains::settings::{Autosubscribe, Options};
+use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::{self, ResolvedTags};
 use cf_domains::threads::create;
 use cf_domains::threads::slug::thread_slug;
-use cf_fixtures::{ForumBuilder, TagBuilder, ThreadBuilder};
+use cf_fixtures::{ForumBuilder, OptionsBuilder, TagBuilder, ThreadBuilder};
 use jiff::Timestamp;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -17,7 +17,12 @@ fn new_thread(subject: &str) -> NewMessage {
         subject: subject.to_owned(),
         author: "Hans Hase".to_owned(),
         content: "Wie zentriere ich ein Element?".to_owned(),
-        ..Default::default()
+        email: String::new(),
+        homepage: String::new(),
+        problematic_site: String::new(),
+        tags: Vec::new(),
+        user_id: None,
+        uuid: None,
     }
 }
 
@@ -32,10 +37,7 @@ async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains
         CreateOptions {
             create_tags: false,
             autosubscribe: Autosubscribe::No,
-            settings: &Options {
-                min_tags_per_message: None,
-                ..Options::default()
-            },
+            settings: &OptionsBuilder::new().min_tags_per_message(None).build(),
         },
         &mut conn,
     )

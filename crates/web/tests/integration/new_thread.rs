@@ -4,10 +4,11 @@ use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::PermissionType;
-use cf_domains::settings::Options;
 use cf_domains::threads::Thread;
 use cf_domains::threads::slug::thread_slug;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, SettingsBuilder, TagBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, OptionsBuilder, SettingsBuilder, TagBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -278,10 +279,11 @@ async fn denylisted_content_is_rejected(pool: PgPool) {
     tag(&pool, "css").await;
     SettingsBuilder::new()
         .forum_id(forum.forum_id)
-        .options(Options {
-            content_black_list: Some(vec!["viagra".to_owned()]),
-            ..Default::default()
-        })
+        .options(
+            OptionsBuilder::new()
+                .content_black_list(Some(vec!["viagra".to_owned()]))
+                .build(),
+        )
         .create(&pool)
         .await;
     let app = App::new(pool.clone()).await;
@@ -625,10 +627,7 @@ async fn form_uses_the_settings_of_the_chosen_forum(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     SettingsBuilder::new()
         .forum_id(forum.forum_id)
-        .options(Options {
-            max_message_length: Some(20_000),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().max_message_length(Some(20_000)).build())
         .create(&pool)
         .await;
     let app = App::new(pool).await;

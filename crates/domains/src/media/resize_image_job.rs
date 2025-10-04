@@ -20,7 +20,7 @@ impl ResizeImageJob {
     pub async fn enqueue(medium_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
         let opts = EnqueueOpts {
             dedup_key: Some(format!("resize-image-{medium_id}")),
-            ..EnqueueOpts::default()
+            run_at: None,
         };
 
         cf_jobs::enqueue(Self { medium_id }, opts, db).await?;

@@ -3,8 +3,9 @@ use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Flags;
-use cf_domains::settings::Options;
-use cf_fixtures::{ForumBuilder, InvisibleThreadBuilder, MessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+};
 use jiff::civil::date;
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
@@ -73,7 +74,13 @@ async fn years_list_the_months_with_threads(pool: PgPool) {
         .deleted(true)
         .message(MessageBuilder::new().deleted(true).flags(Flags {
             reason: Some("spam".to_owned()),
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         }))
         .create(&pool)
         .await;
@@ -150,10 +157,7 @@ async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
     let private = private_forum(&pool, "intern").await;
     SettingsBuilder::new()
         .forum_id(forum.forum_id)
-        .options(Options {
-            pagination: Some(2),
-            ..Default::default()
-        })
+        .options(OptionsBuilder::new().pagination(Some(2)).build())
         .create(&pool)
         .await;
 
@@ -169,7 +173,13 @@ async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
         .deleted(true)
         .flags(Flags {
             reason: Some("spam".to_owned()),
-            ..Default::default()
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+            flagged: None,
+            flagged_dup_url: None,
+            custom_reason: None,
         })
         .create(&pool)
         .await;
