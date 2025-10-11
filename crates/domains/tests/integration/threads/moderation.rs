@@ -1,3 +1,4 @@
+use cf_domains::messages::Message;
 use cf_domains::threads::moderation;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -107,4 +108,57 @@ async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
     assert_eq!(redirections, expected);
 
     assert_eq!(audits(thread.thread_id, "move", &db).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let from = ForumBuilder::new().slug("self").create(&db).await;
+    let to = ForumBuilder::new().slug("html").create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&from)
+        .slug("/2024/nov/24/teilung")
+        .create(&db)
+        .await;
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let split = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&split).create(&db).await;
+    let sibling = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let new_thread = moderation::split_thread(&thread, &split, "Neues Thema", &from, &to, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let messages: Vec<(i64, i64, i64, Option<i64>)> =
+        sqlx::query_as("SELECT message_id, thread_id, forum_id, parent_id FROM messages ORDER BY message_id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        messages,
+        vec![
+            (root.message_id, thread.thread_id, from.forum_id, None),
+            (split.message_id, new_thread.thread_id, to.forum_id, None),
+            (answer.message_id, new_thread.thread_id, to.forum_id, Some(split.message_id)),
+            (sibling.message_id, thread.thread_id, from.forum_id, Some(root.message_id)),
+        ]
+    );
+    assert_eq!(new_thread.message_id, split.message_id);
+
+    let paths: Vec<(String, String)> = sqlx::query_as("SELECT path, destination FROM redirections ORDER BY path")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    let mut expected = [split.message_id, answer.message_id]
+        .map(|id| (format!("/self/2024/nov/24/teilung/{id}"), format!("/html{}/{id}", new_thread.slug)))
+        .to_vec();
+    expected.sort();
+    assert_eq!(paths, expected);
+
+    assert_eq!(audits(new_thread.thread_id, "split", &db).await, 1);
 }

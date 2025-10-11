@@ -1,10 +1,12 @@
 use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
+use jiff::Timestamp;
 use sqlx::{Connection, PgConnection};
 
-use super::Thread;
+use super::{Thread, create};
 use crate::auditing::{self, Act};
 use crate::forums::Forum;
+use crate::messages::{Message, subtree_ids};
 use crate::redirections;
 use crate::search::IndexMessageJob;
 
@@ -91,6 +93,60 @@ pub async fn move_thread(
     tx.commit().await?;
 
     Ok(())
+}
+
+pub async fn split_thread(
+    thread: &Thread,
+    message: &Message,
+    subject: &str,
+    from: &Forum,
+    to: &Forum,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Thread, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let message_ids = subtree_ids(message.message_id, &mut tx).await?;
+    let new_thread = create::insert_thread(to.forum_id, message.message_id, subject, Timestamp::now(), &mut tx).await?;
+
+    sqlx::query!(
+        r#"
+        UPDATE messages
+        SET thread_id = $2,
+            forum_id = $3,
+            parent_id = CASE WHEN message_id = $4 THEN NULL ELSE parent_id END
+        WHERE message_id = ANY($1)
+        "#,
+        &message_ids,
+        new_thread.thread_id,
+        to.forum_id,
+        message.message_id
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query!(
+        "UPDATE threads SET latest_message = (SELECT MAX(created_at) FROM messages WHERE thread_id = $1) WHERE \
+         thread_id = $1",
+        thread.thread_id
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    let old_path = thread_path(from, thread);
+    let new_path = thread_path(to, &new_thread);
+
+    for message_id in message_ids {
+        redirections::replace(&format!("{old_path}/{message_id}"), &format!("{new_path}/{message_id}"), &mut tx)
+            .await?;
+        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
+    auditing::audit(&new_thread, Act::Split, Some(user_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(new_thread)
 }
 
 fn thread_path(forum: &Forum, thread: &Thread) -> String {

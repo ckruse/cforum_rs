@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
@@ -7,6 +9,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
@@ -15,6 +18,7 @@ use cf_domains::page_cache::invalidate_thread;
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
+use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, media, messages, tags};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -39,7 +43,7 @@ use crate::{identity, paths};
 
 mod utils;
 
-use utils::{EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, Target, VersionsTarget};
+use utils::{EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, SplitTarget, Target, VersionsTarget};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -544,6 +548,180 @@ pub async fn update(
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+}
+
+#[derive(Debug, Template, WebTemplate)]
+#[template(path = "threads/split.html.j2")]
+pub struct SplitTpl {
+    ctx: Ctx,
+    title: &'static str,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    tag_inputs: Vec<(usize, String)>,
+    min_tags: i64,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+    show_author: bool,
+    min_length: i64,
+    max_length: i64,
+    upload_max: i64,
+    anonymous: bool,
+    action_url: String,
+    cancel_url: String,
+    forums: Vec<Arc<Forum>>,
+}
+
+impl SplitTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+
+    fn tag_unknown(&self, value: &str) -> bool {
+        self.unknown_tags.contains(&value.trim().to_lowercase())
+    }
+
+    fn preview_author(&self) -> &str {
+        &self.form_data.author
+    }
+
+    fn forum_selected(&self, forum_id: &i64) -> bool {
+        self.form_data.forum_id == Some(*forum_id)
+    }
+}
+
+fn split_form(
+    target: &SplitTarget,
+    settings: &Options,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> SplitTpl {
+    let ctx = &target.ctx;
+    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+
+    SplitTpl {
+        title: "Thread teilen",
+        tag_inputs: form_data.tag_inputs(max_tags),
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
+        show_author: true,
+        anonymous: false,
+        min_length: settings.min_message_length.unwrap_or_default(),
+        max_length: settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        action_url: target.action_url("split"),
+        cancel_url: target.message_url(),
+        forums: ctx.visible_forums.clone(),
+        ctx: ctx.clone(),
+        form_data,
+        errors,
+        unknown_tags,
+        preview,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn split_confirm(State(state): State<AppState>, target: SplitTarget) -> Result<Response, WebError> {
+    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+    let mut form_data = MessageInput::for_edit(&target.ctx, target.message());
+    form_data.forum_id = Some(target.thread.forum_id);
+
+    Ok(split_form(&target, &settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn split(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    ClientIp(ip): ClientIp,
+    target: SplitTarget,
+    HtmlForm(data): HtmlForm<MessageInput>,
+) -> Result<Response, WebError> {
+    if !data.website.is_empty() {
+        tracing::info!(form = "split_thread", reason = "honeypot", %ip, "spam rejected");
+        return Ok(Redirect::to(&target.message_url()).into_response());
+    }
+
+    let ctx = &target.ctx;
+    let message = target.message();
+    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let create_tags = CreateTag::new(ctx.actor()).allowed();
+    let input = data.to_edited_message(message, true);
+
+    let tags = tags::resolve(&input.tags, &state.pool).await?;
+    let mut errors =
+        update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
+
+    let to = match ctx.visible_forums.iter().find(|f| Some(f.forum_id) == data.forum_id) {
+        Some(forum) if errors.is_empty() => forum.clone(),
+        forum => {
+            if forum.is_none() {
+                errors.add("forum_id", "Bitte ein Forum wählen.");
+            }
+
+            let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+    };
+
+    let mentions = accounts::resolve_mentions(&input.content, &state.pool).await?;
+
+    if data.preview {
+        let preview = preview_html(ctx, &input.content, &mentions);
+        return Ok(split_form(&target, &settings, data, errors, Vec::new(), Some(preview)).into_response());
+    }
+
+    let editor = Editor {
+        user_id: ctx.user_id(),
+        name: match ctx.current_user.as_deref() {
+            Some(user) => user.username.clone(),
+            None => message.author.clone(),
+        },
+        change_author: true,
+    };
+
+    let opts = UpdateOptions {
+        create_tags,
+        delete_versions: false,
+        settings: &settings,
+    };
+
+    let message_id = target.mid;
+    let previous = mentioned_users(message);
+    let mut tx = state.pool.begin().await?;
+
+    match update::update_message(message, &input, &tags, &mentions, &editor, opts, &mut tx).await {
+        Ok(()) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    }
+
+    let new_thread =
+        moderation::split_thread(&target.thread, message, &input.subject, &target.forum, &to, user.user_id, &mut tx)
+            .await?;
+
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;
+
+    tx.commit().await?;
+
+    invalidate_thread(&state, &target.forum, &target.thread, &message.tags).await?;
+    invalidate_thread(&state, &to, &new_thread, &[]).await?;
+    session.insert("flash", "Der Thread wurde geteilt.").await?;
+
+    let url = paths::message_url(ctx, Some(&to), &new_thread, message_id);
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &url))
 }
 
 #[derive(Template, WebTemplate)]

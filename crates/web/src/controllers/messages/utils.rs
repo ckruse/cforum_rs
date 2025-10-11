@@ -84,6 +84,7 @@ pub struct Edit;
 pub struct Versions;
 pub struct Moderate;
 pub struct Flag;
+pub struct Split;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -131,6 +132,21 @@ impl TargetCheck for Moderate {
     }
 }
 
+impl TargetCheck for Split {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = true;
+
+    fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if message.parent_id.is_none() {
+            return Err(WebError::NotFound);
+        }
+
+        ModerateForum::new(ctx.actor(), forum).check()?;
+
+        Ok(())
+    }
+}
+
 impl TargetCheck for Flag {
     const REQUIRE_LOGIN: bool = false;
     const WITH_TAGS: bool = false;
@@ -153,6 +169,7 @@ pub type EditTarget = MessageTarget<Edit>;
 pub type VersionsTarget = MessageTarget<Versions>;
 pub type ModerateTarget = MessageTarget<Moderate>;
 pub type FlagTarget = MessageTarget<Flag>;
+pub type SplitTarget = MessageTarget<Split>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

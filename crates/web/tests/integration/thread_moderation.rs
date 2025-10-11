@@ -4,8 +4,11 @@ use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
+use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, TagBuilder, ThreadBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -16,6 +19,7 @@ const SLUG: &str = "/2023/nov/24/angepinnt";
 struct Setup {
     forum: Forum,
     thread: Thread,
+    answer: Message,
 }
 
 async fn setup(pool: &PgPool) -> Setup {
@@ -25,9 +29,9 @@ async fn setup(pool: &PgPool) -> Setup {
         .create(pool)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).slug(SLUG).create(pool).await;
-    MessageBuilder::new().thread(&thread).create(pool).await;
+    let answer = MessageBuilder::new().thread(&thread).create(pool).await;
 
-    Setup { forum, thread }
+    Setup { forum, thread, answer }
 }
 
 async fn moderator(pool: &PgPool) -> User {
@@ -146,4 +150,73 @@ async fn moderators_move_threads_and_old_urls_redirect(pool: PgPool) {
 
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
     assert_eq!(location(&response), format!("/html{SLUG}/{mid}"));
+}
+
+async fn split(app: &App, setup: &Setup, user: &User, forum_id: i64) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+    let path = format!("/{}{SLUG}/{}/split", setup.forum.slug, setup.answer.message_id);
+    let forum_id = forum_id.to_string();
+
+    cf_fixtures::post(&path)
+        .form(&[
+            ("forum_id", forum_id.as_str()),
+            ("subject", "Ein eigenes Thema"),
+            ("author", setup.answer.author.as_str()),
+            ("content", "abgetrennter Beitrag mit Inhalt"),
+            ("tags", "css"),
+        ])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn thread_and_subject(pool: &PgPool, message: &Message) -> (i64, String) {
+    sqlx::query_as("SELECT thread_id, subject FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn strangers_may_not_split_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = split(&app, &setup, &user, setup.forum.forum_id).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(thread_and_subject(&pool, &setup.answer).await.0, setup.thread.thread_id);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn moderators_split_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let mid = setup.answer.message_id;
+
+    let response = split(&app, &setup, &moderator, target.forum_id).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let (thread_id, subject) = thread_and_subject(&pool, &setup.answer).await;
+    assert_ne!(thread_id, setup.thread.thread_id);
+    assert_eq!(subject, "Ein eigenes Thema");
+
+    let new_slug: String = sqlx::query_scalar("SELECT slug FROM threads WHERE thread_id = $1")
+        .bind(thread_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(location(&response).contains(&format!("/html{new_slug}/{mid}")));
+
+    let response = cf_fixtures::get(&format!("/self{SLUG}/{mid}")).send(&app.router).await;
+
+    assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
+    assert_eq!(location(&response), format!("/html{new_slug}/{mid}"));
 }

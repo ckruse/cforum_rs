@@ -1,0 +1,40 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  {% include "_posting_preview.html.j2" %}
+
+  <h1 id="posting-form-title">{{ title }}</h1>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <cf-posting-form data-draft-key="{{ action_url }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+    <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
+      <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
+        <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+
+        <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
+          <option value="">Bitte ein Forum wählen</option>
+          {% for forum in forums %}
+            <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>{{ forum.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      {% include "_posting_form.html.j2" %}
+
+      <p class="form-actions">
+        <button type="submit" name="preview" value="yes" class="cf-btn" data-server-preview>Vorschau</button>
+        <button type="submit" class="cf-primary-btn">Thread teilen</button>
+        <a class="cf-btn" href="{{ cancel_url }}" data-cancel>abbrechen</a>
+      </p>
+    </form>
+  </cf-posting-form>
+{% endblock %}

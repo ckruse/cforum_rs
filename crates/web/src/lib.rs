@@ -213,6 +213,10 @@ where
                             get(controllers::messages::flag_confirm).post(controllers::messages::flag),
                         )
                         .route("/{mid}/answer", post(controllers::messages::answer))
+                        .route(
+                            "/{mid}/split",
+                            get(controllers::messages::split_confirm).post(controllers::messages::split),
+                        )
                         .route("/open", post(controllers::threads::open))
                         .route("/close", post(controllers::threads::close))
                         .route("/sticky", post(controllers::threads::sticky))

@@ -24,6 +24,7 @@ pub enum Act {
     NoArchive,
     DoArchive,
     Move,
+    Split,
 }
 
 impl Act {
@@ -46,6 +47,7 @@ impl Act {
             Act::NoArchive => "no-archive-yes",
             Act::DoArchive => "no-archive-no",
             Act::Move => "move",
+            Act::Split => "split",
         }
     }
 }

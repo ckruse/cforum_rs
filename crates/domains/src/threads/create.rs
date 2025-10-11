@@ -49,7 +49,7 @@ pub async fn create_thread(
     Ok((thread, message_id))
 }
 
-async fn insert_thread(
+pub(super) async fn insert_thread(
     forum_id: i64,
     message_id: i64,
     subject: &str,
