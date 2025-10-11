@@ -248,6 +248,8 @@ pub struct Options {
     pub vote_down_value: Option<i64>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
     pub accept_value: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string_number")]
+    pub accept_self_value: Option<i64>,
 
     /*
      * system settings: archive
@@ -361,6 +363,7 @@ impl Default for Options {
             vote_up_value: Some(10),
             vote_down_value: Some(-1),
             accept_value: Some(15),
+            accept_self_value: Some(15),
 
             archiver_active: Some(true),
             archive_by: Some(ArchiveBy::OldestMessage),
@@ -518,6 +521,7 @@ impl Options {
             vote_up_value: self.vote_up_value.or(fallback.vote_up_value),
             vote_down_value: self.vote_down_value.or(fallback.vote_down_value),
             accept_value: self.accept_value.or(fallback.accept_value),
+            accept_self_value: self.accept_self_value.or(fallback.accept_self_value),
 
             archiver_active: self.archiver_active.or(fallback.archiver_active),
             archive_by: self.archive_by.or(fallback.archive_by),
@@ -617,6 +621,7 @@ impl Options {
             vote_up_value: None,
             vote_down_value: None,
             accept_value: None,
+            accept_self_value: None,
 
             archiver_active: None,
             archive_by: None,

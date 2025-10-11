@@ -12,6 +12,7 @@ use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
+use cf_domains::messages::votes::{self, VoteResult, VoteType};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::page_cache::invalidate_thread;
@@ -44,8 +45,8 @@ use crate::{identity, paths};
 mod utils;
 
 use utils::{
-    DeleteVersionTarget, EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, SplitTarget, Target,
-    VersionsTarget,
+    AcceptTarget, DeleteVersionTarget, DownvoteTarget, EditTarget, FlagTarget, MessageAction, MessageTarget,
+    ModerateTarget, RetagTarget, SplitTarget, Target, UpvoteTarget, VersionsTarget,
 };
 
 #[derive(Debug, Deserialize)]
@@ -294,6 +295,95 @@ pub async fn boring(action: MessageAction, Form(params): Form<ReturnTo>) -> Resu
     action
         .redirect("Die Nachricht ist nicht länger als interessant markiert.", params.return_to.as_deref())
         .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn upvote(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    headers: HeaderMap,
+    target: UpvoteTarget,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    let result = votes::vote(target.message(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
+
+    vote_redirect(&state, &session, &headers, &target, result, params.return_to.as_deref()).await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn downvote(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    headers: HeaderMap,
+    target: DownvoteTarget,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    let result = votes::vote(target.message(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
+
+    vote_redirect(&state, &session, &headers, &target, result, params.return_to.as_deref()).await
+}
+
+async fn vote_redirect<C>(
+    state: &AppState,
+    session: &Session,
+    headers: &HeaderMap,
+    target: &MessageTarget<C>,
+    result: VoteResult,
+    return_to: Option<&str>,
+) -> Result<Response, WebError> {
+    invalidate_thread(state, &target.forum, &target.thread, &[]).await?;
+
+    let flash = match result {
+        VoteResult::Cast => "Die Bewertung wurde gespeichert.",
+        VoteResult::Withdrawn => "Die Bewertung wurde zurückgenommen.",
+    };
+    session.insert("flash", flash).await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)))
+}
+
+#[debug_handler(state = AppState)]
+pub async fn accept(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    headers: HeaderMap,
+    target: AcceptTarget,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    votes::accept(&target.thread, target.message(), user.user_id, &target.ctx.settings, &mut conn).await?;
+
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+    session
+        .insert("flash", "Die Antwort wurde als Lösung akzeptiert.")
+        .await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(&headers, params.return_to.as_deref())))
+}
+
+#[debug_handler(state = AppState)]
+pub async fn unaccept(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    headers: HeaderMap,
+    target: AcceptTarget,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    votes::unaccept(target.message(), user.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+    session
+        .insert("flash", "Die Antwort ist nicht länger als Lösung akzeptiert.")
+        .await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(&headers, params.return_to.as_deref())))
 }
 
 #[derive(Debug, Template, WebTemplate)]

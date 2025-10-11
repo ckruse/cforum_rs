@@ -47,6 +47,7 @@ fn message(deleted: bool, reason: Option<&str>) -> Message {
         is_read: false,
         is_subscribed: false,
         is_interesting: false,
+        own_vote: None,
         user: None,
         tags: vec![],
     }

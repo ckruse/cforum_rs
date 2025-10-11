@@ -38,6 +38,7 @@ fn message(message_id: i64, parent_id: Option<i64>, minute: i8) -> Message {
         is_read: false,
         is_subscribed: false,
         is_interesting: false,
+        own_vote: None,
         user: None,
         tags: vec![],
     }

@@ -1,0 +1,147 @@
+use cf_domains::messages::Message;
+use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::settings::Options;
+use cf_domains::threads::Thread;
+use cf_fixtures::{MessageBuilder, OptionsBuilder, ThreadBuilder, UserBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+
+async fn counters(message: &Message, db: &PgPool) -> (i32, i32) {
+    sqlx::query_as("SELECT upvotes, downvotes FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn score(user_id: i64, db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COALESCE(SUM(value), 0) FROM scores WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn accepted(message: &Message, db: &PgPool) -> Option<String> {
+    sqlx::query_scalar("SELECT flags->>'accepted' FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'messages' AND relid = $1 AND act = $2")
+        .bind(message_id)
+        .bind(act)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn with_messages(mut thread: Thread, db: &PgPool) -> Thread {
+    thread.messages = sqlx::query_as("SELECT * FROM messages WHERE thread_id = $1 ORDER BY message_id")
+        .bind(thread.thread_id)
+        .fetch_all(db)
+        .await
+        .unwrap();
+
+    thread
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
+    let author = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    let settings = Options::default();
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(VoteResult::Cast, result);
+    assert_eq!((1, 0), counters(&message, &db).await);
+    assert_eq!(10, score(author.user_id, &db).await);
+
+    let result = votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(VoteResult::Withdrawn, result);
+    assert_eq!((0, 0), counters(&message, &db).await);
+    assert_eq!(0, score(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn switching_to_a_downvote_replaces_the_upvote_and_charges_the_voter(db: PgPool) {
+    let author = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    let settings = Options::default();
+    let mut conn = db.acquire().await.unwrap();
+
+    votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+        .await
+        .unwrap();
+    let result = votes::vote(&message, voter.user_id, VoteType::Down, &settings, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(VoteResult::Cast, result);
+    assert_eq!((0, 1), counters(&message, &db).await);
+    assert_eq!(-1, score(author.user_id, &db).await);
+    assert_eq!(-1, score(voter.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn accepting_scores_the_author_and_unaccepting_takes_it_back(db: PgPool) {
+    let starter = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .message(MessageBuilder::new().user_id(starter.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+    let thread = with_messages(thread, &db).await;
+    let settings = Options::default();
+    let mut conn = db.acquire().await.unwrap();
+
+    votes::accept(&thread, &answer, starter.user_id, &settings, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(Some("yes".to_owned()), accepted(&answer, &db).await);
+    assert_eq!(15, score(author.user_id, &db).await);
+    assert_eq!(1, audits(answer.message_id, "accepted-score", &db).await);
+
+    votes::unaccept(&answer, starter.user_id, &mut conn).await.unwrap();
+    assert_eq!(None, accepted(&answer, &db).await);
+    assert_eq!(0, score(author.user_id, &db).await);
+    assert_eq!(1, audits(answer.message_id, "accepted-no-unscore", &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn accepting_an_own_answer_uses_the_self_value(db: PgPool) {
+    let starter = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .message(MessageBuilder::new().user_id(starter.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(starter.user_id)
+        .create(&db)
+        .await;
+    let thread = with_messages(thread, &db).await;
+    let settings = OptionsBuilder::new().accept_self_value(Some(5)).build();
+    let mut conn = db.acquire().await.unwrap();
+
+    votes::accept(&thread, &answer, starter.user_id, &settings, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(5, score(starter.user_id, &db).await);
+}

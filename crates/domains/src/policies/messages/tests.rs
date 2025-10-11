@@ -72,6 +72,7 @@ fn message(message_id: i64, parent_id: Option<i64>, user_id: Option<i64>) -> Mes
         is_read: false,
         is_subscribed: false,
         is_interesting: false,
+        own_vote: None,
         user: None,
         tags: vec![],
     }
@@ -421,6 +422,18 @@ fn downvoting_needs_a_positive_score() {
     };
 
     assert!(!may_vote(signed_in(&downvoter), &discussion(), 2, VoteType::Down));
+}
+
+#[test]
+fn own_downvotes_may_be_withdrawn_without_score() {
+    let downvoter = SessionUser {
+        score: 0,
+        ..user(3, &[BadgeType::Downvote])
+    };
+    let mut thread = discussion();
+    thread.messages[1].own_vote = Some(VoteType::Down);
+
+    assert!(may_vote(signed_in(&downvoter), &thread, 2, VoteType::Down));
 }
 
 #[test]

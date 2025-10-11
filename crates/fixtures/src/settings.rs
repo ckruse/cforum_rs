@@ -146,6 +146,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn accept_self_value(mut self, accept_self_value: Option<i64>) -> Self {
+        self.options.accept_self_value = accept_self_value;
+        self
+    }
+
     pub fn build(self) -> Options {
         self.options
     }

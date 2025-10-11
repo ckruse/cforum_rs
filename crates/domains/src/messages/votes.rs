@@ -1,0 +1,237 @@
+use cf_core::CoreError;
+use cf_jobs::EnqueueOpts;
+use sqlx::{Connection, PgConnection};
+
+use super::Message;
+use crate::auditing::{self, Act};
+use crate::search::IndexMessageJob;
+use crate::settings::Options;
+use crate::threads::Thread;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "varchar")]
+pub enum VoteType {
+    #[sqlx(rename = "upvote")]
+    Up,
+    #[sqlx(rename = "downvote")]
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VoteResult {
+    Cast,
+    Withdrawn,
+}
+
+pub async fn vote(
+    message: &Message,
+    user_id: i64,
+    vote_type: VoteType,
+    settings: &Options,
+    db: &mut PgConnection,
+) -> Result<VoteResult, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let previous = sqlx::query!(
+        r#"SELECT vote_id, vtype AS "vtype: VoteType" FROM votes WHERE user_id = $1 AND message_id = $2 FOR UPDATE"#,
+        user_id,
+        message.message_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    if let Some(previous) = &previous {
+        sqlx::query!("DELETE FROM scores WHERE vote_id = $1", previous.vote_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query!("DELETE FROM votes WHERE vote_id = $1", previous.vote_id)
+            .execute(&mut *tx)
+            .await?;
+
+        update_counter(message.message_id, previous.vtype, -1, &mut tx).await?;
+    }
+
+    let result = if previous.is_some_and(|p| p.vtype == vote_type) {
+        VoteResult::Withdrawn
+    } else {
+        cast(message, user_id, vote_type, settings, &mut tx).await?;
+        VoteResult::Cast
+    };
+
+    cf_jobs::enqueue(
+        IndexMessageJob {
+            message_id: message.message_id,
+        },
+        EnqueueOpts::default(),
+        &mut tx,
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(result)
+}
+
+async fn cast(
+    message: &Message,
+    user_id: i64,
+    vote_type: VoteType,
+    settings: &Options,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let vote_id = sqlx::query_scalar!(
+        "INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, $3) RETURNING vote_id",
+        user_id,
+        message.message_id,
+        vote_type as VoteType
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    update_counter(message.message_id, vote_type, 1, &mut *db).await?;
+
+    let value = match vote_type {
+        VoteType::Up => settings.vote_up_value,
+        VoteType::Down => settings.vote_down_value,
+    }
+    .unwrap_or_default();
+
+    if vote_type == VoteType::Down {
+        add_vote_score(user_id, vote_id, value, &mut *db).await?;
+    }
+
+    if let Some(author_id) = message.user_id {
+        add_vote_score(author_id, vote_id, value, &mut *db).await?;
+    }
+
+    Ok(())
+}
+
+async fn update_counter(message_id: i64, vote_type: VoteType, by: i32, db: &mut PgConnection) -> Result<(), CoreError> {
+    match vote_type {
+        VoteType::Up => {
+            sqlx::query!("UPDATE messages SET upvotes = upvotes + $2 WHERE message_id = $1", message_id, by)
+                .execute(db)
+                .await?;
+        }
+        VoteType::Down => {
+            sqlx::query!("UPDATE messages SET downvotes = downvotes + $2 WHERE message_id = $1", message_id, by)
+                .execute(db)
+                .await?;
+        }
+    }
+
+    Ok(())
+}
+
+async fn add_vote_score(user_id: i64, vote_id: i64, value: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query!(
+        "INSERT INTO scores (user_id, vote_id, value, created_at) VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc')",
+        user_id,
+        vote_id,
+        value as i32
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
+pub async fn accept(
+    thread: &Thread,
+    message: &Message,
+    user_id: i64,
+    settings: &Options,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    let accepted: Option<Message> = sqlx::query_as(
+        r#"
+        UPDATE messages SET flags = flags || '{"accepted": "yes"}'
+        WHERE message_id = $1 AND flags->>'accepted' IS DISTINCT FROM 'yes'
+        RETURNING *
+        "#,
+    )
+    .bind(message.message_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(accepted) = accepted else {
+        return Ok(());
+    };
+
+    if let Some(author_id) = accepted.user_id {
+        let own_answer = thread.root().is_some_and(|root| root.user_id == Some(author_id));
+        let value = if own_answer {
+            settings.accept_self_value
+        } else {
+            settings.accept_value
+        }
+        .unwrap_or_default();
+
+        sqlx::query!(
+            r#"
+            INSERT INTO scores (user_id, message_id, value, created_at)
+            VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc')
+            ON CONFLICT (user_id, message_id) WHERE message_id IS NOT NULL DO NOTHING
+            "#,
+            author_id,
+            accepted.message_id,
+            value as i32
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    auditing::audit(&accepted, Act::AcceptedScore, Some(user_id), &mut tx).await?;
+
+    cf_jobs::enqueue(
+        IndexMessageJob {
+            message_id: accepted.message_id,
+        },
+        EnqueueOpts::default(),
+        &mut tx,
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
+pub async fn unaccept(message: &Message, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    let unaccepted: Option<Message> = sqlx::query_as(
+        "UPDATE messages SET flags = flags - 'accepted' WHERE message_id = $1 AND flags->>'accepted' = 'yes' \
+         RETURNING *",
+    )
+    .bind(message.message_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(unaccepted) = unaccepted else {
+        return Ok(());
+    };
+
+    sqlx::query!("DELETE FROM scores WHERE message_id = $1 AND vote_id IS NULL", unaccepted.message_id)
+        .execute(&mut *tx)
+        .await?;
+
+    auditing::audit(&unaccepted, Act::AcceptedNoUnscore, Some(user_id), &mut tx).await?;
+
+    cf_jobs::enqueue(
+        IndexMessageJob {
+            message_id: unaccepted.message_id,
+        },
+        EnqueueOpts::default(),
+        &mut tx,
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}

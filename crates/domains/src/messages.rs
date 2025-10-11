@@ -21,6 +21,7 @@ pub mod no_answer;
 mod subscriptions;
 pub mod update;
 pub mod versions;
+pub mod votes;
 
 pub use interesting::interesting_messages;
 pub use subscriptions::subscribed_messages;
@@ -121,6 +122,9 @@ pub struct Message {
     #[serde(skip)]
     #[sqlx(default)]
     pub is_interesting: bool,
+    #[serde(skip)]
+    #[sqlx(default)]
+    pub own_vote: Option<votes::VoteType>,
 
     #[serde(skip)]
     #[sqlx(skip)]
@@ -274,6 +278,10 @@ pub(crate) fn with_user_flags(query: SelectStatement, user_id: Option<i64>) -> R
         .select_with_args(
             "EXISTS (SELECT 1 FROM interesting_messages i WHERE i.message_id = m.message_id AND i.user_id = $n) AS \
              is_interesting",
+            vec![user_id],
+        )?
+        .select_with_args(
+            "(SELECT v.vtype FROM votes v WHERE v.message_id = m.message_id AND v.user_id = $n) AS own_vote",
             vec![user_id],
         )?;
 

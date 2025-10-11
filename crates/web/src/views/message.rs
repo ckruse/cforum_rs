@@ -506,7 +506,7 @@ impl<'a> PostingBuilder<'a> {
                 label: "negativ bewerten",
                 url: self.message_action(message, "downvote"),
                 class: "vote-down",
-                pressed: false,
+                pressed: message.own_vote == Some(VoteType::Down),
             })
         } else {
             None
@@ -517,7 +517,7 @@ impl<'a> PostingBuilder<'a> {
                 label: "positiv bewerten",
                 url: self.message_action(message, "upvote"),
                 class: "vote-up",
-                pressed: false,
+                pressed: message.own_vote == Some(VoteType::Up),
             })
         } else {
             None

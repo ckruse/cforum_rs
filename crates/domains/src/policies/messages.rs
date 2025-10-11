@@ -7,6 +7,7 @@ use crate::abilities::{Access, session_access_forum};
 use crate::badges::BadgeType;
 use crate::forums::{Forum, ForumType};
 use crate::messages::Message;
+use crate::messages::votes::VoteType;
 use crate::settings::Options;
 use crate::threads::Thread;
 
@@ -14,12 +15,6 @@ use crate::threads::Thread;
 mod tests;
 
 const DEFAULT_MAX_EDITABLE_AGE: i64 = 10;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VoteType {
-    Up,
-    Down,
-}
 
 pub struct AnswerMessage<'a> {
     actor: Actor<'a>,
@@ -228,7 +223,7 @@ impl Policy for VoteMessage<'_> {
             && (user.admin || user.has_badge(badge))
             && self.message.is_open()
             && !self.actor.owns(self.message)
-            && (self.vote_type == VoteType::Up || user.score > 0)
+            && (self.vote_type == VoteType::Up || user.score > 0 || self.message.own_vote == Some(VoteType::Down))
     }
 }
 

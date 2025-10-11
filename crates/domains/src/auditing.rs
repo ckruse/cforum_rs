@@ -25,6 +25,8 @@ pub enum Act {
     DoArchive,
     Move,
     Split,
+    AcceptedScore,
+    AcceptedNoUnscore,
 }
 
 impl Act {
@@ -48,6 +50,8 @@ impl Act {
             Act::DoArchive => "no-archive-no",
             Act::Move => "move",
             Act::Split => "split",
+            Act::AcceptedScore => "accepted-score",
+            Act::AcceptedNoUnscore => "accepted-no-unscore",
         }
     }
 }

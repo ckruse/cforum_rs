@@ -11,8 +11,10 @@ pub mod tags;
 
 pub use cites::{CreateCite, DeleteCite, EditCite, VoteCite};
 pub use forums::{CreateThread, ModerateForum, ReadForum};
-pub use messages::{AcceptMessage, AnswerMessage, EditMessage, ModerateMessage, RetagMessage, VoteMessage, VoteType};
+pub use messages::{AcceptMessage, AnswerMessage, EditMessage, ModerateMessage, RetagMessage, VoteMessage};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};
+
+pub use crate::messages::votes::VoteType;
 
 pub trait Policy {
     fn allowed(&self) -> bool;

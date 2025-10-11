@@ -15,6 +15,7 @@ mod deletion;
 mod image_references;
 mod no_answer;
 mod versions;
+mod votes;
 
 fn visibility(forum_ids: Vec<i64>, user_id: Option<i64>) -> Visibility {
     Visibility {

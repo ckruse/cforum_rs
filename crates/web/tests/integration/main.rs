@@ -49,6 +49,7 @@ mod thread_moderation;
 mod threads;
 mod url_rewrite;
 mod users;
+mod votes;
 
 pub const SESSION_COOKIE: &str = "cforum_session";
 pub const REGISTRATION_FORM: &str = "cf_form_registration";

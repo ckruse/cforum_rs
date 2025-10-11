@@ -7,7 +7,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::policies::{AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage};
+use cf_domains::policies::{
+    AcceptMessage, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
+};
 use cf_domains::threads::Thread;
 use sqlx::PgPool;
 use tower_sessions::Session;
@@ -86,6 +88,9 @@ pub struct Moderate;
 pub struct Flag;
 pub struct Split;
 pub struct DeleteVersion;
+pub struct Upvote;
+pub struct Downvote;
+pub struct Accept;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -178,7 +183,43 @@ impl TargetCheck for Flag {
     }
 }
 
+impl TargetCheck for Upvote {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        VoteMessage::new(ctx.actor(), forum, thread, message, VoteType::Up).check()?;
+
+        Ok(())
+    }
+}
+
+impl TargetCheck for Downvote {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        VoteMessage::new(ctx.actor(), forum, thread, message, VoteType::Down).check()?;
+
+        Ok(())
+    }
+}
+
+impl TargetCheck for Accept {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        AcceptMessage::new(ctx.actor(), forum, thread, message).check()?;
+
+        Ok(())
+    }
+}
+
 pub type RetagTarget = MessageTarget<Retag>;
+pub type UpvoteTarget = MessageTarget<Upvote>;
+pub type DownvoteTarget = MessageTarget<Downvote>;
+pub type AcceptTarget = MessageTarget<Accept>;
 pub type EditTarget = MessageTarget<Edit>;
 pub type VersionsTarget = MessageTarget<Versions>;
 pub type ModerateTarget = MessageTarget<Moderate>;
@@ -216,6 +257,10 @@ impl<C> MessageTarget<C> {
 
     pub fn message_url(&self) -> String {
         paths::message_url(&self.ctx, Some(&self.forum), &self.thread, self.mid)
+    }
+
+    pub fn back_url(&self, headers: &HeaderMap, return_to: Option<&str>) -> String {
+        back_url(&self.ctx, headers, &self.thread, self.mid, return_to)
     }
 }
 
@@ -274,17 +319,23 @@ impl MessageAction {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
         self.session.insert("flash", flash).await?;
 
-        let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
-        let target = return_target(&self.ctx.config, &self.headers, return_to, &fallback);
+        let target = back_url(&self.ctx, &self.headers, &self.thread, self.mid, return_to);
 
-        let anchor = if points_into_thread(target, &self.thread) {
-            format!("m{}", self.mid)
-        } else {
-            format!("t{}", self.thread.thread_id)
-        };
-
-        Ok(Redirect::to(&with_anchor(target, Some(&anchor))).into_response())
+        Ok(Redirect::to(&target).into_response())
     }
+}
+
+fn back_url(ctx: &Ctx, headers: &HeaderMap, thread: &Thread, mid: i64, return_to: Option<&str>) -> String {
+    let fallback = paths::forum_url(ctx, ctx.current_forum.as_deref());
+    let target = return_target(&ctx.config, headers, return_to, &fallback);
+
+    let anchor = if points_into_thread(target, thread) {
+        format!("m{mid}")
+    } else {
+        format!("t{}", thread.thread_id)
+    };
+
+    with_anchor(target, Some(&anchor))
 }
 
 impl FromRequestParts<AppState> for MessageAction {
