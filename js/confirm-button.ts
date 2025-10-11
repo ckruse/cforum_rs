@@ -1,4 +1,5 @@
 import { announce } from "./announce";
+import { confirmButtonSelector } from "./selectors";
 
 const CONFIRM_DELAY = 500;
 
@@ -41,7 +42,7 @@ export const setupConfirmButtons = (): void => {
   document.addEventListener("click", (event) => {
     const button =
       event.target instanceof Element
-        ? event.target.closest<HTMLButtonElement>("button[data-confirm]")
+        ? event.target.closest<HTMLButtonElement>(confirmButtonSelector)
         : null;
 
     if (armed && button === armed.button) {

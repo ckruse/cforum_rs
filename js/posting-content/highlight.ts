@@ -1,6 +1,6 @@
 import { aliases, load } from "virtual:prism-languages";
 
-import { highlightSelector } from "./selectors";
+import { highlightSelector } from "../selectors";
 
 const components = import.meta.glob([
   "/node_modules/prismjs/components/prism-*.js",

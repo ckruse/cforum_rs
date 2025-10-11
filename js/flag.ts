@@ -1,10 +1,12 @@
+import { flagFormSelector } from "./selectors";
+
 const FIELDS = [
   { reason: "duplicate", name: "duplicate_url" },
   { reason: "custom", name: "custom_reason" },
 ] as const;
 
 export const setupFlagForm = (): void => {
-  const form = document.querySelector<HTMLFormElement>("form[data-flag-form]");
+  const form = document.querySelector<HTMLFormElement>(flagFormSelector);
   if (!form) return;
 
   const update = (): void => {

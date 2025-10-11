@@ -1,51 +1,65 @@
 import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
-import { highlightSelector, mathSelector, scrollableSelector } from "./posting-content/selectors";
+import {
+  activityChartSelector,
+  citeFormSelector,
+  citeVotingSelector,
+  confirmButtonSelector,
+  editorSelector,
+  flagFormSelector,
+  highlightSelector,
+  mathSelector,
+  passwordInputSelector,
+  scrollableSelector,
+  tagsCloudSelector,
+  userSelectorInputSelector,
+  validatedFormSelector,
+} from "./selectors";
 
 document.documentElement.classList.add("js");
 settleDrafts();
 setupAlerts();
 
-if (document.querySelector("[data-tags-cloud]")) {
+if (document.querySelector(tagsCloudSelector)) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
 }
 
-if (document.querySelector('input[data-user-selector="single"]')) {
+if (document.querySelector(userSelectorInputSelector)) {
   void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
 }
 
-if (document.querySelector("cf-editor, cf-posting-form, cf-tag-input, a[data-inline-answer]")) {
+if (document.querySelector(editorSelector)) {
   void import("./editor/index");
 }
 
-if (document.querySelector("form[data-validate]")) {
+if (document.querySelector(validatedFormSelector)) {
   void import("./form-validation").then(({ setupValidation }) => {
-    for (const form of document.querySelectorAll<HTMLFormElement>("form[data-validate]")) {
+    for (const form of document.querySelectorAll<HTMLFormElement>(validatedFormSelector)) {
       setupValidation(form);
     }
   });
 }
 
-if (document.querySelector("button[data-confirm]")) {
+if (document.querySelector(confirmButtonSelector)) {
   void import("./confirm-button").then(({ setupConfirmButtons }) => setupConfirmButtons());
 }
 
-if (document.querySelector("form[data-cite-form], .cf-cite .cf-voting-area")) {
+if (document.querySelector(`${citeFormSelector}, ${citeVotingSelector}`)) {
   void import("./cites").then(({ setupCiteForm, setupCiteVoting }) => {
     setupCiteForm();
     setupCiteVoting();
   });
 }
 
-if (document.querySelector("form[data-flag-form]")) {
+if (document.querySelector(flagFormSelector)) {
   void import("./flag").then(({ setupFlagForm }) => setupFlagForm());
 }
 
-if (document.querySelector('input[type="password"]')) {
+if (document.querySelector(passwordInputSelector)) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
 }
 
-if (document.querySelector(".cf-activity-chart")) {
+if (document.querySelector(activityChartSelector)) {
   void import("./activity-chart")
     .then(({ setupActivityChart }) => setupActivityChart())
     .catch((error: unknown) => console.error("activity chart:", error));

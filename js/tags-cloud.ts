@@ -1,4 +1,4 @@
-export const cloudSelector = "[data-tags-cloud]";
+import { tagsCloudSelector } from "./selectors";
 
 type Sort = "name" | "count";
 
@@ -58,7 +58,7 @@ const updateUrl = (query: string, sort: Sort): void => {
 };
 
 export const enhanceTagsCloud = (root: Document = document): void => {
-  const list = root.querySelector<HTMLElement>(cloudSelector);
+  const list = root.querySelector<HTMLElement>(tagsCloudSelector);
   const form = root.querySelector<HTMLFormElement>("[data-tags-filter]");
   const count = root.querySelector<HTMLElement>("[data-tags-count]");
   const empty = root.querySelector<HTMLElement>("[data-tags-empty]");

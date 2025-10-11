@@ -1,6 +1,5 @@
 import type { Series } from "./activity-chart-render";
-
-export const chartSelector = ".cf-activity-chart";
+import { activityChartSelector } from "./selectors";
 
 export const readSeries = (table: HTMLTableElement): Series[] => {
   const series: Series[] = [...table.querySelectorAll("thead th.numeric")].map((heading) => ({
@@ -41,17 +40,19 @@ const foldTable = (table: HTMLTableElement): void => {
 };
 
 export const setupActivityChart = async (root: Document = document): Promise<void> => {
-  const charts = [...root.querySelectorAll<HTMLElement>(chartSelector)].flatMap((figure) => {
-    const container = figure.querySelector<HTMLElement>(".chart");
-    const table = figure.querySelector<HTMLTableElement>("table");
+  const charts = [...root.querySelectorAll<HTMLElement>(activityChartSelector)].flatMap(
+    (figure) => {
+      const container = figure.querySelector<HTMLElement>(".chart");
+      const table = figure.querySelector<HTMLTableElement>("table");
 
-    if (!container || !table) {
-      return [];
-    }
+      if (!container || !table) {
+        return [];
+      }
 
-    const series = readSeries(table);
-    return series.length > 0 ? [{ container, table, series }] : [];
-  });
+      const series = readSeries(table);
+      return series.length > 0 ? [{ container, table, series }] : [];
+    },
+  );
 
   if (charts.length === 0) {
     return;

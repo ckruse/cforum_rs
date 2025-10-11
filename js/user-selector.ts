@@ -1,5 +1,6 @@
 import { announce } from "./announce";
 import { Combobox } from "./combobox";
+import { userSelectorInputSelector } from "./selectors";
 
 export interface FoundUser {
   user_id: number;
@@ -189,6 +190,6 @@ export class UserSelector {
 }
 
 export const setupUserSelectors = (root: Document = document): UserSelector[] =>
-  [...root.querySelectorAll<HTMLInputElement>('input[data-user-selector="single"]')].map(
+  [...root.querySelectorAll<HTMLInputElement>(userSelectorInputSelector)].map(
     (input) => new UserSelector(input),
   );

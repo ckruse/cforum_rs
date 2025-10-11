@@ -1,4 +1,5 @@
 import { announce } from "./announce";
+import { citeFormSelector } from "./selectors";
 import { postJson } from "./utils";
 
 const MESSAGE_PATH = /^[\w-]+\/\d{4,}\/[a-z]{3}\/\d{1,2}\/[^/]+\/\d+$/;
@@ -19,7 +20,7 @@ export const isMessageUrl = (value: string, root: string): boolean => {
 };
 
 export const setupCiteForm = (): void => {
-  const form = document.querySelector<HTMLFormElement>("form[data-cite-form]");
+  const form = document.querySelector<HTMLFormElement>(citeFormSelector);
   const url = form?.querySelector<HTMLInputElement>('input[name="url"]');
   const author = form?.querySelector('input[name="author"]')?.closest<HTMLElement>(".cf-cgroup");
   const root = form?.dataset.citeForm;

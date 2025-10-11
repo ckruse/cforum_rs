@@ -1,5 +1,6 @@
 import { announce } from "../announce";
 import { setupValidation } from "../form-validation";
+import { inlineAnswerSelector } from "../selectors";
 import type { CfPostingForm } from "./posting-form-element";
 import { replaceQuote } from "./text-ops";
 
@@ -14,8 +15,6 @@ interface PressedSelection {
   trigger: Element;
   text: string;
 }
-
-const SELECTOR = "a[data-inline-answer]";
 
 const cache = new Map<string, Open>();
 let open: Open | undefined;
@@ -127,7 +126,7 @@ const quoteSelection = (entry: Open, text: string): void => {
 };
 
 const onPress = (event: PointerEvent): void => {
-  const trigger = (event.target as Element).closest(SELECTOR);
+  const trigger = (event.target as Element).closest(inlineAnswerSelector);
   const posting = trigger?.closest("article.cf-thread-message");
 
   pressedSelection = trigger && posting ? { trigger, text: selectedIn(posting) } : undefined;
@@ -146,7 +145,7 @@ const onClick = async (event: MouseEvent): Promise<void> => {
     return;
   }
 
-  const trigger = (event.target as Element).closest<HTMLAnchorElement>(SELECTOR);
+  const trigger = (event.target as Element).closest<HTMLAnchorElement>(inlineAnswerSelector);
   const posting = trigger?.closest("article.cf-thread-message");
 
   if (!trigger || !posting) {

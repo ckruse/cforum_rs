@@ -1,7 +1,7 @@
 import "temml/dist/Temml-Local.css";
 import temml from "temml";
 
-import { mathSelector } from "./selectors";
+import { mathSelector } from "../selectors";
 
 export const renderFormulas = (root: ParentNode = document): void => {
   for (const element of root.querySelectorAll<HTMLElement>(mathSelector)) {

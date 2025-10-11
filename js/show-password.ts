@@ -1,3 +1,5 @@
+import { passwordInputSelector } from "./selectors";
+
 const toggle = (input: HTMLInputElement, button: HTMLButtonElement, shown: boolean): void => {
   input.type = shown ? "text" : "password";
   button.textContent = shown ? "Passwort verbergen" : "Passwort anzeigen";
@@ -15,5 +17,5 @@ const enhance = (input: HTMLInputElement): void => {
 };
 
 export const setupShowPassword = (): void => {
-  document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(enhance);
+  document.querySelectorAll<HTMLInputElement>(passwordInputSelector).forEach(enhance);
 };

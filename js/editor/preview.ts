@@ -1,6 +1,6 @@
 import { highlight } from "../posting-content/highlight";
 import { updateScrollable } from "../posting-content/scrollables";
-import { scrollableSelector } from "../posting-content/selectors";
+import { scrollableSelector } from "../selectors";
 import { postJson } from "../utils";
 
 export type PreviewKind = "posting" | "mail";

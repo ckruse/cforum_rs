@@ -1,4 +1,4 @@
-import { scrollableSelector } from "./selectors";
+import { scrollableSelector } from "../selectors";
 
 const attributes = ["tabindex", "role", "aria-label"];
 
