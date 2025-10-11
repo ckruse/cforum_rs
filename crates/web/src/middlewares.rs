@@ -5,6 +5,7 @@ pub mod csrf;
 pub mod last_visit;
 pub mod page_cache;
 pub mod rate_limit;
+pub mod redirections;
 pub mod remember_me;
 pub mod security_headers;
 pub mod thread_slug;

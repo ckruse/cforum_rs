@@ -1,0 +1,31 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="move-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe das <a href="#forum_id">Forum</a>.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="move-title">
+    <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
+      <label for="forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+
+      <select id="forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
+        <option value="">Bitte ein Forum wählen</option>
+        {% for forum in forums %}
+          <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>{{ forum.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Thread verschieben</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

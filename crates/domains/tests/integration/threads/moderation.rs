@@ -1,5 +1,5 @@
 use cf_domains::threads::moderation;
-use cf_fixtures::{ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -56,4 +56,55 @@ async fn forbid_and_allow_archive_toggle_flag_and_audit(db: PgPool) {
 
     assert_eq!(audits(thread.thread_id, "no-archive-yes", &db).await, 1);
     assert_eq!(audits(thread.thread_id, "no-archive-no", &db).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let from = ForumBuilder::new().slug("self").create(&db).await;
+    let to = ForumBuilder::new().slug("html").create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&from)
+        .slug("/2024/nov/24/umzug")
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    sqlx::query("INSERT INTO redirections (path, destination, http_status) VALUES ($1, '/self', 301)")
+        .bind("/html/2024/nov/24/umzug")
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+    moderation::move_thread(&thread, &from, &to, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let forum_ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT forum_id FROM threads WHERE thread_id = $1 UNION ALL SELECT forum_id FROM messages WHERE thread_id = \
+         $1",
+    )
+    .bind(thread.thread_id)
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(forum_ids, vec![to.forum_id; 3]);
+
+    let redirections: Vec<(String, String)> =
+        sqlx::query_as("SELECT path, destination FROM redirections ORDER BY path")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+
+    let mut expected = vec![("/self/2024/nov/24/umzug".to_owned(), "/html/2024/nov/24/umzug".to_owned())];
+    for message_id in [thread.message_id, answer.message_id] {
+        expected
+            .push((format!("/self/2024/nov/24/umzug/{message_id}"), format!("/html/2024/nov/24/umzug/{message_id}")));
+    }
+    expected.sort();
+
+    assert_eq!(redirections, expected);
+
+    assert_eq!(audits(thread.thread_id, "move", &db).await, 1);
 }

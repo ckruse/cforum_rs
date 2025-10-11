@@ -33,6 +33,7 @@ pub mod policies;
 pub mod priv_messages;
 pub mod profiles;
 pub mod rate_limit;
+pub mod redirections;
 pub mod search;
 pub mod settings;
 pub mod slug;

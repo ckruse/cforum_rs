@@ -524,6 +524,104 @@ pub async fn do_archive(
         .await
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct MoveForm {
+    #[serde(
+        default,
+        deserialize_with = "cf_core::serde_tools::option_string_number::deserialize"
+    )]
+    forum_id: Option<i64>,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "threads/move.html.j2")]
+pub struct MoveTpl {
+    ctx: Ctx,
+    title: String,
+    action_url: String,
+    cancel_url: String,
+    forums: Vec<Arc<Forum>>,
+    input: MoveForm,
+    errors: FieldErrors,
+}
+
+impl MoveTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn forum_selected(&self, forum_id: &i64) -> bool {
+        self.input.forum_id == Some(*forum_id)
+    }
+}
+
+fn move_targets(action: &ThreadAction) -> Vec<Arc<Forum>> {
+    action
+        .ctx
+        .visible_forums
+        .iter()
+        .filter(|forum| forum.forum_id != action.thread.forum_id)
+        .cloned()
+        .collect()
+}
+
+fn move_page(action: &ThreadAction, forum: &Forum, input: MoveForm, errors: FieldErrors) -> MoveTpl {
+    let subject = action.thread.root().map(|m| m.subject.as_str()).unwrap_or_default();
+
+    MoveTpl {
+        title: format!("Thread „{subject}“ verschieben"),
+        action_url: paths::thread_action_url(
+            &action.ctx.config,
+            &action.ctx.url_flags,
+            Some(forum),
+            &action.thread,
+            "move",
+        ),
+        cancel_url: paths::message_url(&action.ctx, Some(forum), &action.thread, action.thread.message_id),
+        forums: move_targets(action),
+        ctx: action.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn move_form(action: ThreadAction) -> Result<Response, WebError> {
+    let forum = action.moderated_forum()?;
+
+    Ok(move_page(&action, forum, MoveForm::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn move_thread(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    HtmlForm(form): HtmlForm<MoveForm>,
+) -> Result<Response, WebError> {
+    let from = action.moderated_forum()?;
+    let target = move_targets(&action)
+        .into_iter()
+        .find(|forum| Some(forum.forum_id) == form.forum_id);
+
+    let Some(to) = target else {
+        let mut errors = FieldErrors::new();
+        errors.add("forum_id", "Bitte ein Forum wählen.");
+
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, move_page(&action, from, form, errors)).into_response());
+    };
+
+    let mut conn = state.pool.acquire().await?;
+    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut conn).await?;
+
+    invalidate_thread(&state, from, &action.thread, &[]).await?;
+    invalidate_thread(&state, &to, &action.thread, &[]).await?;
+    action.session.insert("flash", "Der Thread wurde verschoben.").await?;
+
+    let url = paths::message_url(&action.ctx, Some(&to), &action.thread, action.thread.message_id);
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &url))
+}
+
 #[derive(Debug, Template, WebTemplate)]
 #[template(path = "threads/new.html.j2")]
 pub struct NewTpl {

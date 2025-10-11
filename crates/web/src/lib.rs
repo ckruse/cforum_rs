@@ -219,6 +219,7 @@ where
                         .route("/unsticky", post(controllers::threads::unsticky))
                         .route("/no-archive", post(controllers::threads::no_archive))
                         .route("/do-archive", post(controllers::threads::do_archive))
+                        .route("/move", get(controllers::threads::move_form).post(controllers::threads::move_thread))
                         .route("/hide", post(controllers::threads::hide))
                         .route("/unhide", post(controllers::threads::unhide))
                         .route("/mark-read", post(controllers::threads::mark_read)),
@@ -242,6 +243,7 @@ where
         .layer(from_fn_with_state(state.clone(), middlewares::context::load));
 
     let rewritten = ServiceBuilder::new()
+        .layer(from_fn_with_state(state.clone(), middlewares::redirections::redirect))
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::forum_slug))
         .layer(from_fn(middlewares::url_rewrite::legacy))
         .service(app);

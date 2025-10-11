@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::http::{Response, StatusCode};
+use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
@@ -41,12 +41,12 @@ async fn moderator(pool: &PgPool) -> User {
     user
 }
 
-async fn post(app: &App, setup: &Setup, user: &User, action: &str) -> Response<Body> {
+async fn post(app: &App, setup: &Setup, user: &User, action: &str, form: &[(&str, &str)]) -> Response<Body> {
     let session = super::logged_in_session(&app.store, user).await;
     let path = format!("/{}{SLUG}/{action}", setup.forum.slug);
 
     cf_fixtures::post(&path)
-        .form(&[])
+        .form(form)
         .cookie(super::session_cookie(session))
         .send(&app.router)
         .await
@@ -66,7 +66,7 @@ async fn strangers_may_not_sticky_threads(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &setup, &user, "sticky").await;
+    let response = post(&app, &setup, &user, "sticky", &[]).await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert_eq!(stored(&pool, &setup.thread).await, (false, false));
@@ -86,9 +86,64 @@ async fn moderators_toggle_sticky_and_archive(pool: PgPool) {
     ];
 
     for (action, expected) in steps {
-        let response = post(&app, &setup, &moderator, action).await;
+        let response = post(&app, &setup, &moderator, action, &[]).await;
 
         assert_eq!(StatusCode::SEE_OTHER, response.status(), "{action}");
         assert_eq!(stored(&pool, &setup.thread).await, expected, "{action}");
     }
+}
+
+async fn target_forum(pool: &PgPool) -> Forum {
+    ForumBuilder::new()
+        .slug("html")
+        .standard_permission(PermissionType::Write)
+        .create(pool)
+        .await
+}
+
+async fn forum_id(pool: &PgPool, thread: &Thread) -> i64 {
+    sqlx::query_scalar("SELECT forum_id FROM threads WHERE thread_id = $1")
+        .bind(thread.thread_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn location(response: &Response<Body>) -> &str {
+    response.headers()[header::LOCATION].to_str().unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn strangers_may_not_move_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let forum_id_param = target.forum_id.to_string();
+    let response = post(&app, &setup, &user, "move", &[("forum_id", &forum_id_param)]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(forum_id(&pool, &setup.thread).await, setup.forum.forum_id);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn moderators_move_threads_and_old_urls_redirect(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let mid = setup.thread.message_id;
+
+    let forum_id_param = target.forum_id.to_string();
+    let response = post(&app, &setup, &moderator, "move", &[("forum_id", &forum_id_param)]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert!(location(&response).contains(&format!("/html{SLUG}/{mid}")));
+    assert_eq!(forum_id(&pool, &setup.thread).await, target.forum_id);
+
+    let response = cf_fixtures::get(&format!("/self{SLUG}/{mid}")).send(&app.router).await;
+
+    assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
+    assert_eq!(location(&response), format!("/html{SLUG}/{mid}"));
 }

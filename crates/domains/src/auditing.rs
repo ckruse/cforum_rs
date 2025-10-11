@@ -23,6 +23,7 @@ pub enum Act {
     Unsticky,
     NoArchive,
     DoArchive,
+    Move,
 }
 
 impl Act {
@@ -44,6 +45,7 @@ impl Act {
             Act::Unsticky => "unsticky",
             Act::NoArchive => "no-archive-yes",
             Act::DoArchive => "no-archive-no",
+            Act::Move => "move",
         }
     }
 }
