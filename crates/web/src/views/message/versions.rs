@@ -41,9 +41,10 @@ pub struct StandView {
     pub author_url: Option<String>,
     pub date: String,
     pub datetime: String,
+    pub delete_url: Option<String>,
 }
 
-pub fn stand_view(ctx: &Ctx, compared: Compared) -> StandView {
+pub fn stand_view(ctx: &Ctx, compared: Compared, delete_url: Option<String>) -> StandView {
     let Compared {
         stand,
         subject,
@@ -73,5 +74,6 @@ pub fn stand_view(ctx: &Ctx, compared: Compared) -> StandView {
         author_url: stand.user_id.map(|id| paths::user_url(ctx, id)),
         date: helpers::posting_date_post(ctx, &stand.written_at),
         datetime: helpers::iso_datetime(&stand.written_at),
+        delete_url,
     }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Form, Query, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
@@ -43,7 +43,10 @@ use crate::{identity, paths};
 
 mod utils;
 
-use utils::{EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, SplitTarget, Target, VersionsTarget};
+use utils::{
+    DeleteVersionTarget, EditTarget, FlagTarget, MessageAction, ModerateTarget, RetagTarget, SplitTarget, Target,
+    VersionsTarget,
+};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -743,14 +746,52 @@ pub async fn versions(State(state): State<AppState>, target: VersionsTarget) -> 
         .map_err(|err| WebError::Internal(err.to_string()))?;
 
     let ctx = &target.ctx;
+    let admin = ctx.actor().admin();
+
+    let stands = compared
+        .into_iter()
+        .map(|compared| {
+            let delete_url = match compared.stand.version_id {
+                Some(id) if admin => Some(target.action_url(&format!("versions/{id}/delete"))),
+                _ => None,
+            };
+
+            stand_view(ctx, compared, delete_url)
+        })
+        .collect();
 
     Ok(VersionsTpl {
         title: format!("Versions-Historie des Beitrags „{}“", message.subject),
         message_url: target.message_url(),
-        stands: compared.into_iter().map(|c| stand_view(ctx, c)).collect(),
+        stands,
         ctx: ctx.clone(),
     }
     .into_response())
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VersionParams {
+    version_id: i64,
+}
+
+#[debug_handler(state = AppState)]
+pub async fn delete_version(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: DeleteVersionTarget,
+    Path(VersionParams { version_id }): Path<VersionParams>,
+) -> Result<Response, WebError> {
+    let version = update::get_version(target.mid, version_id, &state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let mut conn = state.pool.acquire().await?;
+    update::delete_version(&version, user.user_id, &mut conn).await?;
+
+    session.insert("flash", "Die Version wurde gelöscht.").await?;
+
+    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.action_url("versions")))
 }
 
 #[debug_handler]

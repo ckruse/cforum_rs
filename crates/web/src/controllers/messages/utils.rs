@@ -85,6 +85,7 @@ pub struct Versions;
 pub struct Moderate;
 pub struct Flag;
 pub struct Split;
+pub struct DeleteVersion;
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -132,6 +133,19 @@ impl TargetCheck for Moderate {
     }
 }
 
+impl TargetCheck for DeleteVersion {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, _forum: &Forum, _thread: &Thread, _message: &Message) -> Result<(), WebError> {
+        if !ctx.actor().admin() {
+            return Err(WebError::Forbidden);
+        }
+
+        Ok(())
+    }
+}
+
 impl TargetCheck for Split {
     const REQUIRE_LOGIN: bool = true;
     const WITH_TAGS: bool = true;
@@ -170,6 +184,7 @@ pub type VersionsTarget = MessageTarget<Versions>;
 pub type ModerateTarget = MessageTarget<Moderate>;
 pub type FlagTarget = MessageTarget<Flag>;
 pub type SplitTarget = MessageTarget<Split>;
+pub type DeleteVersionTarget = MessageTarget<DeleteVersion>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

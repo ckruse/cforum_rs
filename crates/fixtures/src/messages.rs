@@ -1,4 +1,5 @@
 use cf_domains::accounts::User;
+use cf_domains::messages::update::MessageVersion;
 use cf_domains::messages::{Flags, Message, MessageFormat};
 use cf_domains::threads::Thread;
 use cf_query_builder::InsertStatement;
@@ -414,5 +415,48 @@ impl InterestingMessageBuilder {
             .execute(&mut *conn)
             .await
             .expect("failed to insert interesting message fixture");
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct MessageVersionBuilder {
+    message_id: Option<i64>,
+}
+
+impl MessageVersionBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn message(mut self, message: &Message) -> Self {
+        self.message_id = Some(message.message_id);
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> MessageVersion
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let id = super::next_id();
+
+        let message_id = match self.message_id {
+            Some(mid) => mid,
+            None => MessageBuilder::new().create(&mut *conn).await.message_id,
+        };
+
+        cf_query_builder::insert()
+            .table("message_versions")
+            .set("message_id", message_id)
+            .and_then(|q| q.set("subject", format!("subject {id}")))
+            .and_then(|q| q.set("content", format!("content {id}")))
+            .and_then(|q| q.set("author", format!("author-{id}")))
+            .and_then(|q| q.set("created_at", super::now()))
+            .expect("failed to build message version fixture")
+            .returning("*")
+            .into_query_as::<MessageVersion>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert message version fixture")
     }
 }

@@ -27,7 +27,9 @@ pub use badges::{BadgeBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
-pub use messages::{InterestingMessageBuilder, MessageBuilder, ReadMessageBuilder, SubscriptionBuilder};
+pub use messages::{
+    InterestingMessageBuilder, MessageBuilder, MessageVersionBuilder, ReadMessageBuilder, SubscriptionBuilder,
+};
 pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
 pub use requests::{TestRequest, get, head, options, post};

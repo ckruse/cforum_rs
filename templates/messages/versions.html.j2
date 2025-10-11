@@ -35,6 +35,12 @@
           <p class="cf-no-data">Text und Betreff unverändert</p>
         {% endif %}
         <div class="cf-posting-content cf-posting-content-diff">{% call parts(stand.content) %}{% endcall %}</div>
+
+        {%- if let Some(url) = stand.delete_url %}
+        <form method="post" action="{{ url }}">
+          <button type="submit" class="cf-destructive-btn" data-confirm="Version wirklich löschen?"><span data-confirm-label>Version löschen</span></button>
+        </form>
+        {%- endif %}
       </article>
     {% endfor %}
   {% endif %}

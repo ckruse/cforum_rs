@@ -3,12 +3,13 @@ use cf_core::validations::FieldErrors;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use jiff_sqlx::{DateTime, ToSqlx};
+use serde::Serialize;
 use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
 use super::create::{self, NewMessage, optional};
-use crate::auditing::{self, Act};
+use crate::auditing::{self, Act, Auditable};
 use crate::settings::Options;
 use crate::tags::ResolvedTags;
 
@@ -26,7 +27,7 @@ pub struct UpdateOptions<'a> {
     pub settings: &'a Options,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct MessageVersion {
     pub message_version_id: i64,
     pub message_id: i64,
@@ -169,4 +170,51 @@ pub async fn versions(message_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Me
     .fetch_all(db)
     .await
     .map_err(CoreError::from)
+}
+
+impl Auditable for MessageVersion {
+    const RELATION: &'static str = "message_versions";
+
+    fn audit_id(&self) -> i64 {
+        self.message_version_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
+}
+
+pub async fn get_version(
+    message_id: i64,
+    version_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Option<MessageVersion>, CoreError> {
+    let version = sqlx::query_as!(
+        MessageVersion,
+        r#"
+        SELECT message_version_id, message_id, subject, content, user_id, author, created_at
+        FROM message_versions
+        WHERE message_version_id = $1 AND message_id = $2
+        "#,
+        version_id,
+        message_id
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(version)
+}
+
+pub async fn delete_version(version: &MessageVersion, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    sqlx::query!("DELETE FROM message_versions WHERE message_version_id = $1", version.message_version_id)
+        .execute(&mut *tx)
+        .await?;
+
+    auditing::audit(version, Act::Destroy, Some(user_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(())
 }
