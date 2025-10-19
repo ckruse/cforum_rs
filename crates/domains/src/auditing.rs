@@ -27,6 +27,7 @@ pub enum Act {
     Split,
     AcceptedScore,
     AcceptedNoUnscore,
+    BadgeGained,
 }
 
 impl Act {
@@ -52,6 +53,7 @@ impl Act {
             Act::Split => "split",
             Act::AcceptedScore => "accepted-score",
             Act::AcceptedNoUnscore => "accepted-no-unscore",
+            Act::BadgeGained => "badge-gained",
         }
     }
 }

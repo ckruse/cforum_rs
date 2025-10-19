@@ -243,13 +243,13 @@ pub struct Options {
      * system settings: scores
      */
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
-    pub vote_up_value: Option<i64>,
+    pub vote_up_value: Option<i32>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
-    pub vote_down_value: Option<i64>,
+    pub vote_down_value: Option<i32>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
-    pub accept_value: Option<i64>,
+    pub accept_value: Option<i32>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
-    pub accept_self_value: Option<i64>,
+    pub accept_self_value: Option<i32>,
 
     /*
      * system settings: archive

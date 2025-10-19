@@ -4,6 +4,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::Message;
 use crate::auditing::{self, Act};
+use crate::badges::VoteBadgeDistributorJob;
 use crate::search::IndexMessageJob;
 use crate::settings::Options;
 use crate::threads::Thread;
@@ -91,6 +92,8 @@ async fn cast(
 
     update_counter(message.message_id, vote_type, 1, &mut *db).await?;
 
+    cf_jobs::enqueue(VoteBadgeDistributorJob { vote_id }, EnqueueOpts::default(), &mut *db).await?;
+
     let value = match vote_type {
         VoteType::Up => settings.vote_up_value,
         VoteType::Down => settings.vote_down_value,
@@ -125,12 +128,12 @@ async fn update_counter(message_id: i64, vote_type: VoteType, by: i32, db: &mut 
     Ok(())
 }
 
-async fn add_vote_score(user_id: i64, vote_id: i64, value: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+async fn add_vote_score(user_id: i64, vote_id: i64, value: i32, db: &mut PgConnection) -> Result<(), CoreError> {
     sqlx::query!(
         "INSERT INTO scores (user_id, vote_id, value, created_at) VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc')",
         user_id,
         vote_id,
-        value as i32
+        value
     )
     .execute(db)
     .await?;
@@ -179,7 +182,7 @@ pub async fn accept(
             "#,
             author_id,
             accepted.message_id,
-            value as i32
+            value
         )
         .execute(&mut *tx)
         .await?;

@@ -149,3 +149,16 @@ async fn only_the_thread_starter_accepts_answers(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(None, accepted(&pool, &setup.answer).await);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn downvoting_refreshes_the_cached_score(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let downvoter = voter(&pool, 1, &badge(&pool, BadgeType::Downvote).await).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(&app, &setup, &downvoter, &setup.root, "downvote").await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let response = post(&app, &setup, &downvoter, &setup.answer, "downvote").await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}

@@ -309,7 +309,7 @@ pub async fn upvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
 
-    vote_redirect(&state, &session, &headers, &target, result, params.return_to.as_deref()).await
+    vote_redirect(&state, &session, &headers, &target, user.user_id, result, params.return_to.as_deref()).await
 }
 
 #[debug_handler(state = AppState)]
@@ -324,7 +324,7 @@ pub async fn downvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
 
-    vote_redirect(&state, &session, &headers, &target, result, params.return_to.as_deref()).await
+    vote_redirect(&state, &session, &headers, &target, user.user_id, result, params.return_to.as_deref()).await
 }
 
 async fn vote_redirect<C>(
@@ -332,10 +332,16 @@ async fn vote_redirect<C>(
     session: &Session,
     headers: &HeaderMap,
     target: &MessageTarget<C>,
+    voter_id: i64,
     result: VoteResult,
     return_to: Option<&str>,
 ) -> Result<Response, WebError> {
     invalidate_thread(state, &target.forum, &target.thread, &[]).await?;
+    state.users.invalidate(&voter_id).await;
+
+    if let Some(author_id) = target.message().user_id {
+        state.users.invalidate(&author_id).await;
+    }
 
     let flash = match result {
         VoteResult::Cast => "Die Bewertung wurde gespeichert.",
@@ -359,6 +365,11 @@ pub async fn accept(
     votes::accept(&target.thread, target.message(), user.user_id, &target.ctx.settings, &mut conn).await?;
 
     invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+
+    if let Some(author_id) = target.message().user_id {
+        state.users.invalidate(&author_id).await;
+    }
+
     session
         .insert("flash", "Die Antwort wurde als Lösung akzeptiert.")
         .await?;
@@ -379,6 +390,11 @@ pub async fn unaccept(
     votes::unaccept(target.message(), user.user_id, &mut conn).await?;
 
     invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+
+    if let Some(author_id) = target.message().user_id {
+        state.users.invalidate(&author_id).await;
+    }
+
     session
         .insert("flash", "Die Antwort ist nicht länger als Lösung akzeptiert.")
         .await?;

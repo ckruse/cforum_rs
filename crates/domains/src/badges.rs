@@ -1,9 +1,17 @@
 use cf_core::CoreError;
+use cf_core::config::Config;
 use jiff_sqlx::DateTime;
 use serde::Serialize;
-use sqlx::PgExecutor;
+use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::accounts::HasAvatar;
+use crate::auditing::{self, Act, Auditable};
+use crate::notifications::{self, ObjectType};
+use crate::paths;
+
+mod vote_badge_distributor_job;
+
+pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
@@ -60,7 +68,7 @@ pub enum BadgeType {
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Badge {
-    pub badge_id: i32,
+    pub badge_id: i64,
     pub score_needed: Option<i32>,
     pub name: String,
     pub description: Option<String>,
@@ -72,7 +80,7 @@ pub struct Badge {
     pub updated_at: DateTime,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct BadgeUser {
     pub badge_user_id: i64,
     pub user_id: i64,
@@ -84,7 +92,7 @@ pub struct BadgeUser {
 
 #[derive(Debug, Clone)]
 pub struct ListedBadge {
-    pub badge_id: i32,
+    pub badge_id: i64,
     pub name: String,
     pub slug: String,
     pub badge_medal_type: BadgeMedalType,
@@ -138,16 +146,63 @@ pub async fn get_badge_by_slug(slug: &str, db: impl PgExecutor<'_>) -> Result<Op
         .map_err(CoreError::from)
 }
 
-pub async fn list_holders(badge_id: i32, db: impl PgExecutor<'_>) -> Result<Vec<Holder>, CoreError> {
+pub async fn badge_count(user_id: i64, badge_id: i64, db: impl PgExecutor<'_>) -> Result<i64, CoreError> {
+    sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!" FROM badges_users WHERE user_id = $1 AND badge_id = $2"#,
+        user_id,
+        badge_id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn grant_badge(badge: &Badge, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    let badge_user = sqlx::query_as!(
+        BadgeUser,
+        r#"
+        INSERT INTO badges_users (user_id, badge_id, created_at, updated_at)
+        VALUES ($1, $2, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING *
+        "#,
+        user_id,
+        badge.badge_id
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+
+    auditing::audit(&badge_user, Act::BadgeGained, Some(user_id), &mut tx).await?;
+
+    let subject = format!("Sie haben die {} „{}“ gewonnen!", badge.badge_medal_type.title(), badge.name);
+    notifications::create(
+        user_id,
+        &subject,
+        &paths::badge_url(config, &badge.slug),
+        badge.badge_id,
+        ObjectType::Badge,
+        &mut *tx,
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
+pub async fn list_holders(badge_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Holder>, CoreError> {
     sqlx::query_as!(
         Holder,
-        r#"SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at, count(*) AS "times!", min(bu.created_at) AS "created_at!"
-             FROM badges_users bu
-             JOIN users u USING (user_id)
-            WHERE bu.badge_id = $1 AND bu.active
-            GROUP BY u.user_id
-            ORDER BY lower(u.username), u.user_id"#,
-        i64::from(badge_id)
+        r#"
+        SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at, count(*) AS "times!", min(bu.created_at) AS "created_at!"
+        FROM badges_users bu
+        JOIN users u USING (user_id)
+        WHERE bu.badge_id = $1 AND bu.active
+        GROUP BY u.user_id
+        ORDER BY lower(u.username), u.user_id
+        "#,
+        badge_id
     )
     .fetch_all(db)
     .await
@@ -206,4 +261,16 @@ pub async fn list_badge_groups(db: impl PgExecutor<'_>) -> Result<Vec<BadgeGroup
     }
 
     Ok(groups)
+}
+
+impl Auditable for BadgeUser {
+    const RELATION: &'static str = "badges_users";
+
+    fn audit_id(&self) -> i64 {
+        self.badge_user_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }

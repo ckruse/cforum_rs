@@ -2,6 +2,7 @@ mod abilities;
 mod accounts;
 mod auditing;
 mod authentication;
+mod badges;
 mod cites;
 mod messages;
 mod moderation_queue;

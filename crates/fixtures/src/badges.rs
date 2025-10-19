@@ -10,6 +10,7 @@ pub struct BadgeBuilder {
     slug: Option<String>,
     badge_type: Option<BadgeType>,
     medal_type: Option<BadgeMedalType>,
+    score_needed: Option<i32>,
 }
 
 impl BadgeBuilder {
@@ -37,6 +38,11 @@ impl BadgeBuilder {
         self
     }
 
+    pub fn score_needed(mut self, score_needed: Option<i32>) -> Self {
+        self.score_needed = score_needed;
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Badge
     where
         A: Acquire<'a, Database = Postgres>,
@@ -51,6 +57,7 @@ impl BadgeBuilder {
             .and_then(|q| q.set("slug", self.slug.unwrap_or_else(|| format!("badge-{id}"))))
             .and_then(|q| q.set("badge_type", self.badge_type.unwrap_or(BadgeType::Custom)))
             .and_then(|q| q.set("badge_medal_type", self.medal_type.unwrap_or(BadgeMedalType::Bronze)))
+            .and_then(|q| q.set("score_needed", self.score_needed))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build badge fixture")
@@ -65,7 +72,7 @@ impl BadgeBuilder {
 #[derive(Debug)]
 pub struct BadgeUserBuilder {
     user_id: Option<i64>,
-    badge_id: Option<i32>,
+    badge_id: Option<i64>,
     active: bool,
 }
 
@@ -119,7 +126,7 @@ impl BadgeUserBuilder {
         cf_query_builder::insert()
             .table("badges_users")
             .set("user_id", user_id)
-            .and_then(|q| q.set("badge_id", i64::from(badge_id)))
+            .and_then(|q| q.set("badge_id", badge_id))
             .and_then(|q| q.set("active", self.active))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
