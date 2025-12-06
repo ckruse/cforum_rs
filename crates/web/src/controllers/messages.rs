@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::debug_handler;
 use axum::extract::{Form, Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::{Json, debug_handler};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::badges::NewMessageBadgeDistributorJob;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
@@ -39,7 +40,7 @@ use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
-use crate::views::message::{MODERATION_REASONS, PostingBuilder, flag_reason_label, preview_html};
+use crate::views::message::{MODERATION_REASONS, PostingBuilder, flag_reason_label, preview_html, voting_result};
 use crate::{identity, paths};
 
 mod utils;
@@ -206,6 +207,10 @@ pub async fn create(
     cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
 
+    if ctx.user_id().is_some() {
+        cf_jobs::enqueue(NewMessageBadgeDistributorJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
     invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
@@ -309,7 +314,16 @@ pub async fn upvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
 
-    vote_redirect(&state, &session, &headers, &target, user.user_id, result, params.return_to.as_deref()).await
+    voting_response(
+        &state,
+        &session,
+        &headers,
+        &target,
+        user.user_id,
+        vote_message(result),
+        params.return_to.as_deref(),
+    )
+    .await
 }
 
 #[debug_handler(state = AppState)]
@@ -324,32 +338,23 @@ pub async fn downvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
 
-    vote_redirect(&state, &session, &headers, &target, user.user_id, result, params.return_to.as_deref()).await
+    voting_response(
+        &state,
+        &session,
+        &headers,
+        &target,
+        user.user_id,
+        vote_message(result),
+        params.return_to.as_deref(),
+    )
+    .await
 }
 
-async fn vote_redirect<C>(
-    state: &AppState,
-    session: &Session,
-    headers: &HeaderMap,
-    target: &MessageTarget<C>,
-    voter_id: i64,
-    result: VoteResult,
-    return_to: Option<&str>,
-) -> Result<Response, WebError> {
-    invalidate_thread(state, &target.forum, &target.thread, &[]).await?;
-    state.users.invalidate(&voter_id).await;
-
-    if let Some(author_id) = target.message().user_id {
-        state.users.invalidate(&author_id).await;
-    }
-
-    let flash = match result {
+fn vote_message(result: VoteResult) -> &'static str {
+    match result {
         VoteResult::Cast => "Die Bewertung wurde gespeichert.",
         VoteResult::Withdrawn => "Die Bewertung wurde zurückgenommen.",
-    };
-    session.insert("flash", flash).await?;
-
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)))
+    }
 }
 
 #[debug_handler(state = AppState)]
@@ -364,17 +369,16 @@ pub async fn accept(
     let mut conn = state.pool.acquire().await?;
     votes::accept(&target.thread, target.message(), user.user_id, &target.ctx.settings, &mut conn).await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-
-    if let Some(author_id) = target.message().user_id {
-        state.users.invalidate(&author_id).await;
-    }
-
-    session
-        .insert("flash", "Die Antwort wurde als Lösung akzeptiert.")
-        .await?;
-
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(&headers, params.return_to.as_deref())))
+    voting_response(
+        &state,
+        &session,
+        &headers,
+        &target,
+        user.user_id,
+        "Die Antwort wurde als Lösung akzeptiert.",
+        params.return_to.as_deref(),
+    )
+    .await
 }
 
 #[debug_handler(state = AppState)]
@@ -389,17 +393,44 @@ pub async fn unaccept(
     let mut conn = state.pool.acquire().await?;
     votes::unaccept(target.message(), user.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
+    voting_response(
+        &state,
+        &session,
+        &headers,
+        &target,
+        user.user_id,
+        "Die Antwort ist nicht länger als Lösung akzeptiert.",
+        params.return_to.as_deref(),
+    )
+    .await
+}
+
+async fn voting_response<C>(
+    state: &AppState,
+    session: &Session,
+    headers: &HeaderMap,
+    target: &MessageTarget<C>,
+    user_id: i64,
+    message: &'static str,
+    return_to: Option<&str>,
+) -> Result<Response, WebError> {
+    invalidate_thread(state, &target.forum, &target.thread, &[]).await?;
+    state.users.invalidate(&user_id).await;
 
     if let Some(author_id) = target.message().user_id {
         state.users.invalidate(&author_id).await;
     }
 
-    session
-        .insert("flash", "Die Antwort ist nicht länger als Lösung akzeptiert.")
-        .await?;
+    if !helpers::wants_json(headers) {
+        session.insert("flash", message).await?;
+        return Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)));
+    }
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(&headers, params.return_to.as_deref())))
+    let vote_state = votes::vote_state(target.mid, user_id, &state.pool).await?;
+    let accept_url = target.action_url(if vote_state.accepted { "unaccept" } else { "accept" });
+
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(voting_result(&vote_state, accept_url, message)))
+        .into_response())
 }
 
 #[derive(Debug, Template, WebTemplate)]

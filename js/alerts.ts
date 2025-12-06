@@ -1,3 +1,5 @@
+import { announce } from "./announce";
+
 const SUCCESS_TIMEOUT = 5000;
 const FADE_DURATION = 300;
 
@@ -14,13 +16,27 @@ const addCloseButton = (alert: Element): void => {
   alert.prepend(button);
 };
 
+const enhance = (alert: Element): void => {
+  addCloseButton(alert);
+
+  if (alert.classList.contains("cf-success")) {
+    setTimeout(() => dismiss(alert), SUCCESS_TIMEOUT);
+  }
+};
+
+export const showSuccess = (message: string): void => {
+  const alert = document.createElement("div");
+  alert.className = "cf-success cf-alert";
+  alert.textContent = message;
+
+  enhance(alert);
+  document.getElementById("alerts-container")?.append(alert);
+  announce(message);
+};
+
 export const setupAlerts = (): void => {
   for (const alert of document.querySelectorAll(".cf-alert")) {
-    addCloseButton(alert);
-
-    if (alert.classList.contains("cf-success")) {
-      setTimeout(() => dismiss(alert), SUCCESS_TIMEOUT);
-    }
+    enhance(alert);
   }
 
   document.addEventListener("click", (event) => {

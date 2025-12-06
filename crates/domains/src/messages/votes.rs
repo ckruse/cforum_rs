@@ -1,6 +1,6 @@
 use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
 use crate::auditing::{self, Act};
@@ -139,6 +139,35 @@ async fn add_vote_score(user_id: i64, vote_id: i64, value: i32, db: &mut PgConne
     .await?;
 
     Ok(())
+}
+
+pub struct VoteState {
+    pub upvotes: i32,
+    pub downvotes: i32,
+    pub own_vote: Option<VoteType>,
+    pub accepted: bool,
+    pub user_score: i32,
+}
+
+pub async fn vote_state(message_id: i64, user_id: i64, db: impl PgExecutor<'_>) -> Result<VoteState, CoreError> {
+    sqlx::query_as!(
+        VoteState,
+        r#"
+        SELECT
+            m.upvotes,
+            m.downvotes,
+            (SELECT v.vtype FROM votes v WHERE v.message_id = m.message_id AND v.user_id = $2) AS "own_vote: VoteType",
+            COALESCE(m.flags->>'accepted' = 'yes', false) AS "accepted!",
+            (SELECT u.score FROM users u WHERE u.user_id = $2) AS "user_score!"
+        FROM messages m
+        WHERE m.message_id = $1
+        "#,
+        message_id,
+        user_id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
 }
 
 pub async fn accept(

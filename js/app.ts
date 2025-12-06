@@ -7,6 +7,7 @@ import {
   confirmButtonSelector,
   editorSelector,
   flagFormSelector,
+  messageVotingSelector,
   highlightSelector,
   mathSelector,
   passwordInputSelector,
@@ -49,6 +50,10 @@ if (document.querySelector(`${citeFormSelector}, ${citeVotingSelector}`)) {
     setupCiteForm();
     setupCiteVoting();
   });
+}
+
+if (document.querySelector(messageVotingSelector)) {
+  void import("./message-voting").then(({ setupMessageVoting }) => setupMessageVoting());
 }
 
 if (document.querySelector(flagFormSelector)) {

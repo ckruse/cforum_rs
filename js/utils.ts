@@ -29,6 +29,20 @@ export const postJson = <T>(url: string, body: unknown, signal?: AbortSignal): P
     body: JSON.stringify(body),
   });
 
+export const postForm = <T>(form: HTMLFormElement): Promise<Result<T>> => {
+  const body = new URLSearchParams();
+
+  for (const [name, value] of new FormData(form)) {
+    if (typeof value === "string") body.append(name, value);
+  }
+
+  return request<T>(form.action, {
+    method: "POST",
+    headers: { accept: "application/json" },
+    body,
+  });
+};
+
 export const postFile = async <T>(url: string, body: FormData): Promise<UploadResult<T>> => {
   try {
     const response = await fetch(url, {

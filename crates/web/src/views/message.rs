@@ -3,6 +3,7 @@ use std::sync::Arc;
 use askama::Template;
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
+use cf_domains::messages::votes::VoteState;
 use cf_domains::messages::{Message, MessageFormat};
 use cf_domains::moderation_queue::{Entry, Reason};
 use cf_domains::paths as domain_paths;
@@ -14,10 +15,13 @@ use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::Node;
 use jiff::Timestamp;
+use serde::Serialize;
 use url::Url;
 
 use crate::middlewares::context::Ctx;
-use crate::views::threads::{author_highlights, is_original_poster, message_classes, score_str, score_title};
+use crate::views::threads::{
+    author_highlights, format_score, format_score_title, is_original_poster, message_classes, score_str, score_title,
+};
 use crate::{helpers, paths};
 
 pub mod versions;
@@ -130,6 +134,33 @@ pub struct Voting {
     pub accepted_marker: bool,
     pub down: Option<VoteButton>,
     pub up: Option<VoteButton>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VotingResult {
+    pub score: String,
+    pub score_title: String,
+    pub vote: Option<&'static str>,
+    pub accepted: bool,
+    pub accept_url: String,
+    pub user_score: String,
+    pub message: &'static str,
+}
+
+pub fn voting_result(state: &VoteState, accept_url: String, message: &'static str) -> VotingResult {
+    VotingResult {
+        score: format_score(state.upvotes.into(), state.downvotes.into()),
+        score_title: format_score_title(state.upvotes.into(), state.downvotes.into()),
+        vote: match state.own_vote {
+            Some(VoteType::Up) => Some("up"),
+            Some(VoteType::Down) => Some("down"),
+            None => None,
+        },
+        accepted: state.accepted,
+        accept_url,
+        user_score: helpers::number(&state.user_score),
+        message,
+    }
 }
 
 #[derive(Template)]
@@ -482,21 +513,14 @@ impl<'a> PostingBuilder<'a> {
 
     fn voting(&self, message: &Message) -> Voting {
         let accept = if self.may_accept(message) {
-            if message.flags.accepted {
-                Some(VoteButton {
-                    label: "Beitrag nicht länger als Lösung akzeptieren",
-                    url: self.message_action(message, "unaccept"),
-                    class: "accept",
-                    pressed: true,
-                })
-            } else {
-                Some(VoteButton {
-                    label: "Antwort akzeptieren",
-                    url: self.message_action(message, "accept"),
-                    class: "accept",
-                    pressed: false,
-                })
-            }
+            let action = if message.flags.accepted { "unaccept" } else { "accept" };
+
+            Some(VoteButton {
+                label: "Als Lösung akzeptieren",
+                url: self.message_action(message, action),
+                class: "accept",
+                pressed: message.flags.accepted,
+            })
         } else {
             None
         };

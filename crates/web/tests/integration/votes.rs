@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::http::{Response, StatusCode};
+use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::badges::{Badge, BadgeType};
 use cf_domains::forums::Forum;
@@ -71,6 +71,20 @@ async fn post(app: &App, setup: &Setup, user: &User, message: &Message, action: 
         .cookie(super::session_cookie(session))
         .send(&app.router)
         .await
+}
+
+async fn post_json(app: &App, setup: &Setup, user: &User, message: &Message, action: &str) -> serde_json::Value {
+    let session = super::logged_in_session(&app.store, user).await;
+
+    let response = cf_fixtures::post(&format!("{}/{action}", message_path(setup, message)))
+        .form(&[])
+        .header(header::ACCEPT, "application/json")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    serde_json::from_str(&super::body_text(response).await).unwrap()
 }
 
 async fn counters(pool: &PgPool, message: &Message) -> (i32, i32) {
@@ -161,4 +175,20 @@ async fn downvoting_refreshes_the_cached_score(pool: PgPool) {
 
     let response = post(&app, &setup, &downvoter, &setup.answer, "downvote").await;
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn json_requests_get_the_new_voting_state(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let upvoter = voter(&pool, 10, &badge(&pool, BadgeType::Upvote).await).await;
+    let app = App::new(pool.clone()).await;
+
+    let result = post_json(&app, &setup, &upvoter, &setup.root, "upvote").await;
+    assert_eq!("+1", result["score"]);
+    assert_eq!("up", result["vote"]);
+    assert_eq!("10", result["user_score"]);
+
+    let result = post_json(&app, &setup, &setup.starter, &setup.answer, "accept").await;
+    assert_eq!(true, result["accepted"]);
+    assert!(result["accept_url"].as_str().unwrap().ends_with("/unaccept"));
 }

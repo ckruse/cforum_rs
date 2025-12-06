@@ -1,0 +1,132 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { setupMessageVoting } from "./message-voting";
+
+const ACTION = "https://forum.example.org/self/2025/nov/24/thema/2";
+
+const button = (action: string, cls: string, pressed: boolean, label = ""): string => `
+  <form method="post" action="${ACTION}/${action}" class="cf-inline-form">
+    <input type="hidden" name="return_to" value="/self">
+    <button type="submit" class="vote-button ${cls}" aria-pressed="${pressed}" title="${label}">
+      <span class="visually-hidden">${label}</span>
+    </button>
+  </form>`;
+
+const setup = () => {
+  document.body.innerHTML = `
+    <div id="alerts-container"></div>
+    <span id="user-score">10</span>
+    <div class="cf-message-header" id="tree-m2"><span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span></div>
+    <article class="cf-thread-message" id="m2">
+      <div class="cf-voting-area top" aria-hidden="true"><span class="votes">–</span></div>
+      <div class="cf-voting-area bottom">
+        ${button("accept", "accept", false, "Als Lösung akzeptieren")}
+        ${button("downvote", "vote-down", false)}
+        <span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span>
+        ${button("upvote", "vote-up", false)}
+      </div>
+    </article>`;
+};
+
+const result = {
+  score: "−1",
+  score_title: "Bewertung: −1",
+  vote: "down",
+  accepted: false,
+  accept_url: `${ACTION}/accept`,
+  user_score: "9",
+  message: "Die Bewertung wurde gespeichert.",
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const announced = async (): Promise<string | null | undefined> => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return document.querySelector('[aria-live="polite"]')?.textContent;
+};
+
+const click = async (selector: string): Promise<HTMLButtonElement> => {
+  const element = document.querySelector<HTMLButtonElement>(selector)!;
+  element.click();
+  await settle();
+  return element;
+};
+
+describe("message voting", () => {
+  beforeAll(() => setupMessageVoting());
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("updates scores, pressed state and the own score", async () => {
+    setup();
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(result));
+
+    const down = await click(".vote-down");
+
+    expect(fetch).toHaveBeenCalledWith(
+      `${ACTION}/downvote`,
+      expect.objectContaining({ method: "POST", headers: { accept: "application/json" } }),
+    );
+    expect(document.querySelector(".cf-voting-area.bottom .votes")!.textContent).toBe(
+      "−1Bewertung: −1",
+    );
+    expect(document.querySelector(".cf-voting-area.top .votes")!.textContent).toBe("−1");
+    expect(document.querySelector("#tree-m2 .votes")!.textContent).toBe("−1Bewertung: −1");
+    expect(down.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".vote-up")!.getAttribute("aria-pressed")).toBe("false");
+    expect(document.getElementById("user-score")!.textContent).toBe("9");
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
+    expect(down.hasAttribute("aria-disabled")).toBe(false);
+    expect(await announced()).toBe("Die Bewertung wurde gespeichert. Bewertung: −1");
+  });
+
+  it("switches the accept button", async () => {
+    setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        ...result,
+        accepted: true,
+        accept_url: `${ACTION}/unaccept`,
+        message: "Die Antwort wurde als Lösung akzeptiert.",
+      }),
+    );
+
+    const accept = await click("button.accept");
+
+    expect(accept.getAttribute("aria-pressed")).toBe("true");
+    expect(accept.textContent!.trim()).toBe("Als Lösung akzeptieren");
+    expect(accept.form!.action).toBe(`${ACTION}/unaccept`);
+    expect(document.getElementById("m2")!.classList.contains("accepted-answer")).toBe(true);
+    expect(document.getElementById("tree-m2")!.classList.contains("accepted-answer")).toBe(true);
+
+    const alert = document.querySelector("#alerts-container .cf-success")!;
+    expect(alert.textContent).toBe("Die Antwort wurde als Lösung akzeptiert.");
+    expect(alert.hasAttribute("role")).toBe(false);
+    expect(await announced()).toBe("Die Antwort wurde als Lösung akzeptiert.");
+  });
+
+  it("ignores clicks while a request is pending", async () => {
+    setup();
+    const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+    const form = document.querySelector<HTMLButtonElement>(".vote-up")!.form!;
+    const submit = vi.spyOn(form, "submit").mockImplementation(() => {});
+
+    await click(".vote-up");
+    await click(".vote-up");
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a plain submit on errors", async () => {
+    setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 403 }));
+    const form = document.querySelector<HTMLButtonElement>(".vote-up")!.form!;
+    const submit = vi.spyOn(form, "submit").mockImplementation(() => {});
+
+    await click(".vote-up");
+
+    expect(submit).toHaveBeenCalled();
+  });
+});

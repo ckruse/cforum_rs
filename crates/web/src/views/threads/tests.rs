@@ -110,6 +110,12 @@ fn score_strs() {
 }
 
 #[test]
+fn score_titles() {
+    assert_eq!("Bewertung: noch keine Stimmen", score_title(&message(None, None, 0, 0)));
+    assert_eq!("Bewertung: +3", score_title(&message(None, None, 4, 1)));
+}
+
+#[test]
 fn thread_actions_for_open_and_closed_threads() {
     let config = cf_fixtures::config();
     let thread = thread(false, false);

@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::helpers;
 use crate::middlewares::context::Ctx;
 use crate::views::message::{VoteButton, markdown_config};
-use crate::views::threads::format_score;
+use crate::views::threads::{format_score, format_score_title};
 
 #[derive(Debug)]
 pub struct CiteView {
@@ -90,18 +90,16 @@ fn voting(ctx: &Ctx, cite: &Cite, return_to: &str) -> Option<CiteVoting> {
             class: "vote-up",
             pressed: own_vote == Some(CiteVoteType::Up),
         },
-        score_title: format!("Bewertung: {score}"),
+        score_title: format_score_title(cite.upvotes(), cite.downvotes()),
         score,
         return_to: return_to.to_owned(),
     })
 }
 
 pub fn vote_result(ctx: &Ctx, cite: &Cite) -> VoteResult {
-    let score = format_score(cite.upvotes(), cite.downvotes());
-
     VoteResult {
-        score_title: format!("Bewertung: {score}"),
-        score,
+        score: format_score(cite.upvotes(), cite.downvotes()),
+        score_title: format_score_title(cite.upvotes(), cite.downvotes()),
         vote: ctx.current_user.as_ref().and_then(|u| cite.vote_of(u.user_id)),
         message: "Die Bewertung wurde gespeichert.",
     }

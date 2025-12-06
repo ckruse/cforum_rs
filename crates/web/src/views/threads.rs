@@ -620,7 +620,15 @@ pub(crate) fn is_original_poster(root: &Message, message: &Message) -> bool {
 }
 
 pub(crate) fn score_title(message: &Message) -> String {
-    format!("Bewertung: {}", score_str(message))
+    format_score_title(message.upvotes.into(), message.downvotes.into())
+}
+
+pub(crate) fn format_score_title(upvotes: i64, downvotes: i64) -> String {
+    if upvotes + downvotes == 0 {
+        "Bewertung: noch keine Stimmen".to_owned()
+    } else {
+        format!("Bewertung: {}", format_score(upvotes, downvotes))
+    }
 }
 
 pub(crate) fn score_str(message: &Message) -> String {

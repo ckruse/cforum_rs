@@ -116,6 +116,12 @@
       border: 1px solid ButtonText;
       font-size: 1rem;
 
+      &[aria-pressed="true"] {
+        border-color: Highlight;
+        background-color: Highlight;
+        color: HighlightText;
+      }
+
       & .visually-hidden {
         position: static;
         width: auto;

@@ -2,7 +2,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
@@ -314,4 +314,12 @@ pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
         .filter(|forum| CreateThread::new(ctx.actor(), forum).allowed())
         .cloned()
         .collect()
+}
+
+pub fn wants_json(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::ACCEPT)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .any(|value| value.contains("application/json"))
 }
