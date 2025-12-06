@@ -29,18 +29,40 @@ export const postJson = <T>(url: string, body: unknown, signal?: AbortSignal): P
     body: JSON.stringify(body),
   });
 
-export const postForm = <T>(form: HTMLFormElement): Promise<Result<T>> => {
+const formBody = (form: HTMLFormElement): URLSearchParams => {
   const body = new URLSearchParams();
 
   for (const [name, value] of new FormData(form)) {
     if (typeof value === "string") body.append(name, value);
   }
 
-  return request<T>(form.action, {
+  return body;
+};
+
+export const postForm = <T>(form: HTMLFormElement): Promise<Result<T>> =>
+  request<T>(form.action, {
     method: "POST",
     headers: { accept: "application/json" },
-    body,
+    body: formBody(form),
   });
+
+export const postFormForDocument = async (form: HTMLFormElement): Promise<Document | null> => {
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      body: formBody(form),
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return new DOMParser().parseFromString(await response.text(), "text/html");
+  } catch {
+    return null;
+  }
 };
 
 export const postFile = async <T>(url: string, body: FormData): Promise<UploadResult<T>> => {

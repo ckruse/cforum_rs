@@ -1,0 +1,123 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { setupThreadActions } from "./thread-actions";
+
+const THREAD = "https://forum.example.org/self/2025/nov/24/thema";
+
+const icon = (action: string, label: string): string => `
+  <form method="post" action="${THREAD}${action}" class="cf-inline-form">
+    <input type="hidden" name="return_to" value="/self">
+    <button type="submit" class="icon-button" title="${label}"><span class="visually-hidden">${label}</span></button>
+  </form>`;
+
+const thread = (id: number, classes: string, threadIcons: string): string => `
+  <article class="cf-thread threadlist" id="t${id}">
+    <header class="cf-message-header ${classes}" id="m${id}">
+      <div class="message-body">
+        <span class="message-icons">${icon(`/${id}/interesting`, "Interessant markieren")}</span>
+        <a class="message-link" href="${THREAD}/${id}">Thema ${id}</a>
+      </div>
+      <span class="thread-icons">${threadIcons}</span>
+    </header>
+  </article>`;
+
+const threadIcons =
+  icon("/hide", "Thread ausblenden") + icon("/mark-read", "Thread gelesen markieren");
+
+const unread = (id: number): string => thread(id, "first", threadIcons);
+
+const header = (classes: string): string => `
+  <ol class="cf-message-list"><li class="cf-thread threadlist">
+    <div class="cf-message-header ${classes}" id="m3">
+      <span class="message-icons">${icon("/3/interesting", "Interessant markieren")}</span>
+    </div>
+  </li></ol>`;
+
+const page = (body: string, flash = ""): string => `
+  <!doctype html><html><body>
+    <div id="alerts-container">${flash ? `<div class="cf-success cf-alert" role="status">${flash}</div>` : ""}</div>
+    ${body}
+  </body></html>`;
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const click = async (selector: string): Promise<HTMLButtonElement> => {
+  const button = document.querySelector<HTMLButtonElement>(selector)!;
+  button.click();
+  await settle();
+  return button;
+};
+
+describe("thread actions", () => {
+  beforeAll(() => setupThreadActions());
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("replaces the thread with the rendered one and keeps the focus", async () => {
+    document.body.innerHTML = page(unread(1) + unread(2));
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(
+          page(
+            thread(1, "first visited", threadIcons) + unread(2),
+            "Der Thread wurde erfolgreich als gelesen markiert.",
+          ),
+        ),
+      );
+
+    await click('#t1 [title="Thread gelesen markieren"]');
+
+    expect(fetch).toHaveBeenCalledWith(
+      `${THREAD}/mark-read`,
+      expect.objectContaining({ method: "POST", cache: "no-store" }),
+    );
+    expect(document.getElementById("m1")!.classList.contains("visited")).toBe(true);
+    expect(document.activeElement?.getAttribute("title")).toBe("Thread gelesen markieren");
+    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
+      "Der Thread wurde erfolgreich als gelesen markiert.",
+    );
+  });
+
+  it("removes threads missing from the rendered page", async () => {
+    document.body.innerHTML = page(unread(1) + unread(2));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(page(unread(2))));
+
+    await click('#t1 [title="Thread ausblenden"]');
+
+    expect(document.getElementById("t1")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("#t2 .message-link"));
+  });
+
+  it("finds single headers by their own id", async () => {
+    document.body.innerHTML = page(header(""));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(page(header("interesting"))));
+
+    await click("#m3 button");
+
+    expect(document.querySelectorAll("li.cf-thread")).toHaveLength(1);
+    expect(document.getElementById("m3")!.classList.contains("interesting")).toBe(true);
+  });
+
+  it("ignores clicks while a request is pending", async () => {
+    document.body.innerHTML = page(unread(1));
+    const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+
+    await click('[title="Thread ausblenden"]');
+    await click('[title="Thread ausblenden"]');
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to a plain submit on errors", async () => {
+    document.body.innerHTML = page(unread(1));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 403 }));
+    const form = document.querySelector<HTMLButtonElement>('[title="Thread ausblenden"]')!.form!;
+    const submit = vi.spyOn(form, "submit").mockImplementation(() => {});
+
+    await click('[title="Thread ausblenden"]');
+
+    expect(submit).toHaveBeenCalled();
+  });
+});

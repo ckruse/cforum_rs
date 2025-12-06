@@ -13,6 +13,7 @@ import {
   passwordInputSelector,
   scrollableSelector,
   tagsCloudSelector,
+  threadActionsSelector,
   userSelectorInputSelector,
   validatedFormSelector,
 } from "./selectors";
@@ -54,6 +55,10 @@ if (document.querySelector(`${citeFormSelector}, ${citeVotingSelector}`)) {
 
 if (document.querySelector(messageVotingSelector)) {
   void import("./message-voting").then(({ setupMessageVoting }) => setupMessageVoting());
+}
+
+if (document.querySelector(threadActionsSelector)) {
+  void import("./thread-actions").then(({ setupThreadActions }) => setupThreadActions());
 }
 
 if (document.querySelector(flagFormSelector)) {
