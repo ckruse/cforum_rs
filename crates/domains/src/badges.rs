@@ -9,8 +9,10 @@ use crate::auditing::{self, Act, Auditable};
 use crate::notifications::{self, ObjectType};
 use crate::paths;
 
+mod new_message_badge_distributor_job;
 mod vote_badge_distributor_job;
 
+pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
@@ -189,6 +191,20 @@ pub async fn grant_badge(badge: &Badge, user_id: i64, config: &Config, db: &mut 
     tx.commit().await?;
 
     Ok(())
+}
+
+async fn grant_once(slug: &str, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<bool, CoreError> {
+    let Some(badge) = get_badge_by_slug(slug, &mut *db).await? else {
+        return Ok(false);
+    };
+
+    if badge_count(user_id, badge.badge_id, &mut *db).await? > 0 {
+        return Ok(false);
+    }
+
+    grant_badge(&badge, user_id, config, db).await?;
+
+    Ok(true)
 }
 
 pub async fn list_holders(badge_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Holder>, CoreError> {

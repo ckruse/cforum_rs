@@ -4,7 +4,7 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection};
 
-use super::{Badge, badge_count, get_badge_by_slug, grant_badge};
+use super::{Badge, badge_count, get_badge_by_slug, grant_badge, grant_once};
 use crate::AppState;
 use crate::messages::votes::VoteType;
 
@@ -170,18 +170,4 @@ async fn grant_badges_by_score(author_id: i64, config: &Config, db: &mut PgConne
     }
 
     Ok(!badges.is_empty())
-}
-
-async fn grant_once(slug: &str, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<bool, CoreError> {
-    let Some(badge) = get_badge_by_slug(slug, &mut *db).await? else {
-        return Ok(false);
-    };
-
-    if badge_count(user_id, badge.badge_id, &mut *db).await? > 0 {
-        return Ok(false);
-    }
-
-    grant_badge(&badge, user_id, config, db).await?;
-
-    Ok(true)
 }

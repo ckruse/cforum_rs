@@ -1,4 +1,4 @@
-use cf_domains::badges::VoteBadgeDistributorJob;
+use cf_domains::badges::{NewMessageBadgeDistributorJob, VoteBadgeDistributorJob};
 use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
@@ -108,4 +108,48 @@ async fn withdrawn_votes_grant_nothing(db: PgPool) {
     distribute(vote_id, &db).await;
 
     assert!(badges_of(voter.user_id, &db).await.is_empty());
+}
+
+async fn distribute_for_message(message_id: i64, db: &PgPool) {
+    NewMessageBadgeDistributorJob { message_id }
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<NewMessageBadgeDistributorJob>())
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn hundredth_message_earns_chisel_once(db: PgPool) {
+    BadgeBuilder::new().slug("chisel").create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+
+    for _ in 0..99 {
+        MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    }
+
+    let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    distribute_for_message(message.message_id, &db).await;
+    distribute_for_message(message.message_id, &db).await;
+
+    assert_eq!(vec!["chisel".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn answering_an_upvoted_foreign_message_earns_teacher(db: PgPool) {
+    BadgeBuilder::new().slug("teacher").create(&db).await;
+    let asker = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    let parent = MessageBuilder::new()
+        .user_id(asker.user_id)
+        .upvotes(1)
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .parent(&parent)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    distribute_for_message(answer.message_id, &db).await;
+
+    assert_eq!(vec!["teacher".to_owned()], badges_of(author.user_id, &db).await);
 }
