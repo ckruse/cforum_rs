@@ -82,7 +82,7 @@ async fn cast(
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
     let vote_id = sqlx::query_scalar!(
-        "INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, $3) RETURNING vote_id",
+        "INSERT INTO votes (user_id, message_id, vtype, created_at) VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc') RETURNING vote_id",
         user_id,
         message.message_id,
         vote_type as VoteType

@@ -11,9 +11,11 @@ use crate::paths;
 
 mod new_message_badge_distributor_job;
 mod vote_badge_distributor_job;
+mod yearling_badge_distributor_job;
 
 pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
+pub use yearling_badge_distributor_job::YearlingBadgeDistributorJob;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]

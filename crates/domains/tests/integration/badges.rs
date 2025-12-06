@@ -1,9 +1,12 @@
-use cf_domains::badges::{NewMessageBadgeDistributorJob, VoteBadgeDistributorJob};
+use cf_domains::badges::{NewMessageBadgeDistributorJob, VoteBadgeDistributorJob, YearlingBadgeDistributorJob};
 use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
 use cf_fixtures::{BadgeBuilder, MessageBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -152,4 +155,59 @@ async fn answering_an_upvoted_foreign_message_earns_teacher(db: PgPool) {
     distribute_for_message(answer.message_id, &db).await;
 
     assert_eq!(vec!["teacher".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+async fn distribute_yearlings(db: &PgPool) {
+    YearlingBadgeDistributorJob
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<YearlingBadgeDistributorJob>())
+        .await
+        .unwrap();
+}
+
+fn registered_two_years_ago() -> DateTime {
+    Timestamp::now().to_zoned(TimeZone::UTC).datetime() - 2.years() - 1.day()
+}
+
+fn in_year_after(registered: DateTime) -> DateTime {
+    jiff::civil::date(registered.year() + 1, 6, 1).at(12, 0, 0, 0)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn active_user_earns_yearling_once(db: PgPool) {
+    BadgeBuilder::new().slug("yearling").create(&db).await;
+    let registered = registered_two_years_ago();
+    let user = UserBuilder::new().created_at(registered).create(&db).await;
+    MessageBuilder::new()
+        .user_id(user.user_id)
+        .created_at(in_year_after(registered))
+        .create(&db)
+        .await;
+
+    distribute_yearlings(&db).await;
+    distribute_yearlings(&db).await;
+
+    assert_eq!(vec!["yearling".to_owned()], badges_of(user.user_id, &db).await);
+    assert_eq!(1, badge_notifications(user.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn yearling_needs_activity_in_previous_calendar_year(db: PgPool) {
+    BadgeBuilder::new().slug("yearling").create(&db).await;
+    let registered = registered_two_years_ago();
+    let inactive = UserBuilder::new().created_at(registered).create(&db).await;
+    let voter = UserBuilder::new().created_at(registered).create(&db).await;
+    let anonymous = MessageBuilder::new().created_at(registered).create(&db).await;
+
+    let vote_id = upvote(&anonymous, voter.user_id, &db).await;
+    sqlx::query("UPDATE votes SET created_at = $1 WHERE vote_id = $2")
+        .bind(jiff_sqlx::DateTime::from(in_year_after(registered)))
+        .bind(vote_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    distribute_yearlings(&db).await;
+
+    assert!(badges_of(inactive.user_id, &db).await.is_empty());
+    assert_eq!(vec!["yearling".to_owned()], badges_of(voter.user_id, &db).await);
 }
