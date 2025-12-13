@@ -34,6 +34,18 @@ const header = (classes: string): string => `
     </div>
   </li></ol>`;
 
+const tree = (classes: string): string => `
+  <ol class="cf-message-list"><li class="cf-thread threadlist">
+    <div class="cf-message-header ${classes}" id="tree-m3">
+      <span class="message-icons">${icon("/3/interesting", "Interessant markieren")}</span>
+    </div>
+  </li></ol>`;
+
+const posting = (label: string): string => `
+  <article class="cf-thread-message" id="m3">
+    <footer class="posting-footer"><button type="button">${label}</button></footer>
+  </article>`;
+
 const page = (body: string, flash = ""): string => `
   <!doctype html><html><body>
     <div id="alerts-container">${flash ? `<div class="cf-success cf-alert" role="status">${flash}</div>` : ""}</div>
@@ -119,5 +131,18 @@ describe("thread actions", () => {
     await click('[title="Thread ausblenden"]');
 
     expect(submit).toHaveBeenCalled();
+  });
+
+  it("also updates the postings below the tree", async () => {
+    document.body.innerHTML = page(tree("") + posting("Beitrag als interessant markieren"));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(page(tree("interesting") + posting("Interessant-Markierung entfernen"))),
+    );
+
+    await click("#tree-m3 button");
+
+    expect(document.querySelector("#m3 .posting-footer button")!.textContent).toBe(
+      "Interessant-Markierung entfernen",
+    );
   });
 });

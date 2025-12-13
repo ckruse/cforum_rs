@@ -5,7 +5,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Form, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
@@ -222,6 +222,7 @@ pub async fn show(
     State(state): State<AppState>,
     ctx: Ctx,
     vopts: ViewOptions,
+    headers: HeaderMap,
     ThreadSlug(slug): ThreadSlug,
     MessageId(mid): MessageId,
 ) -> Result<Response, WebError> {
@@ -263,6 +264,7 @@ pub async fn show(
 
     if let Some(user) = ctx.current_user.as_ref()
         && !thread.archived
+        && !helpers::is_js_fetch(&headers)
     {
         messages::mark_messages_read(&shown_ids, user.user_id, &state.pool).await?;
 

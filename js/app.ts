@@ -12,6 +12,7 @@ import {
   markUnreadSelector,
   mathSelector,
   passwordInputSelector,
+  postingActionsSelector,
   scrollableSelector,
   tagsCloudSelector,
   threadActionsSelector,
@@ -64,6 +65,10 @@ if (document.querySelector(threadActionsSelector)) {
 
 if (document.querySelector(markUnreadSelector)) {
   void import("./mark-unread").then(({ setupMarkUnread }) => setupMarkUnread());
+}
+
+if (document.querySelector(postingActionsSelector)) {
+  void import("./posting-actions").then(({ setupPostingActions }) => setupPostingActions());
 }
 
 if (document.querySelector(flagFormSelector)) {

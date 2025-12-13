@@ -1,4 +1,5 @@
 import { showSuccess } from "./alerts";
+import { syncPostings } from "./posting-sync";
 import { threadActionsSelector } from "./selectors";
 import { postFormForDocument } from "./utils";
 
@@ -51,6 +52,8 @@ const submit = async (
   } else {
     removeThread(thread);
   }
+
+  syncPostings(doc);
 
   const flash = doc.querySelector("#alerts-container .cf-success")?.textContent?.trim();
   if (flash) showSuccess(flash);

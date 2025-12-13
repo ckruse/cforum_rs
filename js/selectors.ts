@@ -9,6 +9,7 @@ export const citeVotingSelector = ".cf-cite .cf-voting-area";
 export const messageVotingSelector = ".cf-thread-message .cf-voting-area.bottom";
 export const threadActionsSelector = ".cf-message-header :is(.thread-icons, .message-icons) form";
 export const markUnreadSelector = ".cf-thread-message .controls form";
+export const postingActionsSelector = ".cf-thread-message .posting-footer form";
 export const flagFormSelector = "form[data-flag-form]";
 export const passwordInputSelector = 'input[type="password"]';
 export const activityChartSelector = ".cf-activity-chart";

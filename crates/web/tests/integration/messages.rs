@@ -407,6 +407,24 @@ async fn tree_links_keep_readmode_param_for_signed_in_users(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn fetch_requests_do_not_mark_messages_read(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get(&message_path(&forum, thread.message_id))
+        .header("sec-fetch-dest", "empty")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn thread_view_marks_only_shown_message_read(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;

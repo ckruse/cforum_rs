@@ -323,3 +323,10 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
         .filter_map(|value| value.to_str().ok())
         .any(|value| value.contains("application/json"))
 }
+
+pub fn is_js_fetch(headers: &HeaderMap) -> bool {
+    headers
+        .get("sec-fetch-dest")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|dest| dest != "document")
+}
