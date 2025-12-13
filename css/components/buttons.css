@@ -22,7 +22,8 @@
     background: var(--grey-background);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.65;
     cursor: not-allowed;
   }

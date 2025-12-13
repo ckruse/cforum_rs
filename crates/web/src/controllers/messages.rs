@@ -24,6 +24,7 @@ use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, media, messages, tags};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
+use serde_json::json;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
@@ -36,7 +37,7 @@ use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
-use crate::return_url::{ReturnTo, return_url};
+use crate::return_url::{ReturnTo, return_url, with_anchor};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
@@ -300,6 +301,30 @@ pub async fn boring(action: MessageAction, Form(params): Form<ReturnTo>) -> Resu
     action
         .redirect("Die Nachricht ist nicht länger als interessant markiert.", params.return_to.as_deref())
         .await
+}
+
+#[debug_handler(state = AppState)]
+pub async fn unread(action: MessageAction) -> Result<Response, WebError> {
+    if action.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
+    messages::mark_message_unread(action.mid, action.user_id, &action.pool).await?;
+
+    let message = "Der Beitrag wurde als ungelesen markiert.";
+
+    if helpers::wants_json(&action.headers) {
+        return Ok(
+            ([(header::CACHE_CONTROL, "private, no-cache")], Json(json!({ "message": message }))).into_response()
+        );
+    }
+
+    action.session.insert("flash", message).await?;
+
+    let forum_url = paths::forum_url(&action.ctx, action.ctx.current_forum.as_deref());
+    let anchor = format!("t{}", action.thread.thread_id);
+
+    Ok(Redirect::to(&with_anchor(&forum_url, Some(&anchor))).into_response())
 }
 
 #[debug_handler(state = AppState)]

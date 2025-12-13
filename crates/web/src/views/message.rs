@@ -488,10 +488,11 @@ impl<'a> PostingBuilder<'a> {
             return Vec::new();
         }
 
-        let mut actions = vec![Control::post(
-            "markiere Beitrag als ungelesen",
-            self.message_action(message, "unread"),
-        )];
+        let mut actions = vec![];
+
+        if !self.thread.archived {
+            actions.push(Control::post("markiere Beitrag als ungelesen", self.message_action(message, "unread")));
+        }
 
         if message.is_interesting {
             actions.push(Control::post("Interessant-Markierung entfernen", self.message_action(message, "boring")));

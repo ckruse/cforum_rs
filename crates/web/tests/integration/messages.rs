@@ -1,5 +1,5 @@
 use axum::body::Body;
-use axum::http::{Response, StatusCode};
+use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::badges::{Badge, BadgeType};
 use cf_domains::forums::Forum;
@@ -865,6 +865,71 @@ async fn interesting_and_boring_toggle_mark(pool: PgPool) {
         super::flash(&app.store, &response).await
     );
     assert_eq!(0, interesting_count(&pool, &user, thread.message_id).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unread_removes_read_mark_and_jumps_to_thread_in_index(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    cf_domains::messages::mark_messages_read(&[thread.message_id], user.user_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    let return_to = format!("http://localhost:4001{}", message_path(&forum, thread.message_id));
+    let path = action_path(&forum, thread.message_id, "unread");
+    let response = post_action(&app, &path, Some(&user), &return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(format!("http://localhost:4001/{}#t{}", forum.slug, thread.thread_id).as_str()),
+        super::location(&response)
+    );
+    assert_eq!(
+        Some(serde_json::json!("Der Beitrag wurde als ungelesen markiert.")),
+        super::flash(&app.store, &response).await
+    );
+    assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unread_answers_json_requests_with_message(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&action_path(&forum, thread.message_id, "unread"))
+        .form(&[])
+        .header(header::ACCEPT, "application/json")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body: serde_json::Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+    assert_eq!(serde_json::json!({ "message": "Der Beitrag wurde als ungelesen markiert." }), body);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unread_is_forbidden_in_archived_threads(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug(SLUG)
+        .archived(true)
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let path = action_path(&forum, thread.message_id, "unread");
+    let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

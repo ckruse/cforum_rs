@@ -202,6 +202,7 @@ where
                         .route("/{mid}/unsubscribe", post(controllers::messages::unsubscribe))
                         .route("/{mid}/interesting", post(controllers::messages::interesting))
                         .route("/{mid}/boring", post(controllers::messages::boring))
+                        .route("/{mid}/unread", post(controllers::messages::unread))
                         .route("/{mid}/upvote", post(controllers::messages::upvote))
                         .route("/{mid}/downvote", post(controllers::messages::downvote))
                         .route("/{mid}/accept", post(controllers::messages::accept))

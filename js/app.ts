@@ -9,6 +9,7 @@ import {
   flagFormSelector,
   messageVotingSelector,
   highlightSelector,
+  markUnreadSelector,
   mathSelector,
   passwordInputSelector,
   scrollableSelector,
@@ -59,6 +60,10 @@ if (document.querySelector(messageVotingSelector)) {
 
 if (document.querySelector(threadActionsSelector)) {
   void import("./thread-actions").then(({ setupThreadActions }) => setupThreadActions());
+}
+
+if (document.querySelector(markUnreadSelector)) {
+  void import("./mark-unread").then(({ setupMarkUnread }) => setupMarkUnread());
 }
 
 if (document.querySelector(flagFormSelector)) {

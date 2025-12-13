@@ -312,6 +312,14 @@ pub async fn mark_messages_read(
     .map_err(CoreError::from)
 }
 
+pub async fn mark_message_unread(message_id: i64, user_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM read_messages WHERE message_id = $1 AND user_id = $2", message_id, user_id)
+        .execute(db)
+        .await?;
+
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct UnreadCount {
     pub threads: i64,
