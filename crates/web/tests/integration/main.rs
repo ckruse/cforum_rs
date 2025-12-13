@@ -24,6 +24,7 @@ mod edit;
 mod feeds;
 mod flag;
 mod help;
+mod images;
 mod interesting;
 mod invisible_threads;
 mod jobs;

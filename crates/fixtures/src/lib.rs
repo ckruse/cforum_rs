@@ -14,6 +14,7 @@ mod badges;
 mod cites;
 mod forums;
 mod groups;
+mod media;
 mod messages;
 mod notifications;
 mod priv_messages;
@@ -27,6 +28,7 @@ pub use badges::{BadgeBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
+pub use media::MediumBuilder;
 pub use messages::{
     InterestingMessageBuilder, MessageBuilder, MessageVersionBuilder, ReadMessageBuilder, SubscriptionBuilder,
 };

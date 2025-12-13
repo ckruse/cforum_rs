@@ -559,6 +559,27 @@ pub fn image_url(config: &Config, filename: &str) -> String {
     url
 }
 
+pub fn images_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 6);
+    url.push_str("images");
+
+    url
+}
+
+pub fn image_details_url(config: &Config, medium_id: i64) -> String {
+    let mut url = image_url(config, &medium_id.to_string());
+    url.push_str("/details");
+
+    url
+}
+
+pub fn delete_image_url(config: &Config, medium_id: i64) -> String {
+    let mut url = image_url(config, &medium_id.to_string());
+    url.push_str("/delete");
+
+    url
+}
+
 pub fn tags_path(config: &Config) -> String {
     let mut url = root_url_internal(config, 4);
     url.push_str("tags");

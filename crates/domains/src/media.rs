@@ -2,17 +2,22 @@ use std::fs::File;
 use std::io::{BufWriter, Cursor, Write};
 use std::path::{Path, PathBuf};
 
+use cf_core::CoreError;
+pub use clean_images_job::CleanImagesJob;
 use image::codecs::gif::{GifDecoder, GifEncoder, Repeat};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{self, PngEncoder};
 use image::codecs::webp::WebPDecoder;
 use image::imageops::{self, FilterType};
 use image::{AnimationDecoder, DynamicImage, Frame, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits};
+pub use records::{ImagePage, ListedImage, Medium, get_image, image_messages, list_images};
 pub use resize_image_job::ResizeImageJob;
+use sqlx::PgConnection;
 pub use upload::{Served, UploadError, delivery, guest_limit_reached, upload};
 
 use crate::settings::Options;
 
+mod clean_images_job;
 mod records;
 mod resize_image_job;
 mod upload;
@@ -227,6 +232,18 @@ pub async fn remove(media_dir: &Path, file_name: &str) {
             tracing::warn!(%error, path = %target.display(), "could not remove image");
         }
     }
+}
+
+pub async fn delete(
+    media_dir: &Path,
+    medium: &Medium,
+    user_id: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    records::delete(medium, user_id, db).await?;
+    remove(media_dir, &medium.filename).await;
+
+    Ok(())
 }
 
 #[derive(Debug, thiserror::Error)]

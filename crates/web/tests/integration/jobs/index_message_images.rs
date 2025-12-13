@@ -1,27 +1,16 @@
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder};
+use cf_fixtures::{ForumBuilder, MediumBuilder, MessageBuilder, ThreadBuilder};
 use cf_jobs::WorkerJob;
 use cf_web::jobs::messages::IndexMessageImagesJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn medium(filename: &str, db: &PgPool) -> i64 {
-    sqlx::query_scalar(
-        "INSERT INTO media (filename, orig_name, content_type, created_at, updated_at) VALUES ($1, $1, 'image/png', \
-         NOW(), NOW()) RETURNING medium_id",
-    )
-    .bind(filename)
-    .fetch_one(db)
-    .await
-    .unwrap()
-}
-
 #[sqlx::test(migrations = "../../migrations")]
 async fn replaces_references_with_embedded_images(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
-    let first = medium("a.png", &pool).await;
-    let second = medium("b.svg", &pool).await;
-    let stale = medium("stale.png", &pool).await;
+    let first = MediumBuilder::new().filename("a.png").create(&pool).await.medium_id;
+    let second = MediumBuilder::new().filename("b.svg").create(&pool).await.medium_id;
+    let stale = MediumBuilder::new().filename("stale.png").create(&pool).await.medium_id;
 
     let content = "[![A](/images/a.png?size=medium)](/images/a.png)\n\n![B](/images/b.svg)\n\n![X](/images/unknown.png) ![E](https://example.org/a.png)";
     let message = MessageBuilder::new()

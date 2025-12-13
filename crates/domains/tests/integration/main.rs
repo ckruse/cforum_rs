@@ -4,6 +4,7 @@ mod auditing;
 mod authentication;
 mod badges;
 mod cites;
+mod media;
 mod messages;
 mod moderation_queue;
 mod notifications;

@@ -1,0 +1,36 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block content %}
+  <h1 id="images-title">{{ title }}</h1>
+
+  {%- if images.is_empty() %}
+  <p class="cf-no-data">bisher keine Bilder</p>
+  {%- else %}
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <ul class="cf-images-index-list" aria-labelledby="images-title">
+    {%- for view in images %}
+    <li aria-labelledby="image-{{ view.image.medium_id }}">
+      <a class="img" href="{{ view.details_url }}" tabindex="-1" aria-hidden="true"><img class="cf-images-index-preview-img" src="{{ view.thumb_url }}" alt="" loading="lazy"></a>
+      <h2 id="image-{{ view.image.medium_id }}">{{ view.image.orig_name }}</h2>
+
+      {%- if let Some(name) = view.image.owner_name %}
+      <span class="owner"><strong>Besitzer</strong> {% if let Some(url) = view.owner_url %}<a href="{{ url }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</span>
+      {%- endif %}
+
+      <span class="created"><strong>hochgeladen</strong> <time datetime="{{ helpers::iso_datetime(view.image.created_at) }}">{{ helpers::format_date(view.image.created_at, ctx.settings.date_format_index.as_deref()) }}</time></span>
+
+      <span class="actions">
+        <a class="cf-btn" href="{{ view.details_url }}">Details<span class="visually-hidden"> zu „{{ view.image.orig_name }}“</span></a>
+        {%- if let Some(url) = view.delete_url %}
+        <a class="cf-destructive-btn" href="{{ url }}">löschen<span class="visually-hidden"> („{{ view.image.orig_name }}“)</span></a>
+        {%- endif %}
+      </span>
+    </li>
+    {%- endfor %}
+  </ul>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

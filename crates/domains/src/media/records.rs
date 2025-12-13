@@ -1,10 +1,13 @@
 use cf_core::CoreError;
+use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
 use serde::Serialize;
 use sqlx::{Acquire, PgConnection, PgExecutor};
 
 use super::{ResizeImageJob, is_scalable};
 use crate::auditing::{self, Act, Auditable};
+use crate::messages::{Message, MessageWithThread, with_threads, with_user_flags};
+use crate::visibility::Visibility;
 
 pub(super) struct NewMedium<'a> {
     pub filename: &'a str,
@@ -13,8 +16,8 @@ pub(super) struct NewMedium<'a> {
     pub owner_id: Option<i64>,
 }
 
-#[derive(Serialize)]
-pub(super) struct Medium {
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct Medium {
     pub medium_id: i64,
     pub filename: String,
     pub orig_name: String,
@@ -36,6 +39,22 @@ impl Auditable for Medium {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct ListedImage {
+    pub medium_id: i64,
+    pub filename: String,
+    pub orig_name: String,
+    pub owner_id: Option<i64>,
+    pub owner_name: Option<String>,
+    pub created_at: DateTime,
+}
+
+#[derive(Debug, Clone)]
+pub struct ImagePage {
+    pub images: Vec<ListedImage>,
+    pub pages: i64,
+}
+
 pub(super) struct Delivery {
     pub medium_id: i64,
     pub content_type: String,
@@ -48,8 +67,8 @@ pub(super) async fn create(new: &NewMedium<'_>, db: &mut PgConnection) -> Result
         Medium,
         r#"
         INSERT INTO media (filename, orig_name, content_type, owner_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4::bigint, NOW(), NOW())
-        RETURNING medium_id, filename, orig_name, content_type, owner_id::bigint AS "owner_id?", created_at, updated_at
+        VALUES ($1, $2, $3, $4, NOW(), NOW())
+        RETURNING medium_id, filename, orig_name, content_type, owner_id, created_at, updated_at
         "#,
         new.filename,
         new.orig_name,
@@ -68,6 +87,118 @@ pub(super) async fn create(new: &NewMedium<'_>, db: &mut PgConnection) -> Result
     tx.commit().await?;
 
     Ok(medium.medium_id)
+}
+
+pub async fn get_image(medium_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Medium>, CoreError> {
+    sqlx::query_as!(
+        Medium,
+        r#"
+        SELECT medium_id, filename, orig_name, content_type, owner_id, created_at, updated_at
+        FROM media
+        WHERE medium_id = $1
+        "#,
+        medium_id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn list_images(page: i64, per_page: i64, db: &mut PgConnection) -> Result<Option<ImagePage>, CoreError> {
+    let total = sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!" FROM media"#)
+        .fetch_one(&mut *db)
+        .await?;
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let images = sqlx::query_as!(
+        ListedImage,
+        r#"
+        SELECT media.medium_id, media.filename, media.orig_name, media.owner_id,
+               users.username AS "owner_name?", media.created_at
+        FROM media
+        LEFT JOIN users ON users.user_id = media.owner_id
+        ORDER BY media.created_at DESC, media.medium_id DESC
+        LIMIT $1 OFFSET $2
+        "#,
+        per_page,
+        (page - 1) * per_page
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    Ok(Some(ImagePage { images, pages }))
+}
+
+pub async fn image_messages(
+    medium_id: i64,
+    vis: &Visibility,
+    db: &mut PgConnection,
+) -> Result<Vec<MessageWithThread>, CoreError> {
+    let query = sql::select()
+        .from("messages m")
+        .and_where_with_args(
+            "m.message_id IN (SELECT message_id FROM messages_media WHERE medium_id = $n)",
+            vec![medium_id],
+        )?
+        .and_where_with_args("m.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+    let query = vis.restrict_messages(with_user_flags(query.select("m.*"), vis.user_id)?, "m")?;
+
+    let messages: Vec<Message> = query
+        .order_by("m.created_at DESC")
+        .order_by("m.message_id DESC")
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    with_threads(messages, db).await
+}
+
+pub(super) async fn delete(medium: &Medium, user_id: Option<i64>, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    auditing::audit(medium, Act::Destroy, user_id, &mut tx).await?;
+
+    sqlx::query!("DELETE FROM media WHERE medium_id = $1", medium.medium_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+
+    Ok(())
+}
+
+pub(super) async fn orphans(after_id: i64, limit: i64, db: impl PgExecutor<'_>) -> Result<Vec<Medium>, CoreError> {
+    sqlx::query_as!(
+        Medium,
+        r#"
+        SELECT medium_id, filename, orig_name, content_type, owner_id, created_at, updated_at
+        FROM media
+        WHERE medium_id > $1
+          AND created_at < NOW() - INTERVAL '14 days'
+          AND NOT EXISTS (SELECT 1 FROM messages_media WHERE messages_media.medium_id = media.medium_id)
+        ORDER BY medium_id
+        LIMIT $2
+        "#,
+        after_id,
+        limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub(super) async fn referenced_in_content(filename: &str, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    let pattern = format!("%/images/{filename}%");
+
+    sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM messages WHERE content LIKE $1) AS "exists!""#, pattern)
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
 }
 
 pub(super) async fn delivery(filename: &str, db: impl PgExecutor<'_>) -> Result<Option<Delivery>, CoreError> {

@@ -142,7 +142,10 @@ where
                     post(controllers::api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
                 ),
         )
+        .route("/images", get(controllers::images::index))
         .route("/images/{filename}", get(controllers::images::show))
+        .route("/images/{id}/details", get(controllers::images::details))
+        .route("/images/{id}/delete", get(controllers::images::delete_confirm).post(controllers::images::delete))
         .route("/mails", get(controllers::mails::index).post(controllers::mails::create))
         .route("/mails/new", get(controllers::mails::new))
         .route("/mails/{thread_id}", get(controllers::mails::show))

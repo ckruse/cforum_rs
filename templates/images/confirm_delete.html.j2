@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <p>Soll das Bild „{{ image.orig_name }}“ wirklich gelöscht werden?</p>
+  <p id="confirm-details">Das Bild wird auch aus allen Beiträgen entfernt, die es verwenden. Das lässt sich nicht rückgängig machen.</p>
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="confirm-title" aria-describedby="confirm-details">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Bild löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

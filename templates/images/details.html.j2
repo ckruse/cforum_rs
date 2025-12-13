@@ -1,0 +1,35 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <figure class="cf-image-details">
+    <img src="{{ medium_url }}" alt="">
+    <figcaption><a href="{{ image_url }}">Bild in Originalgröße anzeigen</a></figcaption>
+  </figure>
+
+  <h2 id="messages-title">verwendet in</h2>
+
+  {%- if headers.is_empty() %}
+  <p class="cf-no-data">in keinem Beitrag verwendet</p>
+  {%- else %}
+  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="messages-title">
+    <ol class="cf-message-list">
+      {%- for header in headers %}
+      <li class="cf-thread threadlist">{{ header|safe }}</li>
+      {%- endfor %}
+    </ol>
+  </div>
+  {%- endif %}
+
+  {%- if index_url.is_some() || delete_url.is_some() %}
+  <p class="form-actions">
+    {%- if let Some(url) = index_url %}
+    <a class="cf-btn" href="{{ url }}">zurück zur Bilder-Übersicht</a>
+    {%- endif %}
+    {%- if let Some(url) = delete_url %}
+    <a class="cf-destructive-btn" href="{{ url }}">löschen</a>
+    {%- endif %}
+  </p>
+  {%- endif %}
+{% endblock %}

@@ -2,6 +2,7 @@ pub mod badges;
 pub mod cites;
 pub mod feeds;
 pub mod help;
+pub mod images;
 pub mod mails;
 pub mod message;
 pub mod notifications;

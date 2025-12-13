@@ -6,11 +6,13 @@ use crate::messages::Message;
 
 pub mod cites;
 pub mod forums;
+pub mod media;
 pub mod messages;
 pub mod tags;
 
 pub use cites::{CreateCite, DeleteCite, EditCite, VoteCite};
 pub use forums::{CreateThread, ModerateForum, ReadForum};
+pub use media::{DeleteImage, ListImages};
 pub use messages::{AcceptMessage, AnswerMessage, EditMessage, ModerateMessage, RetagMessage, VoteMessage};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};
 
