@@ -47,9 +47,9 @@
     {% if ctx.original_path != "/search" %}
       <li class="search">
         <form method="get" action="{{ crate::paths::search_url(ctx) }}" role="search">
-          {#% for section in ctx.header_search_sections %}
+          {% for section in ctx.header_search_sections %}
             <input type="hidden" name="search[sections][]" value="{{ section }}">
-            {% endfor %#}
+            {% endfor %}
           <label class="visually-hidden" for="search-term-nav">Suchbegriff</label>
           <input type="search" id="search-term-nav" placeholder="Suche" name="search[term]" enterkeyhint="search">
         </form>

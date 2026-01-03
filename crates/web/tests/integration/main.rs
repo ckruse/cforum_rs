@@ -40,6 +40,7 @@ mod passwords;
 mod portal;
 mod registrations;
 mod remember_me;
+mod search;
 mod security_headers;
 mod session_store;
 mod sessions;

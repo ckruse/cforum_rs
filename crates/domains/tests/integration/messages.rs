@@ -310,7 +310,7 @@ async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
 
     let vis = visibility(vec![thread.forum_id], Some(user.user_id));
     let mut conn = db.acquire().await.unwrap();
-    let page = messages::interesting_messages(user.user_id, &vis, 1, 10, &mut conn)
+    let page = messages::interesting_messages(user.user_id, &vis, None, 1, 10, &mut conn)
         .await
         .unwrap()
         .unwrap();
@@ -361,7 +361,7 @@ async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: Pg
 
     let vis = visibility(vec![thread.forum_id], Some(user.user_id));
     let mut conn = db.acquire().await.unwrap();
-    let page = messages::subscribed_messages(user.user_id, &vis, 1, 10, &mut conn)
+    let page = messages::subscribed_messages(user.user_id, &vis, None, 1, 10, &mut conn)
         .await
         .unwrap()
         .unwrap();

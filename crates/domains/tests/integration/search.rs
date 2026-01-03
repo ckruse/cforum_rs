@@ -1,8 +1,11 @@
 use cf_domains::groups::PermissionType;
 use cf_domains::paths;
-use cf_domains::search::{IndexMessageJob, ReindexMessagesJob};
+use cf_domains::search::finder::{self, Filter, Order};
+use cf_domains::search::{self, Document, IndexMessageJob, ReindexMessagesJob, query, sections};
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use cf_jobs::{EnqueueOpts, WorkerJob};
+use jiff::ToSpan;
+use jiff::civil::date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -237,4 +240,95 @@ async fn reindexes_only_given_sections(db: PgPool) {
         .filter_map(|document| document.reference_id)
         .collect::<Vec<_>>();
     assert_eq!(vec![indexed_thread.message_id], indexed);
+}
+
+async fn search_section(name: &str, db: &PgPool) -> i32 {
+    let forum = ForumBuilder::new().name(name).create(db).await;
+
+    sections::create_forum_section(&forum, db)
+        .await
+        .unwrap()
+        .expect("section should be created")
+        .search_section_id
+}
+
+async fn index_document(
+    section_id: i32,
+    reference_id: i64,
+    author: &str,
+    title: &str,
+    content: &str,
+    tags: &[&str],
+    db: &PgPool,
+) {
+    let url = format!("https://example.org/{reference_id}");
+    let tags = tags.iter().map(|tag| (*tag).to_owned()).collect::<Vec<_>>();
+    let document = Document {
+        section_id,
+        reference_id,
+        forum_id: None,
+        user_id: None,
+        url: &url,
+        relevance: 10.0 - reference_id as f64,
+        author,
+        title,
+        content,
+        created_at: date(2025, 1, 1)
+            .at(12, 0, 0, 0)
+            .saturating_add(reference_id.days())
+            .into(),
+        tags: &tags,
+    };
+
+    search::upsert_document(&document, db).await.unwrap();
+}
+
+async fn titles(term: &str, sections: Vec<i32>, order: Order, db: &PgPool) -> Vec<String> {
+    let filter = Filter {
+        query: query::parse(term),
+        sections,
+        start: None,
+        end: None,
+    };
+    let mut conn = db.acquire().await.unwrap();
+
+    finder::search(&filter, order, 1, 10, &mut conn)
+        .await
+        .unwrap()
+        .expect("first page exists")
+        .hits
+        .into_iter()
+        .map(|hit| hit.title)
+        .collect()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn finds_and_excludes_documents(db: PgPool) {
+    let section = search_section("SELFHTML", &db).await;
+    index_document(section, 1, "Alice", "Flexbox", "Wie zentriere ich ein div?", &["css"], &db).await;
+    index_document(section, 2, "Bob", "Grid", "Ein Layout mit Grid", &["html"], &db).await;
+
+    let sections = vec![section];
+
+    assert_eq!(vec!["Flexbox"], titles("\"zentriere ich\"", sections.clone(), Order::Relevance, &db).await);
+    assert!(
+        titles("\"ich zentriere\"", sections.clone(), Order::Relevance, &db)
+            .await
+            .is_empty()
+    );
+    assert_eq!(vec!["Grid"], titles("author:bob", sections.clone(), Order::Relevance, &db).await);
+    assert_eq!(vec!["Flexbox"], titles("tag:CSS", sections.clone(), Order::Relevance, &db).await);
+    assert_eq!(vec!["Grid"], titles("lay* -flexbox", sections, Order::Relevance, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn orders_by_relevance_or_date_within_the_sections(db: PgPool) {
+    let section = search_section("SELFHTML", &db).await;
+    let other_section = search_section("Anderes", &db).await;
+    index_document(section, 1, "Alice", "Alt und relevant", "Tabellen", &[], &db).await;
+    index_document(section, 2, "Alice", "Neu", "Tabellen", &[], &db).await;
+    index_document(other_section, 3, "Alice", "Anderer Bereich", "Tabellen", &[], &db).await;
+
+    assert_eq!(vec!["Alt und relevant", "Neu"], titles("tabellen", vec![section], Order::Relevance, &db).await);
+    assert_eq!(vec!["Neu", "Alt und relevant"], titles("tabellen", vec![section], Order::Date, &db).await);
 }

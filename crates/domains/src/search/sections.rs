@@ -74,3 +74,34 @@ pub async fn create_cites_section(db: impl PgExecutor<'_>) -> Result<Option<Sear
     .await
     .map_err(CoreError::from)
 }
+
+pub fn visible_sections(sections: &[Arc<SearchSection>], visible_forums: &[Arc<Forum>]) -> Vec<Arc<SearchSection>> {
+    sections
+        .iter()
+        .filter(|section| match section.forum_id {
+            Some(forum_id) => visible_forums.iter().any(|forum| forum.forum_id == forum_id),
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+
+pub fn header_sections(visible: &[Arc<SearchSection>], current_forum: Option<&Forum>, on_cites: bool) -> Vec<i32> {
+    if on_cites {
+        return find_cites_section(visible).into_iter().collect();
+    }
+
+    if let Some(forum) = current_forum {
+        return find_forum_section(visible, forum.forum_id).into_iter().collect();
+    }
+
+    forum_section_ids(visible)
+}
+
+pub fn forum_section_ids(visible: &[Arc<SearchSection>]) -> Vec<i32> {
+    visible
+        .iter()
+        .filter(|section| section.section_type == SectionType::Forum)
+        .map(|section| section.search_section_id)
+        .collect()
+}

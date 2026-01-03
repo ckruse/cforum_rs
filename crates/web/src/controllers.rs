@@ -11,6 +11,7 @@ pub mod mails;
 pub mod messages;
 pub mod notifications;
 pub mod portal;
+pub mod search;
 pub mod sessions;
 pub mod subscriptions;
 pub mod tags;

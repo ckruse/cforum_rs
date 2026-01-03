@@ -6,6 +6,7 @@ pub mod images;
 pub mod mails;
 pub mod message;
 pub mod notifications;
+pub mod search;
 pub mod subnav;
 pub mod threads;
 pub mod users;

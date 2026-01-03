@@ -4,7 +4,9 @@ use sqlx::PgExecutor;
 
 use crate::messages::Message;
 
+pub mod finder;
 mod index_message_job;
+pub mod query;
 mod reindex_messages_job;
 pub mod sections;
 

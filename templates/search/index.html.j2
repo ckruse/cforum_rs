@@ -1,0 +1,95 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !form.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+
+{% block content %}
+  <h1 id="search-title">{{ title }}</h1>
+
+  {% if !form.errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <search>
+    <form class="cf-form cf-search-form" method="get" action="{{ cf_domains::paths::search_url(ctx.config) }}#results" aria-labelledby="search-title">
+      {{ form_fields::text_field("search[term]", "Suchbegriff", term(), "search", 0, "", true, "", "aria-details=\"search-explanation\" enterkeyhint=\"search\"") }}
+
+      {% include "search/_explanation.html.j2" %}
+
+      {%- if !sections.is_empty() %}
+      <fieldset class="cf-cgroup">
+        <legend>Bereiche</legend>
+        {%- for section in sections %}
+        <label class="checkbox" for="search_sections_{{ section.search_section_id }}">
+          <input id="search_sections_{{ section.search_section_id }}" type="checkbox" name="search[sections][]" value="{{ section.search_section_id }}"{% if checked(section) %} checked{% endif %}>
+          {{ section.name }}
+        </label>
+        {%- endfor %}
+      </fieldset>
+      {%- endif %}
+
+      {{ form_fields::text_field("search[start_date]", "Start-Datum", form.start_date, "date", 0, "", false, "", "") }}
+      {{ form_fields::text_field("search[end_date]", "End-Datum", form.end_date, "date", 0, "", false, "", "") }}
+
+      <fieldset id="{{ field_id("search[order]") }}" class="cf-cgroup cf-choice{% if !error_list("search[order]").is_empty() %} has-error{% endif %}">
+        <legend>Sortierung{{ form_fields::legend_errors("search[order]") }}</legend>
+        {{ form_fields::radio("search[order]", form.order_value(), "relevance", "Sortierung nach Relevanz") }}
+        {{ form_fields::radio("search[order]", form.order_value(), "date", "Sortierung nach Datum") }}
+      </fieldset>
+
+      <p class="form-actions">
+        <button type="submit" class="cf-primary-btn">Suchen</button>
+      </p>
+    </form>
+  </search>
+
+  {%- if let Some(results) = results %}
+  <h2 id="results">{{ helpers::number(results.total) }} Suchergebnisse</h2>
+
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <div class="cf-thread-list cf-search-results" tabindex="0" role="region" aria-labelledby="results">
+    {%- if results.hits.is_empty() %}
+    <p class="cf-no-data">Wir konnten leider keine passenden Ergebnisse zu deiner Suche finden.</p>
+    {%- else %}
+    <ol class="cf-message-list">
+      {%- for hit in results.hits %}
+      <li class="cf-thread threadlist searchresult h-cite">
+        <header class="cf-message-header">
+          <div class="message-body">
+            <a class="cf-thread-forum-plate" href="{{ hit.plate.url }}">{{ hit.plate.label }}</a>
+
+            <div class="message-main">
+              <a class="message-link u-uid u-url" href="{{ hit.url }}">
+                <h3 class="subject-heading"><span class="subject p-name">{{ hit.title }}</span></h3>
+                <span class="details">
+                  <span class="author p-author">
+                    {%- if let Some(avatar) = hit.avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+                    {{ hit.author }}</span>
+                  {%- if let Some(published) = hit.published %}
+                  <time class="dt-published" datetime="{{ published.datetime }}">{{ published.label }}</time>
+                  {%- endif %}
+                  {%- for tag in hit.tags %} <span class="cf-tag p-category">{{ tag }}</span>{% endfor -%}
+                </span>
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <ol class="search-excerpts">
+          {%- for headline in hit.headlines %}
+          <li class="{{ headline.class }}">{% for segment in headline.segments %}{% if segment.mark %}<mark>{{ segment.text }}</mark>{% else %}{{ segment.text }}{% endif %}{% endfor %}</li>
+          {%- endfor %}
+          <li class="content-truncated p-content">{{ hit.excerpt }}</li>
+        </ol>
+      </li>
+      {%- endfor %}
+    </ol>
+    {%- endif %}
+  </div>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

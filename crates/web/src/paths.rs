@@ -16,11 +16,10 @@ pub fn with_params(url: &str, flags: &UrlFlags, params: &[(&str, Option<&str>)])
         None => (url, None),
     };
 
-    let mut pairs = flags.pairs();
+    let mut pairs: Vec<(&str, &str)> = flags.pairs();
+    pairs.retain(|(existing, _)| !params.iter().any(|(name, _)| name == existing));
 
     for (name, value) in params {
-        pairs.retain(|(existing, _)| existing != name);
-
         if let Some(value) = value {
             pairs.push((name, value));
         }

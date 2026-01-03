@@ -37,3 +37,11 @@ fn existing_query_and_fragment_are_kept() {
 fn values_are_encoded() {
     assert_eq!("/all?q=a+b%26c", with_params("/all", &UrlFlags::default(), &[("q", Some("a b&c"))]));
 }
+
+#[test]
+fn repeated_params_are_kept() {
+    assert_eq!(
+        "/search?s%5B%5D=1&s%5B%5D=2",
+        with_params("/search", &UrlFlags::default(), &[("s[]", Some("1")), ("s[]", Some("2"))])
+    );
+}

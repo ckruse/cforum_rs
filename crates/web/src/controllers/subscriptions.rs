@@ -3,8 +3,10 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
 use axum::response::IntoResponse;
+use axum_extra::extract::Query;
 use cf_domains::{AppState, messages, paths as domain_paths, tags, threads};
 
+use crate::controllers::search::{ListSearchParams, TERM, list_filter};
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
 use crate::middlewares::auth::CurrentUser;
@@ -22,6 +24,7 @@ struct IndexTpl {
     headers: Vec<String>,
     page_links: Vec<PageLink>,
     subnav: Subnav,
+    term: String,
 }
 
 #[debug_handler]
@@ -30,6 +33,7 @@ pub async fn index(
     ctx: Ctx,
     vopts: ViewOptions,
     CurrentUser(user): CurrentUser,
+    Query(params): Query<ListSearchParams>,
 ) -> Result<impl IntoResponse, WebError> {
     let Ok(page) = vopts.page() else {
         return Err(WebError::NotFound);
@@ -38,11 +42,15 @@ pub async fn index(
     let page = page.unwrap_or(1);
     let per_page = ctx.settings.pagination.unwrap_or(threads::DEFAULT_THREADS_LIMIT).max(1);
 
+    let term = params.term.trim().to_owned();
+    let filter = list_filter(&state, &ctx, &term);
+
     let mut conn = state.pool.acquire().await?;
 
-    let mut subscribed = messages::subscribed_messages(user.user_id, &visibility(&ctx), page, per_page, &mut conn)
-        .await?
-        .ok_or(WebError::NotFound)?;
+    let mut subscribed =
+        messages::subscribed_messages(user.user_id, &visibility(&ctx), filter.as_ref(), page, per_page, &mut conn)
+            .await?
+            .ok_or(WebError::NotFound)?;
 
     let message_ids = subscribed
         .messages
@@ -56,7 +64,9 @@ pub async fn index(
     }
 
     let base_url = domain_paths::subscriptions_url(&ctx.config);
-    let current_url = helpers::page_url(&base_url, &ctx.url_flags, &[], page);
+    let search_term = if term.is_empty() { None } else { Some(term.as_str()) };
+    let search_params = [(TERM, search_term)];
+    let current_url = helpers::page_url(&base_url, &ctx.url_flags, &search_params, page);
 
     let builder = ThreadListBuilder::new(&ctx, &current_url);
     let headers = subscribed
@@ -68,8 +78,9 @@ pub async fn index(
     Ok(IndexTpl {
         title: "abonnierte Beiträge",
         headers,
-        page_links: helpers::pagination(page, subscribed.pages, &base_url, &ctx.url_flags, &[]),
+        page_links: helpers::pagination(page, subscribed.pages, &base_url, &ctx.url_flags, &search_params),
         subnav: Subnav::default_for(&ctx),
+        term,
         ctx,
     })
 }

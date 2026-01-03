@@ -1,0 +1,10 @@
+<search>
+  <form class="cf-form cf-search-form" method="get" action="{{ search_action }}" aria-labelledby="{{ search_labelledby }}">
+    <div class="cf-cgroup">
+      <label for="search_term">Suchbegriff</label>
+      <input id="search_term" name="search[term]" type="search" value="{{ term }}" aria-details="search-explanation" enterkeyhint="search">
+    </div>
+    {% include "search/_explanation.html.j2" %}
+    <p class="form-actions"><button type="submit" class="cf-primary-btn">Suchen</button></p>
+  </form>
+</search>

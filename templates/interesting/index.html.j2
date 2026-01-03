@@ -8,7 +8,13 @@
 {% block content %}
   <h1 id="interesting-title">{{ title }}</h1>
 
-  {%- if headers.is_empty() %}
+  {%- let search_action = cf_domains::paths::interesting_url(ctx.config) %}
+  {%- let search_labelledby = "interesting-title" %}
+  {% include "search/_list_form.html.j2" %}
+
+  {%- if headers.is_empty() && !term.is_empty() %}
+  <p class="empty">Keine interessanten Beiträge passen zu deiner Suche.</p>
+  {%- else if headers.is_empty() %}
   <p class="empty">Du hast bisher keine Beiträge als interessant markiert.</p>
   {%- else %}
   {{ pager::pagination(page_links, "Seiten oben") }}

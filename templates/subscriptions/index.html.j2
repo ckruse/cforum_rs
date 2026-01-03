@@ -8,7 +8,13 @@
 {% block content %}
   <h1 id="subscriptions-title">{{ title }}</h1>
 
-  {%- if headers.is_empty() %}
+  {%- let search_action = cf_domains::paths::subscriptions_url(ctx.config) %}
+  {%- let search_labelledby = "subscriptions-title" %}
+  {% include "search/_list_form.html.j2" %}
+
+  {%- if headers.is_empty() && !term.is_empty() %}
+  <p class="empty">Keine abonnierten Beiträge passen zu deiner Suche.</p>
+  {%- else if headers.is_empty() %}
   <p class="empty">Du hast bisher keine Beiträge abonniert.</p>
   {%- else %}
   {{ pager::pagination(page_links, "Seiten oben") }}

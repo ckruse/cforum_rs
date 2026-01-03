@@ -10,6 +10,7 @@ use cf_domains::abilities::visible_forum;
 use cf_domains::accounts::{ContextCount, SessionUser};
 use cf_domains::forums::Forum;
 use cf_domains::policies::{Actor, ModerateForum, Policy};
+use cf_domains::search::sections;
 use cf_domains::settings::Options;
 use cf_domains::{AppState, accounts};
 use tower_sessions::Session;
@@ -38,6 +39,7 @@ pub struct Inner {
     pub counts: ContextCount,
     pub can_moderate: bool,
     pub anonymous_uuid: Option<String>,
+    pub header_search_sections: Vec<i32>,
 }
 
 #[derive(Debug, Clone)]
@@ -120,6 +122,9 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
 
     let anonymous = current_user.is_none();
     let can_moderate = can_moderate(current_user.as_deref(), current_forum.as_deref());
+    let original_path = original_path(&request);
+    let header_search_sections =
+        header_search_sections(&state, &visible_forums, current_forum.as_deref(), &original_path);
 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
@@ -128,7 +133,8 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         flash: session.remove("flash").await.ok().flatten(),
         can_moderate,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
-        original_path: original_path(&request),
+        original_path,
+        header_search_sections,
         is_blog: request.uri().path().starts_with("/__blog"),
         config: state.config.clone(),
         current_user,
@@ -178,6 +184,17 @@ async fn session_user(state: &AppState, session: &Session) -> Option<Arc<Session
         let _ = session.flush().await;
         None
     }
+}
+
+fn header_search_sections(
+    state: &AppState,
+    visible_forums: &[Arc<Forum>],
+    current_forum: Option<&Forum>,
+    path: &str,
+) -> Vec<i32> {
+    let visible = sections::visible_sections(&state.search_sections(), visible_forums);
+
+    sections::header_sections(&visible, current_forum, path.starts_with("/cites"))
 }
 
 fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum>> {

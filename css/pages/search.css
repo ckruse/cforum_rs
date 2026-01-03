@@ -1,0 +1,26 @@
+ul.search-explanation {
+  padding: 0;
+  margin-inline-start: 1em;
+}
+
+.cf-search-results {
+  .cf-thread > .search-excerpts {
+    padding: 0.25rem 0.6rem 0.5rem;
+  }
+
+  .search-excerpts {
+    contain: inline-size;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .search-excerpts li + li {
+    margin-block-start: 0.25rem;
+  }
+
+  .search-excerpts mark {
+    background: none;
+    color: inherit;
+    font-weight: bold;
+  }
+}
