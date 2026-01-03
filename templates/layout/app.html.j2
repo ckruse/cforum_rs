@@ -34,8 +34,9 @@
       {% endblock %}
     </header>
 
+    {% include "layout/_motd.html.j2" %}
+
     <main id="main-content" tabindex="-1">
-      {% include "layout/_motd.html.j2" %}
       {% include "layout/_alerts.html.j2" %}
 
       <div id="content">

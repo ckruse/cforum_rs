@@ -1,0 +1,8 @@
+{% let motds = crate::views::motd::motds_html(ctx) %}
+{% if !motds.is_empty() %}
+  <aside class="cf-motd-list" aria-label="Mitteilungen">
+    {% for motd in motds %}
+      <div class="cf-motd">{{ motd|safe }}</div>
+    {% endfor %}
+  </aside>
+{% endif %}

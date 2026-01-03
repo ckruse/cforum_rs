@@ -40,6 +40,7 @@ pub struct Inner {
     pub can_moderate: bool,
     pub anonymous_uuid: Option<String>,
     pub header_search_sections: Vec<i32>,
+    pub motds: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -135,6 +136,10 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
         original_path,
         header_search_sections,
+        motds: motds(
+            &state.settings(None),
+            &state.settings(current_forum.as_ref().map(|f| f.forum_id)),
+        ),
         is_blog: request.uri().path().starts_with("/__blog"),
         config: state.config.clone(),
         current_user,
@@ -195,6 +200,18 @@ fn header_search_sections(
     let visible = sections::visible_sections(&state.search_sections(), visible_forums);
 
     sections::header_sections(&visible, current_forum, path.starts_with("/cites"))
+}
+
+fn motds(global: &Options, forum: &Options) -> Vec<String> {
+    let mut motds: Vec<String> = Vec::new();
+
+    for motd in [global.motd.as_deref(), forum.motd.as_deref()].into_iter().flatten() {
+        if !motd.trim().is_empty() && !motds.iter().any(|m| m == motd) {
+            motds.push(motd.to_owned());
+        }
+    }
+
+    motds
 }
 
 fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum>> {

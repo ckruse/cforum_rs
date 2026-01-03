@@ -164,3 +164,12 @@ async fn context_describes_request(pool: PgPool) {
         assert_eq!(json!(is_blog), ctx["is_blog"], "{host}{uri}");
     }
 }
+
+#[test]
+fn motds_lists_global_and_forum_once() {
+    let global: Options = serde_json::from_value(json!({"motd": "global"})).unwrap();
+    let forum: Options = serde_json::from_value(json!({"motd": "forum"})).unwrap();
+
+    assert_eq!(motds(&global, &forum), vec!["global".to_owned(), "forum".to_owned()]);
+    assert_eq!(motds(&global, &global.clone()), vec!["global".to_owned()]);
+}

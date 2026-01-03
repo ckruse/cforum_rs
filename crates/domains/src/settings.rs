@@ -196,6 +196,8 @@ pub struct Options {
     pub js_ressource: Option<String>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
     pub pagination: Option<i64>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub motd: Option<String>,
 
     /*
      * system settings: date formats
@@ -341,6 +343,7 @@ impl Default for Options {
             css_ressource: None,
             js_ressource: None,
             pagination: Some(50),
+            motd: None,
 
             date_format_search: Some("%d.%m.%Y".to_string()),
             date_format_blog_index: Some("%d. %B %Y".to_string()),
@@ -471,6 +474,7 @@ impl Options {
             css_ressource: self.css_ressource.as_ref().or(fallback.css_ressource.as_ref()).cloned(),
             js_ressource: self.js_ressource.as_ref().or(fallback.js_ressource.as_ref()).cloned(),
             pagination: self.pagination.or(fallback.pagination),
+            motd: self.motd.as_ref().or(fallback.motd.as_ref()).cloned(),
 
             date_format_search: self
                 .date_format_search
@@ -599,6 +603,7 @@ impl Options {
             css_ressource: None,
             js_ressource: None,
             pagination: None,
+            motd: None,
 
             date_format_search: None,
             date_format_blog_index: None,

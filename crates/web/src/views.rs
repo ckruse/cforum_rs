@@ -5,6 +5,7 @@ pub mod help;
 pub mod images;
 pub mod mails;
 pub mod message;
+pub mod motd;
 pub mod notifications;
 pub mod search;
 pub mod subnav;

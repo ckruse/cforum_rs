@@ -11,6 +11,7 @@
   --grey-background: #f1f3f4;
   --header-bar: #2d6886;
   --header-bar-start: #3a7d9b;
+  --motd-heading: #2d6886;
   --primary: #337ab7;
   --focus: #2070bf;
   --input-focus: #2070bf;
@@ -64,6 +65,7 @@
     --grey-background: #282e32;
     --header-bar: #234a5c;
     --header-bar-start: #2f6680;
+    --motd-heading: #84bdf4;
     --focus: #84bdf4;
     --input-focus: #84bdf4;
     --invalid: #ff6b7a;
@@ -104,6 +106,7 @@
     --grey-background: light-dark(#f1f3f4, #282e32);
     --header-bar: light-dark(#2d6886, #234a5c);
     --header-bar-start: light-dark(#3a7d9b, #2f6680);
+    --motd-heading: light-dark(#2d6886, #84bdf4);
     --focus: light-dark(#2070bf, #84bdf4);
     --input-focus: light-dark(#2070bf, #84bdf4);
     --invalid: light-dark(#c82333, #ff6b7a);

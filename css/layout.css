@@ -259,10 +259,22 @@ main h1 {
 }
 
 .cf-motd-list {
-  margin-block: 0.5em;
+  display: grid;
+  gap: var(--space);
+  margin: 0.5em;
+  border-block-start: 2px solid var(--border);
+  padding-block-start: 0.7em;
 }
 
 .cf-motd {
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: 0.6em 0.5em 0.6em 0.7em;
+  border: 1px solid var(--thread-border);
+  border-radius: var(--radius-box);
+  background: var(--grey-background);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 
   > :first-child {
@@ -271,6 +283,24 @@ main h1 {
 
   > :last-child {
     margin-block-end: 0;
+  }
+
+  img {
+    float: inline-start;
+    max-width: 100%;
+    height: auto;
+    margin-block-start: 0.3em;
+    margin-inline-end: 0.5em;
+  }
+
+  :is(h2, h3, h4, h5, h6) {
+    margin-block-start: 0;
+    font-weight: bold;
+  }
+
+  h2 {
+    font-size: 1.3em;
+    color: var(--motd-heading);
   }
 }
 
@@ -370,6 +400,7 @@ main h1 {
   }
 
   .cf-page-header,
+  .cf-motd-list,
   main {
     margin: 0.5em 2em;
   }
