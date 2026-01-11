@@ -12,6 +12,7 @@ mod authentication;
 mod authors;
 mod avatar;
 mod deletion;
+mod inactivity;
 mod mentions;
 mod passwords;
 mod profile;
@@ -22,6 +23,7 @@ pub use authentication::*;
 pub use authors::*;
 pub use avatar::*;
 pub use deletion::*;
+pub use inactivity::*;
 pub use mentions::*;
 pub use passwords::*;
 pub use profile::*;
@@ -417,7 +419,7 @@ pub async fn list_moderators(db: impl PgExecutor<'_>) -> Result<Vec<Moderator>, 
 pub async fn reset_last_visit(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<DateTime>, CoreError> {
     sqlx::query_scalar!(
         r#"
-        UPDATE users SET last_visit = NOW() AT TIME ZONE 'utc'
+        UPDATE users SET last_visit = NOW() AT TIME ZONE 'utc', inactivity_notification_sent_at = NULL
         WHERE
             user_id = $1
             AND (last_visit IS NULL OR last_visit < NOW() AT TIME ZONE 'utc' - make_interval(secs => $2))

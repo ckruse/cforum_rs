@@ -1,31 +1,10 @@
-use cf_domains::accounts::{CleanupUnconfirmedUsersJob, DeleteUserJob};
+use cf_domains::accounts::CleanupUnconfirmedUsersJob;
 use cf_fixtures::UserBuilder;
-use cf_jobs::{Job, WorkerJob};
-use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::DateTime;
+use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-fn days_ago(days: i64) -> DateTime {
-    (Timestamp::now() - SignedDuration::from_hours(24 * days))
-        .to_zoned(TimeZone::UTC)
-        .datetime()
-        .into()
-}
-
-async fn queued_deletions(db: &PgPool) -> Vec<i64> {
-    let payloads: Vec<serde_json::Value> = sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = $1")
-        .bind(DeleteUserJob::NAME)
-        .fetch_all(db)
-        .await
-        .unwrap();
-
-    payloads
-        .into_iter()
-        .map(|payload| serde_json::from_value::<DeleteUserJob>(payload).unwrap().user_id)
-        .collect()
-}
+use super::{days_ago, queued_deletions};
 
 async fn in_deletion(user_id: i64, db: &PgPool) -> bool {
     sqlx::query_scalar("SELECT in_deletion FROM users WHERE user_id = $1")

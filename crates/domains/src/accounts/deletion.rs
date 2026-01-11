@@ -6,8 +6,10 @@ use super::User;
 use crate::auditing::{self, Act};
 
 mod delete_user_job;
+mod user_cleanup_job;
 
 pub use delete_user_job::DeleteUserJob;
+pub use user_cleanup_job::UserCleanupJob;
 
 pub async fn delete_user(
     user_id: i64,

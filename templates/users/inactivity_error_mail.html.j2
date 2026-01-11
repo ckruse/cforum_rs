@@ -1,0 +1,12 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>Es gab einen Fehler beim Versenden der Inaktivitätswarnung für den Benutzer {{ user }} ({{ email }}):</p>
+
+<p><code>{{ error }}</code></p>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}

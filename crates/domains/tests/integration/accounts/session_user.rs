@@ -148,7 +148,11 @@ fn minutes_ago(minutes: i64) -> jiff::civil::DateTime {
 #[sqlx::test(migrations = "../../migrations")]
 async fn reset_last_visit_resets_last_visit(db: PgPool) {
     let before_11_minutes = minutes_ago(11);
-    let user = UserBuilder::new().last_visit(before_11_minutes).create(&db).await;
+    let user = UserBuilder::new()
+        .last_visit(before_11_minutes)
+        .inactivity_notification_sent_at(before_11_minutes)
+        .create(&db)
+        .await;
 
     let ts = accounts::reset_last_visit(user.user_id, &db)
         .await
@@ -156,6 +160,14 @@ async fn reset_last_visit_resets_last_visit(db: PgPool) {
         .expect("last visit should be updated");
 
     assert!(ts.to_jiff() > minutes_ago(1), "returned timestamp should be around now");
+
+    let notified: Option<jiff_sqlx::DateTime> =
+        sqlx::query_scalar("SELECT inactivity_notification_sent_at FROM users WHERE user_id = $1")
+            .bind(user.user_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert!(notified.is_none(), "inactivity notification should be reset");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

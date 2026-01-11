@@ -6,6 +6,7 @@ use cf_web::jobs::users::ResetPasswordMailerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+mod inactivity_notification;
 mod index_message_images;
 mod notify_mentions;
 mod notify_new_cite;
