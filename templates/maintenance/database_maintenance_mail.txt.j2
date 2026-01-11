@@ -1,0 +1,15 @@
+Hallo {{ username }}!
+
+Bei der Datenbank-Wartung sind Probleme aufgetreten.
+{% if let Some(error) = error %}
+Die Wartung ist fehlgeschlagen: {{ error }}
+{% endif %}
+{%- if !invalid_indexes.is_empty() %}
+Folgende Indizes sind ungültig und müssen manuell entfernt werden (DROP INDEX CONCURRENTLY <name>;):
+
+{% for index in invalid_indexes -%}
+- {{ index }}
+{% endfor -%}
+{% endif %}
+Freundliche Grüße,
+  SELFHTML

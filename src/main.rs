@@ -64,7 +64,9 @@ async fn main() -> anyhow::Result<()> {
         .register_cron::<cf_domains::cites::CiteArchiverJob>()
         .register_cron::<cf_domains::forums::ForumStatsJob>()
         .register_cron::<cf_domains::page_cache::PageCacheSweeperJob>()
-        .register_cron::<cf_domains::media::CleanImagesJob>();
+        .register_cron::<cf_domains::media::CleanImagesJob>()
+        .register::<cf_web::jobs::maintenance::DatabaseMaintenanceMailerJob>()
+        .register_cron::<cf_web::jobs::maintenance::DatabaseMaintenanceJob>();
 
     let handle = registry.start().await?;
 

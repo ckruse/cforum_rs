@@ -352,6 +352,13 @@ pub async fn get_active_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Op
         .map_err(CoreError::from)
 }
 
+pub async fn list_active_admins(db: impl PgExecutor<'_>) -> Result<Vec<User>, CoreError> {
+    sqlx::query_as!(User, "SELECT * FROM users WHERE admin AND active AND NOT in_deletion ORDER BY user_id")
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
 pub async fn get_active_user_by_username(username: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
     sqlx::query_as!(
         User,

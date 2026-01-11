@@ -1,0 +1,24 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>Bei der Datenbank-Wartung sind Probleme aufgetreten.</p>
+
+{% if let Some(error) = error %}
+<p>Die Wartung ist fehlgeschlagen: {{ error }}</p>
+{% endif %}
+
+{% if !invalid_indexes.is_empty() %}
+<p>Folgende Indizes sind ungültig und müssen manuell entfernt werden (<code>DROP INDEX CONCURRENTLY &lt;name&gt;;</code>):</p>
+
+<ul>
+  {% for index in invalid_indexes %}
+  <li>{{ index }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<p>Freundliche Grüße,<br>
+  SELFHTML</p>
+{% endblock %}
