@@ -13,6 +13,7 @@ pub mod notifications;
 pub mod portal;
 pub mod search;
 pub mod sessions;
+pub mod stats;
 pub mod subscriptions;
 pub mod tags;
 pub mod threads;

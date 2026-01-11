@@ -1,0 +1,104 @@
+{% extends "layout/app.html.j2" %}
+
+{%- macro chart(chart) -%}
+  <figure class="cf-activity-chart" aria-labelledby="{{ chart.id }}-description">
+    <figcaption id="{{ chart.id }}-description">{{ chart.description }}</figcaption>
+    <div class="chart" hidden></div>
+    <table class="cf-activity-table{% if chart.series.len() > 1 %} cf-activity-table-multi{% endif %}" role="table" aria-label="{{ chart.label }}">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Monat</th>
+          {%- for series in chart.series %}
+          <th scope="col" role="columnheader" class="numeric">{{ series }}</th>
+          {%- endfor %}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for month in chart.months %}
+        <tr role="row">
+          <th scope="row" role="rowheader"><time datetime="{{ month.datetime }}">{{ month.name }}</time></th>
+          {%- for cell in month.cells %}
+          <td role="cell" class="numeric" data-value="{{ cell.value }}">{% if chart.series.len() > 1 %}<span class="cell-label" aria-hidden="true">{{ cell.series }}: </span>{% endif %}{{ cell.count }}</td>
+          {%- endfor %}
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </figure>
+{%- endmacro -%}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {%- match stats %}
+  {%- when None %}
+  <p class="cf-no-data">Es gibt keine sichtbaren Foren.</p>
+  {%- when Some(stats) %}
+  <div class="cf-stats-list">
+    <section id="overview">
+      <p>{{ stats.intro }} <strong>{{ helpers::number(stats.messages) }}</strong> Beiträge in <strong>{{ helpers::number(stats.threads) }}</strong> Threads.</p>
+    </section>
+
+    {%- if let Some(year) = stats.year %}
+    <section id="chart-last-year" aria-labelledby="chart-last-year-title">
+      <h2 id="chart-last-year-title">Anzahl Threads und Beiträge pro Monat in den letzten 12 Monaten</h2>
+      {% call chart(year) %}{% endcall %}
+    </section>
+    {%- endif %}
+
+    {%- if let Some(authors) = stats.authors %}
+    <section id="chart-authors-last-year" aria-labelledby="chart-authors-last-year-title">
+      <h2 id="chart-authors-last-year-title">Anzahl Autoren pro Monat in den letzten 12 Monaten</h2>
+      {% call chart(authors) %}{% endcall %}
+    </section>
+    {%- endif %}
+
+    {%- for period in stats.periods %}
+    <section id="{{ period.id }}" aria-labelledby="{{ period.id }}-title">
+      <h2 id="{{ period.id }}-title">{{ period.heading }}</h2>
+
+      <p>{{ period.summary }}</p>
+
+      <h3>Die fünf am häufigsten benutzten Tags</h3>
+
+      {%- if period.period.tags.is_empty() %}
+      <p>Keine Tags gefunden.</p>
+      {%- else %}
+      <ul class="cf-counted-tags-list">
+        {%- for tag in period.period.tags %}
+        <li><a class="cf-tag" href="{{ cf_domains::paths::tag_slug_path(ctx.config, tag.slug) }}">{{ tag.tag_name }}</a> <span class="cnt"><span class="visually-hidden">(</span>{{ helpers::number(tag.count) }}<span class="visually-hidden"> Beiträge)</span></span></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+
+      <h3>Die fünf aktivsten Benutzer</h3>
+
+      {%- if period.period.users.is_empty() %}
+      <p>Keine Benutzer gefunden.</p>
+      {%- else %}
+      <dl class="cf-stats-users-list">
+        {%- for user in period.period.users %}
+        <dt><a href="{{ crate::paths::user_url(ctx, *user.user_id) }}">{{ user.username }}</a></dt>
+        <dd>{{ helpers::number(user.count) }}<span class="visually-hidden"> Beiträge</span></dd>
+        {%- endfor %}
+      </dl>
+      {%- endif %}
+    </section>
+    {%- endfor %}
+
+    {%- if let Some(four_years) = stats.four_years %}
+    <section id="chart-last-48-months" aria-labelledby="chart-last-48-months-title">
+      <h2 id="chart-last-48-months-title">Anzahl Threads und Beiträge pro Monat in den letzten 48 Monaten</h2>
+      {% call chart(four_years) %}{% endcall %}
+    </section>
+    {%- endif %}
+
+    {%- if let Some(overall) = stats.overall %}
+    <section id="chart-overall" aria-labelledby="chart-overall-title">
+      <h2 id="chart-overall-title">Anzahl Threads und Beiträge pro Monat insgesamt</h2>
+      {% call chart(overall) %}{% endcall %}
+    </section>
+    {%- endif %}
+  </div>
+  {%- endmatch %}
+{% endblock %}

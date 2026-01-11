@@ -5,22 +5,11 @@ use cf_domains::AppState;
 use cf_domains::search::finder::Filter;
 use cf_domains::search::query;
 use cf_domains::search::sections::{self, SearchSection};
-use jiff::Zoned;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
-use jiff_sqlx::DateTime;
 
 use crate::middlewares::context::Ctx;
 
 const DATE_FORMAT: &str = "%Y-%m-%d";
-
-fn berlin() -> TimeZone {
-    TimeZone::get("Europe/Berlin").unwrap_or(TimeZone::UTC)
-}
-
-pub fn today() -> Date {
-    Zoned::now().with_time_zone(berlin()).date()
-}
 
 pub fn parse_date(value: &str) -> Result<Option<Date>, jiff::Error> {
     let value = value.trim();
@@ -30,15 +19,6 @@ pub fn parse_date(value: &str) -> Result<Option<Date>, jiff::Error> {
     }
 
     Date::strptime(DATE_FORMAT, value).map(Some)
-}
-
-pub fn day_start(date: Date) -> DateTime {
-    let utc = date
-        .to_zoned(berlin())
-        .map(|zoned| zoned.with_time_zone(TimeZone::UTC).datetime())
-        .unwrap_or_else(|_| date.to_datetime(jiff::civil::Time::midnight()));
-
-    utc.into()
 }
 
 pub fn date_param(value: Option<String>, default: Date, field: &str, errors: &mut FieldErrors) -> String {

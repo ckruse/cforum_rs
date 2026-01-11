@@ -194,6 +194,7 @@ where
                 .route("/", get(controllers::threads::index))
                 .route("/unanswered", get(controllers::threads::unanswered))
                 .route("/archive", get(controllers::archive::years))
+                .route("/stats", get(controllers::stats::index))
                 .route("/feeds/atom", get(controllers::feeds::atom_index))
                 .route("/feeds/atom/{thread_id}", get(controllers::feeds::atom_show))
                 .route("/feeds/rss", get(controllers::feeds::rss_index))

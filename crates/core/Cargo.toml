@@ -6,6 +6,8 @@ edition.workspace = true
 [dependencies]
 cf_jobs.workspace = true
 
+jiff-sqlx.workspace = true
+jiff.workspace = true
 regex.workspace = true
 serde.workspace = true
 sqlx.workspace = true

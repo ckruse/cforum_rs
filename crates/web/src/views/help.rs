@@ -1,7 +1,7 @@
+use cf_core::time;
 use cf_domains::badges::{Badge, BadgeGroup};
 use cf_domains::profiles::MonthCount;
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan};
+use jiff::ToSpan;
 
 use crate::helpers;
 use crate::middlewares::context::Ctx;
@@ -42,8 +42,7 @@ pub fn last_months(counts: &[MonthCount], months: i32) -> Vec<Month> {
         return Vec::new();
     }
 
-    let tz = TimeZone::get("Europe/Berlin").unwrap_or(TimeZone::UTC);
-    let last = Timestamp::now().to_zoned(tz).date().first_of_month();
+    let last = time::today().first_of_month();
     let first = last.saturating_sub((months - 1).months());
 
     months_between(

@@ -48,6 +48,6 @@ fn months_between_empty_when_reversed() {
 
 #[test]
 fn local_month_uses_berlin_time() {
-    assert_eq!(Some(date(2024, 2, 1)), local_month(date(2024, 1, 31).at(23, 30, 0, 0).into()));
-    assert_eq!(Some(date(2024, 1, 1)), local_month(date(2024, 1, 31).at(22, 30, 0, 0).into()));
+    assert_eq!(date(2024, 2, 1), local_month(date(2024, 1, 31).at(23, 30, 0, 0).into()));
+    assert_eq!(date(2024, 1, 1), local_month(date(2024, 1, 31).at(22, 30, 0, 0).into()));
 }

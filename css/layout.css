@@ -233,6 +233,19 @@
     padding-inline-start: 1em;
   }
 
+  #forum-menu li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+  }
+
+  #forum-menu .stats {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
   .menu li:last-child {
     margin-inline-end: 0;
   }

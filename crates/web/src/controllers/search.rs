@@ -7,6 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::Query;
+use cf_core::time::{today, utc_midnight};
 use cf_core::validations::FieldErrors;
 use cf_domains::search::finder::{self, Filter, Order};
 use cf_domains::search::query;
@@ -24,7 +25,7 @@ use crate::views::search::{HitView, hit_view};
 mod utils;
 
 pub use utils::list_filter;
-use utils::{date_param, day_start, parse_date, today, visible_sections};
+use utils::{date_param, parse_date, visible_sections};
 
 const SEARCH_PER_PAGE: i64 = 50;
 
@@ -113,10 +114,10 @@ impl SearchForm {
         }
 
         let term = self.term.as_deref()?;
-        let start = parse_date(&self.start_date).ok()?.map(day_start);
+        let start = parse_date(&self.start_date).ok()?.map(utc_midnight);
         let end = parse_date(&self.end_date)
             .ok()?
-            .map(|date| day_start(date.tomorrow().unwrap_or(date)));
+            .map(|date| utc_midnight(date.tomorrow().unwrap_or(date)));
 
         Some(Filter {
             query: query::parse(term),

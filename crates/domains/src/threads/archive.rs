@@ -1,8 +1,7 @@
-use cf_core::CoreError;
+use cf_core::{CoreError, time};
 use cf_query_builder as sql;
 use jiff::ToSpan;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use jiff_sqlx::DateTime;
 use sqlx::PgPool;
 
@@ -10,8 +9,6 @@ use crate::visibility::Visibility;
 
 #[cfg(test)]
 mod tests;
-
-const TIME_ZONE: &str = "Europe/Berlin";
 
 pub async fn range(vis: &Visibility, db: &PgPool) -> Result<Option<(Date, Date)>, CoreError> {
     let mut query = sql::select()
@@ -29,7 +26,7 @@ pub async fn range(vis: &Visibility, db: &PgPool) -> Result<Option<(Date, Date)>
         return Ok(None);
     };
 
-    Ok(local_month(first).zip(local_month(last)))
+    Ok(Some((local_month(first), local_month(last))))
 }
 
 pub async fn months(vis: &Visibility, candidates: &[Date], db: &PgPool) -> Result<Vec<Date>, CoreError> {
@@ -93,19 +90,9 @@ pub fn month_bounds(year: i16, month: u8) -> Option<(DateTime, DateTime)> {
     let start = Date::new(year, i8::try_from(month).ok()?, 1).ok()?;
     let end = start.checked_add(1.month()).ok()?;
 
-    Some((utc_midnight(start)?, utc_midnight(end)?))
+    Some((time::utc_midnight(start), time::utc_midnight(end)))
 }
 
-fn local_month(value: DateTime) -> Option<Date> {
-    let tz = TimeZone::get(TIME_ZONE).ok()?;
-    let zoned = value.to_jiff().to_zoned(TimeZone::UTC).ok()?.with_time_zone(tz);
-
-    Some(zoned.date().first_of_month())
-}
-
-fn utc_midnight(date: Date) -> Option<DateTime> {
-    let tz = TimeZone::get(TIME_ZONE).ok()?;
-    let zoned = date.to_zoned(tz).ok()?;
-
-    Some(zoned.with_time_zone(TimeZone::UTC).datetime().into())
+fn local_month(value: DateTime) -> Date {
+    time::local(&value).date().first_of_month()
 }

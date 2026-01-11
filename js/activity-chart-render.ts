@@ -11,6 +11,7 @@ export interface Series {
 const pointsGerman = (n: string): string => `{${n}} {#eq ${n} 1}Datenpunkt{else}Datenpunkten{/eq}`;
 
 Highcharts.setOptions({
+  credits: { enabled: false },
   lang: {
     locale: "de-DE",
     decimalPoint: ",",
@@ -19,7 +20,6 @@ Highcharts.setOptions({
       defaultChartTitle: "Verlauf pro Monat",
       chartContainerLabel: "{title}. Interaktives Diagramm.",
       svgContainerLabel: "Interaktives Diagramm",
-      credits: "Diagramm erstellt mit {creditsStr}",
       thousandsSep: ".",
       screenReaderSection: {
         endOfChartMarker: "Ende des interaktiven Diagramms.",
@@ -50,6 +50,11 @@ Highcharts.setOptions({
   },
 });
 
+const seriesStyles = [
+  { color: "var(--primary)", dashStyle: "Solid" },
+  { color: "var(--muted)", dashStyle: "ShortDash" },
+] as const;
+
 export const renderActivityChart = (container: HTMLElement, series: Series[]): Highcharts.Chart => {
   const animation = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -62,8 +67,11 @@ export const renderActivityChart = (container: HTMLElement, series: Series[]): H
       spacing: [8, 4, 8, 0],
     },
     title: { text: undefined },
-    credits: { style: { color: "var(--muted)" } },
-    legend: { enabled: false },
+    legend: {
+      enabled: series.length > 1,
+      itemStyle: { color: "var(--foreground)", fontWeight: "normal" },
+      itemHoverStyle: { color: "var(--foreground)" },
+    },
     accessibility: {
       point: { dateFormat: "%B %Y" },
       keyboardNavigation: {
@@ -84,7 +92,7 @@ export const renderActivityChart = (container: HTMLElement, series: Series[]): H
       allowDecimals: false,
       gridLineColor: "var(--border)",
       labels: { style: { color: "var(--muted)" } },
-      accessibility: { description: series[0]?.name ?? "" },
+      accessibility: { description: series.map(({ name }) => name).join(", ") },
     },
     tooltip: {
       xDateFormat: "%B %Y",
@@ -96,7 +104,6 @@ export const renderActivityChart = (container: HTMLElement, series: Series[]): H
     plotOptions: {
       series: {
         animation,
-        color: "var(--primary)",
         lineWidth: 2,
         marker: { enabled: false, lineColor: "var(--background)" },
         states: { hover: { lineWidthPlus: 0 } },
@@ -110,6 +117,11 @@ export const renderActivityChart = (container: HTMLElement, series: Series[]): H
         },
       ],
     },
-    series: series.map(({ name, points }) => ({ type: "line" as const, name, data: points })),
+    series: series.map(({ name, points }, index) => ({
+      type: "line" as const,
+      name,
+      data: points,
+      ...seriesStyles[index % seriesStyles.length],
+    })),
   });
 };

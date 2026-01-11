@@ -1,0 +1,46 @@
+.cf-stats-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 1em;
+
+  section {
+    min-inline-size: 0;
+    border-block-start: 2px solid var(--border);
+  }
+
+  section:first-child {
+    border-block-start: 0;
+  }
+
+  .cf-activity-table-multi tbody tr {
+    grid-template-columns: minmax(0, 1fr) repeat(2, auto);
+  }
+}
+
+@media (min-width: 50em) {
+  .cf-stats-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2em;
+
+    section:first-child,
+    section:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.cf-stats-users-list {
+  display: inline-grid;
+  grid-template-columns: max-content max-content;
+  column-gap: 2em;
+
+  dt,
+  dd {
+    margin: 0;
+  }
+
+  dd {
+    align-self: end;
+    text-align: end;
+  }
+}

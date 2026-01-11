@@ -46,6 +46,7 @@ mod security_headers;
 mod session_store;
 mod sessions;
 mod spam;
+mod stats;
 mod subscriptions;
 mod tags;
 mod thread_moderation;

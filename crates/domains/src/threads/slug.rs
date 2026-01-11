@@ -1,5 +1,5 @@
+use cf_core::time;
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 
 use crate::slug::slugify;
 
@@ -23,9 +23,7 @@ pub fn thread_slug(now: Timestamp, subject: &str, attempt: u32) -> String {
 }
 
 fn date_prefix(now: Timestamp) -> String {
-    let tz = TimeZone::get("Europe/Berlin").unwrap_or(TimeZone::UTC);
-
-    now.to_zoned(tz)
+    now.to_zoned(time::forum_tz())
         .strftime("/%Y/%b/%-d/")
         .to_string()
         .to_ascii_lowercase()

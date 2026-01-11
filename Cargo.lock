@@ -445,6 +445,8 @@ name = "cf_core"
 version = "0.1.0"
 dependencies = [
  "cf_jobs",
+ "jiff",
+ "jiff-sqlx",
  "pretty_assertions",
  "regex",
  "serde",

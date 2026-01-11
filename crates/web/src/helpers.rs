@@ -6,6 +6,7 @@ use axum::extract::Multipart;
 use axum::extract::multipart::MultipartError;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use cf_core::time;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
@@ -186,7 +187,7 @@ pub fn posting_date_post(ctx: &Ctx, value: &DateTime) -> String {
 }
 
 pub fn format_date(value: &DateTime, format: Option<&str>) -> String {
-    let zoned = local(value);
+    let zoned = time::local(value);
 
     jiff::fmt::strtime::format(get_date_format(format), &zoned)
         .or_else(|_| jiff::fmt::strtime::format(FALLBACK_DATE_FORMAT, &zoned))
@@ -206,7 +207,7 @@ fn get_date_format(format: Option<&str>) -> &str {
 }
 
 pub fn format_posting_date(value: &DateTime, format: Option<&str>, now: Timestamp) -> String {
-    let zoned = local(value);
+    let zoned = time::local(value);
     let format = if now.as_second() - zoned.timestamp().as_second() < SECONDS_PER_DAY {
         SAME_DAY_FORMAT
     } else {
@@ -299,15 +300,6 @@ fn utc(value: &DateTime) -> Zoned {
         .to_jiff()
         .to_zoned(TimeZone::UTC)
         .expect("UTC conversion never fails")
-}
-
-fn local(value: &DateTime) -> Zoned {
-    let zoned = utc(value);
-
-    match TimeZone::get("Europe/Berlin") {
-        Ok(tz) => zoned.with_time_zone(tz),
-        Err(_) => zoned,
-    }
 }
 
 pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {

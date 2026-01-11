@@ -4,6 +4,12 @@ use sqlx::PgExecutor;
 
 use crate::groups::PermissionType;
 
+mod stats;
+mod stats_job;
+
+pub use stats::{MonthTotals, Period, UserCount, monthly_authors, monthly_totals, oldest_forum_created, period};
+pub use stats_job::ForumStatsJob;
+
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 pub enum ForumType {

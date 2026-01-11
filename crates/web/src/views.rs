@@ -8,6 +8,7 @@ pub mod message;
 pub mod motd;
 pub mod notifications;
 pub mod search;
+pub mod stats;
 pub mod subnav;
 pub mod threads;
 pub mod users;
