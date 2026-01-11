@@ -111,6 +111,25 @@ pub async fn split_thread(
 
     sqlx::query!(
         r#"
+        WITH RECURSIVE ancestors AS (
+            SELECT parent_id AS message_id FROM messages WHERE message_id = $1 AND parent_id IS NOT NULL
+            UNION
+            SELECT m.parent_id FROM messages m JOIN ancestors a ON m.message_id = a.message_id
+            WHERE m.parent_id IS NOT NULL
+        )
+        INSERT INTO subscriptions (user_id, message_id)
+        SELECT DISTINCT s.user_id, $1
+        FROM subscriptions s
+        WHERE s.message_id IN (SELECT message_id FROM ancestors)
+        ON CONFLICT DO NOTHING
+        "#,
+        message.message_id
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query!(
+        r#"
         UPDATE messages
         SET thread_id = $2,
             forum_id = $3,

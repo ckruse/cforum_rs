@@ -1,4 +1,4 @@
-use cf_domains::messages::Message;
+use cf_domains::messages::{self, Message};
 use cf_domains::threads::moderation;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -161,4 +161,47 @@ async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
     assert_eq!(paths, expected);
 
     assert_eq!(audits(new_thread.thread_id, "split", &db).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let a = UserBuilder::new().create(&db).await;
+    let b = UserBuilder::new().create(&db).await;
+    let c = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let middle = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    let split = MessageBuilder::new().thread(&thread).parent(&middle).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&split).create(&db).await;
+
+    messages::subscribe(a.user_id, root.message_id, &db).await.unwrap();
+    messages::subscribe(b.user_id, middle.message_id, &db).await.unwrap();
+    messages::subscribe(c.user_id, answer.message_id, &db).await.unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+    moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let subscriptions: Vec<(i64, i64)> =
+        sqlx::query_as("SELECT user_id, message_id FROM subscriptions ORDER BY user_id, message_id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        subscriptions,
+        vec![
+            (a.user_id, root.message_id),
+            (a.user_id, split.message_id),
+            (b.user_id, middle.message_id),
+            (b.user_id, split.message_id),
+            (c.user_id, answer.message_id),
+        ]
+    );
 }
