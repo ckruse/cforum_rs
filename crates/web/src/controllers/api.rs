@@ -1,4 +1,3 @@
-use axum::extract::multipart::MultipartError;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -12,9 +11,9 @@ use serde_json::json;
 
 use crate::error::{ApiError, WebError};
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::views::cites::vote_result;
 use crate::views::{mails, message};
+use crate::{helpers, paths};
 
 const MAX_SUGGESTIONS: i64 = 10;
 const MAX_PREVIEW_BYTES: usize = 64 * 1024;
@@ -143,34 +142,6 @@ fn image_error(status: StatusCode, message: impl Into<String>) -> Response {
     (status, [(header::CACHE_CONTROL, "private, no-cache")], body).into_response()
 }
 
-enum ReadError {
-    TooLarge,
-    Multipart(MultipartError),
-}
-
-async fn read_image(multipart: &mut Multipart, limit: usize) -> Result<Option<(Vec<u8>, Option<String>)>, ReadError> {
-    while let Some(mut field) = multipart.next_field().await.map_err(ReadError::Multipart)? {
-        if field.name() != Some("image") {
-            continue;
-        }
-
-        let orig_name = field.file_name().map(str::to_owned);
-        let mut bytes = Vec::new();
-
-        while let Some(chunk) = field.chunk().await.map_err(ReadError::Multipart)? {
-            if bytes.len() + chunk.len() > limit {
-                return Err(ReadError::TooLarge);
-            }
-
-            bytes.extend_from_slice(&chunk);
-        }
-
-        return Ok(Some((bytes, orig_name)));
-    }
-
-    Ok(None)
-}
-
 #[debug_handler]
 pub async fn upload_image(
     State(state): State<AppState>,
@@ -190,10 +161,10 @@ pub async fn upload_image(
     let max_mb = media::max_filesize_mb(&ctx.settings);
     let limit = usize::try_from(max_mb * 1024 * 1024).unwrap_or(usize::MAX);
 
-    let image = match read_image(&mut multipart, limit).await {
+    let image = match helpers::read_upload(&mut multipart, "image", limit).await {
         Ok(image) => image,
 
-        Err(ReadError::Multipart(error)) if error.status() != StatusCode::PAYLOAD_TOO_LARGE => {
+        Err(helpers::ReadError::Multipart(error)) if error.status() != StatusCode::PAYLOAD_TOO_LARGE => {
             return Ok(image_error(
                 error.status(),
                 "Das Bild konnte nicht übertragen werden. Bitte versuche es noch einmal.",

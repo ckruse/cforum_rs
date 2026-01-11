@@ -36,6 +36,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_web::jobs::users::UserConfirmationMailerJob>()
         .register::<cf_web::jobs::users::ResendUserConfirmationMailerJob>()
         .register::<cf_web::jobs::users::ResetPasswordMailerJob>()
+        .register::<cf_web::jobs::users::EmailChangeMailerJob>()
         .register::<cf_web::jobs::messages::NotifyNewThreadJob>()
         .register::<cf_web::jobs::messages::NotifyNewMessageJob>()
         .register::<cf_web::jobs::messages::NotifyMentionsJob>()

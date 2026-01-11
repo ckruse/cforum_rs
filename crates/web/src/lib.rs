@@ -106,16 +106,28 @@ where
             get(controllers::users::passwords::edit)
                 .post(controllers::users::passwords::update.layer(reset_confirm_limit)),
         )
-        .route("/users", get(controllers::users::index))
-        .route("/users/deletion-started", get(controllers::users::deletion::started))
-        .route("/users/{id}", get(controllers::users::show))
-        .route(
-            "/users/{id}/delete",
-            get(controllers::users::deletion::confirm).post(controllers::users::deletion::delete),
+        .nest(
+            "/users",
+            Router::new()
+                .route("/", get(controllers::users::index))
+                .route("/deletion-started", get(controllers::users::deletion::started))
+                .route("/confirm-email", get(controllers::users::profile::confirm_email))
+                .route("/{id}", get(controllers::users::show))
+                .route(
+                    "/{id}/delete",
+                    get(controllers::users::deletion::confirm).post(controllers::users::deletion::delete),
+                )
+                .route("/{id}/edit", get(controllers::users::profile::edit).post(controllers::users::profile::update))
+                .route(
+                    "/{id}/avatar",
+                    post(controllers::users::avatar::upload)
+                        .layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
+                )
+                .route("/{id}/avatar/delete", post(controllers::users::avatar::delete))
+                .route("/{id}/messages", get(controllers::users::messages))
+                .route("/{id}/scores", get(controllers::users::scores))
+                .route("/{id}/votes", get(controllers::users::votes)),
         )
-        .route("/users/{id}/messages", get(controllers::users::messages))
-        .route("/users/{id}/scores", get(controllers::users::scores))
-        .route("/users/{id}/votes", get(controllers::users::votes))
         .route("/__rewrite/m/{id}", get(controllers::url_rewrite::message))
         .route("/__rewrite/t/{tid}/m/{mid}", get(controllers::url_rewrite::old_message))
         .route("/archiv", get(controllers::url_rewrite::archive))

@@ -41,6 +41,7 @@ pub struct Inner {
     pub anonymous_uuid: Option<String>,
     pub header_search_sections: Vec<i32>,
     pub motds: Vec<String>,
+    pub own_assets: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -93,6 +94,13 @@ impl Ctx {
         }))
     }
 
+    pub fn without_own_assets(&self) -> Self {
+        Self(Arc::new(Inner {
+            own_assets: false,
+            ..(*self.0).clone()
+        }))
+    }
+
     pub fn actor(&self) -> Actor<'_> {
         Actor::new(self.current_user.as_deref(), self.anonymous_uuid.as_deref())
     }
@@ -136,11 +144,9 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
         original_path,
         header_search_sections,
-        motds: motds(
-            &state.settings(None),
-            &state.settings(current_forum.as_ref().map(|f| f.forum_id)),
-        ),
+        motds: motds(&state.settings(None), &state.settings(current_forum.as_ref().map(|f| f.forum_id))),
         is_blog: request.uri().path().starts_with("/__blog"),
+        own_assets: true,
         config: state.config.clone(),
         current_user,
         current_forum,

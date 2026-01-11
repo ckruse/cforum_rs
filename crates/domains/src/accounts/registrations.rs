@@ -17,20 +17,61 @@ pub struct RegistrationData {
     pub password_confirmation: String,
 }
 
-async fn username_taken(username: &str, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+async fn username_taken(username: &str, except: Option<i64>, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
     sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
           SELECT user_id
           FROM users
-          WHERE LOWER(username) = LOWER($1)
+          WHERE LOWER(username) = LOWER($1) AND user_id IS DISTINCT FROM $2
         ) AS "result!"
         "#,
-        username
+        username,
+        except
     )
     .fetch_one(db)
     .await
     .map_err(CoreError::from)
+}
+
+pub(crate) async fn validate_username(
+    errors: &mut FieldErrors,
+    username: &str,
+    nick_denylist: &[String],
+    except: Option<i64>,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    validations::required(errors, "username", Some(username), "Bitte geben Sie einen Benutzernamen an!");
+
+    validations::min_length(
+        errors,
+        "username",
+        Some(username),
+        3,
+        "Der Benutzername muss mindestens 3 Zeichen lang sein!",
+    );
+
+    validations::max_length(
+        errors,
+        "username",
+        Some(username),
+        60,
+        "Der Benutzername darf höchstens 60 Zeichen lang sein!",
+    );
+
+    validations::denylist(errors, "username", Some(username), nick_denylist, "Dieser Benutzername ist nicht erlaubt!");
+
+    if username_taken(username, except, db).await? {
+        errors.add("username", "Der Benutzername ist bereits vergeben!");
+    }
+
+    Ok(())
+}
+
+pub(crate) fn validate_email(errors: &mut FieldErrors, field: &str, email: &str) {
+    validations::required(errors, field, Some(email), "Bitte geben Sie eine Email-Adresse an!");
+    validations::email_format(errors, field, Some(email), "Bitte geben Sie eine gültige Email-Adresse an!");
+    validations::max_length(errors, field, Some(email), 255, "Die Email-Adresse darf höchstens 255 Zeichen lang sein!");
 }
 
 pub async fn validate_registration(
@@ -40,51 +81,8 @@ pub async fn validate_registration(
 ) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
-    validations::required(&mut errors, "username", Some(&data.username), "Bitte geben Sie einen Benutzernamen an!");
-
-    validations::min_length(
-        &mut errors,
-        "username",
-        Some(&data.username),
-        3,
-        "Der Benutzername muss mindestens 3 Zeichen lang sein!",
-    );
-
-    validations::max_length(
-        &mut errors,
-        "username",
-        Some(&data.username),
-        60,
-        "Der Benutzername darf höchstens 60 Zeichen lang sein!",
-    );
-
-    validations::denylist(
-        &mut errors,
-        "username",
-        Some(&data.username),
-        nick_denylist,
-        "Dieser Benutzername ist nicht erlaubt!",
-    );
-
-    if username_taken(&data.username, &mut *db).await? {
-        errors.add("username", "Der Benutzername ist bereits vergeben!");
-    }
-
-    validations::required(&mut errors, "email", Some(&data.email), "Bitte geben Sie eine Email-Adresse an!");
-    validations::email_format(
-        &mut errors,
-        "email",
-        Some(&data.email),
-        "Bitte geben Sie eine gültige Email-Adresse an!",
-    );
-
-    validations::max_length(
-        &mut errors,
-        "email",
-        Some(&data.email),
-        255,
-        "Die Email-Adresse darf höchstens 255 Zeichen lang sein!",
-    );
+    validate_username(&mut errors, &data.username, nick_denylist, None, &mut *db).await?;
+    validate_email(&mut errors, "email", &data.email);
 
     validate_password(&mut errors, &data.password, &data.password_confirmation);
 
@@ -159,6 +157,7 @@ pub async fn confirm_user(token: &str, db: impl Acquire<'_, Database = Postgres>
             confirmation_token = NULL
         WHERE
             confirmation_sent_at > NOW() AT TIME ZONE 'utc' - interval '24 hours'
+            AND confirmed_at IS NULL
             AND active = true
             AND NOT in_deletion
             AND confirmation_token = $1

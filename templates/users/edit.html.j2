@@ -1,0 +1,158 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{%- macro choice(name, legend, options) -%}
+  <fieldset class="cf-cgroup cf-choice{% if !error_list(name).is_empty() %} has-error{% endif %}"{{ form::described(name, "") }}>
+    <legend>{{ legend }}{{ form::legend_errors(name) }}</legend>
+    {%- for (option, label) in options %}
+    {{ form::radio(name, value(name), **option, label) }}
+    {%- endfor %}
+  </fieldset>
+{%- endmacro -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="edit-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <nav class="cf-button-nav-list" aria-label="Abschnitte">
+    <ul>
+      <li><a href="#avatar">Avatar</a></li>
+      <li><a href="#user-information">Benutzer-Informationen</a></li>
+      {%- if shows("email") %}
+      <li><a href="#personal-information">Persönliche Informationen</a></li>
+      {%- endif %}
+      <li><a href="#comfort">Komfort-Funktionen</a></li>
+      <li><a href="#notifications">Benachrichtigungen</a></li>
+      <li><a href="#personalization">Personalisierung</a></li>
+      <li><a href="#readability">Lesbarkeit und Übersicht</a></li>
+    </ul>
+  </nav>
+
+  <section id="avatar" aria-labelledby="avatar-title">
+    <h2 id="avatar-title">Avatar</h2>
+
+    <form class="cf-form cf-avatar-form" method="post" data-validate enctype="multipart/form-data" action="{{ paths::user_avatar_url(ctx, user.user_id.clone()) }}" aria-labelledby="avatar-title">
+      {%- if let Some(avatar) = avatar %}
+      <img class="avatar" src="{{ avatar }}" alt="Avatar von {{ user.username }}" width="100" height="100">
+      {%- endif %}
+
+      <div class="cf-cgroup">
+        <label for="user_avatar">Neues Bild</label>
+        <input id="user_avatar" name="avatar" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required aria-describedby="avatar-help">
+        <span class="help" id="avatar-help">PNG, JPEG, GIF oder WebP; das Bild wird quadratisch zugeschnitten.</span>
+      </div>
+
+      <p class="form-actions">
+        <button type="submit" class="cf-primary-btn">Avatar hochladen</button>
+        {%- if user.avatar_file_name.is_some() %}
+        <button type="submit" class="cf-destructive-btn" formaction="{{ paths::delete_user_avatar_url(ctx, user.user_id.clone()) }}" formenctype="application/x-www-form-urlencoded" formnovalidate data-confirm="Avatar wirklich löschen?"><span data-confirm-label>Avatar löschen</span></button>
+        {%- endif %}
+      </p>
+    </form>
+  </section>
+
+  <form class="cf-form cf-settings-form" method="post" data-validate action="{{ paths::edit_user_url(ctx, user.user_id.clone()) }}" aria-labelledby="edit-title">
+    <section id="user-information" aria-labelledby="user-information-title">
+      <h2 id="user-information-title">Benutzer-Informationen</h2>
+
+      {{ form::text_field("username", "Benutzername", value("username"), "text", 60, "", true, "", "autocomplete=\"username\"") }}
+      {{ form::text_field("user_email", "Email-Adresse", value("user_email"), "email", 255, "", true, email_help(), "autocomplete=\"email\"") }}
+    </section>
+
+    {%- if shows("email") %}
+    <section id="personal-information" aria-labelledby="personal-information-title">
+      <h2 id="personal-information-title">Persönliche Informationen</h2>
+
+      {{ form::text_field("email", "Öffentliche Email-Adresse", value("email"), "email", 0, "mail@example.com", false, "", "") }}
+      {{ form::text_field("url", "Homepage", value("url"), "url", 0, "https://example.com/", false, "", "") }}
+      {%- if shows("norelnofollow") %}
+      {{ form::checkbox("norelnofollow", "rel=nofollow von meiner Homepage-URL entfernen", value("norelnofollow"), "yes", "no") }}
+      {%- endif %}
+      {{ form::text_field("jabber_id", "Jabber-ID", value("jabber_id"), "text", 0, "", false, "", "") }}
+      {{ form::text_field("twitter_handle", "Twitter-Name", value("twitter_handle"), "text", 0, "", false, "", "") }}
+      {{ form::textarea("description", "Beschreibung", value("description"), "", "", "") }}
+    </section>
+    {%- endif %}
+
+    <section id="comfort" aria-labelledby="comfort-title">
+      <h2 id="comfort-title">Komfort-Funktionen</h2>
+
+      {{ form::textarea("greeting", "Anrede", value("greeting"), "Hallo {$name},", "", "") }}
+      {{ form::textarea("farewell", "Grußformel", value("farewell"), "Viele Grüße", "", "") }}
+      {{ form::textarea("signature", "Signatur", value("signature"), "", "", "") }}
+      {{ form::checkbox("quote_signature", "Signatur beim Antworten zitieren", value("quote_signature"), "yes", "no") }}
+      {{ choice("quote_by_default", "Beim Antworten zitieren", [("yes", "immer"), ("no", "nie"), ("button", "zwei Buttons anzeigen")]) }}
+      {{ form::checkbox("show_unread_notifications_in_title", "Anzahl ungelesener Benachrichtigungen im Titel anzeigen", value("show_unread_notifications_in_title"), "yes", "no") }}
+      {{ form::checkbox("show_unread_pms_in_title", "Anzahl ungelesener privater Nachrichten im Titel anzeigen", value("show_unread_pms_in_title"), "yes", "no") }}
+      {{ form::checkbox("show_new_messages_since_last_visit_in_title", "Anzahl neuer Beiträge seit dem letzten Besuch im Titel anzeigen", value("show_new_messages_since_last_visit_in_title"), "yes", "no") }}
+      {{ form::checkbox("target_blank_for_posting_links", "Links in Beiträgen in einem neuen Fenster oder Tab öffnen", value("target_blank_for_posting_links"), "yes", "no") }}
+      {{ form::text_field("autorefresh", "Forums-Übersicht automatisch neu laden", value("autorefresh"), "number", 0, "", false, "in Minuten; leer lassen zum Abschalten", "min=\"0\"") }}
+    </section>
+
+    <section id="notifications" aria-labelledby="notifications-title">
+      <h2 id="notifications-title">Benachrichtigungen</h2>
+
+      {{ form::checkbox("notify_on_new_mail", "per Mail über neue private Nachrichten benachrichtigen", value("notify_on_new_mail"), "email", "no") }}
+      {{ form::checkbox("notify_on_new_thread", "über neue Threads benachrichtigen", value("notify_on_new_thread"), "yes", "no") }}
+      {{ choice("autosubscribe_on_post", "Beim Schreiben automatisch abonnieren", [("no", "nichts"), ("yes", "den beantworteten Beitrag"), ("own", "den eigenen Beitrag"), ("root", "den ganzen Thread")]) }}
+      {{ form::checkbox("notify_on_abonement_activity", "per Mail über neue Antworten in Abonnements benachrichtigen", value("notify_on_abonement_activity"), "email", "no") }}
+      {{ choice("notify_on_mention", "Bei Erwähnungen benachrichtigen", [("yes", "ja"), ("no", "nein"), ("email", "ja, auch per Mail")]) }}
+      {{ choice("notify_on_cite", "Bei neuen Zitaten aus eigenen Beiträgen benachrichtigen", [("yes", "ja"), ("no", "nein"), ("email", "ja, auch per Mail")]) }}
+      {%- if shows("notify_on_flagged") %}
+      {{ form::checkbox("notify_on_flagged", "per Mail über gemeldete Beiträge benachrichtigen", value("notify_on_flagged"), "email", "no") }}
+      {%- endif %}
+      {{ form::checkbox("delete_read_notifications", "gelesene Benachrichtigungen automatisch löschen", value("delete_read_notifications"), "yes", "no") }}
+    </section>
+
+    <section id="personalization" aria-labelledby="personalization-title">
+      <h2 id="personalization-title">Personalisierung</h2>
+
+      {{ choice("open_close_default", "Threads in der Übersicht", [("open", "aufgeklappt"), ("closed", "zugeklappt")]) }}
+      {{ form::checkbox("open_close_close_when_read", "gelesene Threads zuklappen", value("open_close_close_when_read"), "yes", "no") }}
+      {{ form::text_field("own_css_file", "Eigene CSS-Datei", value("own_css_file"), "url", 0, "https://example.com/forum.css", false, "", "") }}
+      {{ form::text_field("own_js_file", "Eigene JavaScript-Datei", value("own_js_file"), "url", 0, "https://example.com/forum.js", false, "", "") }}
+      {{ form::textarea("own_css", "Eigenes CSS", value("own_css"), "", "Eigenes CSS und JavaScript sind auf dieser Seite abgeschaltet.", "class=\"code\"") }}
+      {{ form::textarea("own_js", "Eigenes JavaScript", value("own_js"), "", "", "class=\"code\"") }}
+      {{ form::text_field("date_format_index", "Datumsformat in der Übersicht", value("date_format_index"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
+      {{ form::text_field("date_format_post", "Datumsformat in Beiträgen", value("date_format_post"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
+      {{ form::text_field("date_format_default", "Datumsformat sonst", value("date_format_default"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
+    </section>
+
+    <section id="readability" aria-labelledby="readability-title">
+      <h2 id="readability-title">Lesbarkeit und Übersicht</h2>
+
+      {{ choice("standard_view", "Standard-Ansicht", [("nested-view", "verschachtelt"), ("thread-view", "Thread-Ansicht")]) }}
+      {{ form::checkbox("fold_read_nested", "gelesene Beiträge in der verschachtelten Ansicht einklappen", value("fold_read_nested"), "yes", "no") }}
+      {{ form::checkbox("fold_quotes", "Zitate einklappen", value("fold_quotes"), "yes", "no") }}
+      {{ form::checkbox("mark_nested_read_via_js", "Beiträge in der verschachtelten Ansicht beim Lesen als gelesen markieren", value("mark_nested_read_via_js"), "yes", "no") }}
+      {{ form::checkbox("hide_subjects_unchanged", "unveränderte Betreffs ausblenden", value("hide_subjects_unchanged"), "yes", "no") }}
+      {{ form::checkbox("hide_repeating_tags", "wiederholte Tags ausblenden", value("hide_repeating_tags"), "yes", "no") }}
+      {{ form::checkbox("mark_suspicious", "verdächtige Namen markieren", value("mark_suspicious"), "yes", "no") }}
+      {{ choice("sort_threads", "Threads sortieren", [("newest-first", "neueste Aktivität zuerst"), ("descending", "neueste zuerst"), ("ascending", "älteste zuerst")]) }}
+      {{ choice("sort_messages", "Beiträge sortieren", [("ascending", "älteste zuerst"), ("descending", "neueste zuerst")]) }}
+      {{ form::checkbox("use_paging", "Seiten in der Übersicht verwenden", value("use_paging"), "yes", "no") }}
+      {{ form::checkbox("highlight_self", "eigene Beiträge hervorheben", value("highlight_self"), "yes", "no") }}
+      {{ form::checkbox("hide_read_threads", "gelesene Threads ausblenden", value("hide_read_threads"), "yes", "no") }}
+      {{ choice("mail_thread_sort", "Private Nachrichten sortieren", [("ascending", "älteste zuerst"), ("descending", "neueste zuerst")]) }}
+      {{ form::text_field("highlighted_users", "Hervorgehobene Benutzer", value("highlighted_users"), "text", 0, "", false, "eine durch Kommata getrennte Liste von Benutzernamen", "") }}
+    </section>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Änderungen speichern</button>
+      {%- if own %}
+      <a class="cf-btn" href="{{ paths::change_password_url(ctx) }}">Passwort ändern</a>
+      {%- endif %}
+      <a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">abbrechen</a>
+    </p>
+  </form>
+
+  <p class="form-actions">
+    <a class="cf-btn" href="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}">Benutzerkonto löschen</a>
+  </p>
+{% endblock %}

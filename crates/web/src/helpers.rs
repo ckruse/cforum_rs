@@ -2,6 +2,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::extract::Multipart;
+use axum::extract::multipart::MultipartError;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
@@ -329,4 +331,36 @@ pub fn is_js_fetch(headers: &HeaderMap) -> bool {
         .get("sec-fetch-dest")
         .and_then(|value| value.to_str().ok())
         .is_some_and(|dest| dest != "document")
+}
+
+pub enum ReadError {
+    TooLarge,
+    Multipart(MultipartError),
+}
+
+pub async fn read_upload(
+    multipart: &mut Multipart,
+    name: &str,
+    limit: usize,
+) -> Result<Option<(Vec<u8>, Option<String>)>, ReadError> {
+    while let Some(mut field) = multipart.next_field().await.map_err(ReadError::Multipart)? {
+        if field.name() != Some(name) {
+            continue;
+        }
+
+        let orig_name = field.file_name().map(str::to_owned);
+        let mut bytes = Vec::new();
+
+        while let Some(chunk) = field.chunk().await.map_err(ReadError::Multipart)? {
+            if bytes.len() + chunk.len() > limit {
+                return Err(ReadError::TooLarge);
+            }
+
+            bytes.extend_from_slice(&chunk);
+        }
+
+        return Ok(Some((bytes, orig_name)));
+    }
+
+    Ok(None)
 }

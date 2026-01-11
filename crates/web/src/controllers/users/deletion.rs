@@ -8,11 +8,12 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, User};
 use cf_domains::auditing::Act;
-use cf_domains::{AppState, paths as domain_paths, profiles};
+use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
+use super::editable_user;
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::build_cookie;
@@ -31,7 +32,7 @@ struct DeleteTpl {
 impl DeleteTpl {
     fn new(ctx: Ctx, user: User, own: bool, errors: FieldErrors) -> Self {
         Self {
-            ctx,
+            ctx: ctx.without_own_assets(),
             title: format!("Benutzerkonto „{}“ löschen", user.username),
             user,
             own,
@@ -63,7 +64,7 @@ pub struct DeleteData {
 
 #[debug_handler]
 pub async fn confirm(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i64>) -> Result<Response, WebError> {
-    let (user, own) = target(&state, &ctx, user_id).await?;
+    let (user, own) = editable_user(&state, &ctx, user_id).await?;
 
     Ok(DeleteTpl::new(ctx, user, own, FieldErrors::new()).into_response())
 }
@@ -77,7 +78,7 @@ pub async fn delete(
     Path(user_id): Path<i64>,
     Form(data): Form<DeleteData>,
 ) -> Result<Response, WebError> {
-    let (user, own) = target(&state, &ctx, user_id).await?;
+    let (user, own) = editable_user(&state, &ctx, user_id).await?;
 
     if own {
         match accounts::authenticate_loaded_user(Some(user.clone()), &data.password, &state.pool).await {
@@ -124,21 +125,6 @@ pub async fn started(ctx: Ctx) -> impl IntoResponse {
         ctx,
         title: "Benutzerkonto wird gelöscht",
     }
-}
-
-async fn target(state: &AppState, ctx: &Ctx, user_id: i64) -> Result<(User, bool), WebError> {
-    let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user_id);
-
-    if !own && !ctx.is_admin() {
-        return Err(WebError::Forbidden);
-    }
-
-    let user = profiles::get_profile_user(user_id, &state.pool)
-        .await?
-        .filter(|user| !user.in_deletion)
-        .ok_or(WebError::NotFound)?;
-
-    Ok((user, own))
 }
 
 fn rejected(ctx: Ctx, user: User, own: bool, errors: FieldErrors) -> Response {

@@ -19,8 +19,10 @@ use crate::view_options::ViewOptions;
 use crate::views::threads::ThreadListBuilder;
 use crate::views::users::{self as views, Month, ScoreRow, SortHeader};
 
+pub mod avatar;
 pub mod deletion;
 pub mod passwords;
+pub mod profile;
 pub mod register;
 
 const USERS_PER_PAGE: i64 = 50;
@@ -389,4 +391,19 @@ fn public_profile(user: &User) -> bool {
 
 fn present(value: Option<String>) -> Option<String> {
     value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+async fn editable_user(state: &AppState, ctx: &Ctx, user_id: i64) -> Result<(User, bool), WebError> {
+    let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user_id);
+
+    if !own && !ctx.is_admin() {
+        return Err(WebError::Forbidden);
+    }
+
+    let user = profiles::get_profile_user(user_id, &state.pool)
+        .await?
+        .filter(|user| !user.in_deletion)
+        .ok_or(WebError::NotFound)?;
+
+    Ok((user, own))
 }

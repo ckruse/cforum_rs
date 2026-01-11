@@ -10,17 +10,21 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 
 mod authentication;
 mod authors;
+mod avatar;
 mod deletion;
 mod mentions;
 mod passwords;
+mod profile;
 mod registrations;
 mod remember;
 
 pub use authentication::*;
 pub use authors::*;
+pub use avatar::*;
 pub use deletion::*;
 pub use mentions::*;
 pub use passwords::*;
+pub use profile::*;
 pub use registrations::*;
 pub use remember::*;
 

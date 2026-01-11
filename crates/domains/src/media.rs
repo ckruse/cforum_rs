@@ -327,7 +327,7 @@ fn write_scaled(
     write_atomically(target, None, |out| encode(&scaled, format, out))
 }
 
-fn decode(bytes: &[u8]) -> Result<DynamicImage, ScaleError> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<DynamicImage, ScaleError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(undecodable)?;

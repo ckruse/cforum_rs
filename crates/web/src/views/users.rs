@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+
+use cf_domains::accounts::User;
 use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
 use cf_domains::profiles::{Column, MonthCount, ScoreEntry};
+use cf_domains::settings::{self, Options};
 use url::Url;
 
 use crate::helpers::{self, MONTH_NAMES};
@@ -245,4 +249,18 @@ pub fn description_html(ctx: &Ctx, user_id: i64, text: &str) -> Option<String> {
     let doc_id = format!("u-{user_id}");
 
     Some(cf_markdown::render(text, &markdown_config(ctx), Some(&doc_id), &[]))
+}
+
+pub fn profile_values(user: &User, options: &Options) -> HashMap<String, String> {
+    let mut values = settings::option_values(options);
+    values.insert("username".to_owned(), user.username.clone());
+    values.insert("user_email".to_owned(), user.email.clone().unwrap_or_default());
+
+    values
+}
+
+pub fn submitted_values(form: Vec<(String, String)>) -> HashMap<String, String> {
+    form.into_iter()
+        .map(|(key, value)| (key, value.replace("\r\n", "\n")))
+        .collect()
 }

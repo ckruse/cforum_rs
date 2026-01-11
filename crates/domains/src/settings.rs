@@ -2,8 +2,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
 use serde::{Deserialize, Serialize};
-use sqlx::PgExecutor;
+use serde_json::{Map, Value};
+use sqlx::{PgConnection, PgExecutor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -719,4 +721,143 @@ pub async fn load_settings(db: impl PgExecutor<'_>) -> Result<Vec<Settings>, Cor
         .fetch_all(db)
         .await
         .map_err(CoreError::from)
+}
+
+pub const USER_KEYS: &[&str] = &[
+    "email",
+    "url",
+    "norelnofollow",
+    "description",
+    "jabber_id",
+    "twitter_handle",
+    "greeting",
+    "farewell",
+    "signature",
+    "quote_signature",
+    "quote_by_default",
+    "autosubscribe_on_post",
+    "standard_view",
+    "sort_threads",
+    "sort_messages",
+    "use_paging",
+    "autorefresh",
+    "hide_read_threads",
+    "hide_subjects_unchanged",
+    "hide_repeating_tags",
+    "open_close_default",
+    "open_close_close_when_read",
+    "fold_read_nested",
+    "fold_quotes",
+    "mark_nested_read_via_js",
+    "mark_suspicious",
+    "highlight_self",
+    "highlighted_users",
+    "target_blank_for_posting_links",
+    "date_format_default",
+    "date_format_index",
+    "date_format_post",
+    "notify_on_new_thread",
+    "notify_on_abonement_activity",
+    "notify_on_mention",
+    "notify_on_flagged",
+    "notify_on_new_mail",
+    "notify_on_cite",
+    "delete_read_notifications",
+    "show_unread_notifications_in_title",
+    "show_unread_pms_in_title",
+    "show_new_messages_since_last_visit_in_title",
+    "mail_thread_sort",
+    "own_css",
+    "own_css_file",
+    "own_js",
+    "own_js_file",
+];
+
+pub fn parse_user_options(values: &HashMap<String, String>, errors: &mut FieldErrors) -> Options {
+    let mut valid = Map::new();
+
+    for (key, value) in values {
+        if !USER_KEYS.contains(&key.as_str()) {
+            continue;
+        }
+
+        let entry = Map::from_iter([(key.clone(), Value::String(value.clone()))]);
+
+        if serde_json::from_value::<Options>(Value::Object(entry)).is_ok() {
+            valid.insert(key.clone(), Value::String(value.clone()));
+        } else {
+            errors.add(key, "Der Wert ist ungültig!");
+        }
+    }
+
+    serde_json::from_value(Value::Object(valid)).unwrap_or_default()
+}
+
+pub fn option_values(options: &Options) -> HashMap<String, String> {
+    let Ok(Value::Object(map)) = serde_json::to_value(options) else {
+        return HashMap::new();
+    };
+
+    map.into_iter()
+        .filter(|(key, _)| USER_KEYS.contains(&key.as_str()))
+        .map(|(key, value)| {
+            let value = match value {
+                Value::Null => String::new(),
+                Value::String(value) => value,
+                value => value.to_string(),
+            };
+
+            (key, value)
+        })
+        .collect()
+}
+
+pub async fn save_user_options(
+    user_id: i64,
+    options: &Options,
+    keys: &[&str],
+    defaults: &Options,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let (Ok(Value::Object(values)), Ok(Value::Object(defaults))) =
+        (serde_json::to_value(options), serde_json::to_value(defaults))
+    else {
+        return Err(CoreError::General("options must serialize to a map".to_owned()));
+    };
+
+    let mut removed = Vec::new();
+    let mut set = Map::new();
+
+    for key in keys.iter().filter(|key| USER_KEYS.contains(key)) {
+        let value = values.get(*key).unwrap_or(&Value::Null);
+
+        if value.is_null() || defaults.get(*key) == Some(value) {
+            removed.push((*key).to_owned());
+        } else {
+            set.insert((*key).to_owned(), value.clone());
+        }
+    }
+
+    let set = Value::Object(set);
+
+    let updated = sqlx::query!(
+        r#"
+        UPDATE settings
+        SET options = (COALESCE(options, '{}'::jsonb) - $2::text[]) || $3::jsonb
+        WHERE user_id = $1 AND forum_id IS NULL
+        "#,
+        user_id,
+        &removed,
+        set
+    )
+    .execute(&mut *db)
+    .await?;
+
+    if updated.rows_affected() == 0 {
+        sqlx::query!("INSERT INTO settings (user_id, options) VALUES ($1, $2)", user_id, set)
+            .execute(&mut *db)
+            .await?;
+    }
+
+    Ok(())
 }

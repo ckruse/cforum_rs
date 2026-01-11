@@ -304,7 +304,7 @@ fn avatar_style_url(config: &Config, user: Option<&impl HasAvatar>, style: &str)
     Some(url)
 }
 
-fn id_partition(id: i64) -> String {
+pub(crate) fn id_partition(id: i64) -> String {
     let padded = format!("{id:09}");
     format!("{}/{}/{}", &padded[0..3], &padded[3..6], &padded[6..])
 }
@@ -426,6 +426,22 @@ pub fn edit_user_url(config: &Config, user_id: i64) -> String {
     url.push_str("users/");
     url.push_str(user_id.as_str());
     url.push_str("/edit");
+
+    url
+}
+
+pub fn user_avatar_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "avatar")
+}
+
+pub fn delete_user_avatar_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "avatar/delete")
+}
+
+pub fn confirm_email_url(config: &Config, token: &str) -> String {
+    let mut url = root_url_internal(config, 26 + token.len());
+    url.push_str("users/confirm-email?token=");
+    url.extend(utf8_percent_encode(token, NON_ALPHANUMERIC));
 
     url
 }

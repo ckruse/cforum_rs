@@ -1,0 +1,201 @@
+use axum::body::Body;
+use axum::http::{Response, StatusCode};
+use cf_domains::accounts::{self, User};
+use cf_fixtures::UserBuilder;
+use cf_jobs::WorkerJob;
+use cf_web::jobs::users::EmailChangeMailerJob;
+use pretty_assertions::assert_eq;
+use serde_json::json;
+use sqlx::PgPool;
+
+use super::App;
+
+async fn get(app: &App, path: &str, user: &User) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+
+    cf_fixtures::get(path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn update(app: &App, editor: &User, user: &User, form: &[(&str, &str)]) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, editor).await;
+
+    cf_fixtures::post(&format!("/users/{}/edit", user.user_id))
+        .form(form)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn stored_options(pool: &PgPool, user: &User) -> serde_json::Value {
+    sqlx::query_scalar("SELECT options FROM settings WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn only_the_user_and_admins_may_edit(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let stranger = UserBuilder::new().create(&pool).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let app = App::new(pool).await;
+    let path = format!("/users/{}/edit", user.user_id);
+
+    assert_eq!(StatusCode::FORBIDDEN, get(&app, &path, &stranger).await.status());
+    assert_eq!(StatusCode::OK, get(&app, &path, &admin).await.status());
+    assert_eq!(StatusCode::OK, get(&app, &path, &user).await.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
+    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    sqlx::query("INSERT INTO settings (user_id, options) VALUES ($1, $2)")
+        .bind(user.user_id)
+        .bind(json!({ "notify_on_move": "email", "fold_quotes": "yes" }))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    let response = update(
+        &app,
+        &user,
+        &user,
+        &[
+            ("username", &user.username),
+            ("user_email", "han@example.org"),
+            ("fold_quotes", "no"),
+            ("highlight_self", "no"),
+            ("highlight_self", "no"),
+            ("sort_messages", "ascending"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(stored_options(&pool, &user).await, json!({ "notify_on_move": "email", "highlight_self": "no" }));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invalid_values_are_shown_again(pool: PgPool) {
+    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = update(
+        &app,
+        &user,
+        &user,
+        &[
+            ("username", &user.username),
+            ("user_email", "han@example.org"),
+            ("own_css_file", "http://example.org/my.css"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+
+    let body = super::body_text(response).await;
+    assert!(body.contains("Die Adresse muss mit https:// beginnen!"), "{body}");
+    assert!(body.contains(r#"value="http://example.org/my.css""#), "{body}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
+    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response =
+        update(&app, &user, &user, &[("username", &user.username), ("user_email", "solo@example.org")]).await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let pending = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    assert_eq!(pending.email.as_deref(), Some("han@example.org"));
+    assert_eq!(pending.unconfirmed_email.as_deref(), Some("solo@example.org"));
+
+    EmailChangeMailerJob { user_id: user.user_id }
+        .execute(app.state.clone(), &cf_fixtures::job_model::<EmailChangeMailerJob>())
+        .await
+        .expect("mail should be sent");
+
+    let sent = app.state.outbox.sent();
+    assert_eq!("solo@example.org", sent[0].to_email);
+
+    let token = sent[0]
+        .text
+        .split("token=")
+        .nth(1)
+        .and_then(|rest| rest.split_whitespace().next())
+        .unwrap();
+
+    assert!(accounts::confirm_user(token, &pool).await.unwrap().is_none());
+
+    let response = cf_fixtures::get(&format!("/users/confirm-email?token={token}"))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let confirmed = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    assert_eq!(confirmed.email.as_deref(), Some("solo@example.org"));
+    assert_eq!(confirmed.unconfirmed_email, None);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn avatars_are_converted_and_removed(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let mut jpeg = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(300, 200)
+        .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+        .unwrap();
+
+    let response = cf_fixtures::post(&format!("/users/{}/avatar", user.user_id))
+        .multipart("avatar", "ich.jpg", &jpeg.into_inner())
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let stored = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    let file_name = stored.avatar_file_name.expect("avatar should be stored");
+    let dir = app.state.config.avatar_dir.join(format!("000/000/{:03}", user.user_id));
+
+    let medium = image::open(dir.join("medium").join(&file_name)).unwrap();
+    assert_eq!((medium.width(), medium.height()), (100, 100));
+    assert!(dir.join("thumb").join(&file_name).exists());
+
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&format!("/users/{}/avatar/delete", user.user_id))
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let stored = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    assert_eq!(stored.avatar_file_name, None);
+    assert!(!dir.join("medium").join(&file_name).exists());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn own_css_is_disabled_on_the_edit_page(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    sqlx::query("INSERT INTO settings (user_id, options) VALUES ($1, $2)")
+        .bind(user.user_id)
+        .bind(json!({ "own_css": "body { color: hotpink }" }))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let app = App::new(pool).await;
+
+    let elsewhere = super::body_text(get(&app, &format!("/users/{}", user.user_id), &user).await).await;
+    assert!(elsewhere.contains("<style>body { color: hotpink }</style>"), "{elsewhere}");
+
+    let edit = super::body_text(get(&app, &format!("/users/{}/edit", user.user_id), &user).await).await;
+    assert!(!edit.contains("<style>body { color: hotpink }</style>"), "{edit}");
+}

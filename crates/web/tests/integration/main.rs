@@ -38,6 +38,7 @@ mod no_answer;
 mod notifications;
 mod passwords;
 mod portal;
+mod profile;
 mod registrations;
 mod remember_me;
 mod search;

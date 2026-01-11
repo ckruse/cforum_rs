@@ -166,6 +166,14 @@ pub fn edit_user_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::edit_user_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }
 
+pub fn user_avatar_url(ctx: &Ctx, user_id: i64) -> String {
+    with_params(&domain::user_avatar_url(&ctx.config, user_id), &ctx.url_flags, &[])
+}
+
+pub fn delete_user_avatar_url(ctx: &Ctx, user_id: i64) -> String {
+    with_params(&domain::delete_user_avatar_url(&ctx.config, user_id), &ctx.url_flags, &[])
+}
+
 pub fn user_messages_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::user_messages_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }

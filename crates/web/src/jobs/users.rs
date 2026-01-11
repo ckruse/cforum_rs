@@ -1,7 +1,9 @@
+mod email_change_mailer_job;
 mod resend_user_confirmation_mailer_job;
 mod reset_password_mailer_job;
 mod user_confirmation_mailer_job;
 
+pub use email_change_mailer_job::EmailChangeMailerJob;
 pub use resend_user_confirmation_mailer_job::ResendUserConfirmationMailerJob;
 pub use reset_password_mailer_job::ResetPasswordMailerJob;
 pub use user_confirmation_mailer_job::UserConfirmationMailerJob;

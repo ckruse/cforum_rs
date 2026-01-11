@@ -1,0 +1,250 @@
+use std::collections::HashMap;
+
+use cf_core::CoreError;
+use cf_core::validations::{self, FieldErrors};
+use sqlx::{Connection, PgConnection, PgExecutor};
+
+use super::{User, generate_token, hash_token, validate_email, validate_username};
+use crate::auditing::{self, Act};
+use crate::settings::{self, Options};
+
+#[derive(Debug, Clone)]
+pub struct ProfileData {
+    pub username: String,
+    pub email: String,
+    pub settings: HashMap<String, String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ProfileUpdate {
+    Updated,
+    EmailChanged,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum EmailConfirmation {
+    Confirmed(i64),
+    Taken,
+    Invalid,
+}
+
+pub async fn validate_profile(
+    data: &ProfileData,
+    user: &User,
+    conf: &Options,
+    db: impl PgExecutor<'_>,
+) -> Result<FieldErrors, CoreError> {
+    let mut errors = FieldErrors::new();
+
+    let nick_denylist = conf.nick_black_list.clone().unwrap_or_default();
+    validate_username(&mut errors, &data.username, &nick_denylist, Some(user.user_id), db).await?;
+
+    validate_email(&mut errors, "user_email", &data.email);
+
+    if email_changed(user, &data.email) && !user.is_confirmed() {
+        errors.add("user_email", "Bitte bestätigen Sie zuerst Ihr Benutzerkonto!");
+    }
+
+    let options = settings::parse_user_options(&data.settings, &mut errors);
+    validate_options(&mut errors, &options, conf);
+
+    Ok(errors)
+}
+
+fn validate_options(errors: &mut FieldErrors, options: &Options, conf: &Options) {
+    validations::url_format(
+        errors,
+        "url",
+        options.url.as_deref(),
+        "Die Adresse muss mit http:// oder https:// beginnen!",
+        "Die Adresse ist ungültig!",
+    );
+
+    validations::denylist(
+        errors,
+        "url",
+        options.url.as_deref(),
+        conf.url_black_list.as_deref().unwrap_or_default(),
+        "Die Adresse sieht nach Spam aus!",
+    );
+
+    for (field, value) in [
+        ("own_css_file", options.own_css_file.as_deref()),
+        ("own_js_file", options.own_js_file.as_deref()),
+    ] {
+        https_url(errors, field, value);
+    }
+
+    for (field, value) in [
+        ("date_format_default", options.date_format_default.as_deref()),
+        ("date_format_index", options.date_format_index.as_deref()),
+        ("date_format_post", options.date_format_post.as_deref()),
+    ] {
+        date_format(errors, field, value);
+    }
+
+    if options.autorefresh.is_some_and(|minutes| minutes < 0) {
+        errors.add("autorefresh", "Der Wert darf nicht negativ sein!");
+    }
+}
+
+fn https_url(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
+    let Some(value) = value else {
+        return;
+    };
+
+    let valid = url::Url::parse(value.trim()).is_ok_and(|url| url.scheme() == "https" && url.host().is_some());
+
+    if !valid {
+        errors.add(field, "Die Adresse muss mit https:// beginnen!");
+    }
+}
+
+fn date_format(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
+    let Some(value) = value else {
+        return;
+    };
+
+    let now = jiff::Zoned::now();
+
+    if jiff::fmt::strtime::format(value, &now).is_err() {
+        errors.add(field, "Das Datumsformat ist ungültig!");
+    }
+}
+
+fn email_changed(user: &User, email: &str) -> bool {
+    user.email
+        .as_deref()
+        .is_none_or(|current| !current.eq_ignore_ascii_case(email.trim()))
+}
+
+pub async fn update_profile(
+    user: &User,
+    data: &ProfileData,
+    conf: &Options,
+    editor_id: i64,
+    db: &mut PgConnection,
+) -> Result<ProfileUpdate, CoreError> {
+    let mut tx = db.begin().await?;
+
+    validate_profile(data, user, conf, &mut *tx).await?.into_result()?;
+
+    let options = settings::parse_user_options(&data.settings, &mut FieldErrors::new());
+    let email_changed = email_changed(user, &data.email);
+    let unconfirmed_email = if email_changed { Some(data.email.trim()) } else { None };
+
+    let result = sqlx::query_as!(
+        User,
+        r#"
+        UPDATE users
+        SET
+            username = $1,
+            unconfirmed_email = COALESCE($2, unconfirmed_email),
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE user_id = $3
+        RETURNING *
+        "#,
+        data.username.trim(),
+        unconfirmed_email,
+        user.user_id
+    )
+    .fetch_one(&mut *tx)
+    .await;
+
+    let updated = match result {
+        Ok(updated) => updated,
+
+        Err(sqlx::Error::Database(err)) if err.constraint() == Some("users_username_idx") => {
+            let mut errors = FieldErrors::new();
+            errors.add("username", "Der Benutzername ist bereits vergeben!");
+            return Err(CoreError::Validation(errors));
+        }
+
+        Err(e) => return Err(e.into()),
+    };
+
+    let keys = data.settings.keys().map(String::as_str).collect::<Vec<_>>();
+    settings::save_user_options(user.user_id, &options, &keys, conf, &mut tx).await?;
+
+    auditing::audit(&updated, Act::Update, Some(editor_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    if email_changed {
+        Ok(ProfileUpdate::EmailChanged)
+    } else {
+        Ok(ProfileUpdate::Updated)
+    }
+}
+
+pub async fn create_email_change_token(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<String>, CoreError> {
+    let (token, hashed) = generate_token();
+
+    let rslt = sqlx::query!(
+        r#"
+        UPDATE users
+        SET
+            confirmation_token = $1,
+            confirmation_sent_at = NOW() AT TIME ZONE 'utc',
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE
+            user_id = $2
+            AND active
+            AND NOT in_deletion
+            AND confirmed_at IS NOT NULL
+            AND unconfirmed_email IS NOT NULL
+        "#,
+        hashed,
+        user_id
+    )
+    .execute(db)
+    .await?;
+
+    if rslt.rows_affected() > 0 {
+        Ok(Some(token))
+    } else {
+        Ok(None)
+    }
+}
+
+pub async fn confirm_email_change(token: &str, db: &mut PgConnection) -> Result<EmailConfirmation, CoreError> {
+    let token = hash_token(token);
+    let mut tx = db.begin().await?;
+
+    let result = sqlx::query_as!(
+        User,
+        r#"
+        UPDATE users
+        SET
+            email = unconfirmed_email,
+            unconfirmed_email = NULL,
+            confirmation_token = NULL,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE
+            confirmation_token = $1
+            AND confirmation_sent_at > NOW() AT TIME ZONE 'utc' - interval '24 hours'
+            AND active
+            AND NOT in_deletion
+            AND confirmed_at IS NOT NULL
+            AND unconfirmed_email IS NOT NULL
+        RETURNING *
+        "#,
+        token
+    )
+    .fetch_optional(&mut *tx)
+    .await;
+
+    let user = match result {
+        Ok(Some(user)) => user,
+        Ok(None) => return Ok(EmailConfirmation::Invalid),
+        Err(sqlx::Error::Database(err)) if err.constraint() == Some("users_email_idx") => {
+            return Ok(EmailConfirmation::Taken);
+        }
+        Err(e) => return Err(e.into()),
+    };
+
+    auditing::audit(&user, Act::Update, Some(user.user_id), &mut tx).await?;
+    tx.commit().await?;
+
+    Ok(EmailConfirmation::Confirmed(user.user_id))
+}
