@@ -39,6 +39,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_web::jobs::users::EmailChangeMailerJob>()
         .register::<cf_web::jobs::messages::NotifyNewThreadJob>()
         .register::<cf_web::jobs::messages::NotifyNewMessageJob>()
+        .register::<cf_web::jobs::messages::NotifyThreadMovedJob>()
         .register::<cf_web::jobs::messages::NotifyMentionsJob>()
         .register::<cf_web::jobs::messages::NotificationMailerJob>()
         .register::<cf_web::jobs::messages::ModerationMailerJob>()

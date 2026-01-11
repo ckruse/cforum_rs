@@ -106,6 +106,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn notify_on_move(mut self, notify_on_move: Option<Notify>) -> Self {
+        self.options.notify_on_move = notify_on_move;
+        self
+    }
+
     pub fn delete_read_notifications(mut self, delete_read_notifications: Option<bool>) -> Self {
         self.options.delete_read_notifications = delete_read_notifications;
         self

@@ -146,6 +146,12 @@ async fn moderators_move_threads_and_old_urls_redirect(pool: PgPool) {
     assert!(location(&response).contains(&format!("/html{SLUG}/{mid}")));
     assert_eq!(forum_id(&pool, &setup.thread).await, target.forum_id);
 
+    let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE job_name = 'NotifyThreadMovedJob'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(1, jobs);
+
     let response = cf_fixtures::get(&format!("/self{SLUG}/{mid}")).send(&app.router).await;
 
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());

@@ -11,6 +11,7 @@ mod notify_mentions;
 mod notify_new_cite;
 mod notify_new_message;
 mod notify_new_thread;
+mod notify_thread_moved;
 mod resend_user_confirmation_mailer;
 mod user_confirmation_mailer;
 

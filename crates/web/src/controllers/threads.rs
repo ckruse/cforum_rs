@@ -28,7 +28,7 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, PageLink, hit_post_limit, writable_forums};
-use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewThreadJob};
+use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewThreadJob, NotifyThreadMovedJob};
 use crate::message_input::MessageInput;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
@@ -211,10 +211,11 @@ struct ShowTpl<'a> {
     subnav: Subnav,
 }
 
-const READ_NOTIFICATION_TYPES: [ObjectType; 3] = [
+const READ_NOTIFICATION_TYPES: [ObjectType; 4] = [
     ObjectType::MessageAnswer,
     ObjectType::MessageCreate,
     ObjectType::MessageMention,
+    ObjectType::ThreadMoved,
 ];
 
 #[debug_handler]
@@ -613,8 +614,16 @@ pub async fn move_thread(
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, move_page(&action, from, form, errors)).into_response());
     };
 
-    let mut conn = state.pool.acquire().await?;
-    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut conn).await?;
+    let mut tx = state.pool.begin().await?;
+    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut tx).await?;
+
+    let notify = NotifyThreadMovedJob {
+        message_id: action.thread.message_id,
+        from_forum_id: from.forum_id,
+        actor_id: action.user_id,
+    };
+    cf_jobs::enqueue(notify, EnqueueOpts::default(), &mut tx).await?;
+    tx.commit().await?;
 
     invalidate_thread(&state, from, &action.thread, &[]).await?;
     invalidate_thread(&state, &to, &action.thread, &[]).await?;

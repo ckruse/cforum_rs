@@ -18,6 +18,7 @@ mod notification_mailer_job;
 mod notify_mentions_job;
 mod notify_new_message_job;
 mod notify_new_thread_job;
+mod notify_thread_moved_job;
 
 pub use index_message_images_job::IndexMessageImagesJob;
 pub use moderation_mailer_job::ModerationMailerJob;
@@ -25,6 +26,7 @@ pub use notification_mailer_job::NotificationMailerJob;
 pub use notify_mentions_job::NotifyMentionsJob;
 pub use notify_new_message_job::NotifyNewMessageJob;
 pub use notify_new_thread_job::NotifyNewThreadJob;
+pub use notify_thread_moved_job::NotifyThreadMovedJob;
 
 #[derive(thiserror::Error, Debug)]
 enum NotifyError {

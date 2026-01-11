@@ -102,6 +102,7 @@
       {{ form::checkbox("notify_on_new_thread", "über neue Threads benachrichtigen", value("notify_on_new_thread"), "yes", "no") }}
       {{ choice("autosubscribe_on_post", "Beim Schreiben automatisch abonnieren", [("no", "nichts"), ("yes", "den beantworteten Beitrag"), ("own", "den eigenen Beitrag"), ("root", "den ganzen Thread")]) }}
       {{ form::checkbox("notify_on_abonement_activity", "per Mail über neue Antworten in Abonnements benachrichtigen", value("notify_on_abonement_activity"), "email", "no") }}
+      {{ choice("notify_on_move", "Benachrichtigen, wenn ein Thread, an dem ich beteiligt bin, in ein anderes Forum verschoben wird", [("yes", "ja"), ("no", "nein"), ("email", "ja, auch per Mail")]) }}
       {{ choice("notify_on_mention", "Bei Erwähnungen benachrichtigen", [("yes", "ja"), ("no", "nein"), ("email", "ja, auch per Mail")]) }}
       {{ choice("notify_on_cite", "Bei neuen Zitaten aus eigenen Beiträgen benachrichtigen", [("yes", "ja"), ("no", "nein"), ("email", "ja, auch per Mail")]) }}
       {%- if shows("notify_on_flagged") %}

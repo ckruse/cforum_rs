@@ -18,6 +18,8 @@ pub enum ObjectType {
     MessageAnswer,
     #[sqlx(rename = "message:mention")]
     MessageMention,
+    #[sqlx(rename = "thread:moved")]
+    ThreadMoved,
     #[sqlx(rename = "cite:create")]
     CiteCreate,
     #[sqlx(rename = "cite:destroy")]
@@ -291,6 +293,31 @@ pub async fn subscribers(message_ids: &[i64], db: impl PgExecutor<'_>) -> Result
         ORDER BY 1
         "#,
         message_ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn thread_participants(thread_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT user_id::bigint AS "user_id!"
+        FROM messages
+        WHERE thread_id = $1 AND NOT deleted AND user_id IS NOT NULL
+        UNION
+        SELECT i.user_id::bigint
+        FROM interesting_messages i
+        JOIN messages m USING (message_id)
+        WHERE m.thread_id = $1
+        UNION
+        SELECT s.user_id::bigint
+        FROM subscriptions s
+        JOIN messages m USING (message_id)
+        WHERE m.thread_id = $1 AND s.user_id IS NOT NULL
+        ORDER BY 1
+        "#,
+        thread_id
     )
     .fetch_all(db)
     .await

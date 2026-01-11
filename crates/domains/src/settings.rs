@@ -159,6 +159,7 @@ pub struct Options {
     pub notify_on_flagged: Option<Notify>,
     pub notify_on_new_mail: Option<Notify>,
     pub notify_on_cite: Option<Notify>,
+    pub notify_on_move: Option<Notify>,
 
     #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
     pub delete_read_notifications: Option<bool>,
@@ -327,6 +328,7 @@ impl Default for Options {
             notify_on_flagged: Some(Notify::No),
             notify_on_new_mail: Some(Notify::No),
             notify_on_cite: Some(Notify::No),
+            notify_on_move: Some(Notify::No),
 
             delete_read_notifications: Some(true),
 
@@ -454,6 +456,7 @@ impl Options {
             notify_on_flagged: self.notify_on_flagged.or(fallback.notify_on_flagged),
             notify_on_new_mail: self.notify_on_new_mail.or(fallback.notify_on_new_mail),
             notify_on_cite: self.notify_on_cite.or(fallback.notify_on_cite),
+            notify_on_move: self.notify_on_move.or(fallback.notify_on_move),
 
             delete_read_notifications: self.delete_read_notifications.or(fallback.delete_read_notifications),
 
@@ -587,6 +590,7 @@ impl Options {
             notify_on_flagged: self.notify_on_flagged,
             notify_on_new_mail: self.notify_on_new_mail,
             notify_on_cite: self.notify_on_cite,
+            notify_on_move: self.notify_on_move,
 
             delete_read_notifications: self.delete_read_notifications,
 
@@ -762,6 +766,7 @@ pub const USER_KEYS: &[&str] = &[
     "notify_on_flagged",
     "notify_on_new_mail",
     "notify_on_cite",
+    "notify_on_move",
     "delete_read_notifications",
     "show_unread_notifications_in_title",
     "show_unread_pms_in_title",

@@ -5,10 +5,11 @@ use super::{Message, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::notifications::ObjectType;
 
-const MESSAGE_NOTIFICATIONS: [ObjectType; 3] = [
+const MESSAGE_NOTIFICATIONS: [ObjectType; 4] = [
     ObjectType::MessageAnswer,
     ObjectType::MessageCreate,
     ObjectType::MessageMention,
+    ObjectType::ThreadMoved,
 ];
 
 pub async fn delete(
