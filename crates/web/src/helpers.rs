@@ -2,6 +2,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Json;
 use axum::extract::Multipart;
 use axum::extract::multipart::MultipartError;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -16,6 +17,7 @@ use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
+use serde_json::json;
 
 use crate::middlewares::context::Ctx;
 use crate::paths;
@@ -308,6 +310,10 @@ pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
         .filter(|forum| CreateThread::new(ctx.actor(), forum).allowed())
         .cloned()
         .collect()
+}
+
+pub fn json_message(message: &str) -> Response {
+    ([(header::CACHE_CONTROL, "private, no-cache")], Json(json!({ "message": message }))).into_response()
 }
 
 pub fn wants_json(headers: &HeaderMap) -> bool {

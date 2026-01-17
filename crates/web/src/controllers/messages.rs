@@ -24,7 +24,6 @@ use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, media, messages, tags};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
-use serde_json::json;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
@@ -314,9 +313,7 @@ pub async fn unread(action: MessageAction) -> Result<Response, WebError> {
     let message = "Der Beitrag wurde als ungelesen markiert.";
 
     if helpers::wants_json(&action.headers) {
-        return Ok(
-            ([(header::CACHE_CONTROL, "private, no-cache")], Json(json!({ "message": message }))).into_response()
-        );
+        return Ok(helpers::json_message(message));
     }
 
     action.session.insert("flash", message).await?;

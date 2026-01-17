@@ -32,6 +32,10 @@ pub struct ThreadAction {
 
 impl ThreadAction {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
+        if helpers::wants_json(&self.headers) {
+            return Ok(helpers::json_message(flash));
+        }
+
         self.session.insert("flash", flash).await?;
 
         let anchor = format!("t{}", self.thread.thread_id);

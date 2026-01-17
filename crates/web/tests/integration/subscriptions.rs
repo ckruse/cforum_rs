@@ -69,3 +69,33 @@ async fn is_forbidden_for_anonymous_users(pool: PgPool) {
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn subscribing_answers_json_requests_without_flash(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .slug("subscribing")
+        .standard_permission(PermissionType::Read)
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/17/subscribed")
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+
+    let response = cf_fixtures::post(&format!("/subscribing/2024/nov/17/subscribed/{}/subscribe", thread.message_id))
+        .cookie(super::session_cookie(session))
+        .header("accept", "application/json")
+        .form(&[])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(None, super::flash(&app.store, &response).await);
+
+    let body: serde_json::Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+    assert!(body["message"].is_string(), "missing message in {body}");
+}
