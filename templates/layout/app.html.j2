@@ -36,7 +36,7 @@
     {% block head %}{% endblock %}
   </head>
 
-  <body{% if let Some(user) = ctx.current_user %} data-user-id="{{ user.user_id }}" {% endif %}>
+  <body{% if let Some(user) = ctx.current_user %} data-user-id="{{ user.user_id }}" data-title-infos="{{ ctx.title_infos() }}"{% endif %}>
     <a class="skip-link" href="#main-content">Zum Hauptinhalt</a>
     {% include "layout/_top_bar.html.j2" %}
 

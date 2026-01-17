@@ -3,6 +3,7 @@ pub mod cites;
 pub mod feeds;
 pub mod help;
 pub mod images;
+pub mod layout;
 pub mod mails;
 pub mod message;
 pub mod motd;

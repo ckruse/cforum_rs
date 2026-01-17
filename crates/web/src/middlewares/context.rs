@@ -12,13 +12,15 @@ use cf_domains::forums::Forum;
 use cf_domains::policies::{Actor, ModerateForum, Policy};
 use cf_domains::search::sections;
 use cf_domains::settings::Options;
-use cf_domains::{AppState, accounts};
+use cf_domains::visibility::{Deleted, Visibility};
+use cf_domains::{AppState, accounts, messages};
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::middlewares::url_rewrite::OriginalPath;
 use crate::url_flags::{UrlFlags, url_flags};
 use crate::view_options::cookie;
+use crate::views;
 
 #[cfg(test)]
 mod tests;
@@ -37,6 +39,7 @@ pub struct Inner {
     pub flash: Option<String>,
     pub is_blog: bool,
     pub counts: ContextCount,
+    pub unread_messages: i64,
     pub can_moderate: bool,
     pub anonymous_uuid: Option<String>,
     pub header_search_sections: Vec<i32>,
@@ -67,8 +70,12 @@ impl Ctx {
         }
     }
 
-    pub fn title_infos(&self) -> &str {
-        ""
+    pub fn title_infos(&self) -> String {
+        if self.current_user.is_none() {
+            return String::new();
+        }
+
+        views::layout::title_infos(&self.settings, &self.counts, self.unread_messages)
     }
 
     pub fn forum_name(&self) -> &str {
@@ -134,11 +141,14 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let original_path = original_path(&request);
     let header_search_sections =
         header_search_sections(&state, &visible_forums, current_forum.as_deref(), &original_path);
+    let settings = user_settings(&state, current_user.as_deref(), current_forum.as_deref());
+    let unread_messages = unread_messages(&state, current_user.as_deref(), &settings, &visible_forums).await;
 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
-        settings: user_settings(&state, current_user.as_deref(), current_forum.as_deref()),
+        settings,
         counts: counts(&state, current_user.as_deref()).await,
+        unread_messages,
         flash: session.remove("flash").await.ok().flatten(),
         can_moderate,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
@@ -174,18 +184,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
 
 async fn session_user(state: &AppState, session: &Session) -> Option<Arc<SessionUser>> {
     let user_id: i64 = session.get("user_id").await.unwrap_or(None)?;
-
-    let user = state
-        .users
-        .entry(user_id)
-        .or_optionally_insert_with(async {
-            accounts::get_session_user(user_id, &state.pool)
-                .await
-                .unwrap_or(None)
-                .map(Arc::new)
-        })
-        .await
-        .map(|v| v.into_value())?;
+    let user = cached_user(state, user_id).await?;
 
     let version: Option<i32> = session.get("session_version").await.unwrap_or(None);
 
@@ -195,6 +194,48 @@ async fn session_user(state: &AppState, session: &Session) -> Option<Arc<Session
         let _ = session.flush().await;
         None
     }
+}
+
+pub(crate) async fn cached_user(state: &AppState, user_id: i64) -> Option<Arc<SessionUser>> {
+    state
+        .users
+        .entry(user_id)
+        .or_optionally_insert_with(async {
+            accounts::get_session_user(user_id, &state.pool)
+                .await
+                .unwrap_or(None)
+                .map(Arc::new)
+        })
+        .await
+        .map(|v| v.into_value())
+}
+
+pub(crate) async fn unread_messages(
+    state: &AppState,
+    user: Option<&SessionUser>,
+    settings: &Options,
+    visible_forums: &[Arc<Forum>],
+) -> i64 {
+    let Some(user) = user else {
+        return 0;
+    };
+
+    if settings.show_new_messages_since_last_visit_in_title != Some(true) {
+        return 0;
+    }
+
+    let vis = Visibility {
+        forum_ids: visible_forums.iter().map(|f| f.forum_id).collect(),
+        user_id: Some(user.user_id),
+        view_all: false,
+        deleted: Deleted::Hide,
+    };
+
+    messages::count_unread_by_forum(&vis, &state.pool)
+        .await
+        .inspect_err(|e| tracing::error!(e = ?e, user_id = user.user_id, "could not count unread messages"))
+        .map(|counts| counts.values().map(|c| c.messages).sum())
+        .unwrap_or_default()
 }
 
 fn header_search_sections(

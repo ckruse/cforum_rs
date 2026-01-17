@@ -156,6 +156,21 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn show_unread_notifications_in_title(mut self, show: Option<bool>) -> Self {
+        self.options.show_unread_notifications_in_title = show;
+        self
+    }
+
+    pub fn show_unread_pms_in_title(mut self, show: Option<bool>) -> Self {
+        self.options.show_unread_pms_in_title = show;
+        self
+    }
+
+    pub fn show_new_messages_since_last_visit_in_title(mut self, show: Option<bool>) -> Self {
+        self.options.show_new_messages_since_last_visit_in_title = show;
+        self
+    }
+
     pub fn build(self) -> Options {
         self.options
     }
