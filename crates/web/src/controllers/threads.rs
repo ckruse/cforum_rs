@@ -4,14 +4,15 @@ use std::time::Duration;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Form, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{Form, Path, Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::badges::NewMessageBadgeDistributorJob;
 use cf_domains::forums::Forum;
+use cf_domains::live::LiveEvent;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::{CachePolicy, invalidate_thread};
@@ -19,7 +20,7 @@ use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, SortOrder, SortThreads, StandardView};
 use cf_domains::threads::create::create_thread;
-use cf_domains::threads::moderation;
+use cf_domains::threads::{ThreadQuery, moderation};
 use cf_domains::{AppState, accounts, media, messages, notifications, paths as domain_paths, tags, threads};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -37,7 +38,7 @@ use crate::return_url::ReturnTo;
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::url_flags::UrlFlags;
-use crate::view_options::{ViewOptions, readmode_str};
+use crate::view_options::{ViewOptions, order_str, readmode_str};
 use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
@@ -71,6 +72,14 @@ struct ListTpl<'a> {
     show_archive_hint: bool,
     refresh: Option<i64>,
     subnav: Subnav,
+    live: LiveList,
+}
+
+struct LiveList {
+    topic: String,
+    entry: String,
+    insert: &'static str,
+    move_up: bool,
 }
 
 #[debug_handler]
@@ -115,13 +124,7 @@ async fn list_threads(
         None
     };
 
-    let thread_page = base_query(&ctx)
-        .forums(list_forum_ids(&ctx))
-        .include_archived(false)
-        .hide_read(user_id.is_some() && (params.unread || (hide_read_setting && !ctx.url_flags.show_read)))
-        .unanswered(unanswered)
-        .order(order.unwrap_or(SortThreads::NewestFirst))
-        .with_tags(true)
+    let thread_page = list_query(&ctx, params.unread, unanswered, order)
         .fetch_page(page, per_page, &state.pool)
         .await?;
 
@@ -130,11 +133,7 @@ async fn list_threads(
     };
 
     let page = page.unwrap_or(1);
-    let base_url = if unanswered {
-        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_deref())
-    } else {
-        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_deref())
-    };
+    let base_url = list_base_url(&ctx, unanswered);
     let flags = &ctx.url_flags;
 
     let unread_param = if params.unread { Some("yes") } else { None };
@@ -183,6 +182,7 @@ async fn list_threads(
         },
         show_archive_hint: !use_paging || page >= thread_page.pages,
         refresh: ctx.settings.autorefresh.filter(|minutes| *minutes > 0),
+        live: live_list(&ctx, &vopts, order, params.unread, unanswered, page),
         subnav,
     }
     .into_response();
@@ -195,10 +195,119 @@ async fn list_threads(
     Ok(page_cache::cacheable(&ctx, response, policy))
 }
 
+fn list_query(ctx: &Ctx, unread: bool, unanswered: bool, order: Option<SortThreads>) -> ThreadQuery {
+    let signed_in = ctx.current_user.is_some();
+    let hide_read_setting = ctx.settings.hide_read_threads.unwrap_or_default();
+
+    base_query(ctx)
+        .forums(list_forum_ids(ctx))
+        .include_archived(false)
+        .hide_read(signed_in && (unread || (hide_read_setting && !ctx.url_flags.show_read)))
+        .unanswered(unanswered)
+        .order(order.unwrap_or(SortThreads::NewestFirst))
+        .with_tags(true)
+}
+
+fn list_base_url(ctx: &Ctx, unanswered: bool) -> String {
+    if unanswered {
+        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_deref())
+    } else {
+        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_deref())
+    }
+}
+
+fn live_list(
+    ctx: &Ctx,
+    vopts: &ViewOptions,
+    order: Option<SortThreads>,
+    unread: bool,
+    unanswered: bool,
+    page: i64,
+) -> LiveList {
+    let topic = match ctx.current_forum.as_deref() {
+        Some(forum) => format!("forum:{}", forum.forum_id),
+        None => "forum:all".to_owned(),
+    };
+
+    let order = order.unwrap_or(SortThreads::NewestFirst);
+    let entry_base = domain_paths::thread_entry_url(&ctx.config, ctx.current_forum.as_deref(), ":id");
+    let entry = helpers::page_url(
+        &entry_base,
+        &ctx.url_flags,
+        &[
+            ("unread", if unread { Some("yes") } else { None }),
+            ("unanswered", if unanswered { Some("yes") } else { None }),
+            ("order", vopts.order_from_query().map(order_str)),
+        ],
+        page,
+    );
+
+    let insert = if page > 1 {
+        "none"
+    } else if order == SortThreads::Ascending {
+        "bottom"
+    } else {
+        "top"
+    };
+
+    LiveList {
+        topic,
+        entry,
+        insert,
+        move_up: order == SortThreads::NewestFirst,
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EntryParams {
+    #[serde(default, with = "cf_core::serde_tools::yes_no")]
+    pub unread: bool,
+    #[serde(default, with = "cf_core::serde_tools::yes_no")]
+    pub unanswered: bool,
+}
+
+#[debug_handler]
+pub async fn entry(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    Path(thread_id): Path<i64>,
+    Query(params): Query<EntryParams>,
+) -> Result<Response, WebError> {
+    let order = vopts.order(&ctx).or(ctx.settings.sort_threads);
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let thread = list_query(&ctx, params.unread, params.unanswered, order)
+        .thread_id(thread_id)
+        .fetch_optional(&state.pool)
+        .await?;
+
+    let Some(thread) = thread else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+
+    let unread_param = if params.unread { Some("yes") } else { None };
+    let current_url = helpers::page_url(
+        &list_base_url(&ctx, params.unanswered),
+        &ctx.url_flags,
+        &[("unread", unread_param)],
+        page.unwrap_or(1),
+    );
+
+    let Some(view) = ThreadListBuilder::new(&ctx, &current_url).thread(&thread) else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], view).into_response())
+}
+
 #[derive(Template, WebTemplate)]
 #[template(path = "messages/show.html.j2")]
 struct ShowTpl<'a> {
     ctx: Ctx,
+    thread_id: i64,
     title: String,
     heading_author: &'a str,
     heading_title: &'a str,
@@ -278,6 +387,8 @@ pub async fn show(
                 message.is_read = true;
             }
         }
+
+        state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
     }
 
     let tree = thread.tree(sort_order).ok_or(WebError::NotFound)?;
@@ -373,6 +484,7 @@ pub async fn show(
 
     let response = ShowTpl {
         ctx: ctx.clone(),
+        thread_id: thread.thread_id,
         title: format!(
             "{} von {}, {}",
             message.subject,
@@ -456,8 +568,15 @@ pub async fn unhide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Resul
 }
 
 #[debug_handler(state = AppState)]
-pub async fn mark_read(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn mark_read(
+    State(state): State<AppState>,
+    action: ThreadAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
     threads::mark_thread_read(&action.thread, action.user_id, &action.pool).await?;
+    state.live.publish(LiveEvent::CountsChanged {
+        user_id: action.user_id,
+    });
 
     action
         .redirect("Der Thread wurde erfolgreich als gelesen markiert.", params.return_to.as_deref())
@@ -475,6 +594,7 @@ pub async fn sticky(
     moderation::stick(&action.thread, action.user_id, &mut conn).await?;
 
     invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
     action
         .redirect("Der Thread wurde angepinnt.", params.return_to.as_deref())
         .await
@@ -491,6 +611,7 @@ pub async fn unsticky(
     moderation::unstick(&action.thread, action.user_id, &mut conn).await?;
 
     invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
     action
         .redirect("Der Thread ist nicht mehr angepinnt.", params.return_to.as_deref())
         .await
@@ -507,6 +628,7 @@ pub async fn no_archive(
     moderation::forbid_archive(&action.thread, action.user_id, &mut conn).await?;
 
     invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
     action
         .redirect("Der Thread wird beim Archivieren gelöscht.", params.return_to.as_deref())
         .await
@@ -523,6 +645,7 @@ pub async fn do_archive(
     moderation::allow_archive(&action.thread, action.user_id, &mut conn).await?;
 
     invalidate_thread(&state, forum, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
     action
         .redirect("Der Thread wird archiviert.", params.return_to.as_deref())
         .await
@@ -626,7 +749,9 @@ pub async fn move_thread(
     tx.commit().await?;
 
     invalidate_thread(&state, from, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(from, &action.thread));
     invalidate_thread(&state, &to, &action.thread, &[]).await?;
+    state.live.publish(LiveEvent::thread_changed(&to, &action.thread));
     action.session.insert("flash", "Der Thread wurde verschoben.").await?;
 
     let url = paths::message_url(&action.ctx, Some(&to), &action.thread, action.thread.message_id);
@@ -798,6 +923,12 @@ pub async fn create(
     tx.commit().await?;
 
     invalidate_thread(&state, &forum, &thread, &[]).await?;
+    state.live.publish(LiveEvent::MessageCreated {
+        forum_id: forum.forum_id,
+        thread_id: thread.thread_id,
+        message_id,
+        new_thread: true,
+    });
 
     if data.save_identity
         && let Some(uuid) = &uuid

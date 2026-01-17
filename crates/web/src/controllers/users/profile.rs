@@ -10,6 +10,7 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, User};
 use cf_domains::badges::BadgeType;
+use cf_domains::live::{Affected, LiveEvent};
 use cf_domains::{AppState, paths as domain_paths, profiles, settings};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -195,6 +196,9 @@ pub async fn update(
     }
 
     state.users.invalidate(&user.user_id).await;
+    state
+        .live
+        .publish(LiveEvent::AccessChanged(Affected::Users(vec![user.user_id])));
 
     Ok(Redirect::to(&paths::edit_user_url(&ctx, user.user_id)).into_response())
 }

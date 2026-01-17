@@ -17,7 +17,7 @@ pub async fn delete(
     reason: Option<&str>,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Vec<i64>, CoreError> {
     let mut tx = db.begin().await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
@@ -63,19 +63,24 @@ pub async fn delete(
         .execute(&mut *tx)
         .await?;
 
-    sqlx::query!(
-        "DELETE FROM notifications WHERE oid = ANY($1) AND otype = ANY($2::varchar[])",
+    let notified = sqlx::query_scalar!(
+        r#"
+        WITH deleted AS (
+            DELETE FROM notifications WHERE oid = ANY($1) AND otype = ANY($2) RETURNING recipient_id
+        )
+        SELECT DISTINCT recipient_id AS "recipient_id!" FROM deleted
+        "#,
         &subtree,
         &MESSAGE_NOTIFICATIONS as _
     )
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
 
     auditing::audit(&deleted, Act::Destroy, Some(user_id), &mut tx).await?;
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(notified)
 }
 
 pub async fn restore(message: &Message, user_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {

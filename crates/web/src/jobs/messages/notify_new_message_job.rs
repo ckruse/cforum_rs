@@ -74,5 +74,5 @@ async fn notify(state: &AppState, message_id: i64) -> Result<(), NotifyError> {
     }
 
     let path = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
-    deliver(&message, &path, recipients, &mut conn).await
+    deliver(state, &message, &path, recipients, &mut conn).await
 }

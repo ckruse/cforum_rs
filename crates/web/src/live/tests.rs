@@ -1,0 +1,101 @@
+use pretty_assertions::assert_eq;
+
+use super::*;
+
+fn viewer(user_id: Option<i64>) -> Viewer {
+    Viewer {
+        user_id,
+        forum_ids: vec![1, 2],
+        counts_unread: false,
+    }
+}
+
+fn subs(user: Option<i64>, forum: Option<Topic>, threads: Vec<i64>) -> Subscriptions {
+    Subscriptions { user, forum, threads }
+}
+
+fn message_created(forum_id: i64) -> LiveEvent {
+    LiveEvent::MessageCreated {
+        forum_id,
+        thread_id: 10,
+        message_id: 100,
+        new_thread: false,
+    }
+}
+
+fn message_new(topic: &str) -> Action {
+    Action::Send(Frame::MessageNew {
+        topic: topic.to_owned(),
+        thread_id: 10,
+        message_id: 100,
+        new_thread: false,
+    })
+}
+
+#[test]
+fn user_events_only_reach_their_recipient() {
+    let event = LiveEvent::CountsChanged { user_id: 1 };
+
+    assert_eq!(actions(&viewer(Some(1)), &subs(Some(1), None, vec![]), &event), vec![Action::Counts]);
+    assert_eq!(actions(&viewer(Some(2)), &subs(Some(2), None, vec![]), &event), vec![]);
+}
+
+#[test]
+fn forum_topics_only_receive_visible_forums() {
+    let all = subs(None, Some(Topic::AllForums), vec![]);
+    let single = subs(None, Some(Topic::Forum(2)), vec![]);
+
+    assert_eq!(actions(&viewer(None), &all, &message_created(1)), vec![message_new("forum:all")]);
+    assert_eq!(actions(&viewer(None), &all, &message_created(3)), vec![]);
+    assert_eq!(actions(&viewer(None), &single, &message_created(2)), vec![message_new("forum:2")]);
+    assert_eq!(actions(&viewer(None), &single, &message_created(1)), vec![]);
+}
+
+#[test]
+fn scores_reach_forum_and_thread_topics() {
+    let event = LiveEvent::MessageScored {
+        forum_id: 1,
+        thread_id: 10,
+        message_id: 100,
+        upvotes: 3,
+        downvotes: 1,
+    };
+
+    let topics = actions(&viewer(None), &subs(None, Some(Topic::Forum(1)), vec![10]), &event)
+        .into_iter()
+        .map(|action| match action {
+            Action::Send(Frame::MessageScored { topic, score, .. }) => (topic, score),
+            other => panic!("unexpected action {other:?}"),
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        topics,
+        vec![
+            ("forum:1".to_owned(), "+2".to_owned()),
+            ("thread:10".to_owned(), "+2".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn access_changes_close_affected_connections_only() {
+    let users = LiveEvent::AccessChanged(Affected::Users(vec![1]));
+    let everyone = LiveEvent::AccessChanged(Affected::Everyone);
+    let none = Subscriptions::default();
+
+    assert_eq!(actions(&viewer(Some(1)), &none, &users), vec![Action::Close]);
+    assert_eq!(actions(&viewer(Some(2)), &none, &users), vec![]);
+    assert_eq!(actions(&viewer(None), &none, &users), vec![]);
+    assert_eq!(actions(&viewer(None), &none, &everyone), vec![Action::Close]);
+}
+
+#[test]
+fn thread_changes_revalidate_subscribed_threads_only() {
+    let changed = |thread_id| LiveEvent::ThreadChanged { forum_id: 1, thread_id };
+    let subscribed = subs(None, None, vec![10]);
+
+    assert_eq!(revalidated_thread(&subscribed, &changed(10)), Some(10));
+    assert_eq!(revalidated_thread(&subscribed, &changed(11)), None);
+    assert_eq!(revalidated_thread(&subscribed, &message_created(1)), None);
+}

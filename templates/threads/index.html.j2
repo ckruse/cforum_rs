@@ -18,7 +18,7 @@
 
   {{ pager::pagination(page_links, "Seiten oben") }}
 
-  <div class="cf-thread-list" tabindex="0" role="region" aria-label="Threads"{% if ctx.current_user.is_none() %} data-js="local-threads" data-icons="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}"{% endif %}>
+  <div class="cf-thread-list" tabindex="0" role="region" aria-label="Threads" data-live-topic="{{ live.topic }}" data-live-entry="{{ live.entry }}" data-live-insert="{{ live.insert }}"{% if live.move_up %} data-live-move{% endif %}{% if let Some(minutes) = refresh %} data-live-refresh="{{ minutes * 60 }}"{% endif %}{% if ctx.current_user.is_none() %} data-js="local-threads" data-icons="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}"{% endif %}>
     {%- for thread in threads %}
     {{ thread|safe }}
     {%- endfor %}

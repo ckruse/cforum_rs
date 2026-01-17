@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use askama::Template;
+use askama_web::WebTemplate;
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
@@ -49,7 +50,7 @@ impl Action {
     }
 }
 
-#[derive(Template)]
+#[derive(Template, WebTemplate)]
 #[template(path = "threads/_thread.html.j2")]
 pub struct ThreadView<'a> {
     ctx: &'a Ctx,

@@ -160,6 +160,10 @@ pub fn unanswered_url(config: &Config, forum: Option<&Forum>) -> String {
     url
 }
 
+pub fn thread_entry_url(config: &Config, forum: Option<&Forum>, thread_id: impl std::fmt::Display) -> String {
+    format!("{}/threads/{thread_id}/entry", forum_url(config, forum))
+}
+
 pub fn atom_url(config: &Config, forum: Option<&Forum>) -> String {
     let mut url = forum_url(config, forum);
     url.push_str("/feeds/atom");

@@ -4,6 +4,7 @@ pub mod feeds;
 pub mod help;
 pub mod images;
 pub mod layout;
+pub mod live;
 pub mod mails;
 pub mod message;
 pub mod motd;

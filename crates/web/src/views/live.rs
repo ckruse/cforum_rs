@@ -1,0 +1,82 @@
+use cf_domains::accounts::ContextCount;
+use cf_domains::settings::Options;
+use serde::Serialize;
+
+use crate::helpers;
+use crate::views::layout::title_infos;
+use crate::views::threads::{format_score, format_score_title};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type")]
+pub enum Frame {
+    #[serde(rename = "subscribed")]
+    Subscribed { topic: String },
+
+    #[serde(rename = "error")]
+    Error { topic: String, error: &'static str },
+
+    #[serde(rename = "lagged")]
+    Lagged,
+
+    #[serde(rename = "message:new")]
+    MessageNew {
+        topic: String,
+        thread_id: i64,
+        message_id: i64,
+        new_thread: bool,
+    },
+
+    #[serde(rename = "thread:changed")]
+    ThreadChanged { topic: String, thread_id: i64 },
+
+    #[serde(rename = "message:scored")]
+    MessageScored {
+        topic: String,
+        message_id: i64,
+        score: String,
+        score_title: String,
+    },
+
+    #[serde(rename = "notification:new")]
+    NotificationNew {
+        topic: String,
+        subject: String,
+        path: String,
+    },
+
+    #[serde(rename = "mail:new")]
+    MailNew {
+        topic: String,
+        sender: String,
+        subject: String,
+        path: String,
+    },
+
+    #[serde(rename = "counts")]
+    Counts {
+        topic: String,
+        notifications: i64,
+        mails: i64,
+        score: String,
+        title: String,
+    },
+}
+
+pub fn message_scored(topic: String, message_id: i64, upvotes: i64, downvotes: i64) -> Frame {
+    Frame::MessageScored {
+        topic,
+        message_id,
+        score: format_score(upvotes, downvotes),
+        score_title: format_score_title(upvotes, downvotes),
+    }
+}
+
+pub fn counts(topic: String, settings: &Options, counts: &ContextCount, unread_messages: i64, score: i32) -> Frame {
+    Frame::Counts {
+        topic,
+        notifications: counts.notifications,
+        mails: counts.mails,
+        score: helpers::number(&score),
+        title: title_infos(settings, counts, unread_messages),
+    }
+}

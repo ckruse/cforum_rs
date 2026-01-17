@@ -37,5 +37,5 @@ async fn notify(state: &AppState, message_id: i64, previous: &[i64]) -> Result<(
     let recipients = mention_recipients(state, &message, &forum, &subject, previous, &mut notified, &mut conn).await?;
 
     let path = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
-    deliver(&message, &path, recipients, &mut conn).await
+    deliver(state, &message, &path, recipients, &mut conn).await
 }

@@ -23,6 +23,7 @@ mod error;
 mod helpers;
 mod identity;
 pub mod jobs;
+mod live;
 mod message_input;
 mod middlewares;
 mod moka_store;
@@ -76,6 +77,7 @@ where
 
     let app = Router::new()
         .route("/", get(controllers::portal::index))
+        .route("/ws", get(live::socket))
         .route("/login", get(controllers::sessions::new).post(controllers::sessions::create.layer(login_limit)))
         .route("/logout", post(controllers::sessions::logout))
         .route(
@@ -193,6 +195,7 @@ where
             Router::new()
                 .route("/", get(controllers::threads::index))
                 .route("/unanswered", get(controllers::threads::unanswered))
+                .route("/threads/{id}/entry", get(controllers::threads::entry))
                 .route("/archive", get(controllers::archive::years))
                 .route("/stats", get(controllers::stats::index))
                 .route("/feeds/atom", get(controllers::feeds::atom_index))

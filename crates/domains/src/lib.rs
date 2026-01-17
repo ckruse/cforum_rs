@@ -9,6 +9,7 @@ use sqlx::postgres::PgPoolOptions;
 
 use crate::accounts::SessionUser;
 use crate::forums::Forum;
+use crate::live::{Affected, Live, LiveEvent};
 use crate::mail::Outbox;
 use crate::page_cache::PageCache;
 use crate::rate_limit::RateLimits;
@@ -22,6 +23,7 @@ pub mod badges;
 pub mod cites;
 pub mod forums;
 pub mod groups;
+pub mod live;
 pub mod mail;
 pub mod media;
 pub mod messages;
@@ -65,6 +67,7 @@ pub struct Inner {
     pub outbox: Outbox,
     pub limits: RateLimits,
     pub page_cache: PageCache,
+    pub live: Live,
 }
 
 impl Deref for AppState {
@@ -124,6 +127,7 @@ impl AppState {
             outbox,
             limits: RateLimits::new(),
             page_cache,
+            live: Live::new(),
         })))
     }
 
@@ -139,6 +143,7 @@ impl AppState {
             .collect::<Vec<_>>();
         self.forums.store(Arc::new(forums));
         self.page_cache.invalidate_all().await;
+        self.live.publish(LiveEvent::AccessChanged(Affected::Everyone));
 
         Ok(())
     }
@@ -151,6 +156,7 @@ impl AppState {
         let settings = settings::load_settings(&self.pool).await?;
         self.settings.store(Arc::new(PreloadedSettings::new(settings)));
         self.page_cache.invalidate_all().await;
+        self.live.publish(LiveEvent::AccessChanged(Affected::Everyone));
 
         Ok(())
     }

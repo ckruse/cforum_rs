@@ -6,6 +6,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::{get_badge_by_slug, grant_badge, grant_once};
 use crate::AppState;
+use crate::live::LiveEvent;
 
 const MESSAGE_COUNT_BADGES: [(i64, &str); 10] = [
     (100, "chisel"),
@@ -39,6 +40,7 @@ impl WorkerJob<AppState> for NewMessageBadgeDistributorJob {
 
         if let Some(user_id) = user_id {
             state.users.invalidate(&user_id).await;
+            state.live.publish(LiveEvent::CountsChanged { user_id });
         }
 
         Ok(())

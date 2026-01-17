@@ -4,11 +4,12 @@ use std::sync::Arc;
 use cf_core::CoreError;
 use cf_domains::abilities::{self, Access};
 use cf_domains::forums::Forum;
+use cf_domains::live::LiveEvent;
 use cf_domains::messages::Message;
 use cf_domains::notifications::{self, ObjectType};
 use cf_domains::settings::{self, Notify, Options};
 use cf_domains::threads::{Thread, ThreadQuery};
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, paths};
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
@@ -132,15 +133,17 @@ async fn mention_recipients(
 }
 
 async fn deliver(
+    state: &AppState,
     message: &Message,
     path: &str,
     recipients: Vec<Recipient>,
     conn: &mut PgConnection,
 ) -> Result<(), NotifyError> {
     let mut tx = conn.begin().await?;
+    let mut created = Vec::with_capacity(recipients.len());
 
     for recipient in recipients {
-        notifications::create(
+        let notification_id = notifications::create(
             recipient.user_id,
             &recipient.subject,
             path,
@@ -149,6 +152,12 @@ async fn deliver(
             &mut *tx,
         )
         .await?;
+
+        created.push(LiveEvent::NotificationCreated {
+            user_id: recipient.user_id,
+            subject: recipient.subject.clone(),
+            path: paths::notification_url(&state.config, notification_id),
+        });
 
         if recipient.email {
             let job = NotificationMailerJob {
@@ -162,6 +171,10 @@ async fn deliver(
     }
 
     tx.commit().await?;
+
+    for event in created {
+        state.live.publish(event);
+    }
 
     Ok(())
 }

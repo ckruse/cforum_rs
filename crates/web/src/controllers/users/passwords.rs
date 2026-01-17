@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::live::{Affected, LiveEvent};
 use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -192,6 +193,9 @@ pub async fn update(
     match accounts::reset_password(&data, &mut conn).await {
         Ok(true) => {
             state.users.invalidate(&user.user_id).await;
+            state
+                .live
+                .publish(LiveEvent::AccessChanged(Affected::Users(vec![user.user_id])));
             session
                 .insert("flash", "Das Passwort wurde erfolgreich zurück gesetzt!")
                 .await?;
@@ -291,6 +295,9 @@ pub async fn change(
     match accounts::change_password(user_id, &data, &state.pool).await {
         Ok(Some(session_version)) => {
             state.users.invalidate(&user_id).await;
+            state
+                .live
+                .publish(LiveEvent::AccessChanged(Affected::Users(vec![user_id])));
             session.insert("session_version", session_version).await?;
             session.cycle_id().await?;
 

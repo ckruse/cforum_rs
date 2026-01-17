@@ -101,6 +101,10 @@ pub fn unanswered_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
     with_params(&domain::unanswered_url(&ctx.config, forum), &ctx.url_flags, &[])
 }
 
+pub fn thread_entry_url(ctx: &Ctx, forum: Option<&Forum>, thread_id: i64) -> String {
+    with_params(&domain::thread_entry_url(&ctx.config, forum, thread_id), &ctx.url_flags, &[])
+}
+
 pub fn atom_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
     with_params(&domain::atom_url(&ctx.config, forum), &ctx.url_flags, &[])
 }

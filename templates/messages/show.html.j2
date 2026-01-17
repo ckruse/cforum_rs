@@ -22,12 +22,12 @@
   {%- if thread_view %}
   <h2 class="cf-heading">Beitrag lesen</h2>
   {{ posting|safe }}
-  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1">
+  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1"{% if !archived %} data-live-topic="thread:{{ thread_id }}"{% endif %}>
     <h2 class="visually-hidden" id="thread-tree-label">Thread-Übersicht</h2>
     {{ tree|safe }}
   </nav>
   {%- else %}
-  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1">
+  <nav class="cf-thread-list" id="thread-tree" aria-labelledby="thread-tree-label" tabindex="-1"{% if !archived %} data-live-topic="thread:{{ thread_id }}"{% endif %}>
     <h2 class="visually-hidden" id="thread-tree-label">Thread-Übersicht</h2>
     {{ tree|safe }}
   </nav>

@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::auditing::{self, Act};
 use crate::forums::{self, Forum};
+use crate::live::LiveEvent;
 use crate::settings::ArchiveBy;
 use crate::threads::Thread;
 use crate::{AppState, page_cache};
@@ -44,6 +45,8 @@ impl WorkerJob<AppState> for ArchiverJob {
                 page_cache::invalidate_thread(&state, &forum, &thread, &[])
                     .await
                     .map_err(JobError::from)?;
+
+                state.live.publish(LiveEvent::thread_changed(&forum, &thread));
             }
         }
 

@@ -2,6 +2,7 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
+use crate::live::{Affected, LiveEvent};
 
 #[derive(Serialize, Deserialize)]
 pub struct DeleteUserJob {
@@ -24,6 +25,9 @@ impl WorkerJob<AppState> for DeleteUserJob {
         tx.commit().await?;
 
         state.users.invalidate(&self.user_id).await;
+        state
+            .live
+            .publish(LiveEvent::AccessChanged(Affected::Users(vec![self.user_id])));
 
         Ok(())
     }

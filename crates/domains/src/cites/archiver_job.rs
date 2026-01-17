@@ -6,6 +6,7 @@ use sqlx::PgPool;
 use super::{Cite, IndexCiteJob, remove};
 use crate::AppState;
 use crate::auditing::{self, Act};
+use crate::live::LiveEvent;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct CiteArchiverJob;
@@ -46,7 +47,9 @@ impl WorkerJob<AppState> for CiteArchiverJob {
         }
 
         for cite_id in candidates(weeks, &state.pool).await? {
-            archive_cite(cite_id, &state.pool).await?;
+            for user_id in archive_cite(cite_id, &state.pool).await? {
+                state.live.publish(LiveEvent::CountsChanged { user_id });
+            }
         }
 
         Ok(())
@@ -69,7 +72,7 @@ async fn candidates(weeks: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
     Ok(cite_ids)
 }
 
-async fn archive_cite(cite_id: i64, db: &PgPool) -> Result<(), JobError> {
+async fn archive_cite(cite_id: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
     let mut tx = db.begin().await?;
 
     let cite: Option<Cite> = sqlx::query_as("SELECT * FROM cites WHERE cite_id = $1 AND NOT archived FOR UPDATE")
@@ -78,7 +81,7 @@ async fn archive_cite(cite_id: i64, db: &PgPool) -> Result<(), JobError> {
         .await?;
 
     let Some(cite) = cite else {
-        return Ok(());
+        return Ok(Vec::new());
     };
 
     let score = sqlx::query_scalar!(
@@ -92,9 +95,9 @@ async fn archive_cite(cite_id: i64, db: &PgPool) -> Result<(), JobError> {
     .fetch_one(&mut *tx)
     .await?;
 
-    if score <= 0 {
+    let notified = if score <= 0 {
         tracing::info!(cite_id, score, "discarding cite");
-        remove(&cite, Act::ArchiveDelete, None, &mut tx).await?;
+        remove(&cite, Act::ArchiveDelete, None, &mut tx).await?
     } else {
         tracing::info!(cite_id, score, "archiving cite");
 
@@ -107,9 +110,10 @@ async fn archive_cite(cite_id: i64, db: &PgPool) -> Result<(), JobError> {
 
         auditing::audit(&cite, Act::Archive, None, &mut tx).await?;
         cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
+        Vec::new()
+    };
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(notified)
 }

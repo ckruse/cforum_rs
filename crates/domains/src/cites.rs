@@ -353,11 +353,11 @@ pub async fn update(
     Ok(updated)
 }
 
-pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
     remove(cite, Act::Destroy, Some(user_id), db).await
 }
 
-async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnection) -> Result<(), CoreError> {
+async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
     let mut tx = db.begin().await?;
 
     auditing::audit(cite, act, user_id, &mut tx).await?;
@@ -373,9 +373,12 @@ async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnecti
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query!("DELETE FROM notifications WHERE oid = $1 AND otype = 'cite:create'", cite.cite_id)
-        .execute(&mut *tx)
-        .await?;
+    let notified = sqlx::query_scalar!(
+        "DELETE FROM notifications WHERE oid = $1 AND otype = 'cite:create' RETURNING recipient_id",
+        cite.cite_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
 
     sqlx::query!("DELETE FROM cites WHERE cite_id = $1", cite.cite_id)
         .execute(&mut *tx)
@@ -383,7 +386,7 @@ async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnecti
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(notified)
 }
 
 pub async fn vote(cite_id: i64, user_id: i64, vote_type: CiteVoteType, db: &mut PgConnection) -> Result<(), CoreError> {

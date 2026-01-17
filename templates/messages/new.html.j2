@@ -19,7 +19,7 @@
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
   {% endif %}
 
-  <cf-posting-form data-draft-key="{{ action_url }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+  <cf-posting-form data-draft-key="{{ action_url }}" data-thread-id="{{ thread_id }}" data-live-entry="{{ paths::thread_entry_url(ctx, None, *thread_id) }}"{% if !errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       {% include "_posting_form.html.j2" %}
       {% include "_posting_actions.html.j2" %}

@@ -6,6 +6,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::{Badge, badge_count, get_badge_by_slug, grant_badge, grant_once};
 use crate::AppState;
+use crate::live::LiveEvent;
 use crate::messages::votes::VoteType;
 
 const VOTER_BADGE_LIMITS: [i64; 7] = [100, 250, 500, 1000, 2500, 5000, 10_000];
@@ -39,6 +40,7 @@ impl WorkerJob<AppState> for VoteBadgeDistributorJob {
 
         for user_id in users {
             state.users.invalidate(&user_id).await;
+            state.live.publish(LiveEvent::CountsChanged { user_id });
         }
 
         Ok(())

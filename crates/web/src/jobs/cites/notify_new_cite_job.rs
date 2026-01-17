@@ -1,4 +1,5 @@
 use cf_core::CoreError;
+use cf_domains::live::LiveEvent;
 use cf_domains::notifications::{self, ObjectType};
 use cf_domains::settings::Notify;
 use cf_domains::{AppState, cites, paths};
@@ -55,9 +56,17 @@ async fn notify(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     let path = paths::cite_url(&state.config, cite.cite_id);
 
     let mut tx = state.pool.begin().await?;
+    let mut created = Vec::new();
 
     for (user_id, setting) in notifications::cite_watchers(cite.creator_user_id, &mut *tx).await? {
-        notifications::create(user_id, &subject, &path, cite.cite_id, ObjectType::CiteCreate, &mut *tx).await?;
+        let notification_id =
+            notifications::create(user_id, &subject, &path, cite.cite_id, ObjectType::CiteCreate, &mut *tx).await?;
+
+        created.push(LiveEvent::NotificationCreated {
+            user_id,
+            subject: subject.clone(),
+            path: paths::notification_url(&state.config, notification_id),
+        });
 
         if setting == Notify::Email {
             let job = CiteNotificationMailerJob {
@@ -71,6 +80,10 @@ async fn notify(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     }
 
     tx.commit().await?;
+
+    for event in created {
+        state.live.publish(event);
+    }
 
     Ok(())
 }
