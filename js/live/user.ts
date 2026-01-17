@@ -1,5 +1,5 @@
 import { showNotice } from "../alerts";
-import { subscribe, type LiveFrame } from "./connection";
+import { onStatus, subscribe, type LiveFrame } from "./connection";
 import { markFavicon } from "./favicon";
 
 interface Counts {
@@ -62,4 +62,6 @@ export const setupUserLive = (userId: string): void => {
         break;
     }
   });
+
+  onStatus((open) => document.getElementById("user-info")?.classList.toggle("connected", open));
 };

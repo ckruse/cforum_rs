@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FakeSocket } from "./test-socket";
 import { setupUserLive } from "./user";
@@ -7,6 +7,8 @@ import { setupUserLive } from "./user";
 vi.stubGlobal("WebSocket", FakeSocket);
 
 describe("user live updates", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("updates counters, score and title prefix", () => {
     document.body.dataset.titleInfos = "(1) ";
     document.title = "(1) Forum – SELFHTML Forum";
@@ -34,5 +36,20 @@ describe("user live updates", () => {
     expect(document.getElementById("post-link")?.classList.contains("new")).toBe(true);
     expect(document.getElementById("user-score")?.textContent).toBe("11");
     expect(document.title).toBe("(0/1234) Forum – SELFHTML Forum");
+  });
+
+  it("marks the user info while the socket is connected", () => {
+    document.body.innerHTML = `<li id="user-info"><a id="username" href="#">user</a></li>`;
+    const info = document.getElementById("user-info");
+
+    vi.useFakeTimers();
+    setupUserLive("8");
+
+    FakeSocket.latest().close();
+    expect(info?.classList.contains("connected")).toBe(false);
+
+    vi.advanceTimersByTime(60_000);
+    FakeSocket.latest().open();
+    expect(info?.classList.contains("connected")).toBe(true);
   });
 });
