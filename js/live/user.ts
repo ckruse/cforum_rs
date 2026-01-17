@@ -1,0 +1,65 @@
+import { showNotice } from "../alerts";
+import { subscribe, type LiveFrame } from "./connection";
+import { markFavicon } from "./favicon";
+
+interface Counts {
+  notifications: number;
+  mails: number;
+  score: string;
+  title: string;
+}
+
+const showCount = (countId: string, itemId: string, count: number): void => {
+  const display = document.getElementById(countId);
+
+  if (display) {
+    const hint = document.createElement("span");
+    hint.className = "visually-hidden";
+    hint.textContent = " ungelesen";
+    display.replaceChildren(`(${count.toLocaleString("de-DE")}`, hint, ")");
+  }
+
+  document.getElementById(itemId)?.classList.toggle("new", count > 0);
+};
+
+const baseTitle = (): string => {
+  const prefix = document.body.dataset.titleInfos ?? "";
+  return prefix && document.title.startsWith(prefix)
+    ? document.title.slice(prefix.length)
+    : document.title;
+};
+
+export const applyCounts = (counts: Counts, title: string): void => {
+  showCount("notifications-display", "user-notifications", counts.notifications);
+  showCount("mails", "post-link", counts.mails);
+
+  const score = document.getElementById("user-score");
+  if (score) score.textContent = counts.score;
+
+  document.title = `${counts.title}${title}`;
+};
+
+export const setupUserLive = (userId: string): void => {
+  const title = baseTitle();
+
+  subscribe(`user:${userId}`, (frame: LiveFrame) => {
+    switch (frame.type) {
+      case "counts":
+        applyCounts(frame as unknown as Counts, title);
+        break;
+
+      case "notification:new":
+        showNotice(String(frame.subject), String(frame.path));
+        markFavicon();
+        break;
+
+      case "mail:new":
+        showNotice(
+          `Neue private Nachricht von ${String(frame.sender)}: „${String(frame.subject)}“`,
+          String(frame.path),
+        );
+        markFavicon();
+        break;
+    }
+  });
+};

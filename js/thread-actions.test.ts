@@ -52,6 +52,9 @@ const page = (body: string, flash = ""): string => `
     ${body}
   </body></html>`;
 
+const liveList = (threads: string): string =>
+  `<div class="cf-thread-list" data-live-entry="/self/threads/:id/entry">${threads}</div>`;
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const click = async (selector: string): Promise<HTMLButtonElement> => {
@@ -110,6 +113,39 @@ describe("thread actions", () => {
 
     expect(document.querySelectorAll("li.cf-thread")).toHaveLength(1);
     expect(document.getElementById("m3")!.classList.contains("interesting")).toBe(true);
+  });
+
+  it("updates threads in live lists from the entry endpoint", async () => {
+    document.body.innerHTML = page(liveList(unread(1) + unread(2)));
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({ message: "Der Thread wurde erfolgreich als gelesen markiert." }),
+      )
+      .mockResolvedValueOnce(new Response(thread(1, "first visited", threadIcons)));
+
+    await click('#t1 [title="Thread gelesen markieren"]');
+    await settle();
+
+    expect(fetch).toHaveBeenLastCalledWith("/self/threads/1/entry", expect.anything());
+    expect(document.getElementById("m1")!.classList.contains("visited")).toBe(true);
+    expect(document.activeElement?.getAttribute("title")).toBe("Thread gelesen markieren");
+    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
+      "Der Thread wurde erfolgreich als gelesen markiert.",
+    );
+  });
+
+  it("removes threads from live lists when the entry is gone", async () => {
+    document.body.innerHTML = page(liveList(unread(1) + unread(2)));
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ message: "Der Thread wurde ausgeblendet." }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await click('#t1 [title="Thread ausblenden"]');
+    await settle();
+
+    expect(document.getElementById("t1")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("#t2 .message-link"));
   });
 
   it("ignores clicks while a request is pending", async () => {

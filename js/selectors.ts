@@ -15,5 +15,6 @@ export const passwordInputSelector = 'input[type="password"]';
 export const activityChartSelector = ".cf-activity-chart";
 export const highlightSelector = ".cf-posting-content code[class*='language-']";
 export const mathSelector = ".cf-posting-content code.math-source";
+export const liveSelector = "body[data-user-id], [data-live-topic]";
 export const scrollableSelector =
   ".cf-posting-content :is(pre.code-block, .table-scroll, .formula)";

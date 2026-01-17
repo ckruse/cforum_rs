@@ -75,6 +75,10 @@ export class CfPostingForm extends HTMLElement {
     this.form = form;
     this.key = this.dataset.draftKey ?? form.action;
 
+    if (this.dataset.threadId) {
+      void import("../live/answers").then(({ watchAnswers }) => watchAnswers(this));
+    }
+
     queueMicrotask(() => {
       this.initial = JSON.stringify(collectFields(form));
 

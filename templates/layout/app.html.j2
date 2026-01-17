@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
     <script type="module" src="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>
 
-    <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon.svg") }}">
+    <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon.svg") }}" data-new-href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon-new.svg") }}">
     <link rel="apple-touch-icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
     <link rel="author" href="/humans.txt">
     <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
@@ -60,5 +60,7 @@
     </main>
 
     {% include "layout/_footer.html.j2" %}
+
+    <template id="new-marker"><svg class="new-svg" aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ cf_domains::paths::asset_url(ctx.config, "images/icons.svg") }}#svg-new"></use></svg><span class="visually-hidden"> neu</span></template>
   </body>
 </html>

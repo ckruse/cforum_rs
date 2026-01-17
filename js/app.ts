@@ -9,6 +9,7 @@ import {
   flagFormSelector,
   messageVotingSelector,
   highlightSelector,
+  liveSelector,
   markUnreadSelector,
   mathSelector,
   passwordInputSelector,
@@ -77,6 +78,10 @@ if (document.querySelector(flagFormSelector)) {
 
 if (document.querySelector(passwordInputSelector)) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
+}
+
+if (typeof WebSocket !== "undefined" && document.querySelector(liveSelector)) {
+  void import("./live/index").then(({ setupLive }) => setupLive());
 }
 
 if (document.querySelector(activityChartSelector)) {

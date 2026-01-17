@@ -3,7 +3,7 @@
 
 {% block head %}
   {%- if let Some(minutes) = refresh %}
-    <meta http-equiv="refresh" content="{{ minutes * 60 }}">
+    <noscript><meta http-equiv="refresh" content="{{ minutes * 60 }}"></noscript>
   {%- endif %}
     <link rel="alternate" type="application/atom+xml" title="Atom-Feed ({{ ctx.forum_name() }})" href="{{ paths::atom_url(ctx, ctx.current_forum.as_deref()) }}">
     <link rel="alternate" type="application/rss+xml" title="RSS-Feed ({{ ctx.forum_name() }})" href="{{ paths::rss_url(ctx, ctx.current_forum.as_deref()) }}">

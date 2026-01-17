@@ -65,6 +65,20 @@ export const postFormForDocument = async (form: HTMLFormElement): Promise<Docume
   }
 };
 
+export const getDocument = async (url: string): Promise<Document | null> => {
+  try {
+    const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return new DOMParser().parseFromString(await response.text(), "text/html");
+  } catch {
+    return null;
+  }
+};
+
 export const postFile = async <T>(url: string, body: FormData): Promise<UploadResult<T>> => {
   try {
     const response = await fetch(url, {

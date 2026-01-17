@@ -34,6 +34,22 @@ export const showSuccess = (message: string): void => {
   announce(message);
 };
 
+export const showNotice = (message: string, href: string): HTMLElement => {
+  const alert = document.createElement("div");
+  alert.className = "cf-success cf-alert";
+
+  const link = document.createElement("a");
+  link.href = href;
+  link.textContent = message;
+  alert.append(link);
+
+  addCloseButton(alert);
+  document.getElementById("alerts-container")?.append(alert);
+  announce(message);
+
+  return alert;
+};
+
 export const setupAlerts = (): void => {
   for (const alert of document.querySelectorAll(".cf-alert")) {
     enhance(alert);

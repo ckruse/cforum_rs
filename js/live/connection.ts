@@ -1,0 +1,156 @@
+export interface LiveFrame {
+  type: string;
+  topic?: string;
+  [key: string]: unknown;
+}
+
+export type LiveHandler = (frame: LiveFrame) => void;
+export type StatusHandler = (open: boolean) => void;
+
+const MIN_DELAY = 1000;
+const MAX_DELAY = 60_000;
+
+const handlers = new Map<string, Set<LiveHandler>>();
+const statusHandlers = new Set<StatusHandler>();
+let socket: WebSocket | undefined;
+let attempts = 0;
+let connectedBefore = false;
+let paused = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const socketUrl = (): string => {
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${location.host}/ws`;
+};
+
+const send = (message: object): void => {
+  if (socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+};
+
+const notifyStatus = (open: boolean): void => {
+  for (const handler of statusHandlers) handler(open);
+};
+
+const broadcast = (frame: LiveFrame): void => {
+  for (const set of handlers.values()) {
+    for (const handler of set) handler(frame);
+  }
+};
+
+const dispatch = (frame: LiveFrame): void => {
+  if (frame.type === "lagged") {
+    broadcast({ type: "resync" });
+    return;
+  }
+
+  if (frame.topic === undefined) return;
+
+  for (const handler of handlers.get(frame.topic) ?? []) handler(frame);
+};
+
+const scheduleReconnect = (): void => {
+  if (paused || handlers.size === 0 || timer !== undefined) return;
+
+  const delay = Math.min(MAX_DELAY, MIN_DELAY * 2 ** attempts);
+  attempts += 1;
+
+  timer = setTimeout(
+    () => {
+      timer = undefined;
+      connect();
+    },
+    delay / 2 + (Math.random() * delay) / 2,
+  );
+};
+
+const connect = (): void => {
+  if (socket || paused) return;
+
+  const current = new WebSocket(socketUrl());
+  socket = current;
+
+  current.addEventListener("open", () => {
+    for (const topic of handlers.keys()) send({ subscribe: topic });
+
+    if (connectedBefore) broadcast({ type: "resync" });
+
+    connectedBefore = true;
+    attempts = 0;
+    notifyStatus(true);
+  });
+
+  current.addEventListener("message", (event: MessageEvent<string>) => {
+    try {
+      dispatch(JSON.parse(event.data) as LiveFrame);
+    } catch {
+      return;
+    }
+  });
+
+  current.addEventListener("close", () => {
+    if (socket !== current) return;
+
+    socket = undefined;
+    notifyStatus(false);
+    scheduleReconnect();
+  });
+};
+
+const pause = (): void => {
+  paused = true;
+  clearTimeout(timer);
+  timer = undefined;
+
+  const current = socket;
+  socket = undefined;
+  current?.close();
+};
+
+const resume = (): void => {
+  paused = false;
+  connect();
+};
+
+export const subscribe = (topic: string, handler: LiveHandler): void => {
+  let set = handlers.get(topic);
+
+  if (!set) {
+    set = new Set();
+    handlers.set(topic, set);
+    send({ subscribe: topic });
+  }
+
+  set.add(handler);
+  connect();
+};
+
+export const onStatus = (handler: StatusHandler): void => {
+  statusHandlers.add(handler);
+  handler(socket?.readyState === WebSocket.OPEN);
+};
+
+export const resyncWhenVisible = (resync: () => void): ((apply: () => void) => void) => {
+  let stale = false;
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && stale) {
+      stale = false;
+      resync();
+    }
+  });
+
+  return (apply) => {
+    if (document.hidden) {
+      stale = true;
+    } else {
+      apply();
+    }
+  };
+};
+
+window.addEventListener("pagehide", pause);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) resume();
+});

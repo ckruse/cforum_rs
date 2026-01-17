@@ -3,9 +3,12 @@ import { announce } from "./announce";
 import { messageVotingSelector } from "./selectors";
 import { postForm } from "./utils";
 
-interface VotingResult {
+export interface Score {
   score: string;
   score_title: string;
+}
+
+interface VotingResult extends Score {
   vote: "up" | "down" | null;
   accepted: boolean;
   accept_url: string;
@@ -13,7 +16,7 @@ interface VotingResult {
   message: string;
 }
 
-const showScore = (votes: Element | null | undefined, result: VotingResult): void => {
+export const showScore = (votes: Element | null | undefined, result: Score): void => {
   const score = votes?.querySelector('[aria-hidden="true"]');
   const title = votes?.querySelector(".visually-hidden");
 
@@ -33,14 +36,20 @@ const showAcceptance = (article: HTMLElement, tree: Element | null, result: Voti
   tree?.classList.toggle("accepted-answer", result.accepted);
 };
 
+export const showMessageScore = (id: string, result: Score): void => {
+  const article = document.getElementById(id);
+
+  showScore(article?.querySelector(`${messageVotingSelector} .votes`), result);
+  showScore(document.getElementById(`tree-${id}`)?.querySelector(".votes"), result);
+
+  const top = article?.querySelector(".cf-voting-area.top .votes");
+  if (top) top.textContent = result.score;
+};
+
 const showResult = (article: HTMLElement, result: VotingResult): void => {
   const tree = document.getElementById(`tree-${article.id}`);
 
-  showScore(article.querySelector(`${messageVotingSelector} .votes`), result);
-  showScore(tree?.querySelector(".votes"), result);
-
-  const top = article.querySelector(".cf-voting-area.top .votes");
-  if (top) top.textContent = result.score;
+  showMessageScore(article.id, result);
 
   article.querySelector(".vote-up")?.setAttribute("aria-pressed", String(result.vote === "up"));
   article.querySelector(".vote-down")?.setAttribute("aria-pressed", String(result.vote === "down"));
