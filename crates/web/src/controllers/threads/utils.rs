@@ -4,22 +4,28 @@ use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
-use cf_domains::AppState;
+use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
+use cf_domains::live::LiveEvent;
+use cf_domains::notifications::ObjectType;
 use cf_domains::policies::{CreateThread, ModerateForum, Policy};
-use cf_domains::settings::{OpenClose, SortOrder};
-use cf_domains::threads::{Thread, tree};
+use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads};
+use cf_domains::threads::{Thread, ThreadQuery, tree};
+use cf_domains::{AppState, media, messages, notifications, paths as domain_paths};
 use sqlx::PgPool;
 use tower_sessions::Session;
 
+use super::{LiveList, MoveForm, MoveTpl, NewTpl};
 use crate::error::WebError;
-use crate::helpers::{self, writable_forums};
+use crate::helpers::{self, DEFAULT_MAX_TAGS, writable_forums};
+use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::ThreadSlug;
 use crate::paths;
 use crate::return_url::return_url;
-use crate::thread_queries::base_query;
+use crate::thread_queries::{base_query, list_forum_ids};
+use crate::view_options::{ViewOptions, order_str};
 
 pub struct ThreadAction {
     pub ctx: Ctx,
@@ -109,5 +115,152 @@ pub fn target_forum(ctx: &Ctx, forum_id: Option<i64>) -> Option<Arc<Forum>> {
         None => writable_forums(ctx)
             .into_iter()
             .find(|forum| Some(forum.forum_id) == forum_id),
+    }
+}
+
+pub fn list_query(ctx: &Ctx, unread: bool, unanswered: bool, order: Option<SortThreads>) -> ThreadQuery {
+    let signed_in = ctx.current_user.is_some();
+    let hide_read_setting = ctx.settings.hide_read_threads.unwrap_or_default();
+
+    base_query(ctx)
+        .forums(list_forum_ids(ctx))
+        .include_archived(false)
+        .hide_read(signed_in && (unread || (hide_read_setting && !ctx.url_flags.show_read)))
+        .unanswered(unanswered)
+        .order(order.unwrap_or(SortThreads::NewestFirst))
+        .with_tags(true)
+}
+
+pub fn list_base_url(ctx: &Ctx, unanswered: bool) -> String {
+    if unanswered {
+        domain_paths::unanswered_url(&ctx.config, ctx.current_forum.as_deref())
+    } else {
+        domain_paths::forum_url(&ctx.config, ctx.current_forum.as_deref())
+    }
+}
+
+pub fn live_list(
+    ctx: &Ctx,
+    vopts: &ViewOptions,
+    order: Option<SortThreads>,
+    unread: bool,
+    unanswered: bool,
+    page: i64,
+) -> LiveList {
+    let topic = match ctx.current_forum.as_deref() {
+        Some(forum) => format!("forum:{}", forum.forum_id),
+        None => "forum:all".to_owned(),
+    };
+
+    let order = order.unwrap_or(SortThreads::NewestFirst);
+    let entry_base = domain_paths::thread_entry_url(&ctx.config, ctx.current_forum.as_deref(), ":id");
+    let entry = helpers::page_url(
+        &entry_base,
+        &ctx.url_flags,
+        &[
+            ("unread", if unread { Some("yes") } else { None }),
+            ("unanswered", if unanswered { Some("yes") } else { None }),
+            ("order", vopts.order_from_query().map(order_str)),
+        ],
+        page,
+    );
+
+    let insert = if page > 1 {
+        "none"
+    } else if order == SortThreads::Ascending {
+        "bottom"
+    } else {
+        "top"
+    };
+
+    LiveList {
+        topic,
+        entry,
+        insert,
+        move_up: order == SortThreads::NewestFirst,
+    }
+}
+
+const READ_NOTIFICATION_TYPES: [ObjectType; 4] = [
+    ObjectType::MessageAnswer,
+    ObjectType::MessageCreate,
+    ObjectType::MessageMention,
+    ObjectType::ThreadMoved,
+];
+
+pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_ids: &[i64]) -> Result<(), WebError> {
+    messages::mark_messages_read(message_ids, user_id, &state.pool).await?;
+
+    if ctx.settings.delete_read_notifications == Some(true) {
+        notifications::delete_for_objects(user_id, message_ids, &READ_NOTIFICATION_TYPES, &state.pool).await?;
+    }
+
+    state.live.publish(LiveEvent::CountsChanged { user_id });
+
+    Ok(())
+}
+
+pub fn move_targets(action: &ThreadAction) -> Vec<Arc<Forum>> {
+    action
+        .ctx
+        .visible_forums
+        .iter()
+        .filter(|forum| forum.forum_id != action.thread.forum_id)
+        .cloned()
+        .collect()
+}
+
+pub fn move_page(action: &ThreadAction, forum: &Forum, input: MoveForm, errors: FieldErrors) -> MoveTpl {
+    let subject = action.thread.root().map(|m| m.subject.as_str()).unwrap_or_default();
+
+    MoveTpl {
+        title: format!("Thread „{subject}“ verschieben"),
+        action_url: paths::thread_action_url(
+            &action.ctx.config,
+            &action.ctx.url_flags,
+            Some(forum),
+            &action.thread,
+            "move",
+        ),
+        cancel_url: paths::message_url(&action.ctx, Some(forum), &action.thread, action.thread.message_id),
+        forums: move_targets(action),
+        ctx: action.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+pub fn new_thread_form(
+    ctx: Ctx,
+    settings: &Options,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> NewTpl {
+    let forums = if ctx.current_forum.is_some() {
+        Vec::new()
+    } else {
+        writable_forums(&ctx)
+    };
+
+    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+
+    NewTpl {
+        title: "neuen Thread erstellen",
+        tag_inputs: form_data.tag_inputs(max_tags),
+        min_tags: settings.min_tags_per_message.unwrap_or_default(),
+        show_author: ctx.current_user.is_none(),
+        anonymous: ctx.current_user.is_none(),
+        min_length: settings.min_message_length.unwrap_or_default(),
+        max_length: settings.max_message_length.unwrap_or_default(),
+        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        cancel_url: paths::forum_url(&ctx, ctx.current_forum.as_deref()),
+        form_data,
+        forums,
+        errors,
+        unknown_tags,
+        preview,
+        ctx,
     }
 }
