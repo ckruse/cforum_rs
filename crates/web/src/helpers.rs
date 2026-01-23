@@ -11,7 +11,7 @@ use cf_core::time;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
-use cf_domains::policies::{CreateThread, Policy};
+use cf_domains::policies::{CreateThread, ModerateForum, Policy};
 use cf_domains::rate_limit::ip_key;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
@@ -308,6 +308,14 @@ pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
     ctx.visible_forums
         .iter()
         .filter(|forum| CreateThread::new(ctx.actor(), forum).allowed())
+        .cloned()
+        .collect()
+}
+
+pub fn moderated_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
+    ctx.visible_forums
+        .iter()
+        .filter(|forum| ModerateForum::new(ctx.actor(), forum).allowed())
         .cloned()
         .collect()
 }

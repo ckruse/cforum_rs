@@ -201,12 +201,9 @@ pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_
 }
 
 pub fn move_targets(action: &ThreadAction) -> Vec<Arc<Forum>> {
-    action
-        .ctx
-        .visible_forums
-        .iter()
+    helpers::moderated_forums(&action.ctx)
+        .into_iter()
         .filter(|forum| forum.forum_id != action.thread.forum_id)
-        .cloned()
         .collect()
 }
 

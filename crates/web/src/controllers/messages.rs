@@ -812,7 +812,7 @@ fn split_form(
         upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
         action_url: target.action_url("split"),
         cancel_url: target.message_url(),
-        forums: ctx.visible_forums.clone(),
+        forums: helpers::moderated_forums(ctx),
         ctx: ctx.clone(),
         form_data,
         errors,
@@ -854,8 +854,8 @@ pub async fn split(
     let mut errors =
         update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
-    let to = match ctx.visible_forums.iter().find(|f| Some(f.forum_id) == data.forum_id) {
-        Some(forum) if errors.is_empty() => forum.clone(),
+    let to = match helpers::moderated_forums(ctx).into_iter().find(|f| Some(f.forum_id) == data.forum_id) {
+        Some(forum) if errors.is_empty() => forum,
         forum => {
             if forum.is_none() {
                 errors.add("forum_id", "Bitte ein Forum wählen.");

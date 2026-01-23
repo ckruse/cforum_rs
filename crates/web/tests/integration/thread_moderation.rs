@@ -7,7 +7,8 @@ use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, TagBuilder, ThreadBuilder, UserBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, PermissionBuilder,
+    TagBuilder, ThreadBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -41,6 +42,23 @@ async fn moderator(pool: &PgPool) -> User {
         .create(pool)
         .await;
     BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
+
+    user
+}
+
+async fn forum_moderator(pool: &PgPool, forums: &[&Forum]) -> User {
+    let user = UserBuilder::new().username("Forenmod").create(pool).await;
+    let group = GroupBuilder::new().create(pool).await;
+    GroupUserBuilder::new().group(&group).user(&user).create(pool).await;
+
+    for forum in forums {
+        PermissionBuilder::new()
+            .group(&group)
+            .forum(forum)
+            .permission(PermissionType::Moderate)
+            .create(pool)
+            .await;
+    }
 
     user
 }
@@ -225,4 +243,46 @@ async fn moderators_split_threads(pool: PgPool) {
 
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
     assert_eq!(location(&response), format!("/html{new_slug}/{mid}"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn forum_moderators_may_not_move_into_unmoderated_forums(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    let moderator = forum_moderator(&pool, &[&setup.forum]).await;
+    let app = App::new(pool.clone()).await;
+
+    let forum_id_param = target.forum_id.to_string();
+    let response = post(&app, &setup, &moderator, "move", &[("forum_id", &forum_id_param)]).await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert_eq!(forum_id(&pool, &setup.thread).await, setup.forum.forum_id);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn forum_moderators_move_into_moderated_forums(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    let moderator = forum_moderator(&pool, &[&setup.forum, &target]).await;
+    let app = App::new(pool.clone()).await;
+
+    let forum_id_param = target.forum_id.to_string();
+    let response = post(&app, &setup, &moderator, "move", &[("forum_id", &forum_id_param)]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(forum_id(&pool, &setup.thread).await, target.forum_id);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn forum_moderators_may_not_split_into_unmoderated_forums(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = target_forum(&pool).await;
+    TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
+    let moderator = forum_moderator(&pool, &[&setup.forum]).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = split(&app, &setup, &moderator, target.forum_id).await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert_eq!(thread_and_subject(&pool, &setup.answer).await.0, setup.thread.thread_id);
 }
