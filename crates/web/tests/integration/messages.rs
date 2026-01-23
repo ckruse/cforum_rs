@@ -980,3 +980,102 @@ async fn message_actions_require_login(pool: PgPool) {
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
+
+fn posting_classes(body: &str, message_id: i64) -> String {
+    let marker = format!("\" id=\"m{message_id}\" aria-labelledby");
+    let end = body.find(&marker).expect("posting not found");
+    let start = body[..end].rfind("<article class=\"").expect("article not found") + "<article class=\"".len();
+
+    body[start..end].to_owned()
+}
+
+fn has_class(classes: &str, class: &str) -> bool {
+    classes.split_whitespace().any(|c| c == class)
+}
+
+async fn fold_user(pool: &PgPool, fold: bool) -> User {
+    user_with(pool, OptionsBuilder::new().fold_read_nested(Some(fold)).build()).await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fold_read_nested_folds_messages_read_before(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let read = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let unread = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let user = fold_user(&pool, true).await;
+    cf_domains::messages::mark_messages_read(&[thread.message_id, read.message_id], user.user_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, thread.message_id)), Some(&user)).await;
+
+    assert!(body.contains("id=\"postings\" tabindex=\"-1\" data-fold"));
+    assert!(has_class(&posting_classes(&body, read.message_id), "folded"));
+    assert!(!has_class(&posting_classes(&body, unread.message_id), "folded"));
+    assert!(!has_class(&posting_classes(&body, thread.message_id), "folded"), "the active message stays open");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn messages_are_not_folded_without_the_option_or_in_thread_view(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let without = fold_user(&pool, false).await;
+    let with = fold_user(&pool, true).await;
+    for user in [&without, &with] {
+        cf_domains::messages::mark_messages_read(&[answer.message_id], user.user_id, &pool)
+            .await
+            .unwrap();
+    }
+    let app = App::new(pool.clone()).await;
+
+    let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, thread.message_id)), Some(&without)).await;
+    assert!(!body.contains("data-fold"));
+    assert!(!has_class(&posting_classes(&body, answer.message_id), "folded"));
+
+    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&with)).await;
+    assert!(!body.contains("data-fold"));
+    assert!(!body.contains("folded"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn archived_messages_are_not_folded(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug(SLUG)
+        .archived(true)
+        .create(&pool)
+        .await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let user = fold_user(&pool, true).await;
+    cf_domains::messages::mark_messages_read(&[answer.message_id], user.user_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, thread.message_id)), Some(&user)).await;
+
+    assert!(!has_class(&posting_classes(&body, answer.message_id), "folded"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_nested_read_via_js_leaves_nested_view_unread(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let user = user_with(&pool, OptionsBuilder::new().mark_nested_read_via_js(Some(true)).build()).await;
+    let app = App::new(pool.clone()).await;
+
+    let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, answer.message_id)), Some(&user)).await;
+
+    assert!(body.contains(&format!("data-mark-read=\"http://localhost:4001/show{SLUG}/mark-read\"")));
+    assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
+
+    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&user)).await;
+
+    assert!(!body.contains("data-mark-read"));
+    assert_eq!(vec![answer.message_id], read_ids(&pool, &user).await);
+}

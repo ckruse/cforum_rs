@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -313,6 +314,8 @@ struct ShowTpl<'a> {
     heading_title: &'a str,
     archived: bool,
     thread_view: bool,
+    fold: bool,
+    mark_read_url: Option<String>,
     posting: Posting<'a>,
     answers: Option<NestedList<'a>>,
     tree: ThreadView<'a>,
@@ -372,23 +375,31 @@ pub async fn show(
         return Ok(helpers::redirect(StatusCode::MOVED_PERMANENTLY, &url));
     }
 
+    let nested = mode == StandardView::NestedView && ctx.current_user.is_some();
+    let fold = nested && ctx.settings.fold_read_nested == Some(true);
+    let mark_via_js = nested && ctx.settings.mark_nested_read_via_js == Some(true);
+
+    let read_before: Option<HashSet<i64>> = fold.then(|| {
+        thread
+            .messages
+            .iter()
+            .filter(|m| m.is_read)
+            .map(|m| m.message_id)
+            .collect()
+    });
+
     if let Some(user) = ctx.current_user.as_ref()
         && !thread.archived
+        && !mark_via_js
         && !helpers::is_js_fetch(&headers)
     {
-        messages::mark_messages_read(&shown_ids, user.user_id, &state.pool).await?;
-
-        if ctx.settings.delete_read_notifications == Some(true) {
-            notifications::delete_for_objects(user.user_id, &shown_ids, &READ_NOTIFICATION_TYPES, &state.pool).await?;
-        }
+        mark_shown_read(&state, &ctx, user.user_id, &shown_ids).await?;
 
         for message in thread.messages.iter_mut() {
             if shown_ids.contains(&message.message_id) {
                 message.is_read = true;
             }
         }
-
-        state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
     }
 
     let tree = thread.tree(sort_order).ok_or(WebError::NotFound)?;
@@ -416,7 +427,8 @@ pub async fn show(
         )
         .ok_or(WebError::NotFound)?;
 
-    let posting_builder = PostingBuilder::new(&ctx, &thread, tree.message, mid, &return_to);
+    let posting_builder =
+        PostingBuilder::new(&ctx, &thread, tree.message, mid, &return_to).with_fold_read(read_before.as_ref());
     let (posting, answers, shown) = match mode {
         StandardView::ThreadView => {
             let parent = message
@@ -495,6 +507,9 @@ pub async fn show(
         heading_title: &shown.subject,
         archived: thread.archived,
         thread_view: mode == StandardView::ThreadView,
+        fold,
+        mark_read_url: (mark_via_js && !thread.archived)
+            .then(|| paths::thread_action_url(&ctx.config, &ctx.url_flags, forum, &thread, "mark-read")),
         posting,
         answers,
         tree: tree_view,
@@ -567,12 +582,47 @@ pub async fn unhide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Resul
         .await
 }
 
+async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_ids: &[i64]) -> Result<(), WebError> {
+    messages::mark_messages_read(message_ids, user_id, &state.pool).await?;
+
+    if ctx.settings.delete_read_notifications == Some(true) {
+        notifications::delete_for_objects(user_id, message_ids, &READ_NOTIFICATION_TYPES, &state.pool).await?;
+    }
+
+    state.live.publish(LiveEvent::CountsChanged { user_id });
+
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MarkReadParams {
+    #[serde(default)]
+    return_to: Option<String>,
+    #[serde(default)]
+    message_ids: Vec<i64>,
+}
+
 #[debug_handler(state = AppState)]
 pub async fn mark_read(
     State(state): State<AppState>,
     action: ThreadAction,
-    Form(params): Form<ReturnTo>,
+    HtmlForm(params): HtmlForm<MarkReadParams>,
 ) -> Result<Response, WebError> {
+    if !params.message_ids.is_empty() {
+        let seen: Vec<i64> = params
+            .message_ids
+            .iter()
+            .copied()
+            .filter(|id| action.thread.messages.iter().any(|m| m.message_id == *id))
+            .collect();
+
+        if !action.thread.archived && !seen.is_empty() {
+            mark_shown_read(&state, &action.ctx, action.user_id, &seen).await?;
+        }
+
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+
     threads::mark_thread_read(&action.thread, action.user_id, &action.pool).await?;
     state.live.publish(LiveEvent::CountsChanged {
         user_id: action.user_id,

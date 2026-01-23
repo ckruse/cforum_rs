@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use askama::Template;
@@ -186,6 +187,7 @@ pub struct PostingBuilder<'a> {
     now: Timestamp,
     markdown: cf_markdown::Config,
     controls: bool,
+    fold_read: Option<&'a HashSet<i64>>,
 }
 
 impl<'a> PostingBuilder<'a> {
@@ -206,11 +208,17 @@ impl<'a> PostingBuilder<'a> {
             now: Timestamp::now(),
             markdown: markdown_config(ctx),
             controls: true,
+            fold_read: None,
         }
     }
 
     pub fn without_controls(mut self) -> Self {
         self.controls = false;
+        self
+    }
+
+    pub fn with_fold_read(mut self, read: Option<&'a HashSet<i64>>) -> Self {
+        self.fold_read = read;
         self
     }
 
@@ -243,6 +251,10 @@ impl<'a> PostingBuilder<'a> {
 
         if self.thread.archived {
             classes.push("archived");
+        } else if message.message_id != self.active
+            && self.fold_read.is_some_and(|read| read.contains(&message.message_id))
+        {
+            classes.push("folded");
         }
 
         status.retain(|s| *s != "gelöscht");

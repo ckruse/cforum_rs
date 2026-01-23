@@ -31,7 +31,7 @@
     <h2 class="visually-hidden" id="thread-tree-label">Thread-Übersicht</h2>
     {{ tree|safe }}
   </nav>
-  <div class="cf-thread-nested" id="postings" tabindex="-1">
+  <div class="cf-thread-nested" id="postings" tabindex="-1"{% if fold %} data-fold{% endif %}{% if let Some(url) = mark_read_url %} data-mark-read="{{ url }}"{% endif %}>
     {{ posting|safe }}
     {%- if let Some(answers) = answers %}
     {{ answers|safe }}

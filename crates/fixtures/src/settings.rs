@@ -76,6 +76,16 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn fold_read_nested(mut self, fold_read_nested: Option<bool>) -> Self {
+        self.options.fold_read_nested = fold_read_nested;
+        self
+    }
+
+    pub fn mark_nested_read_via_js(mut self, mark_nested_read_via_js: Option<bool>) -> Self {
+        self.options.mark_nested_read_via_js = mark_nested_read_via_js;
+        self
+    }
+
     pub fn hide_read_threads(mut self, hide_read_threads: Option<bool>) -> Self {
         self.options.hide_read_threads = hide_read_threads;
         self

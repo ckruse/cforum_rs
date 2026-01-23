@@ -12,6 +12,8 @@ import {
   liveSelector,
   markUnreadSelector,
   mathSelector,
+  nestedFoldSelector,
+  nestedMarkReadSelector,
   passwordInputSelector,
   postingActionsSelector,
   scrollableSelector,
@@ -78,6 +80,14 @@ if (document.querySelector(flagFormSelector)) {
 
 if (document.querySelector(passwordInputSelector)) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
+}
+
+if (document.querySelector(nestedFoldSelector)) {
+  void import("./nested-fold").then(({ setupNestedFold }) => setupNestedFold());
+}
+
+if (document.querySelector(nestedMarkReadSelector)) {
+  void import("./nested-mark-read").then(({ setupNestedMarkRead }) => setupNestedMarkRead());
 }
 
 if (typeof WebSocket !== "undefined" && document.querySelector(liveSelector)) {

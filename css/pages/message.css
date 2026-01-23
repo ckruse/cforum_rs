@@ -45,6 +45,30 @@
       0 1px 1px rgb(0 0 0 / 0.075) inset,
       0 0 8px color-mix(in srgb, var(--focus) 60%, transparent);
   }
+
+  .cf-message-header-unfold-button {
+    display: block;
+    inline-size: 100%;
+    min-block-size: var(--target-touch);
+    margin-block-start: 0.5em;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font-size: 0.8em;
+    cursor: pointer;
+  }
+
+  /* without JS there is no way to unfold, so folding needs scripting */
+  @media (scripting: enabled) {
+    .cf-thread-message.folded :is(.cf-posting-content, .posting-footer, .cf-problematic-site) {
+      display: none;
+    }
+  }
+}
+
+.cf-fold-all {
+  margin-block-end: 1em;
 }
 
 .cf-thread-message:target,
@@ -67,6 +91,12 @@
 @media (min-width: 35em) {
   .cf-thread-nested .answers {
     padding-inline-start: 2em;
+  }
+
+  .cf-thread-nested .cf-message-header-unfold-button {
+    inline-size: auto;
+    min-block-size: var(--target-compact);
+    padding: 0.25em 1em;
   }
 
   .cf-thread-nested .answers .answers .answers .answers .answers .answers {

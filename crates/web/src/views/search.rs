@@ -90,7 +90,6 @@ pub fn hit_view(ctx: &Ctx, hit: Hit) -> HitView {
     }
 }
 
-/// Splits a `ts_headline` result at its match markers; `None` if nothing matched.
 pub fn segments(headline: &str) -> Option<Vec<Segment>> {
     if !headline.contains(START_SEL) {
         return None;

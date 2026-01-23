@@ -362,6 +362,43 @@ async fn mark_read_marks_thread_and_redirects_back(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_with_message_ids_marks_only_those_of_the_thread(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&pool)
+        .await;
+    let seen = MessageBuilder::new().thread(&thread).create(&pool).await;
+    MessageBuilder::new().thread(&thread).create(&pool).await;
+    let other = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/other")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let seen_id = seen.message_id.to_string();
+    let foreign_id = other.message_id.to_string();
+    let response = post_form(
+        &app,
+        "/all/2023/nov/17/mark-read/mark-read",
+        Some(&user),
+        &[("message_ids", &seen_id), ("message_ids", &foreign_id)],
+    )
+    .await;
+
+    assert_eq!(StatusCode::NO_CONTENT, response.status());
+    let read: Vec<i64> = sqlx::query_scalar("SELECT message_id FROM read_messages WHERE user_id = $1")
+        .bind(user.user_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(vec![seen.message_id], read);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn mark_read_ignores_foreign_return_to(pool: PgPool) {
     let forum = public_forum(&pool, "markread").await;
     let user = UserBuilder::new().create(&pool).await;
