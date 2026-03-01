@@ -41,6 +41,44 @@ fn user_events_only_reach_their_recipient() {
 }
 
 #[test]
+fn new_messages_only_refresh_unread_counts() {
+    let viewer = Viewer {
+        counts_unread: true,
+        ..viewer(Some(1))
+    };
+
+    assert_eq!(actions(&viewer, &subs(Some(1), None, vec![]), &message_created(1)), vec![Action::Unread]);
+    assert_eq!(actions(&viewer, &subs(Some(1), None, vec![]), &message_created(3)), vec![]);
+    assert_eq!(actions(&viewer, &subs(None, None, vec![]), &message_created(1)), vec![]);
+}
+
+#[test]
+fn pending_counts_keep_deadline_and_merge_flags() {
+    let now = Instant::now();
+    let delay = Duration::from_secs(3);
+
+    let first = merge_pending(None, now, delay, false, true);
+    assert_eq!(
+        first,
+        PendingCounts {
+            deadline: now + delay,
+            infos: false,
+            unread: true
+        }
+    );
+
+    let merged = merge_pending(Some(first), now + Duration::from_secs(2), delay, true, false);
+    assert_eq!(
+        merged,
+        PendingCounts {
+            deadline: now + delay,
+            infos: true,
+            unread: true
+        }
+    );
+}
+
+#[test]
 fn forum_topics_only_receive_visible_forums() {
     let all = subs(None, Some(Topic::AllForums), vec![]);
     let single = subs(None, Some(Topic::Forum(2)), vec![]);

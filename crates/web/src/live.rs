@@ -8,10 +8,12 @@ use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use cf_domains::accounts::ContextCount;
 use cf_domains::live::{Affected, LiveEvent};
 use cf_domains::{AppState, accounts};
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
 
 use crate::middlewares::context::{Ctx, cached_user, unread_messages};
 use crate::middlewares::csrf;
@@ -24,6 +26,7 @@ mod tests;
 const PING_INTERVAL: Duration = Duration::from_secs(30);
 const MAX_FRAME_SIZE: usize = 4096;
 const MAX_THREADS: usize = 20;
+const COUNTS_DELAY_MS: std::ops::RangeInclusive<u64> = 2000..=5000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Topic {
@@ -108,7 +111,42 @@ impl Subscriptions {
 pub(crate) enum Action {
     Send(Frame),
     Counts,
+    Unread,
     Close,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PendingCounts {
+    pub deadline: Instant,
+    pub infos: bool,
+    pub unread: bool,
+}
+
+pub(crate) fn merge_pending(
+    pending: Option<PendingCounts>,
+    now: Instant,
+    delay: Duration,
+    infos: bool,
+    unread: bool,
+) -> PendingCounts {
+    match pending {
+        Some(p) => PendingCounts {
+            deadline: p.deadline,
+            infos: p.infos || infos,
+            unread: p.unread || unread,
+        },
+        None => PendingCounts {
+            deadline: now + delay,
+            infos,
+            unread,
+        },
+    }
+}
+
+#[derive(Debug, Clone)]
+struct CountsCache {
+    infos: ContextCount,
+    unread: i64,
 }
 
 pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) -> Vec<Action> {
@@ -133,7 +171,7 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
                 .collect::<Vec<_>>();
 
             if viewer.counts_unread && subs.user.is_some() && viewer.forum_ids.contains(forum_id) {
-                actions.push(Action::Counts);
+                actions.push(Action::Unread);
             }
 
             actions
@@ -256,6 +294,15 @@ struct Connection {
     viewer: Viewer,
     subs: Subscriptions,
     socket: WebSocket,
+    pending: Option<PendingCounts>,
+    cache: Option<CountsCache>,
+}
+
+async fn sleep_until_pending(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline).await,
+        None => std::future::pending().await,
+    }
 }
 
 async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
@@ -269,6 +316,8 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
         state,
         ctx,
         socket,
+        pending: None,
+        cache: None,
     };
 
     ping.tick().await;
@@ -295,6 +344,8 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
                 }
                 Err(RecvError::Closed) => ControlFlow::Break(()),
             },
+
+            _ = sleep_until_pending(conn.pending.map(|p| p.deadline)) => conn.flush_counts().await,
 
             _ = ping.tick() => {
                 if awaiting_pong {
@@ -336,8 +387,9 @@ impl Connection {
                 }
 
                 self.subs.user = Some(id);
+                self.pending = None;
                 self.send(Frame::Subscribed { topic: raw.to_owned() }).await?;
-                return self.counts().await;
+                return self.refresh_counts(true, true).await;
             }
 
             Topic::AllForums => self.subs.forum = Some(topic),
@@ -370,7 +422,11 @@ impl Connection {
 
     fn unsubscribe(&mut self, raw: &str) {
         match Topic::parse(raw) {
-            Some(Topic::User(_)) => self.subs.user = None,
+            Some(Topic::User(_)) => {
+                self.subs.user = None;
+                self.pending = None;
+                self.cache = None;
+            }
             Some(topic @ (Topic::AllForums | Topic::Forum(_))) if self.subs.forum == Some(topic) => {
                 self.subs.forum = None
             }
@@ -390,7 +446,8 @@ impl Connection {
         for action in actions(&self.viewer, &self.subs, event) {
             match action {
                 Action::Send(frame) => self.send(frame).await?,
-                Action::Counts => self.counts().await?,
+                Action::Counts => self.mark_counts(true, true),
+                Action::Unread => self.mark_counts(false, true),
                 Action::Close => return self.close().await,
             }
         }
@@ -403,24 +460,53 @@ impl Connection {
         ControlFlow::Break(())
     }
 
-    async fn counts(&mut self) -> ControlFlow<()> {
+    fn mark_counts(&mut self, infos: bool, unread: bool) {
+        if self.subs.user.is_none() {
+            return;
+        }
+
+        let delay = Duration::from_millis(rand::random_range(COUNTS_DELAY_MS));
+        self.pending = Some(merge_pending(self.pending, Instant::now(), delay, infos, unread));
+    }
+
+    async fn flush_counts(&mut self) -> ControlFlow<()> {
+        match self.pending.take() {
+            Some(p) => self.refresh_counts(p.infos, p.unread).await,
+            None => ControlFlow::Continue(()),
+        }
+    }
+
+    async fn refresh_counts(&mut self, infos: bool, unread: bool) -> ControlFlow<()> {
         let Some(user_id) = self.subs.user else {
             return ControlFlow::Continue(());
         };
 
-        let counts = match accounts::count_infos(user_id, &self.state.pool).await {
-            Ok(counts) => counts,
-            Err(e) => {
-                tracing::error!(e = ?e, user_id, "could not count");
-                return ControlFlow::Continue(());
-            }
+        let counts = match &self.cache {
+            Some(cache) if !infos => cache.infos.clone(),
+            _ => match accounts::count_infos(user_id, &self.state.pool).await {
+                Ok(counts) => counts,
+                Err(e) => {
+                    tracing::error!(e = ?e, user_id, "could not count");
+                    return ControlFlow::Continue(());
+                }
+            },
         };
 
         let user = cached_user(&self.state, user_id).await;
-        let unread = unread_messages(&self.state, user.as_deref(), &self.ctx.settings, &self.ctx.visible_forums).await;
-        let score = user.map_or(0, |u| u.score);
 
-        let frame = views::counts(Topic::User(user_id).to_string(), &self.ctx.settings, &counts, unread, score);
+        let unread_count = match &self.cache {
+            Some(cache) if !unread => cache.unread,
+            _ => unread_messages(&self.state, user.as_deref(), &self.ctx.settings, &self.ctx.visible_forums).await,
+        };
+
+        let score = user.map_or(0, |u| u.score);
+        let frame = views::counts(Topic::User(user_id).to_string(), &self.ctx.settings, &counts, unread_count, score);
+
+        self.cache = Some(CountsCache {
+            infos: counts,
+            unread: unread_count,
+        });
+
         self.send(frame).await
     }
 
