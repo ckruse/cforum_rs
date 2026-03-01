@@ -1,4 +1,4 @@
-use cf_domains::messages::deletion;
+use cf_domains::messages::{Message, deletion};
 use cf_domains::notifications::ObjectType;
 use cf_fixtures::{MessageBuilder, NotificationBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -80,4 +80,63 @@ async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
         vec![(root.message_id, false, None), (answer.message_id, false, None)]
     );
     assert_eq!(audits(root.message_id, "restore", &db).await, 1);
+}
+
+async fn thread_deleted(thread_id: i64, db: &PgPool) -> bool {
+    sqlx::query_scalar("SELECT deleted FROM threads WHERE thread_id = $1")
+        .bind(thread_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn load(message_id: i64, db: &PgPool) -> Message {
+    sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_and_restoring_the_root_syncs_the_thread(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = load(thread.message_id, &db).await;
+    MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    assert!(!thread_deleted(thread.thread_id, &db).await);
+
+    let mut conn = db.acquire().await.unwrap();
+    deletion::delete(&root, None, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+    assert!(thread_deleted(thread.thread_id, &db).await);
+
+    deletion::restore(&root, moderator.user_id, &mut conn).await.unwrap();
+    assert!(!thread_deleted(thread.thread_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let root = load(thread.message_id, &db).await;
+    let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    deletion::delete(&answer, None, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert!(!thread_deleted(thread.thread_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn threads_with_deleted_root_fixture_are_deleted(db: PgPool) {
+    let thread = ThreadBuilder::new()
+        .message(MessageBuilder::new().deleted(true))
+        .create(&db)
+        .await;
+
+    assert!(thread.deleted);
 }

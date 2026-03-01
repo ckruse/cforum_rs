@@ -1,4 +1,4 @@
-use cf_domains::messages::{self, Message};
+use cf_domains::messages::{self, Message, deletion};
 use cf_domains::threads::moderation;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -204,4 +204,33 @@ async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
             (c.user_id, answer.message_id),
         ]
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let split = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+    MessageBuilder::new().thread(&thread).parent(&split).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    deletion::delete(&split, None, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+    let new_thread =
+        moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
+            .await
+            .unwrap();
+
+    let deleted: Vec<(i64, bool)> = sqlx::query_as("SELECT thread_id, deleted FROM threads ORDER BY thread_id")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(deleted, vec![(thread.thread_id, false), (new_thread.thread_id, true)]);
 }

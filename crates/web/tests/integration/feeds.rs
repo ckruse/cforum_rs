@@ -189,7 +189,6 @@ async fn index_feeds_hide_deleted_and_archived_threads(pool: PgPool) {
     thread_at(&pool, &forum, "/2024/mar/10/sichtbar", "Sichtbar", utc(2024, 3, 10, 12, 0)).await;
     ThreadBuilder::new()
         .forum(&forum)
-        .deleted(true)
         .message(
             MessageBuilder::new()
                 .subject("Gelöscht")
@@ -342,7 +341,6 @@ async fn thread_feeds_of_unknown_or_deleted_threads_are_not_found(pool: PgPool) 
     let private = private_forum(&pool, "intern").await;
     let deleted = ThreadBuilder::new()
         .forum(&forum)
-        .deleted(true)
         .message(MessageBuilder::new().deleted(true).flags(deleted_flags()))
         .create(&pool)
         .await;

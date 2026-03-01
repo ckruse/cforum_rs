@@ -156,6 +156,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn max_age_deleted(mut self, max_age_deleted: Option<i64>) -> Self {
+        self.options.max_age_deleted = max_age_deleted;
+        self
+    }
+
     pub fn max_age_no_archive(mut self, max_age_no_archive: Option<i64>) -> Self {
         self.options.max_age_no_archive = max_age_no_archive;
         self

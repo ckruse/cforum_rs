@@ -13,7 +13,6 @@ pub struct ThreadBuilder {
     tid: Option<i64>,
     slug: Option<String>,
     archived: bool,
-    deleted: bool,
     sticky: bool,
     flags: Option<Flags>,
     created_at: Option<DateTime>,
@@ -43,11 +42,6 @@ impl ThreadBuilder {
 
     pub fn archived(mut self, archived: bool) -> Self {
         self.archived = archived;
-        self
-    }
-
-    pub fn deleted(mut self, deleted: bool) -> Self {
-        self.deleted = deleted;
         self
     }
 
@@ -102,7 +96,6 @@ impl ThreadBuilder {
             .and_then(|q| q.set("message_id", message_id))
             .and_then(|q| q.set("slug", self.slug.unwrap_or_else(|| format!("thread-{id}"))))
             .and_then(|q| q.set("archived", self.archived))
-            .and_then(|q| q.set("deleted", self.deleted))
             .and_then(|q| q.set("sticky", self.sticky))
             .and_then(|q| q.set("flags", sqlx::types::Json(self.flags.unwrap_or_default())))
             .and_then(|q| q.set("created_at", created_at))

@@ -71,7 +71,6 @@ async fn years_list_the_months_with_threads(pool: PgPool) {
     ThreadBuilder::new()
         .forum(&forum)
         .created_at(utc(2021, 6, 1, 12, 0))
-        .deleted(true)
         .message(MessageBuilder::new().deleted(true).flags(Flags {
             reason: Some("spam".to_owned()),
             mentions: Vec::new(),
@@ -296,8 +295,7 @@ async fn deleted_threads_are_missing_in_the_overview(pool: PgPool) {
     ThreadBuilder::new()
         .forum(&forum)
         .created_at(utc(2023, 5, 2, 12, 0))
-        .deleted(true)
-        .message(MessageBuilder::new().subject("geloescht"))
+        .message(MessageBuilder::new().subject("geloescht").deleted(true))
         .create(&pool)
         .await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;

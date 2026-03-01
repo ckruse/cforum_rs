@@ -1,4 +1,5 @@
 use cf_domains::forums::Forum;
+use cf_domains::messages::{Message, deletion};
 use cf_domains::settings::Options;
 use cf_domains::threads::{ArchiverJob, Flags};
 use cf_fixtures::{
@@ -140,4 +141,44 @@ async fn inactive_archiver_leaves_threads_alone(db: PgPool) {
     run(&db).await;
 
     assert_eq!(Vec::<i64>::new(), archived_ids(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn archives_expired_deleted_threads(db: PgPool) {
+    let options = OptionsBuilder::new().max_age_deleted(Some(7)).build();
+    let forum = forum_with(options, &db).await;
+    let moderator = UserBuilder::new().create(&db).await;
+
+    let expired = ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(days_ago(8))
+        .create(&db)
+        .await;
+    let fresh = ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(days_ago(1))
+        .create(&db)
+        .await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(days_ago(8))
+        .create(&db)
+        .await;
+
+    let mut conn = db.acquire().await.unwrap();
+    for thread in [&expired, &fresh] {
+        let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+            .bind(thread.message_id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        deletion::delete(&root, None, moderator.user_id, &mut conn)
+            .await
+            .unwrap();
+    }
+    drop(conn);
+
+    run(&db).await;
+
+    assert_eq!(vec![expired.thread_id], archived_ids(&db).await);
 }
