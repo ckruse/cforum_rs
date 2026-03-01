@@ -144,14 +144,6 @@ pub async fn split_thread(
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query!(
-        "UPDATE threads SET latest_message = (SELECT MAX(created_at) FROM messages WHERE thread_id = $1) WHERE \
-         thread_id = $1",
-        thread.thread_id
-    )
-    .execute(&mut *tx)
-    .await?;
-
     let old_path = thread_path(from, thread);
     let new_path = thread_path(to, &new_thread);
 

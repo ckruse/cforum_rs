@@ -38,11 +38,12 @@ pub(super) fn days_ago(days: i64) -> DateTime {
 }
 
 pub(super) async fn queued_deletions(db: &PgPool) -> Vec<i64> {
-    let payloads: Vec<serde_json::Value> = sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = $1 ORDER BY id")
-        .bind(DeleteUserJob::NAME)
-        .fetch_all(db)
-        .await
-        .unwrap();
+    let payloads: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = $1 ORDER BY id")
+            .bind(DeleteUserJob::NAME)
+            .fetch_all(db)
+            .await
+            .unwrap();
 
     payloads
         .into_iter()

@@ -1,6 +1,8 @@
 use cf_domains::messages::{self, Message, deletion};
 use cf_domains::threads::moderation;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use jiff::civil::date;
+use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -233,4 +235,64 @@ async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
         .await
         .unwrap();
     assert_eq!(deleted, vec![(thread.thread_id, false), (new_thread.thread_id, true)]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_thread_recomputes_latest_message_of_both_threads(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .created_at(date(2020, 1, 1).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let split = MessageBuilder::new()
+        .thread(&thread)
+        .parent(&root)
+        .created_at(date(2020, 1, 2).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .parent(&split)
+        .created_at(date(2020, 1, 3).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+    let sibling = MessageBuilder::new()
+        .thread(&thread)
+        .parent(&root)
+        .created_at(date(2020, 1, 2).at(18, 0, 0, 0))
+        .create(&db)
+        .await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .parent(&root)
+        .deleted(true)
+        .created_at(date(2020, 1, 5).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let new_thread =
+        moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
+            .await
+            .unwrap();
+
+    let latest: Vec<(i64, DateTime)> =
+        sqlx::query_as("SELECT thread_id, latest_message FROM threads ORDER BY thread_id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(
+        latest,
+        vec![
+            (thread.thread_id, sibling.created_at),
+            (new_thread.thread_id, answer.created_at)
+        ]
+    );
 }

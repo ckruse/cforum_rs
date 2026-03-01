@@ -854,7 +854,10 @@ pub async fn split(
     let mut errors =
         update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
-    let to = match helpers::moderated_forums(ctx).into_iter().find(|f| Some(f.forum_id) == data.forum_id) {
+    let to = match helpers::moderated_forums(ctx)
+        .into_iter()
+        .find(|f| Some(f.forum_id) == data.forum_id)
+    {
         Some(forum) if errors.is_empty() => forum,
         forum => {
             if forum.is_none() {
