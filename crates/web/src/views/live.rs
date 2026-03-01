@@ -15,9 +15,6 @@ pub enum Frame {
     #[serde(rename = "error")]
     Error { topic: String, error: &'static str },
 
-    #[serde(rename = "lagged")]
-    Lagged,
-
     #[serde(rename = "message:new")]
     MessageNew {
         topic: String,

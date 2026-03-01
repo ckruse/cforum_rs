@@ -42,9 +42,14 @@ describe("live thread list", () => {
     document.querySelector<HTMLElement>("#m10 a")?.focus();
     setupLiveList(document.querySelector<HTMLElement>(".cf-thread-list")!);
 
+    vi.useFakeTimers();
     const socket = FakeSocket.latest();
     socket.open();
-    socket.receive({ type: "lagged" });
+    socket.close();
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+
+    FakeSocket.latest().open();
     await settle();
     await settle();
 

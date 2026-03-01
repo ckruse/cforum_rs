@@ -289,7 +289,10 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
 
             event = events.recv() => match event {
                 Ok(event) => conn.deliver(&event).await,
-                Err(RecvError::Lagged(_)) => conn.lagged().await,
+                Err(RecvError::Lagged(skipped)) => {
+                    tracing::debug!(skipped, "live connection lagged, closing");
+                    conn.close().await
+                }
                 Err(RecvError::Closed) => ControlFlow::Break(()),
             },
 
@@ -388,24 +391,16 @@ impl Connection {
             match action {
                 Action::Send(frame) => self.send(frame).await?,
                 Action::Counts => self.counts().await?,
-                Action::Close => {
-                    let _ = self.socket.send(Message::Close(None)).await;
-                    return ControlFlow::Break(());
-                }
+                Action::Close => return self.close().await,
             }
         }
 
         ControlFlow::Continue(())
     }
 
-    async fn lagged(&mut self) -> ControlFlow<()> {
-        self.send(Frame::Lagged).await?;
-
-        if self.subs.user.is_some() {
-            self.counts().await
-        } else {
-            ControlFlow::Continue(())
-        }
+    async fn close(&mut self) -> ControlFlow<()> {
+        let _ = self.socket.send(Message::Close(None)).await;
+        ControlFlow::Break(())
     }
 
     async fn counts(&mut self) -> ControlFlow<()> {
