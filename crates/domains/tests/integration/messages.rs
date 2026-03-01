@@ -391,9 +391,11 @@ async fn mark_all_read_marks_only_relevant_messages_of_given_forums(db: PgPool) 
         .create(&db)
         .await;
 
-    messages::mark_all_read(user.user_id, &[forum.forum_id], &db)
+    let marked = messages::mark_all_read(user.user_id, &[forum.forum_id], &db)
         .await
         .unwrap();
+
+    assert_eq!(1, marked);
 
     let read: Vec<i64> =
         sqlx::query_scalar("SELECT message_id FROM read_messages WHERE user_id = $1 ORDER BY message_id")

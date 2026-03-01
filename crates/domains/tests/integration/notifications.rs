@@ -1,5 +1,6 @@
+use cf_domains::accounts::User;
 use cf_domains::notifications::{self, Column, ObjectType};
-use cf_fixtures::{NotificationBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, NotificationBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -71,6 +72,61 @@ async fn delete_for_objects_deletes_matching_notifications_of_recipient(db: PgPo
 
     let other_counts = notifications::count_notifications(other.user_id, &db).await.unwrap();
     assert_eq!(1, other_counts.unread);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_for_forums_deletes_notifications_of_readable_messages_in_forums(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let other = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let other_forum = ForumBuilder::new().create(&db).await;
+
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+    let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
+    let draft = MessageBuilder::new().thread(&thread).draft(true).create(&db).await;
+    let archived = ThreadBuilder::new().forum(&forum).archived(true).create(&db).await;
+    let foreign = ThreadBuilder::new().forum(&other_forum).create(&db).await;
+
+    let notify = async |recipient: &User, oid: i64, otype: ObjectType| {
+        NotificationBuilder::new()
+            .recipient(recipient)
+            .oid(oid)
+            .otype(otype)
+            .create(&db)
+            .await
+            .notification_id
+    };
+
+    notify(&user, thread.message_id, ObjectType::MessageMention).await;
+    notify(&user, answer.message_id, ObjectType::MessageAnswer).await;
+    let badge = notify(&user, answer.message_id, ObjectType::Badge).await;
+    let of_deleted = notify(&user, deleted.message_id, ObjectType::MessageAnswer).await;
+    let of_draft = notify(&user, draft.message_id, ObjectType::MessageAnswer).await;
+    let of_archived = notify(&user, archived.message_id, ObjectType::MessageAnswer).await;
+    let of_foreign = notify(&user, foreign.message_id, ObjectType::MessageAnswer).await;
+    let of_other = notify(&other, answer.message_id, ObjectType::MessageAnswer).await;
+
+    let count = notifications::delete_for_forums(
+        user.user_id,
+        &[forum.forum_id],
+        &notifications::MESSAGE_NOTIFICATION_TYPES,
+        &db,
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(2, count);
+
+    let mut remaining: Vec<i64> = sqlx::query_scalar("SELECT notification_id FROM notifications")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    remaining.sort_unstable();
+
+    let mut expected = vec![badge, of_deleted, of_draft, of_archived, of_foreign, of_other];
+    expected.sort_unstable();
+    assert_eq!(expected, remaining);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

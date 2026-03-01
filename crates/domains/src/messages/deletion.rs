@@ -3,14 +3,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::{Message, subtree_ids};
 use crate::auditing::{self, Act};
-use crate::notifications::ObjectType;
-
-const MESSAGE_NOTIFICATIONS: [ObjectType; 4] = [
-    ObjectType::MessageAnswer,
-    ObjectType::MessageCreate,
-    ObjectType::MessageMention,
-    ObjectType::ThreadMoved,
-];
+use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
 
 pub async fn delete(
     message: &Message,
@@ -71,7 +64,7 @@ pub async fn delete(
         SELECT DISTINCT recipient_id AS "recipient_id!" FROM deleted
         "#,
         &subtree,
-        &MESSAGE_NOTIFICATIONS as _
+        &MESSAGE_NOTIFICATION_TYPES as _
     )
     .fetch_all(&mut *tx)
     .await?;

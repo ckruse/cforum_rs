@@ -2,10 +2,11 @@ use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
+use cf_domains::notifications::ObjectType;
 use cf_domains::settings::OpenClose;
 use cf_fixtures::{
-    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OpenedClosedThreadBuilder, OptionsBuilder,
-    ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
+    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, NotificationBuilder, OpenedClosedThreadBuilder,
+    OptionsBuilder, ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
 };
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -359,6 +360,42 @@ async fn mark_read_marks_thread_and_redirects_back(pool: PgPool) {
         super::flash(&app.store, &response).await
     );
     assert_eq!(2, read_count(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mark_read_deletes_notifications_of_the_thread(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .create(&pool)
+        .await;
+    let other = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/other")
+        .create(&pool)
+        .await;
+
+    for oid in [thread.message_id, other.message_id] {
+        NotificationBuilder::new()
+            .recipient(&user)
+            .oid(oid)
+            .otype(ObjectType::MessageAnswer)
+            .create(&pool)
+            .await;
+    }
+
+    let app = App::new(pool.clone()).await;
+
+    post_form(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[]).await;
+
+    let remaining: Vec<i64> = sqlx::query_scalar("SELECT oid FROM notifications WHERE recipient_id = $1")
+        .bind(user.user_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(vec![other.message_id], remaining);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

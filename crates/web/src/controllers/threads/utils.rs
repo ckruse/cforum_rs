@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::live::LiveEvent;
-use cf_domains::notifications::ObjectType;
+use cf_domains::notifications::MESSAGE_NOTIFICATION_TYPES;
 use cf_domains::policies::{CreateThread, ModerateForum, Policy};
 use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads};
 use cf_domains::threads::{Thread, ThreadQuery, tree};
@@ -181,21 +181,18 @@ pub fn live_list(
     }
 }
 
-const READ_NOTIFICATION_TYPES: [ObjectType; 4] = [
-    ObjectType::MessageAnswer,
-    ObjectType::MessageCreate,
-    ObjectType::MessageMention,
-    ObjectType::ThreadMoved,
-];
-
 pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_ids: &[i64]) -> Result<(), WebError> {
-    messages::mark_messages_read(message_ids, user_id, &state.pool).await?;
+    let newly_read = messages::mark_messages_read(message_ids, user_id, &state.pool).await?;
 
-    if ctx.settings.delete_read_notifications == Some(true) {
-        notifications::delete_for_objects(user_id, message_ids, &READ_NOTIFICATION_TYPES, &state.pool).await?;
+    let deleted = if ctx.settings.delete_read_notifications == Some(true) {
+        notifications::delete_for_objects(user_id, message_ids, &MESSAGE_NOTIFICATION_TYPES, &state.pool).await?
+    } else {
+        0
+    };
+
+    if !newly_read.is_empty() || deleted > 0 {
+        state.live.publish(LiveEvent::CountsChanged { user_id });
     }
-
-    state.live.publish(LiveEvent::CountsChanged { user_id });
 
     Ok(())
 }

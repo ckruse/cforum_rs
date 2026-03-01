@@ -149,11 +149,6 @@ pub async fn load_tags(threads: &mut [Thread], db: impl PgExecutor<'_>) -> Resul
     Ok(())
 }
 
-pub async fn mark_thread_read(thread: &Thread, user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
-    let message_ids = thread.messages.iter().map(|m| m.message_id).collect::<Vec<_>>();
-    messages::mark_messages_read(&message_ids, user_id, db).await
-}
-
 pub async fn open_thread(
     thread_id: i64,
     user_id: i64,

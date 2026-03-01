@@ -17,6 +17,7 @@ use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::messages::votes::{self, VoteResult, VoteType};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
+use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::page_cache::invalidate_thread;
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::search::IndexMessageJob;
@@ -1005,8 +1006,17 @@ pub async fn mark_all_read(
 ) -> Result<Response, WebError> {
     let forum_ids = list_forum_ids(&ctx);
 
-    messages::mark_all_read(user.user_id, &forum_ids, &state.pool).await?;
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    let marked = messages::mark_all_read(user.user_id, &forum_ids, &state.pool).await?;
+
+    let deleted = if ctx.settings.delete_read_notifications == Some(true) {
+        notifications::delete_for_forums(user.user_id, &forum_ids, &MESSAGE_NOTIFICATION_TYPES, &state.pool).await?
+    } else {
+        0
+    };
+
+    if marked > 0 || deleted > 0 {
+        state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    }
 
     let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, None);

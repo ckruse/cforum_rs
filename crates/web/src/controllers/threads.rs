@@ -543,10 +543,8 @@ pub async fn mark_read(
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
 
-    threads::mark_thread_read(&action.thread, action.user_id, &action.pool).await?;
-    state.live.publish(LiveEvent::CountsChanged {
-        user_id: action.user_id,
-    });
+    let message_ids: Vec<i64> = action.thread.messages.iter().map(|m| m.message_id).collect();
+    mark_shown_read(&state, &action.ctx, action.user_id, &message_ids).await?;
 
     action
         .redirect("Der Thread wurde erfolgreich als gelesen markiert.", params.return_to.as_deref())

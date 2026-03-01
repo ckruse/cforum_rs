@@ -9,6 +9,13 @@ use crate::settings::Notify;
 
 const MAX_SUBJECT_LENGTH: usize = 250;
 
+pub const MESSAGE_NOTIFICATION_TYPES: [ObjectType; 4] = [
+    ObjectType::MessageAnswer,
+    ObjectType::MessageCreate,
+    ObjectType::MessageMention,
+    ObjectType::ThreadMoved,
+];
+
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
 #[sqlx(type_name = "varchar")]
 pub enum ObjectType {
@@ -205,6 +212,40 @@ pub async fn delete_for_objects(
         "DELETE FROM notifications WHERE recipient_id = $1 AND oid = ANY($2) AND otype = ANY($3::varchar[])",
         user_id,
         oids,
+        otypes as _
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn delete_for_forums(
+    user_id: i64,
+    forum_ids: &[i64],
+    otypes: &[ObjectType],
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    if forum_ids.is_empty() || otypes.is_empty() {
+        return Ok(0);
+    }
+
+    let result = sqlx::query!(
+        r#"
+        DELETE FROM notifications
+        USING messages
+        INNER JOIN threads USING (thread_id)
+        WHERE
+            notifications.recipient_id = $1
+            AND notifications.otype = ANY($3::varchar[])
+            AND notifications.oid = messages.message_id
+            AND messages.forum_id = ANY($2)
+            AND NOT threads.archived
+            AND NOT messages.deleted
+            AND NOT messages.draft
+        "#,
+        user_id,
+        forum_ids,
         otypes as _
     )
     .execute(db)

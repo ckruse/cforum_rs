@@ -436,8 +436,8 @@ pub async fn add_image_references(
     Ok(())
 }
 
-pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<'_>) -> Result<(), CoreError> {
-    sqlx::query!(
+pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
         r#"
         INSERT INTO read_messages (message_id, user_id)
         SELECT messages.message_id, $1
@@ -456,7 +456,7 @@ pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<
     .execute(db)
     .await?;
 
-    Ok(())
+    Ok(result.rows_affected())
 }
 
 pub(crate) async fn subtree_ids(message_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {

@@ -752,48 +752,6 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
     assert_eq!(Some(without_reason.thread_id), found.map(|t| t.thread_id));
 }
 
-async fn load_by_slug(vis: &Visibility, slug: &str, db: &PgPool) -> Thread {
-    ThreadQuery::new()
-        .visibility(vis.clone())
-        .slug(slug)
-        .with_messages(true)
-        .fetch_optional(db)
-        .await
-        .unwrap()
-        .unwrap()
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn mark_thread_read_marks_all_visible_messages(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let forum = ForumBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new()
-        .forum(&forum)
-        .slug("/2023/nov/17/mark-read")
-        .create(&db)
-        .await;
-    let read = MessageBuilder::new().thread(&thread).create(&db).await;
-    let unread = MessageBuilder::new().thread(&thread).create(&db).await;
-    ReadMessageBuilder::new()
-        .user(&user)
-        .message_id(read.message_id)
-        .create(&db)
-        .await;
-
-    let vis = visibility(vec![forum.forum_id], Some(user.user_id));
-    let loaded = load_by_slug(&vis, "/2023/nov/17/mark-read", &db).await;
-
-    let mut marked = threads::mark_thread_read(&loaded, user.user_id, &db).await.unwrap();
-    marked.sort_unstable();
-
-    let mut expected = vec![thread.message_id, unread.message_id];
-    expected.sort_unstable();
-    assert_eq!(expected, marked);
-
-    let reloaded = load_by_slug(&vis, "/2023/nov/17/mark-read", &db).await;
-    assert!(reloaded.first_unread().is_none());
-}
-
 async fn stored_open_state(thread: &Thread, user_id: i64, db: &PgPool) -> Option<OpenClose> {
     sqlx::query_scalar("SELECT state FROM opened_closed_threads WHERE thread_id = $1 AND user_id = $2")
         .bind(thread.thread_id)

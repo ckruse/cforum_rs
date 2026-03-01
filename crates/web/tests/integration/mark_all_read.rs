@@ -1,11 +1,16 @@
+use std::sync::Arc;
+
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
+use cf_domains::live::LiveEvent;
+use cf_domains::notifications::ObjectType;
 use cf_domains::threads::Thread;
-use cf_fixtures::{ForumBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, NotificationBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+use tokio::sync::broadcast;
 
 use super::App;
 
@@ -82,6 +87,79 @@ async fn all_forums_skips_unlisted_forums(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/all"), super::location(&response));
     assert_eq!(vec![listed_thread.message_id], read_ids(&pool, &user).await);
+}
+
+async fn notification_oids(pool: &PgPool, user: &User) -> Vec<i64> {
+    sqlx::query_scalar("SELECT oid FROM notifications WHERE recipient_id = $1")
+        .bind(user.user_id)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+async fn notify(pool: &PgPool, user: &User, oid: i64) {
+    NotificationBuilder::new()
+        .recipient(user)
+        .oid(oid)
+        .otype(ObjectType::MessageAnswer)
+        .create(pool)
+        .await;
+}
+
+fn counts_changed_for(events: &mut broadcast::Receiver<Arc<LiveEvent>>, user: &User) -> usize {
+    std::iter::from_fn(|| events.try_recv().ok())
+        .filter(|event| matches!(**event, LiveEvent::CountsChanged { user_id } if user_id == user.user_id))
+        .count()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deletes_notifications_of_messages_marked_read(pool: PgPool) {
+    let html = forum(&pool, "html", true).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let html_thread = thread(&pool, &html).await;
+    notify(&pool, &user, html_thread.message_id).await;
+    let app = App::new(pool.clone()).await;
+
+    post(&app, "/html/mark-all-read", Some(&user), &[]).await;
+
+    assert!(notification_oids(&pool, &user).await.is_empty());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn keeps_notifications_when_deleting_is_disabled(pool: PgPool) {
+    let html = forum(&pool, "html", true).await;
+    let user = UserBuilder::new().create(&pool).await;
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(OptionsBuilder::new().delete_read_notifications(Some(false)).build())
+        .create(&pool)
+        .await;
+    let html_thread = thread(&pool, &html).await;
+    notify(&pool, &user, html_thread.message_id).await;
+    let app = App::new(pool.clone()).await;
+
+    post(&app, "/html/mark-all-read", Some(&user), &[]).await;
+
+    assert_eq!(vec![html_thread.message_id], notification_oids(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn publishes_counts_changed_only_when_something_changed(pool: PgPool) {
+    let html = forum(&pool, "html", true).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let html_thread = thread(&pool, &html).await;
+    let app = App::new(pool.clone()).await;
+    let mut events = app.state.live.subscribe();
+
+    post(&app, "/html/mark-all-read", Some(&user), &[]).await;
+    assert_eq!(1, counts_changed_for(&mut events, &user));
+
+    post(&app, "/html/mark-all-read", Some(&user), &[]).await;
+    assert_eq!(0, counts_changed_for(&mut events, &user));
+
+    notify(&pool, &user, html_thread.message_id).await;
+    post(&app, "/html/mark-all-read", Some(&user), &[]).await;
+    assert_eq!(1, counts_changed_for(&mut events, &user));
 }
 
 #[sqlx::test(migrations = "../../migrations")]
