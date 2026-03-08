@@ -53,6 +53,13 @@ fn compose_rejects_invalid_addresses() {
     assert!(compose(SENDER, &mail("not an address", false)).is_err());
 }
 
+#[test]
+fn invalid_addresses_are_permanent_errors() {
+    let error = compose(SENDER, &mail("not an address", false)).unwrap_err();
+
+    assert!(error.is_permanent(), "{error}");
+}
+
 #[tokio::test]
 async fn memory_outbox_collects_sent_mails() {
     let outbox = Outbox::new(&MailConfig {

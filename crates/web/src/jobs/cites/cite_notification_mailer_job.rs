@@ -40,6 +40,7 @@ enum JobError {
 impl From<JobError> for cf_jobs::WorkerError {
     fn from(value: JobError) -> Self {
         match value {
+            JobError::MailError(ref error) if error.is_permanent() => Self::Permanent(value.to_string()),
             JobError::NoMail(_) | JobError::UserNotFound(_) | JobError::TemplateError(_) => {
                 Self::Permanent(value.to_string())
             }

@@ -1,9 +1,11 @@
 use askama::Template;
 use cf_core::CoreError;
-use cf_domains::mail::{Mail, MailError};
+use cf_domains::mail::Mail;
 use cf_domains::{AppState, accounts};
-use cf_jobs::{Job, WorkerJob};
+use cf_jobs::{EnqueueOpts, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
+
+use crate::jobs::SendMailJob;
 
 #[derive(Serialize, Deserialize)]
 pub struct InactivityNotificationErrorMailerJob {
@@ -25,8 +27,11 @@ enum JobError {
     #[error("Template error: {0}")]
     TemplateError(#[from] askama::Error),
 
-    #[error("error sending mail: {0}")]
-    MailError(#[from] MailError),
+    #[error("database error: {0}")]
+    Db(#[from] sqlx::Error),
+
+    #[error("job error: {0}")]
+    Job(#[from] cf_jobs::JobError),
 }
 
 impl From<JobError> for cf_jobs::WorkerError {
@@ -62,6 +67,8 @@ impl WorkerJob<AppState> for InactivityNotificationErrorMailerJob {
             .await
             .map_err(JobError::from)?;
 
+        let mut tx = state.pool.begin().await.map_err(JobError::from)?;
+
         for admin in admins {
             let Some(to_email) = admin.email else {
                 continue;
@@ -85,19 +92,21 @@ impl WorkerJob<AppState> for InactivityNotificationErrorMailerJob {
             .render()
             .map_err(JobError::from)?;
 
-            state
-                .outbox
-                .send(Mail {
-                    to_email,
-                    to_name: admin.username,
-                    bcc_sender: false,
-                    subject: "Fehler beim Versenden der Inaktivitätswarnung".to_owned(),
-                    html,
-                    text,
-                })
+            let mail = Mail {
+                to_email,
+                to_name: admin.username,
+                bcc_sender: false,
+                subject: "Fehler beim Versenden der Inaktivitätswarnung".to_owned(),
+                html,
+                text,
+            };
+
+            cf_jobs::enqueue(SendMailJob { mail }, EnqueueOpts::default(), &mut tx)
                 .await
                 .map_err(JobError::from)?;
         }
+
+        tx.commit().await.map_err(JobError::from)?;
 
         Ok(())
     }

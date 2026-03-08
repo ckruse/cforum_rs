@@ -5,11 +5,12 @@ use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::{AsyncFileTransport, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mail {
     pub to_name: String,
     pub to_email: String,
@@ -42,6 +43,16 @@ pub enum MailError {
     Smtp(#[from] lettre::transport::smtp::Error),
     #[error("file: {0}")]
     File(#[from] lettre::transport::file::Error),
+}
+
+impl MailError {
+    pub fn is_permanent(&self) -> bool {
+        match self {
+            Self::Address(_) | Self::Build(_) => true,
+            Self::Smtp(error) => error.is_permanent(),
+            Self::File(_) => false,
+        }
+    }
 }
 
 pub fn compose(sender: &str, mail: &Mail) -> Result<Message, MailError> {

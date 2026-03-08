@@ -1,12 +1,13 @@
 use askama::Template;
 use cf_core::CoreError;
-use cf_domains::mail::{Mail, MailError};
+use cf_domains::mail::Mail;
 use cf_domains::settings::Notify;
 use cf_domains::{AppState, accounts, moderation_queue, paths};
-use cf_jobs::{Job, WorkerJob};
+use cf_jobs::{EnqueueOpts, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
 use super::{load_message, may_read, user_options};
+use crate::jobs::SendMailJob;
 use crate::views::message::report_reason;
 
 #[derive(Serialize, Deserialize)]
@@ -33,8 +34,8 @@ enum JobError {
     #[error("Template error: {0}")]
     TemplateError(#[from] askama::Error),
 
-    #[error("error sending mail: {0}")]
-    MailError(#[from] MailError),
+    #[error("job error: {0}")]
+    Job(#[from] cf_jobs::JobError),
 }
 
 impl From<JobError> for cf_jobs::WorkerError {
@@ -88,6 +89,7 @@ impl WorkerJob<AppState> for ModerationMailerJob {
 
         let url = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
         let reason = report_reason(&entry);
+        let mut mails = Vec::new();
 
         for user_id in moderation_queue::moderator_candidates(&forum, &mut conn)
             .await
@@ -134,19 +136,25 @@ impl WorkerJob<AppState> for ModerationMailerJob {
             .render()
             .map_err(JobError::from)?;
 
-            state
-                .outbox
-                .send(Mail {
-                    to_email,
-                    to_name: user.username,
-                    bcc_sender: false,
-                    subject: format!("Beitrag gemeldet: „{}“", message.subject),
-                    html,
-                    text,
-                })
+            mails.push(Mail {
+                to_email,
+                to_name: user.username,
+                bcc_sender: false,
+                subject: format!("Beitrag gemeldet: „{}“", message.subject),
+                html,
+                text,
+            });
+        }
+
+        let mut tx = state.pool.begin().await.map_err(JobError::from)?;
+
+        for mail in mails {
+            cf_jobs::enqueue(SendMailJob { mail }, EnqueueOpts::default(), &mut tx)
                 .await
                 .map_err(JobError::from)?;
         }
+
+        tx.commit().await.map_err(JobError::from)?;
 
         Ok(())
     }

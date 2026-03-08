@@ -1,5 +1,5 @@
 use cf_fixtures::UserBuilder;
-use cf_jobs::WorkerJob;
+use cf_jobs::{WorkerError, WorkerJob};
 use cf_web::jobs::users::{InactivityNotificationJob, InactivityNotificationMailerJob};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -63,4 +63,27 @@ async fn sends_mail_and_marks_user(pool: PgPool) {
             .await
             .unwrap();
     assert!(notified);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn invalid_address_fails_permanently_and_notifies_admins(pool: PgPool) {
+    let user = UserBuilder::new().username("rey").email("kaputt").create(&pool).await;
+    let state = cf_fixtures::app_state(pool.clone()).await;
+
+    let result = InactivityNotificationMailerJob {
+        user_id: user.user_id,
+        years: 2,
+    }
+    .execute(state.clone(), &cf_fixtures::job_model::<InactivityNotificationMailerJob>())
+    .await;
+
+    assert!(matches!(result, Err(WorkerError::Permanent(_))), "{result:?}");
+    assert!(state.outbox.sent().is_empty());
+
+    let error_mails: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE job_name = 'InactivityNotificationErrorMailerJob'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(1, error_mails);
 }

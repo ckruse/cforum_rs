@@ -33,6 +33,7 @@ async fn main() -> anyhow::Result<()> {
         .timezone("Europe/Berlin")
         .queue("default", 4)
         .queue("mailers", 2)
+        .register::<cf_web::jobs::SendMailJob>()
         .register::<cf_web::jobs::users::UserConfirmationMailerJob>()
         .register::<cf_web::jobs::users::ResendUserConfirmationMailerJob>()
         .register::<cf_web::jobs::users::ResetPasswordMailerJob>()

@@ -14,6 +14,7 @@ mod notify_new_message;
 mod notify_new_thread;
 mod notify_thread_moved;
 mod resend_user_confirmation_mailer;
+mod send_mail;
 mod user_confirmation_mailer;
 
 async fn registered_user(pool: &PgPool, username: &str, email: &str) -> User {

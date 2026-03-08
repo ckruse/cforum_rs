@@ -36,6 +36,7 @@ enum JobError {
 impl From<JobError> for cf_jobs::WorkerError {
     fn from(value: JobError) -> Self {
         match value {
+            JobError::MailError(ref error) if error.is_permanent() => Self::Permanent(value.to_string()),
             JobError::TemplateError(_) => Self::Permanent(value.to_string()),
             _ => Self::Retry(value.to_string()),
         }
@@ -114,7 +115,7 @@ impl WorkerJob<AppState> for InactivityNotificationMailerJob {
             .await;
 
         if let Err(error) = sent {
-            if job.is_last_try() {
+            if error.is_permanent() || job.is_last_try() {
                 let mailer = InactivityNotificationErrorMailerJob {
                     username: user.username,
                     email: to_email,
@@ -130,9 +131,9 @@ impl WorkerJob<AppState> for InactivityNotificationMailerJob {
             return Err(JobError::from(error).into());
         }
 
-        accounts::mark_inactivity_notified(self.user_id, &state.pool)
-            .await
-            .map_err(JobError::from)?;
+        if let Err(error) = accounts::mark_inactivity_notified(self.user_id, &state.pool).await {
+            tracing::error!(%error, user_id = self.user_id, "could not mark inactivity notification as sent");
+        }
 
         Ok(())
     }
