@@ -63,6 +63,7 @@ export const setupLiveList = (list: HTMLElement): void => {
   const insert = list.dataset.liveInsert ?? "none";
   const moveUp = list.hasAttribute("data-live-move");
   const changes = new Map<string, Change>();
+  const generations = new Map<string, number>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const place = (threadId: string, entry: HTMLElement | null, change: Change): void => {
@@ -87,8 +88,14 @@ export const setupLiveList = (list: HTMLElement): void => {
   };
 
   const fetchEntry = async (threadId: string, change: Change): Promise<void> => {
+    const started = (generations.get(threadId) ?? 0) + 1;
+    generations.set(threadId, started);
+
     const entry = await fetchThreadEntry(entryUrl, threadId);
-    if (entry === undefined) return;
+
+    if (entry === undefined || generations.get(threadId) !== started) {
+      return;
+    }
 
     const before = headerIds(list);
 

@@ -38,12 +38,17 @@ export const setupLiveThread = (tree: HTMLElement): void => {
   if (!topic) return;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let generation = 0;
 
   const refresh = async (): Promise<void> => {
     timer = undefined;
+    const started = ++generation;
 
     const doc = await getDocument(location.href);
-    if (!doc) return;
+
+    if (!doc || started !== generation) {
+      return;
+    }
 
     const current = document.getElementById("thread-tree");
     const before = headerIds(current);
