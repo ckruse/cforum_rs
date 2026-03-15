@@ -45,7 +45,7 @@ impl Reason {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
-pub enum ResulutionAction {
+pub enum ResolutionAction {
     None,
     Delete,
     Manual,
@@ -66,7 +66,7 @@ pub struct Entry {
     pub closer_name: Option<String>,
 
     pub resolution: Option<String>,
-    pub resolution_action: Option<ResulutionAction>,
+    pub resolution_action: Option<ResolutionAction>,
 
     pub created_at: DateTime,
     pub updated_at: DateTime,

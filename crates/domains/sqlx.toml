@@ -27,4 +27,4 @@
 
 [macros.table-overrides.'moderation_queue']
 'reason' = "crate::moderation_queue::Reason"
-'resolution_action' = "crate::moderation_queue::ResulutionAction"
+'resolution_action' = "crate::moderation_queue::ResolutionAction"
