@@ -49,7 +49,7 @@ mod utils;
 
 use utils::{
     AcceptTarget, DeleteVersionTarget, DownvoteTarget, EditTarget, FlagTarget, MessageAction, MessageTarget,
-    ModerateTarget, RetagTarget, SplitTarget, Target, UpvoteTarget, VersionsTarget,
+    ModerateTarget, RemoveAction, RetagTarget, SplitTarget, Target, UpvoteTarget, VersionsTarget,
 };
 
 #[derive(Debug, Deserialize)]
@@ -286,7 +286,7 @@ pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> R
 }
 
 #[debug_handler(state = AppState)]
-pub async fn unsubscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn unsubscribe(action: RemoveAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     messages::unsubscribe(action.user_id, action.mid, &action.pool).await?;
 
     action
@@ -304,7 +304,7 @@ pub async fn interesting(action: MessageAction, Form(params): Form<ReturnTo>) ->
 }
 
 #[debug_handler(state = AppState)]
-pub async fn boring(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn boring(action: RemoveAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     messages::unmark_interesting(action.user_id, action.mid, &action.pool).await?;
 
     action

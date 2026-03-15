@@ -11,6 +11,7 @@ use cf_domains::policies::{
     AcceptMessage, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
 };
 use cf_domains::threads::Thread;
+use cf_domains::visibility::Deleted;
 use sqlx::PgPool;
 use tower_sessions::Session;
 
@@ -305,7 +306,24 @@ impl<C: TargetCheck> FromRequestParts<AppState> for MessageTarget<C> {
     }
 }
 
-pub struct MessageAction {
+pub trait ActionKind {
+    const DELETED: Deleted;
+}
+
+pub struct Add;
+pub struct Remove;
+
+impl ActionKind for Add {
+    const DELETED: Deleted = Deleted::Hide;
+}
+
+impl ActionKind for Remove {
+    const DELETED: Deleted = Deleted::ShowWithReason;
+}
+
+pub type RemoveAction = MessageAction<Remove>;
+
+pub struct MessageAction<K = Add> {
     pub ctx: Ctx,
     pub pool: PgPool,
     pub session: Session,
@@ -313,9 +331,10 @@ pub struct MessageAction {
     pub user_id: i64,
     pub thread: Thread,
     pub mid: i64,
+    kind: PhantomData<K>,
 }
 
-impl MessageAction {
+impl<K> MessageAction<K> {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
         if helpers::wants_json(&self.headers) {
             return Ok(helpers::json_message(flash));
@@ -342,7 +361,7 @@ fn back_url(ctx: &Ctx, headers: &HeaderMap, thread: &Thread, mid: i64, return_to
     with_anchor(target, Some(&anchor))
 }
 
-impl FromRequestParts<AppState> for MessageAction {
+impl<K: ActionKind> FromRequestParts<AppState> for MessageAction<K> {
     type Rejection = WebError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
@@ -357,6 +376,7 @@ impl FromRequestParts<AppState> for MessageAction {
         let thread = base_query(&ctx)
             .slug(slug)
             .message_id(mid)
+            .deleted(K::DELETED)
             .hide_invisible(false)
             .fetch_optional(&state.pool)
             .await?
@@ -370,6 +390,7 @@ impl FromRequestParts<AppState> for MessageAction {
             session,
             thread,
             mid,
+            kind: PhantomData,
         })
     }
 }

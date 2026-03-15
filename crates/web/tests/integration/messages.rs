@@ -300,12 +300,9 @@ async fn view_all_is_restricted_to_moderators(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
-async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let deleted = MessageBuilder::new()
-        .thread(&thread)
+async fn deleted_with_reason(pool: &PgPool, thread: &Thread) -> cf_domains::messages::Message {
+    MessageBuilder::new()
+        .thread(thread)
         .deleted(true)
         .content("geheimer Inhalt")
         .flags(Flags {
@@ -318,8 +315,15 @@ async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
             flagged_dup_url: None,
             custom_reason: None,
         })
-        .create(&pool)
-        .await;
+        .create(pool)
+        .await
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let deleted = deleted_with_reason(&pool, &thread).await;
     let app = App::new(pool).await;
 
     let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, deleted.message_id)), None).await;
@@ -1010,6 +1014,56 @@ async fn unread_is_forbidden_in_archived_threads(pool: PgPool) {
     let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn adding_actions_are_not_found_on_deleted_messages(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let deleted = deleted_with_reason(&pool, &thread).await;
+    let user = UserBuilder::new().create(&pool).await;
+    cf_domains::messages::mark_messages_read(&[deleted.message_id], user.user_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    for action in ["subscribe", "interesting", "unread"] {
+        let path = action_path(&forum, deleted.message_id, action);
+        let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
+
+        assert_eq!(StatusCode::NOT_FOUND, response.status(), "{action}");
+    }
+
+    assert_eq!(0, subscription_count(&pool, &user, deleted.message_id).await);
+    assert_eq!(0, interesting_count(&pool, &user, deleted.message_id).await);
+    assert_eq!(vec![deleted.message_id], read_ids(&pool, &user).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn removing_actions_still_work_on_deleted_messages(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let deleted = deleted_with_reason(&pool, &thread).await;
+    let user = UserBuilder::new().create(&pool).await;
+    SubscriptionBuilder::new()
+        .user(&user)
+        .message_id(deleted.message_id)
+        .create(&pool)
+        .await;
+    cf_domains::messages::mark_interesting(user.user_id, deleted.message_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool.clone()).await;
+
+    for action in ["unsubscribe", "boring"] {
+        let path = action_path(&forum, deleted.message_id, action);
+        let response = post_action(&app, &path, Some(&user), "http://localhost:4001/all").await;
+
+        assert_eq!(StatusCode::SEE_OTHER, response.status(), "{action}");
+    }
+
+    assert_eq!(0, subscription_count(&pool, &user, deleted.message_id).await);
+    assert_eq!(0, interesting_count(&pool, &user, deleted.message_id).await);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
