@@ -10,10 +10,12 @@ use crate::notifications::{self, ObjectType};
 use crate::paths;
 
 mod new_message_badge_distributor_job;
+mod score_badge_distributor_job;
 mod vote_badge_distributor_job;
 mod yearling_badge_distributor_job;
 
 pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
+pub use score_badge_distributor_job::ScoreBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
 pub use yearling_badge_distributor_job::YearlingBadgeDistributorJob;
 

@@ -4,7 +4,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::Message;
 use crate::auditing::{self, Act};
-use crate::badges::VoteBadgeDistributorJob;
+use crate::badges::{ScoreBadgeDistributorJob, VoteBadgeDistributorJob};
 use crate::search::IndexMessageJob;
 use crate::settings::Options;
 use crate::threads::Thread;
@@ -216,6 +216,10 @@ pub async fn accept(
         )
         .execute(&mut *tx)
         .await?;
+
+        if value > 0 {
+            cf_jobs::enqueue(ScoreBadgeDistributorJob { user_id: author_id }, EnqueueOpts::default(), &mut tx).await?;
+        }
     }
 
     auditing::audit(&accepted, Act::AcceptedScore, Some(user_id), &mut tx).await?;

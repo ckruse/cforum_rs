@@ -39,6 +39,13 @@ async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
         .unwrap()
 }
 
+async fn score_badge_jobs(db: &PgPool) -> Vec<serde_json::Value> {
+    sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'ScoreBadgeDistributorJob' ORDER BY id")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
 async fn with_messages(mut thread: Thread, db: &PgPool) -> Thread {
     thread.messages = sqlx::query_as("SELECT * FROM messages WHERE thread_id = $1 ORDER BY message_id")
         .bind(thread.thread_id)
@@ -116,6 +123,7 @@ async fn accepting_scores_the_author_and_unaccepting_takes_it_back(db: PgPool) {
     assert_eq!(Some("yes".to_owned()), accepted(&answer, &db).await);
     assert_eq!(15, score(author.user_id, &db).await);
     assert_eq!(1, audits(answer.message_id, "accepted-score", &db).await);
+    assert_eq!(vec![serde_json::json!({ "user_id": author.user_id })], score_badge_jobs(&db).await);
 
     votes::unaccept(&answer, starter.user_id, &mut conn).await.unwrap();
     assert_eq!(None, accepted(&answer, &db).await);

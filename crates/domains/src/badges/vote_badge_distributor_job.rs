@@ -4,7 +4,8 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection};
 
-use super::{Badge, badge_count, get_badge_by_slug, grant_badge, grant_once};
+use super::score_badge_distributor_job::grant_badges_by_score;
+use super::{badge_count, get_badge_by_slug, grant_badge, grant_once};
 use crate::AppState;
 use crate::live::LiveEvent;
 use crate::messages::votes::VoteType;
@@ -150,26 +151,4 @@ async fn grant_controverse_badge(
     }
 
     grant_once("controverse", author_id, config, db).await
-}
-
-async fn grant_badges_by_score(author_id: i64, config: &Config, db: &mut PgConnection) -> Result<bool, CoreError> {
-    let badges = sqlx::query_as!(
-        Badge,
-        r#"
-        SELECT b.*
-        FROM badges b
-        WHERE b.score_needed <= (SELECT score FROM users WHERE user_id = $1)
-          AND NOT EXISTS (SELECT 1 FROM badges_users bu WHERE bu.badge_id = b.badge_id AND bu.user_id = $1)
-        ORDER BY b.badge_id
-        "#,
-        author_id
-    )
-    .fetch_all(&mut *db)
-    .await?;
-
-    for badge in &badges {
-        grant_badge(badge, author_id, config, db).await?;
-    }
-
-    Ok(!badges.is_empty())
 }

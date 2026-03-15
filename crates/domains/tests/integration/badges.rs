@@ -1,4 +1,6 @@
-use cf_domains::badges::{NewMessageBadgeDistributorJob, VoteBadgeDistributorJob, YearlingBadgeDistributorJob};
+use cf_domains::badges::{
+    NewMessageBadgeDistributorJob, ScoreBadgeDistributorJob, VoteBadgeDistributorJob, YearlingBadgeDistributorJob,
+};
 use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
@@ -95,6 +97,34 @@ async fn score_badges_follow_the_authors_score(db: PgPool) {
     distribute(vote_id, &db).await;
 
     assert_eq!(vec!["ten-points".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+async fn distribute_by_score(user_id: i64, db: &PgPool) {
+    ScoreBadgeDistributorJob { user_id }
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<ScoreBadgeDistributorJob>())
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn score_job_grants_reached_score_badges(db: PgPool) {
+    BadgeBuilder::new()
+        .slug("fifteen-points")
+        .score_needed(Some(15))
+        .create(&db)
+        .await;
+    let author = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, 15, NOW())")
+        .bind(author.user_id)
+        .bind(message.message_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    distribute_by_score(author.user_id, &db).await;
+
+    assert_eq!(vec!["fifteen-points".to_owned()], badges_of(author.user_id, &db).await);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

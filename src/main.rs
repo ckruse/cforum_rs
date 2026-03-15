@@ -50,6 +50,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_web::jobs::mails::PrivMessageMailerJob>()
         .register::<cf_domains::search::IndexMessageJob>()
         .register::<cf_domains::badges::VoteBadgeDistributorJob>()
+        .register::<cf_domains::badges::ScoreBadgeDistributorJob>()
         .register::<cf_domains::badges::NewMessageBadgeDistributorJob>()
         .register::<cf_domains::media::ResizeImageJob>()
         .register::<cf_domains::search::ReindexMessagesJob>()
