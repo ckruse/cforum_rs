@@ -7,6 +7,7 @@ use crate::auditing::{self, Act};
 use crate::forums::{self, Forum};
 use crate::live::LiveEvent;
 use crate::settings::ArchiveBy;
+use crate::tags::Tag;
 use crate::threads::Thread;
 use crate::{AppState, page_cache};
 
@@ -41,12 +42,8 @@ impl WorkerJob<AppState> for ArchiverJob {
         let forums = forums::list_forums(&state.pool).await.map_err(JobError::from)?;
 
         for forum in forums {
-            for thread in archive_forum(&state, &forum).await? {
-                page_cache::invalidate_thread(&state, &forum, &thread, &[])
-                    .await
-                    .map_err(JobError::from)?;
-
-                state.live.publish(LiveEvent::thread_changed(&forum, &thread));
+            if let Err(error) = archive_forum(&state, &forum).await {
+                tracing::error!(%error, forum_id = forum.forum_id, "could not archive forum");
             }
         }
 
@@ -54,34 +51,32 @@ impl WorkerJob<AppState> for ArchiverJob {
     }
 }
 
-async fn archive_forum(state: &AppState, forum: &Forum) -> Result<Vec<Thread>, JobError> {
+async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> {
     let settings = state.settings(Some(forum.forum_id));
 
     if settings.archiver_active != Some(true) {
-        return Ok(Vec::new());
+        return Ok(());
     }
-
-    let mut archived = Vec::new();
 
     if let Some(days) = settings.max_age_deleted
         && days > 0
     {
         let threads = deleted_threads(forum.forum_id, days, &state.pool).await?;
-        archived.extend(archive_threads(&threads, &state.pool).await?);
+        archive_threads(state, forum, &threads).await;
     }
 
     if let Some(days) = settings.max_age_no_archive
         && days > 0
     {
         let threads = no_archive_threads(forum.forum_id, days, &state.pool).await?;
-        archived.extend(archive_threads(&threads, &state.pool).await?);
+        archive_threads(state, forum, &threads).await;
     }
 
     if let Some(max_messages) = settings.max_messages_per_thread
         && max_messages > 0
     {
         let threads = threads_exceeding_messages(forum.forum_id, max_messages, &state.pool).await?;
-        archived.extend(archive_threads(&threads, &state.pool).await?);
+        archive_threads(state, forum, &threads).await;
     }
 
     if let Some(max_threads) = settings.max_threads
@@ -89,10 +84,10 @@ async fn archive_forum(state: &AppState, forum: &Forum) -> Result<Vec<Thread>, J
     {
         let archive_by = settings.archive_by.unwrap_or(ArchiveBy::OldestMessage);
         let threads = threads_exceeding_forum_limit(forum.forum_id, max_threads, archive_by, &state.pool).await?;
-        archived.extend(archive_threads(&threads, &state.pool).await?);
+        archive_threads(state, forum, &threads).await;
     }
 
-    Ok(archived)
+    Ok(())
 }
 
 async fn deleted_threads(forum_id: i64, days: i64, db: &PgPool) -> Result<Vec<i64>, JobError> {
@@ -218,17 +213,25 @@ async fn threads_exceeding_forum_limit(
     Ok(threads)
 }
 
-async fn archive_threads(thread_ids: &[i64], db: &PgPool) -> Result<Vec<Thread>, JobError> {
-    let mut threads = Vec::with_capacity(thread_ids.len());
+async fn archive_threads(state: &AppState, forum: &Forum, thread_ids: &[i64]) {
+    for &thread_id in thread_ids {
+        let (thread, removed_tags) = match archive_thread(thread_id, &state.pool).await {
+            Ok(result) => result,
+            Err(error) => {
+                tracing::error!(%error, thread_id, forum_id = forum.forum_id, "could not archive thread");
+                continue;
+            }
+        };
 
-    for thread_id in thread_ids {
-        threads.push(archive_thread(*thread_id, db).await?);
+        if let Err(error) = page_cache::invalidate_thread(state, forum, &thread, &removed_tags).await {
+            tracing::warn!(%error, thread_id, forum_id = forum.forum_id, "could not invalidate archived thread");
+        }
+
+        state.live.publish(LiveEvent::thread_changed(forum, &thread));
     }
-
-    Ok(threads)
 }
 
-async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<Thread, JobError> {
+async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<(Thread, Vec<Tag>), JobError> {
     let mut tx = db.begin().await?;
 
     let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1 FOR UPDATE")
@@ -236,7 +239,20 @@ async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<Thread, JobError>
         .fetch_one(&mut *tx)
         .await?;
 
-    let thread = if thread.flags.no_archive {
+    let result = if thread.flags.no_archive {
+        let tags: Vec<Tag> = sqlx::query_as(
+            r#"
+            SELECT DISTINCT t.*
+            FROM tags t
+            JOIN messages_tags mt ON mt.tag_id = t.tag_id
+            JOIN messages m ON m.message_id = mt.message_id
+            WHERE m.thread_id = $1
+            "#,
+        )
+        .bind(thread_id)
+        .fetch_all(&mut *tx)
+        .await?;
+
         auditing::audit(&thread, Act::Autodestroy, None, &mut tx).await?;
 
         sqlx::query!(
@@ -258,7 +274,7 @@ async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<Thread, JobError>
             .execute(&mut *tx)
             .await?;
 
-        thread
+        (thread, tags)
     } else {
         let thread: Thread = sqlx::query_as("UPDATE threads SET archived = true WHERE thread_id = $1 RETURNING *")
             .bind(thread_id)
@@ -293,10 +309,10 @@ async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<Thread, JobError>
 
         auditing::audit(&thread, Act::Archive, None, &mut tx).await?;
 
-        thread
+        (thread, Vec::new())
     };
 
     tx.commit().await?;
 
-    Ok(thread)
+    Ok(result)
 }

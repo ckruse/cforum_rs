@@ -1,9 +1,11 @@
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, deletion};
+use cf_domains::page_cache::{CacheKey, CachePolicy, Site};
 use cf_domains::settings::Options;
 use cf_domains::threads::{ArchiverJob, Flags};
 use cf_fixtures::{
-    ForumBuilder, MessageBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+    ForumBuilder, MessageBuilder, MessageTagBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, TagBuilder,
+    ThreadBuilder, UserBuilder,
 };
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
@@ -127,6 +129,52 @@ async fn deletes_expired_no_archive_threads(db: PgPool) {
 
     assert_eq!(vec![fresh.thread_id], remaining);
     assert_eq!(vec![(expired.thread_id, "autodestroy".to_owned())], audit_acts(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_no_archive_thread_invalidates_tag_pages(db: PgPool) {
+    let options = OptionsBuilder::new().max_age_no_archive(Some(7)).build();
+    let forum = forum_with(options, &db).await;
+
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .flags(Flags { no_archive: true })
+        .created_at(days_ago(10))
+        .create(&db)
+        .await;
+    let css = TagBuilder::new().slug("css").create(&db).await;
+    MessageTagBuilder::new()
+        .message_id(thread.message_id)
+        .tag(&css)
+        .create(&db)
+        .await;
+
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let affected = ["/tags/css", "/tags/css/feed.atom"];
+    let unaffected = ["/tags/html"];
+
+    for path in affected.iter().chain(&unaffected) {
+        let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+        state
+            .page_cache
+            .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), state.page_cache.generation())
+            .await;
+    }
+
+    ArchiverJob
+        .execute(state.clone(), &cf_fixtures::job_model::<ArchiverJob>())
+        .await
+        .expect("job should succeed");
+
+    for path in affected {
+        let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+        assert!(state.page_cache.get(&key).await.is_none(), "{path} should be invalidated");
+    }
+
+    for path in unaffected {
+        let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+        assert!(state.page_cache.get(&key).await.is_some(), "{path} should stay cached");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
