@@ -393,8 +393,13 @@ pub async fn unsubscribe(user_id: i64, message_id: i64, db: impl PgExecutor<'_>)
 
 pub async fn mark_interesting(user_id: i64, message_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
     sqlx::query!(
-        "INSERT INTO interesting_messages (message_id, user_id, created_at, updated_at) VALUES ($1, $2, NOW(), NOW()) \
-         ON CONFLICT DO NOTHING",
+        r#"
+        INSERT INTO interesting_messages
+            (message_id, user_id, created_at, updated_at)
+         VALUES
+            ($1, $2, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+         ON CONFLICT DO NOTHING
+         "#,
         message_id,
         user_id
     )

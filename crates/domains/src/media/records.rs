@@ -67,7 +67,7 @@ pub(super) async fn create(new: &NewMedium<'_>, db: &mut PgConnection) -> Result
         Medium,
         r#"
         INSERT INTO media (filename, orig_name, content_type, owner_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, NOW(), NOW())
+        VALUES ($1, $2, $3, $4, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING medium_id, filename, orig_name, content_type, owner_id, created_at, updated_at
         "#,
         new.filename,
@@ -179,7 +179,7 @@ pub(super) async fn orphans(after_id: i64, limit: i64, db: impl PgExecutor<'_>) 
         SELECT medium_id, filename, orig_name, content_type, owner_id, created_at, updated_at
         FROM media
         WHERE medium_id > $1
-          AND created_at < NOW() - INTERVAL '14 days'
+          AND created_at < (NOW() AT TIME ZONE 'utc') - INTERVAL '14 days'
           AND NOT EXISTS (SELECT 1 FROM messages_media WHERE messages_media.medium_id = media.medium_id)
         ORDER BY medium_id
         LIMIT $2
@@ -220,7 +220,7 @@ pub(super) async fn recent_guest_uploads(db: impl PgExecutor<'_>) -> Result<i64,
         r#"
         SELECT COUNT(*) AS "count!"
         FROM media
-        WHERE owner_id IS NULL AND created_at > NOW() - INTERVAL '1 hour'
+        WHERE owner_id IS NULL AND created_at > (NOW() AT TIME ZONE 'utc') - INTERVAL '1 hour'
         "#
     )
     .fetch_one(db)
