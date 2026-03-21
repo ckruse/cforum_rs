@@ -97,12 +97,12 @@ fn text_conditions(
 
     for term in terms.include.iter().filter(|term| term.phrase) {
         query = query
-            .and_where_with_args(sql::assert_sql_safe(format!("{field} LIKE $n")), vec![like_pattern(&term.text)])?;
+            .and_where_with_args(sql::assert_sql_safe(format!("{field} ILIKE $n")), vec![like_pattern(&term.text)])?;
     }
 
     for term in terms.exclude.iter().filter(|term| term.phrase) {
         query = query.and_where_with_args(
-            sql::assert_sql_safe(format!("{field} NOT LIKE $n")),
+            sql::assert_sql_safe(format!("{field} NOT ILIKE $n")),
             vec![like_pattern(&term.text)],
         )?;
     }

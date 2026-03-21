@@ -316,6 +316,12 @@ async fn finds_and_excludes_documents(db: PgPool) {
             .await
             .is_empty()
     );
+    assert_eq!(vec!["Flexbox"], titles("\"WIE Zentriere\"", sections.clone(), Order::Relevance, &db).await);
+    assert!(
+        titles("div -\"ZENTRIERE ich\"", sections.clone(), Order::Relevance, &db)
+            .await
+            .is_empty()
+    );
     assert_eq!(vec!["Grid"], titles("author:bob", sections.clone(), Order::Relevance, &db).await);
     assert_eq!(vec!["Flexbox"], titles("tag:CSS", sections.clone(), Order::Relevance, &db).await);
     assert_eq!(vec!["Grid"], titles("lay* -flexbox", sections, Order::Relevance, &db).await);
