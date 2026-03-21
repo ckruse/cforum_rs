@@ -1,5 +1,6 @@
 use cf_domains::accounts;
 use cf_fixtures::{MessageBuilder, UserBuilder};
+use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use jiff_sqlx::DateTime;
@@ -45,7 +46,27 @@ async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
         MessageBuilder::new().user_id(chatty.user_id).create(&db).await;
     }
 
-    let candidates = accounts::inactivity_candidates(2, 2, &db).await.unwrap();
+    let today = Timestamp::now().to_zoned(TimeZone::UTC).date();
+    let candidates = accounts::inactivity_candidates(2, 2, today, &db).await.unwrap();
 
     assert_eq!(vec![quiet.user_id], candidates);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn considers_leap_day_registrations_on_february_28_in_common_years(db: PgPool) {
+    let leap_day = UserBuilder::new()
+        .email("leap@example.org")
+        .created_at(DateTime::from(date(2024, 2, 29).at(12, 0, 0, 0)))
+        .create(&db)
+        .await;
+    let feb_28 = UserBuilder::new()
+        .email("feb28@example.org")
+        .created_at(DateTime::from(date(2024, 2, 28).at(12, 0, 0, 0)))
+        .create(&db)
+        .await;
+
+    let candidates = |today| accounts::inactivity_candidates(2, 2, today, &db);
+
+    assert_eq!(vec![leap_day.user_id, feb_28.user_id], candidates(date(2027, 2, 28)).await.unwrap());
+    assert_eq!(vec![feb_28.user_id], candidates(date(2028, 2, 28)).await.unwrap());
 }

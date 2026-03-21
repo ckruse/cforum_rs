@@ -1,6 +1,7 @@
 [macros.type-overrides]
 'TIMESTAMP' = "jiff_sqlx::DateTime"
 'TIMESTAMPTZ' = "jiff_sqlx::Timestamp"
+'DATE' = "jiff_sqlx::Date"
 
 [macros.table-overrides.'forums']
 'standard_permission' = "crate::groups::PermissionType"

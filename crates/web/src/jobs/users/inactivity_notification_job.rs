@@ -23,7 +23,7 @@ impl WorkerJob<AppState> for InactivityNotificationJob {
         let mut conn = state.pool.acquire().await?;
 
         for (years, max_messages) in accounts::INACTIVITY_LIMITS {
-            let users = accounts::inactivity_candidates(years, max_messages, &mut *conn)
+            let users = accounts::inactivity_candidates(years, max_messages, today, &mut *conn)
                 .await
                 .map_err(|e| WorkerError::Retry(e.to_string()))?;
 
