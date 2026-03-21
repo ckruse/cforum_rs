@@ -35,6 +35,7 @@ export class CfPostingForm extends HTMLElement {
   private dirty = false;
   private submitting = false;
   private initial = "";
+  private stopAnswers?: () => void;
 
   connectedCallback(): void {
     if (!this.form && !this.setup()) {
@@ -42,10 +43,13 @@ export class CfPostingForm extends HTMLElement {
     }
 
     window.addEventListener("beforeunload", this.warn);
+    this.watchAnswers();
   }
 
   disconnectedCallback(): void {
     window.removeEventListener("beforeunload", this.warn);
+    this.stopAnswers?.();
+    this.stopAnswers = undefined;
   }
 
   get changed(): boolean {
@@ -65,6 +69,22 @@ export class CfPostingForm extends HTMLElement {
     this.querySelector<CfEditor>("cf-editor")?.focusWriting();
   }
 
+  private watchAnswers(): void {
+    if (!this.dataset.threadId || this.stopAnswers) return;
+
+    let stopped = false;
+    let unsubscribe: (() => void) | undefined;
+
+    this.stopAnswers = () => {
+      stopped = true;
+      unsubscribe?.();
+    };
+
+    void import("../live/answers").then(({ watchAnswers }) => {
+      if (!stopped) unsubscribe = watchAnswers(this);
+    });
+  }
+
   private setup(): boolean {
     const form = this.querySelector("form");
 
@@ -74,10 +94,6 @@ export class CfPostingForm extends HTMLElement {
 
     this.form = form;
     this.key = this.dataset.draftKey ?? form.action;
-
-    if (this.dataset.threadId) {
-      void import("../live/answers").then(({ watchAnswers }) => watchAnswers(this));
-    }
 
     queueMicrotask(() => {
       this.initial = JSON.stringify(collectFields(form));

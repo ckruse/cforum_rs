@@ -108,7 +108,7 @@ const resume = (): void => {
   connect();
 };
 
-export const subscribe = (topic: string, handler: LiveHandler): void => {
+export const subscribe = (topic: string, handler: LiveHandler): (() => void) => {
   let set = handlers.get(topic);
 
   if (!set) {
@@ -119,6 +119,14 @@ export const subscribe = (topic: string, handler: LiveHandler): void => {
 
   set.add(handler);
   connect();
+
+  return () => {
+    const current = handlers.get(topic);
+    if (!current?.delete(handler) || current.size > 0) return;
+
+    handlers.delete(topic);
+    send({ unsubscribe: topic });
+  };
 };
 
 export const onStatus = (handler: StatusHandler): void => {

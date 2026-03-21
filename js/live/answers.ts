@@ -43,10 +43,10 @@ const fetchAnswer = async (entryUrl: string, messageId: string): Promise<Answer 
   }
 };
 
-export const watchAnswers = (form: HTMLElement): void => {
+export const watchAnswers = (form: HTMLElement): (() => void) => {
   const threadId = form.dataset.threadId;
   const entryUrl = form.dataset.liveEntry;
-  if (!threadId || !entryUrl || typeof WebSocket === "undefined") return;
+  if (!threadId || !entryUrl || typeof WebSocket === "undefined") return () => {};
 
   let current: HTMLElement | undefined;
 
@@ -58,7 +58,7 @@ export const watchAnswers = (form: HTMLElement): void => {
     current = showNotice(answer.text, answer.href);
   };
 
-  subscribe(`thread:${threadId}`, (frame: LiveFrame) => {
+  return subscribe(`thread:${threadId}`, (frame: LiveFrame) => {
     if (frame.type !== "message:new" || !form.isConnected) return;
 
     markFavicon();

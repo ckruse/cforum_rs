@@ -32,6 +32,31 @@ describe("live connection", () => {
     expect(frames.map((frame) => frame.type)).toEqual(["message:new", "resync"]);
   });
 
+  it("unsubscribes a topic once its last handler is gone", () => {
+    vi.useFakeTimers();
+    const first: LiveFrame[] = [];
+    const second: LiveFrame[] = [];
+
+    const stopFirst = subscribe("thread:7", (frame) => first.push(frame));
+    const stopSecond = subscribe("thread:7", (frame) => second.push(frame));
+    const current = FakeSocket.latest();
+    current.open();
+    current.sent.length = 0;
+    first.length = 0;
+    second.length = 0;
+
+    stopFirst();
+    current.receive({ type: "message:new", topic: "thread:7" });
+
+    expect(current.sent).toEqual([]);
+    expect(first).toEqual([]);
+    expect(second.map((frame) => frame.type)).toEqual(["message:new"]);
+
+    stopSecond();
+
+    expect(current.sent).toEqual([{ unsubscribe: "thread:7" }]);
+  });
+
   it("reports the connection status", () => {
     vi.useFakeTimers();
     const states: boolean[] = [];
