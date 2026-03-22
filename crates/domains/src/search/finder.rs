@@ -69,8 +69,7 @@ pub struct SearchPage {
 }
 
 fn like_pattern(text: &str) -> String {
-    let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    format!("%{escaped}%")
+    format!("%{}%", sql::escape_like(text))
 }
 
 fn tsquery_condition(vector: &str, dict: &str) -> String {

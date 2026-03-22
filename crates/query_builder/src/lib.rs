@@ -21,6 +21,20 @@ pub fn assert_sql_safe(sql: String) -> SqlStr {
     AssertSqlSafe(sql).into_sql_str()
 }
 
+pub fn escape_like(raw: &str) -> String {
+    let mut escaped = String::with_capacity(raw.len());
+
+    for c in raw.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+
+        escaped.push(c);
+    }
+
+    escaped
+}
+
 pub(crate) fn quote_ident_string(raw: &str) -> String {
     raw.split('.').map(quote_column_string).collect::<Vec<_>>().join(".")
 }

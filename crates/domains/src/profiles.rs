@@ -121,26 +121,12 @@ fn listed_users_query(term: Option<&str>) -> Result<SelectStatement, CoreError> 
     Ok(query.and_where_with_args("LOWER(username) LIKE LOWER($n) ESCAPE '\\'", vec![contains_pattern(term)])?)
 }
 
-fn escape_like(term: &str) -> String {
-    let mut escaped = String::with_capacity(term.len());
-
-    for c in term.chars() {
-        if matches!(c, '\\' | '%' | '_') {
-            escaped.push('\\');
-        }
-
-        escaped.push(c);
-    }
-
-    escaped
-}
-
 fn contains_pattern(term: &str) -> String {
-    format!("%{}%", escape_like(term))
+    format!("%{}%", sql::escape_like(term))
 }
 
 fn prefix_pattern(term: &str) -> String {
-    format!("{}%", escape_like(term))
+    format!("{}%", sql::escape_like(term))
 }
 
 pub async fn suggest_users(
