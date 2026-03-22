@@ -978,6 +978,21 @@ async fn unread_removes_read_mark_and_jumps_to_thread_in_index(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn unread_returns_to_pages_outside_the_thread(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let return_to = format!("http://localhost:4001/{}?unread=yes&page=2", forum.slug);
+    let path = action_path(&forum, thread.message_id, "unread");
+    let response = post_action(&app, &path, Some(&user), &return_to).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn unread_answers_json_requests_with_message(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;

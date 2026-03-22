@@ -346,6 +346,18 @@ impl<K> MessageAction<K> {
 
         Ok(Redirect::to(&target).into_response())
     }
+
+    pub fn back_url_outside_thread(&self, return_to: Option<&str>) -> String {
+        let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
+        let target = return_target(&self.ctx.config, &self.headers, return_to, &fallback);
+        let target = if points_into_thread(target, &self.thread) {
+            fallback.as_str()
+        } else {
+            target
+        };
+
+        with_anchor(target, Some(&format!("t{}", self.thread.thread_id)))
+    }
 }
 
 fn back_url(ctx: &Ctx, headers: &HeaderMap, thread: &Thread, mid: i64, return_to: Option<&str>) -> String {

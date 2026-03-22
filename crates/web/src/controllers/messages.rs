@@ -38,7 +38,7 @@ use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
-use crate::return_url::{ReturnTo, return_url, with_anchor};
+use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
@@ -313,7 +313,11 @@ pub async fn boring(action: RemoveAction, Form(params): Form<ReturnTo>) -> Resul
 }
 
 #[debug_handler(state = AppState)]
-pub async fn unread(State(state): State<AppState>, action: MessageAction) -> Result<Response, WebError> {
+pub async fn unread(
+    State(state): State<AppState>,
+    action: MessageAction,
+    Form(params): Form<ReturnTo>,
+) -> Result<Response, WebError> {
     if action.thread.archived {
         return Err(WebError::Forbidden);
     }
@@ -331,10 +335,7 @@ pub async fn unread(State(state): State<AppState>, action: MessageAction) -> Res
 
     action.session.insert("flash", message).await?;
 
-    let forum_url = paths::forum_url(&action.ctx, action.ctx.current_forum.as_deref());
-    let anchor = format!("t{}", action.thread.thread_id);
-
-    Ok(Redirect::to(&with_anchor(&forum_url, Some(&anchor))).into_response())
+    Ok(Redirect::to(&action.back_url_outside_thread(params.return_to.as_deref())).into_response())
 }
 
 #[debug_handler(state = AppState)]
