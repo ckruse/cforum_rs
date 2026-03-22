@@ -67,6 +67,11 @@ async fn clean_images_keeps_referenced_and_recent_images(pool: PgPool) {
         .created_at(days_ago(13))
         .create(&pool)
         .await;
+    MediumBuilder::new()
+        .filename("in_content.png")
+        .created_at(days_ago(15))
+        .create(&pool)
+        .await;
     messages::add_image_references(thread.message_id, &["indexed.png".to_owned()], &pool)
         .await
         .unwrap();

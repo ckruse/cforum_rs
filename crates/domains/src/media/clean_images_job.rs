@@ -40,10 +40,14 @@ async fn clean_images(state: &AppState) -> Result<(), CoreError> {
 
         after_id = last.medium_id;
 
-        for medium in &orphans {
-            if !records::referenced_in_content(&medium.filename, &mut *conn).await? {
-                delete(&state.config.media_dir, medium, None, &mut conn).await?;
-            }
+        let filenames = orphans
+            .iter()
+            .map(|medium| medium.filename.as_str())
+            .collect::<Vec<_>>();
+        let referenced = records::referenced_in_content(&filenames, &mut *conn).await?;
+
+        for medium in orphans.iter().filter(|medium| !referenced.contains(&medium.filename)) {
+            delete(&state.config.media_dir, medium, None, &mut conn).await?;
         }
     }
 }

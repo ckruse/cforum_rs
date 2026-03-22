@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use cf_core::CoreError;
 use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
@@ -192,13 +194,29 @@ pub(super) async fn orphans(after_id: i64, limit: i64, db: impl PgExecutor<'_>) 
     .map_err(CoreError::from)
 }
 
-pub(super) async fn referenced_in_content(filename: &str, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
-    let pattern = format!("%/images/{filename}%");
+pub(super) async fn referenced_in_content(
+    filenames: &[&str],
+    db: impl PgExecutor<'_>,
+) -> Result<HashSet<String>, CoreError> {
+    let names = filenames.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    let patterns = filenames
+        .iter()
+        .map(|name| format!("%/images/{}%", sql::escape_like(name)))
+        .collect::<Vec<_>>();
 
-    sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM messages WHERE content LIKE $1) AS "exists!""#, pattern)
-        .fetch_one(db)
-        .await
-        .map_err(CoreError::from)
+    let referenced = sqlx::query_scalar!(
+        r#"
+        SELECT f.filename AS "filename!"
+        FROM unnest($1::text[], $2::text[]) AS f(filename, pattern)
+        WHERE EXISTS (SELECT 1 FROM messages WHERE content LIKE f.pattern)
+        "#,
+        &names,
+        &patterns
+    )
+    .fetch_all(db)
+    .await?;
+
+    Ok(referenced.into_iter().collect())
 }
 
 pub(super) async fn delivery(filename: &str, db: impl PgExecutor<'_>) -> Result<Option<Delivery>, CoreError> {
