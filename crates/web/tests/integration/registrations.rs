@@ -1,8 +1,8 @@
 use axum::http::{StatusCode, header};
 use cf_domains::accounts;
+use cf_domains::accounts::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use cf_fixtures::UserBuilder;
 use cf_jobs::Job;
-use cf_web::jobs::users::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use pretty_assertions::{assert_eq, assert_ne};
 use serde_json::json;
 use sqlx::PgPool;

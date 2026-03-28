@@ -16,7 +16,9 @@ use crate::profiles::MonthCount;
 use crate::settings::Options;
 
 mod archiver_job;
+mod cite_notification_mailer_job;
 mod index_cite_job;
+mod notify_new_cite_job;
 mod query;
 mod reindex_cites_job;
 
@@ -24,7 +26,9 @@ mod reindex_cites_job;
 mod tests;
 
 pub use archiver_job::CiteArchiverJob;
+pub use cite_notification_mailer_job::CiteNotificationMailerJob;
 pub use index_cite_job::IndexCiteJob;
+pub use notify_new_cite_job::NotifyNewCiteJob;
 pub use query::CiteQuery;
 pub use reindex_cites_job::ReindexCitesJob;
 

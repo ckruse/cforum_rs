@@ -2,9 +2,9 @@ use axum::http::StatusCode;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::messages::jobs::NotifyNewMessageJob;
 use cf_fixtures::{ForumBuilder, MessageBuilder, SubscriptionBuilder, TagBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
-use cf_web::jobs::messages::NotifyNewMessageJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 

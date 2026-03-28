@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::accounts::ResetPasswordMailerJob;
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
 use cf_domains::{AppState, accounts};
@@ -15,7 +16,6 @@ use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::jobs::users::ResetPasswordMailerJob;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};

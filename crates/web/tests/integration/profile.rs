@@ -1,9 +1,8 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
-use cf_domains::accounts::{self, User};
+use cf_domains::accounts::{self, EmailChangeMailerJob, User};
 use cf_fixtures::UserBuilder;
 use cf_jobs::WorkerJob;
-use cf_web::jobs::users::EmailChangeMailerJob;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use sqlx::PgPool;

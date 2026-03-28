@@ -9,6 +9,7 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::cites::{
     self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, IndexCiteJob, NewCite,
+    NotifyNewCiteJob,
 };
 use cf_domains::effects::Effects;
 use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
@@ -19,7 +20,6 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
-use crate::jobs::cites::NotifyNewCiteJob;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::return_url::return_url;

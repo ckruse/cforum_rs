@@ -7,8 +7,12 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::CountResult;
 
+mod priv_message_mailer_job;
+
 #[cfg(test)]
 mod tests;
+
+pub use priv_message_mailer_job::PrivMessageMailerJob;
 
 pub const MAX_SUBJECT_LENGTH: usize = 250;
 

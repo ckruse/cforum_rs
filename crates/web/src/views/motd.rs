@@ -1,5 +1,6 @@
+use cf_domains::messages::rendering::settings_markdown_config;
+
 use crate::middlewares::context::Ctx;
-use crate::views::message::settings_markdown_config;
 
 pub fn motds_html(ctx: &Ctx) -> Vec<String> {
     let mut config = settings_markdown_config(&ctx.config, &ctx.settings);

@@ -27,7 +27,6 @@ mod help;
 mod images;
 mod interesting;
 mod invisible_threads;
-mod jobs;
 mod live;
 mod mails;
 mod mark_all_read;

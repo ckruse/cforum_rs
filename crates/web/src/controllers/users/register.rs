@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::accounts::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use cf_domains::{AppState, accounts};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -13,7 +14,6 @@ use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::jobs::users::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::paths;

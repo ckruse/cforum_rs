@@ -1,0 +1,103 @@
+use askama::Template;
+use cf_core::CoreError;
+use cf_jobs::{Job, WorkerJob};
+use serde::{Deserialize, Serialize};
+
+use crate::mail::{Mail, MailError};
+use crate::{AppState, accounts, paths};
+
+#[derive(Serialize, Deserialize)]
+pub struct ResetPasswordMailerJob {
+    pub user_id: i64,
+    pub token: String,
+}
+
+impl Job for ResetPasswordMailerJob {
+    const NAME: &'static str = "ResetPasswordMailerJob";
+    const QUEUE: &'static str = "mailers";
+}
+
+#[derive(thiserror::Error, Debug)]
+enum JobError {
+    #[error("core error: {0}")]
+    Core(#[from] CoreError),
+
+    #[error("user #{0} not found")]
+    UserNotFound(i64),
+
+    #[error("Template error: {0}")]
+    TemplateError(#[from] askama::Error),
+
+    #[error("No mail set for user #{0}")]
+    NoMail(i64),
+
+    #[error("error sending mail: {0}")]
+    MailError(#[from] MailError),
+}
+
+impl From<JobError> for cf_jobs::WorkerError {
+    fn from(value: JobError) -> Self {
+        match value {
+            JobError::MailError(ref error) if error.is_permanent() => Self::Permanent(value.to_string()),
+            JobError::NoMail(_) | JobError::UserNotFound(_) | JobError::TemplateError(_) => {
+                Self::Permanent(value.to_string())
+            }
+            _ => Self::Retry(value.to_string()),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "passwords/mail.html.j2")]
+struct Html<'a> {
+    username: &'a str,
+    url: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "passwords/mail.txt.j2")]
+struct Txt<'a> {
+    username: &'a str,
+    url: &'a str,
+}
+
+impl WorkerJob<AppState> for ResetPasswordMailerJob {
+    async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
+        let user = accounts::get_active_user(self.user_id, &state.pool)
+            .await
+            .map_err(JobError::from)?
+            .ok_or(JobError::UserNotFound(self.user_id))?;
+
+        let to_email = user.email.ok_or(JobError::NoMail(self.user_id))?;
+        let url = paths::password_reset_mail_url(&state.config, &self.token);
+
+        let html = Html {
+            username: &user.username,
+            url: &url,
+        }
+        .render()
+        .map_err(JobError::from)?;
+
+        let text = Txt {
+            username: &user.username,
+            url: &url,
+        }
+        .render()
+        .map_err(JobError::from)?;
+
+        state
+            .outbox
+            .send(Mail {
+                to_email,
+                to_name: user.username,
+                bcc_sender: false,
+                subject: "Ihr Link um das Passwort zurückzusetzen".to_owned(),
+                html,
+                text,
+            })
+            .await
+            .map_err(JobError::from)?;
+
+        Ok(())
+    }
+}

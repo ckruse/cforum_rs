@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, User};
+use cf_domains::accounts::{self, EmailChangeMailerJob, EmailConfirmation, ProfileData, ProfileUpdate, User};
 use cf_domains::badges::BadgeType;
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
@@ -19,7 +19,6 @@ use tower_sessions::Session;
 
 use super::editable_user;
 use crate::error::WebError;
-use crate::jobs::users::EmailChangeMailerJob;
 use crate::middlewares::context::Ctx;
 use crate::paths;
 use crate::thread_queries::visibility;

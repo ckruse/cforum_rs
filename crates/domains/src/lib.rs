@@ -26,6 +26,7 @@ pub mod forums;
 pub mod groups;
 pub mod live;
 pub mod mail;
+pub mod maintenance;
 pub mod media;
 pub mod messages;
 pub mod moderation_queue;

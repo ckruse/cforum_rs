@@ -13,6 +13,9 @@ use cf_domains::badges::NewMessageBadgeDistributorJob;
 use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
+use cf_domains::messages::jobs::{
+    IndexMessageImagesJob, ModerationMailerJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users,
+};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::messages::votes::{self, VoteResult, VoteState, VoteType};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
@@ -30,9 +33,6 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
-use crate::jobs::messages::{
-    IndexMessageImagesJob, ModerationMailerJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users,
-};
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;

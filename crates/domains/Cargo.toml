@@ -11,6 +11,7 @@ cf_query_builder.workspace = true
 
 arc-swap.workspace = true
 argon2.workspace = true
+askama.workspace = true
 async-trait.workspace = true
 deunicode.workspace = true
 image.workspace = true

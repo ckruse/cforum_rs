@@ -15,6 +15,7 @@ use cf_domains::badges::NewMessageBadgeDistributorJob;
 use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
+use cf_domains::messages::jobs::{IndexMessageImagesJob, NotifyNewThreadJob, NotifyThreadMovedJob};
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
@@ -29,7 +30,6 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink, hit_post_limit};
-use crate::jobs::messages::{IndexMessageImagesJob, NotifyNewThreadJob, NotifyThreadMovedJob};
 use crate::message_input::MessageInput;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};

@@ -14,7 +14,7 @@ use cf_domains::accounts::{self, Author, ContextCount};
 use cf_domains::effects::Effects;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::composition;
-use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage};
+use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage, PrivMessageMailerJob};
 use cf_domains::settings::{self, Notify, SortOrder};
 use cf_domains::{AppState, media, paths as domain_paths, threads};
 use cf_jobs::EnqueueOpts;
@@ -25,7 +25,6 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink, hit_post_limit};
-use crate::jobs::mails::PrivMessageMailerJob;
 use crate::message_input::normalize_content;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;

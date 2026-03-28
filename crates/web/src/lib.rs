@@ -22,7 +22,6 @@ mod controllers;
 mod error;
 mod helpers;
 mod identity;
-pub mod jobs;
 mod live;
 mod message_input;
 mod middlewares;

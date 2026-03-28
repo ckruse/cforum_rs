@@ -269,3 +269,16 @@ pub async fn get_entry(entry_id: i64, db: &mut PgConnection) -> Result<Option<En
 
     Ok(entry)
 }
+
+pub fn report_reason(entry: &Entry) -> String {
+    match entry.reason {
+        Reason::OffTopic => "Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs".to_owned(),
+        Reason::NotConstructive => "Beitrag ist unkonstruktiv".to_owned(),
+        Reason::Illegal => "Beitrag ist rechtlich problematisch.".to_owned(),
+        Reason::Spam => "Beitrag ist Spam.".to_owned(),
+        Reason::Custom => entry.custom_reason.clone().unwrap_or_default(),
+        Reason::Duplicate => {
+            format!("Beitrag ist ein Duplikat von {}", entry.duplicate_url.as_deref().unwrap_or_default())
+        }
+    }
+}
