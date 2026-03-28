@@ -844,13 +844,13 @@ pub async fn split(
             Err(err) => return Err(err.into()),
         };
 
-    let new_thread =
+    let (new_thread, split_effects) =
         moderation::split_thread(&target.thread, message, &input.subject, &target.forum, &to, user.user_id, &mut tx)
             .await?;
 
     tx.commit().await?;
 
-    effects.thread_changed(&to, &new_thread, &[]).apply(&state).await;
+    effects.merge(split_effects).apply(&state).await;
 
     session.insert("flash", "Der Thread wurde geteilt.").await?;
 

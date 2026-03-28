@@ -5,13 +5,16 @@ use sqlx::{Connection, PgConnection};
 
 use super::{Thread, create};
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
 use crate::forums::Forum;
+use crate::messages::jobs::NotifyThreadMovedJob;
 use crate::messages::{Message, subtree_ids};
 use crate::redirections;
 use crate::search::IndexMessageJob;
 
-pub async fn stick(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn stick(forum: &Forum, thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
     update_audited(
+        forum,
         thread,
         "UPDATE threads SET sticky = true WHERE thread_id = $1 RETURNING *",
         Act::Sticky,
@@ -21,8 +24,14 @@ pub async fn stick(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Resu
     .await
 }
 
-pub async fn unstick(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn unstick(
+    forum: &Forum,
+    thread: &Thread,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
     update_audited(
+        forum,
         thread,
         "UPDATE threads SET sticky = false WHERE thread_id = $1 RETURNING *",
         Act::Unsticky,
@@ -32,8 +41,14 @@ pub async fn unstick(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Re
     .await
 }
 
-pub async fn forbid_archive(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn forbid_archive(
+    forum: &Forum,
+    thread: &Thread,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
     update_audited(
+        forum,
         thread,
         r#"UPDATE threads SET flags = flags || '{"no-archive": "yes"}' WHERE thread_id = $1 RETURNING *"#,
         Act::NoArchive,
@@ -43,8 +58,14 @@ pub async fn forbid_archive(thread: &Thread, user_id: i64, db: &mut PgConnection
     .await
 }
 
-pub async fn allow_archive(thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn allow_archive(
+    forum: &Forum,
+    thread: &Thread,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
     update_audited(
+        forum,
         thread,
         "UPDATE threads SET flags = flags - 'no-archive' WHERE thread_id = $1 RETURNING *",
         Act::DoArchive,
@@ -60,7 +81,7 @@ pub async fn move_thread(
     to: &Forum,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
 
     let moved: Thread = sqlx::query_as("UPDATE threads SET forum_id = $2 WHERE thread_id = $1 RETURNING *")
@@ -90,9 +111,21 @@ pub async fn move_thread(
 
     auditing::audit(&moved, Act::Move, Some(user_id), &mut tx).await?;
 
+    let notify = NotifyThreadMovedJob {
+        message_id: thread.message_id,
+        from_forum_id: from.forum_id,
+        actor_id: user_id,
+    };
+
+    cf_jobs::enqueue(notify, EnqueueOpts::default(), &mut tx).await?;
+
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new()
+        .thread_changed(from, thread, &[])
+        .thread_changed(to, thread, &[])
+        .unread_changed(from.forum_id)
+        .unread_changed(to.forum_id))
 }
 
 pub async fn split_thread(
@@ -103,7 +136,7 @@ pub async fn split_thread(
     to: &Forum,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<Thread, CoreError> {
+) -> Result<(Thread, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     let message_ids = subtree_ids(message.message_id, &mut tx).await?;
@@ -157,7 +190,15 @@ pub async fn split_thread(
 
     tx.commit().await?;
 
-    Ok(new_thread)
+    let mut effects = Effects::new()
+        .thread_changed(from, thread, &message.tags)
+        .thread_changed(to, &new_thread, &[]);
+
+    if from.forum_id != to.forum_id {
+        effects = effects.unread_changed(from.forum_id).unread_changed(to.forum_id);
+    }
+
+    Ok((new_thread, effects))
 }
 
 fn thread_path(forum: &Forum, thread: &Thread) -> String {
@@ -165,12 +206,13 @@ fn thread_path(forum: &Forum, thread: &Thread) -> String {
 }
 
 async fn update_audited(
+    forum: &Forum,
     thread: &Thread,
     query: &'static str,
     act: Act,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
 
     let updated: Thread = sqlx::query_as(query).bind(thread.thread_id).fetch_one(&mut *tx).await?;
@@ -179,5 +221,5 @@ async fn update_audited(
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().thread_changed(forum, thread, &[]))
 }

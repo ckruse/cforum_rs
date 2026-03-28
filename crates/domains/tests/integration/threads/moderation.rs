@@ -1,3 +1,4 @@
+use cf_domains::effects::Effects;
 use cf_domains::messages::{self, Message, deletion};
 use cf_domains::threads::moderation;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
@@ -28,15 +29,23 @@ async fn audits(thread_id: i64, act: &str, db: &PgPool) -> i64 {
 #[sqlx::test(migrations = "../../migrations")]
 async fn stick_and_unstick_toggle_sticky_and_audit(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let changed = Effects::new().thread_changed(&forum, &thread, &[]);
     let mut conn = db.acquire().await.unwrap();
 
-    moderation::stick(&thread, moderator.user_id, &mut conn).await.unwrap();
-    assert_eq!(state(thread.thread_id, &db).await, (true, false));
-
-    moderation::unstick(&thread, moderator.user_id, &mut conn)
+    let effects = moderation::stick(&forum, &thread, moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(effects, changed);
+    assert_eq!(state(thread.thread_id, &db).await, (true, false));
+
+    let effects = moderation::unstick(&forum, &thread, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(effects, changed);
     assert_eq!(state(thread.thread_id, &db).await, (false, false));
 
     assert_eq!(audits(thread.thread_id, "sticky", &db).await, 1);
@@ -46,17 +55,23 @@ async fn stick_and_unstick_toggle_sticky_and_audit(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn forbid_and_allow_archive_toggle_flag_and_audit(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let changed = Effects::new().thread_changed(&forum, &thread, &[]);
     let mut conn = db.acquire().await.unwrap();
 
-    moderation::forbid_archive(&thread, moderator.user_id, &mut conn)
+    let effects = moderation::forbid_archive(&forum, &thread, moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(effects, changed);
     assert_eq!(state(thread.thread_id, &db).await, (false, true));
 
-    moderation::allow_archive(&thread, moderator.user_id, &mut conn)
+    let effects = moderation::allow_archive(&forum, &thread, moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(effects, changed);
     assert_eq!(state(thread.thread_id, &db).await, (false, false));
 
     assert_eq!(audits(thread.thread_id, "no-archive-yes", &db).await, 1);
@@ -82,9 +97,18 @@ async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
         .unwrap();
 
     let mut conn = db.acquire().await.unwrap();
-    moderation::move_thread(&thread, &from, &to, moderator.user_id, &mut conn)
+    let effects = moderation::move_thread(&thread, &from, &to, moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(
+        effects,
+        Effects::new()
+            .thread_changed(&from, &thread, &[])
+            .thread_changed(&to, &thread, &[])
+            .unread_changed(from.forum_id)
+            .unread_changed(to.forum_id)
+    );
 
     let forum_ids: Vec<i64> = sqlx::query_scalar(
         "SELECT forum_id FROM threads WHERE thread_id = $1 UNION ALL SELECT forum_id FROM messages WHERE thread_id = \
@@ -134,9 +158,19 @@ async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
     let sibling = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    let new_thread = moderation::split_thread(&thread, &split, "Neues Thema", &from, &to, moderator.user_id, &mut conn)
-        .await
-        .unwrap();
+    let (new_thread, effects) =
+        moderation::split_thread(&thread, &split, "Neues Thema", &from, &to, moderator.user_id, &mut conn)
+            .await
+            .unwrap();
+
+    assert_eq!(
+        effects,
+        Effects::new()
+            .thread_changed(&from, &thread, &split.tags)
+            .thread_changed(&to, &new_thread, &[])
+            .unread_changed(from.forum_id)
+            .unread_changed(to.forum_id)
+    );
 
     let messages: Vec<(i64, i64, i64, Option<i64>)> =
         sqlx::query_as("SELECT message_id, thread_id, forum_id, parent_id FROM messages ORDER BY message_id")
@@ -189,7 +223,7 @@ async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
     messages::subscribe(c.user_id, answer.message_id, &db).await.unwrap();
 
     let mut conn = db.acquire().await.unwrap();
-    moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
+    let _ = moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -228,7 +262,7 @@ async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
     let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
         .await
         .unwrap();
-    let new_thread =
+    let (new_thread, _) =
         moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
             .await
             .unwrap();
@@ -281,7 +315,7 @@ async fn split_thread_recomputes_latest_message_of_both_threads(db: PgPool) {
         .await;
 
     let mut conn = db.acquire().await.unwrap();
-    let new_thread =
+    let (new_thread, _) =
         moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn)
             .await
             .unwrap();

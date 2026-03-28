@@ -30,7 +30,7 @@ async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains
     let mut conn = db.acquire().await.unwrap();
 
     create::create_thread(
-        forum.forum_id,
+        forum,
         &new_thread(subject),
         &ResolvedTags::default(),
         &[],
@@ -42,6 +42,7 @@ async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains
         &mut conn,
     )
     .await
+    .map(|(thread, message_id, _)| (thread, message_id))
 }
 
 async fn thread_count(db: &PgPool) -> i64 {

@@ -1,4 +1,5 @@
 use cf_core::CoreError;
+use cf_jobs::EnqueueOpts;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use jiff_sqlx::ToSqlx;
@@ -7,21 +8,26 @@ use sqlx::{Connection, PgConnection};
 
 use super::{Flags, Thread, slug};
 use crate::auditing::{self, Act};
+use crate::badges::NewMessageBadgeDistributorJob;
+use crate::effects::Effects;
+use crate::forums::Forum;
 use crate::messages;
 use crate::messages::create::{self, CreateOptions, NewMessage};
+use crate::messages::jobs::{IndexMessageImagesJob, NotifyNewThreadJob};
+use crate::search::IndexMessageJob;
 use crate::settings::Autosubscribe;
 use crate::tags::ResolvedTags;
 
 const MAX_SLUG_ATTEMPTS: u32 = 10;
 
 pub async fn create_thread(
-    forum_id: i64,
+    forum: &Forum,
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
     opts: CreateOptions<'_>,
     db: &mut PgConnection,
-) -> Result<(Thread, i64), CoreError> {
+) -> Result<(Thread, i64, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     create::validate(input, tags, opts.settings, opts.create_tags, &mut tx)
@@ -32,7 +38,7 @@ pub async fn create_thread(
 
     let message_id = create::next_message_id(&mut tx).await?;
 
-    let thread = insert_thread(forum_id, message_id, &input.subject, now, &mut tx).await?;
+    let thread = insert_thread(forum.forum_id, message_id, &input.subject, now, &mut tx).await?;
     let message = create::insert_message(&thread, message_id, None, input, mentions, now, &mut tx).await?;
     create::insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
@@ -44,9 +50,19 @@ pub async fn create_thread(
 
     auditing::audit(&message, Act::Create, input.user_id, &mut tx).await?;
 
+    cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+
+    if input.user_id.is_some() {
+        cf_jobs::enqueue(NewMessageBadgeDistributorJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
-    Ok((thread, message_id))
+    let effects = Effects::new().message_created(forum, &thread, message_id, true);
+
+    Ok((thread, message_id, effects))
 }
 
 pub(super) async fn insert_thread(

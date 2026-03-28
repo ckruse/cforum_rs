@@ -11,19 +11,14 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::badges::NewMessageBadgeDistributorJob;
-use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
-use cf_domains::messages::jobs::{IndexMessageImagesJob, NotifyNewThreadJob, NotifyThreadMovedJob};
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, Policy};
-use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{SortOrder, StandardView};
 use cf_domains::threads::create::create_thread;
 use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, paths as domain_paths, tags, threads};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -559,10 +554,8 @@ pub async fn sticky(
 ) -> Result<Response, WebError> {
     let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::stick(&action.thread, action.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(forum, &action.thread, &[])
+    moderation::stick(forum, &action.thread, action.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -579,10 +572,8 @@ pub async fn unsticky(
 ) -> Result<Response, WebError> {
     let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::unstick(&action.thread, action.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(forum, &action.thread, &[])
+    moderation::unstick(forum, &action.thread, action.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -599,10 +590,8 @@ pub async fn no_archive(
 ) -> Result<Response, WebError> {
     let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::forbid_archive(&action.thread, action.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(forum, &action.thread, &[])
+    moderation::forbid_archive(forum, &action.thread, action.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -619,10 +608,8 @@ pub async fn do_archive(
 ) -> Result<Response, WebError> {
     let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::allow_archive(&action.thread, action.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(forum, &action.thread, &[])
+    moderation::allow_archive(forum, &action.thread, action.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -687,20 +674,10 @@ pub async fn move_thread(
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, move_page(&action, from, form, errors)).into_response());
     };
 
-    let mut tx = state.pool.begin().await?;
-    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut tx).await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let notify = NotifyThreadMovedJob {
-        message_id: action.thread.message_id,
-        from_forum_id: from.forum_id,
-        actor_id: action.user_id,
-    };
-    cf_jobs::enqueue(notify, EnqueueOpts::default(), &mut tx).await?;
-    tx.commit().await?;
-
-    Effects::new()
-        .thread_changed(from, &action.thread, &[])
-        .thread_changed(&to, &action.thread, &[])
+    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -851,9 +828,9 @@ pub async fn create(
         settings: &settings,
     };
 
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let (thread, message_id) = match create_thread(forum.forum_id, &input, &tags, &mentions, opts, &mut tx).await {
+    let (thread, message_id, effects) = match create_thread(&forum, &input, &tags, &mentions, opts, &mut conn).await {
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
@@ -864,20 +841,7 @@ pub async fn create(
         Err(err) => return Err(err.into()),
     };
 
-    cf_jobs::enqueue(NotifyNewThreadJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-
-    if ctx.user_id().is_some() {
-        cf_jobs::enqueue(NewMessageBadgeDistributorJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
-
-    tx.commit().await?;
-
-    Effects::new()
-        .message_created(&forum, &thread, message_id, true)
-        .apply(&state)
-        .await;
+    effects.apply(&state).await;
 
     if data.save_identity
         && let Some(uuid) = &uuid
