@@ -253,17 +253,17 @@ async fn invalid_input_is_rejected(pool: PgPool) {
 
     let cases = [
         (with(thread_form(&["css"]), "subject", "Hi"), "Der Betreff muss mindestens 4 Zeichen lang sein."),
-        (with(thread_form(&["css"]), "author", ""), "Bitte gib deinen Namen an."),
+        (with(thread_form(&["css"]), "author", ""), "Bitte geben Sie Ihren Namen an."),
         (with(thread_form(&["css"]), "content", "kurz"), "Der Beitragstext muss mindestens 10 Zeichen lang sein."),
         (
             with(thread_form(&["css"]), "homepage", "ftp://example.org"),
             "Die Adresse muss mit http:// oder https:// beginnen.",
         ),
-        (thread_form(&[]), "Bitte gib mindestens 1 Tags an."),
-        (thread_form(&["css", "html", "js", "php"]), "Bitte gib höchstens 3 Tags an."),
+        (thread_form(&[]), "Bitte geben Sie mindestens 1 Tags an."),
+        (thread_form(&["css", "html", "js", "php"]), "Bitte geben Sie höchstens 3 Tags an."),
         (thread_form(&["css", "unbekannt"]), "Folgende Tags sind unbekannt: unbekannt"),
         (with(thread_form(&["css"]), "author", "rolf b"), "Dieser Name ist bereits vergeben."),
-        (with(thread_form(&["css"]), "email", "keine-mail"), "Bitte gib eine gültige E-Mail-Adresse an."),
+        (with(thread_form(&["css"]), "email", "keine-mail"), "Bitte geben Sie eine gültige E-Mail-Adresse an."),
     ];
 
     for (form, expected) in cases {
@@ -384,7 +384,7 @@ async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
 
     for forum_id in [String::new(), readonly.forum_id.to_string(), blog.forum_id.to_string()] {
         let form = with(thread_form(&["css"]), "forum_id", &forum_id);
-        assert_rejected(post_thread(&app, "/all/new", None, &form).await, "Bitte wähle ein Forum aus.").await;
+        assert_rejected(post_thread(&app, "/all/new", None, &form).await, "Bitte wählen Sie ein Forum aus.").await;
     }
 
     assert!(messages(&pool).await.is_empty());

@@ -169,7 +169,7 @@ const onClick = async (event: MouseEvent): Promise<void> => {
 
   if (current?.changed) {
     current.focusStart();
-    announce("Du schreibst bereits einen Beitrag. Speichere oder verwirf ihn zuerst.");
+    announce("Sie schreiben bereits einen Beitrag. Speichern oder verwerfen Sie ihn zuerst.");
     return;
   }
 

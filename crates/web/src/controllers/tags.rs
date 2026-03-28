@@ -457,7 +457,7 @@ pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Re
 
     let Some(target) = target else {
         let mut errors = FieldErrors::new();
-        errors.add("existing_tag_id", "Bitte wähle ein anderes Tag aus.");
+        errors.add("existing_tag_id", "Bitte wählen Sie ein anderes Tag aus.");
 
         let form =
             merge_form(action.ctx.clone(), action.tag.clone(), data.existing_tag_id, errors, &action.state).await?;

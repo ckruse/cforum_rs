@@ -375,7 +375,7 @@ pub fn validate(
     let mut errors = FieldErrors::new();
 
     if recipient_id == Some(sender_id) {
-        errors.add("recipient", "darf nicht dein eigenes Konto sein");
+        errors.add("recipient", "darf nicht Ihr eigenes Konto sein");
     }
 
     validations::required(&mut errors, "subject", Some(subject), "darf nicht leer sein");

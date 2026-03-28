@@ -153,8 +153,8 @@ pub async fn upload_image(
     if owner_id.is_none() && media::guest_limit_reached(&state.pool).await? {
         return Ok(image_error(
             StatusCode::TOO_MANY_REQUESTS,
-            "Gerade wurden zu viele Bilder ohne Anmeldung hochgeladen. Bitte versuche es später noch einmal oder \
-             melde dich an.",
+            "Gerade wurden zu viele Bilder ohne Anmeldung hochgeladen. Bitte versuchen Sie es später noch einmal oder \
+             melden Sie sich an.",
         ));
     }
 
@@ -167,7 +167,7 @@ pub async fn upload_image(
         Err(helpers::ReadError::Multipart(error)) if error.status() != StatusCode::PAYLOAD_TOO_LARGE => {
             return Ok(image_error(
                 error.status(),
-                "Das Bild konnte nicht übertragen werden. Bitte versuche es noch einmal.",
+                "Das Bild konnte nicht übertragen werden. Bitte versuchen Sie es noch einmal.",
             ));
         }
 
@@ -180,7 +180,7 @@ pub async fn upload_image(
     };
 
     let Some((bytes, orig_name)) = image.filter(|(bytes, _)| !bytes.is_empty()) else {
-        return Ok(image_error(StatusCode::UNPROCESSABLE_ENTITY, "Bitte wähle ein Bild aus."));
+        return Ok(image_error(StatusCode::UNPROCESSABLE_ENTITY, "Bitte wählen Sie ein Bild aus."));
     };
 
     let filename =

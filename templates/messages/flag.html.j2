@@ -8,7 +8,7 @@
   <h1 id="flag-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe den <a href="#{% if !error_list("reason").is_empty() %}reason-off-topic{% else if !error_list("duplicate_url").is_empty() %}duplicate_url{% else %}custom_reason{% endif %}">Grund</a>.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie den <a href="#{% if !error_list("reason").is_empty() %}reason-off-topic{% else if !error_list("duplicate_url").is_empty() %}duplicate_url{% else %}custom_reason{% endif %}">Grund</a>.</div>
   {% endif %}
 
   <form class="cf-form" method="post" data-validate data-flag-form action="{{ action_url }}" aria-labelledby="flag-title">

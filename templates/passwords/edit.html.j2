@@ -6,7 +6,7 @@
   <h1 id="password-reset-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
   <form class="cf-form" method="post" action="{{ paths::confirm_password_reset_url(ctx) }}" aria-labelledby="password-reset-title">

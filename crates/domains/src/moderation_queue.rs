@@ -110,24 +110,27 @@ pub fn validate(input: &ReportInput) -> FieldErrors {
                 &mut errors,
                 "duplicate_url",
                 Some(&input.duplicate_url),
-                "Bitte gib die URL des Original-Beitrags an.",
+                "Bitte geben Sie die URL des Original-Beitrags an.",
             );
 
             validations::url_format(
                 &mut errors,
                 "duplicate_url",
                 Some(&input.duplicate_url),
-                "Bitte gib eine http(s)-URL an.",
-                "Bitte gib eine gültige URL an.",
+                "Bitte geben Sie eine http(s)-URL an.",
+                "Bitte geben Sie eine gültige URL an.",
             );
         }
 
-        Some(Reason::Custom) => {
-            validations::required(&mut errors, "custom_reason", Some(&input.custom_reason), "Bitte gib einen Grund an.")
-        }
+        Some(Reason::Custom) => validations::required(
+            &mut errors,
+            "custom_reason",
+            Some(&input.custom_reason),
+            "Bitte geben Sie einen Grund an.",
+        ),
 
         Some(_) => {}
-        None => errors.add("reason", "Bitte wähle einen Grund aus."),
+        None => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
     }
 
     errors

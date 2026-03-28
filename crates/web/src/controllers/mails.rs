@@ -617,7 +617,7 @@ pub async fn delete(
 
         return Ok(ConfirmDeleteTpl {
             title: format!("Private Nachricht „{}“ löschen?", mail.subject),
-            hint: "Die Nachricht wird nur bei dir gelöscht. Das lässt sich nicht rückgängig machen.",
+            hint: "Die Nachricht wird nur bei Ihnen gelöscht. Das lässt sich nicht rückgängig machen.",
             action_url: paths::mail_action_url(&ctx, thread_id, priv_message_id, "delete"),
             page: data.p.unwrap_or(1),
             cancel_url,
@@ -670,7 +670,7 @@ pub async fn delete_thread(
 
         return Ok(ConfirmDeleteTpl {
             title: format!("Unterhaltung mit {partner} löschen?"),
-            hint: "Die Unterhaltung wird nur bei dir gelöscht, dein Gegenüber behält seine Nachrichten. Das lässt \
+            hint: "Die Unterhaltung wird nur bei Ihnen gelöscht, Ihr Gegenüber behält seine Nachrichten. Das lässt \
                    sich nicht rückgängig machen.",
             action_url: paths::mail_thread_action_url(&ctx, thread_id, "delete"),
             page: data.p.unwrap_or(1),

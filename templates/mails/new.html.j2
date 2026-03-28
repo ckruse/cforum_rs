@@ -12,7 +12,7 @@
   {% if let Some(preview) = preview %}
     <article class="cf-mail preview" aria-labelledby="preview-role preview-title">
       <header class="cf-mail-header">
-        <p class="cf-posting-role" id="preview-role">Vorschau deiner Nachricht</p>
+        <p class="cf-posting-role" id="preview-role">Vorschau Ihrer Nachricht</p>
         <h2 class="subject" id="preview-title">{{ form_data.subject }}</h2>
         <p class="details">an <span class="author">{{ form_data.recipient }}</span></p>
       </header>
@@ -24,7 +24,7 @@
   {% else if let Some(parent) = parent %}
     <article class="cf-mail parent" aria-labelledby="parent-role parent-title">
       <header class="cf-mail-header">
-        <p class="cf-posting-role" id="parent-role">Nachricht, auf die du antwortest</p>
+        <p class="cf-posting-role" id="parent-role">Nachricht, auf die Sie antworten</p>
         <h2 class="subject" id="parent-title">{{ parent.mail.subject }}</h2>
         <p class="details">
           von <span class="author">{{ parent.mail.sender_name }}</span>,
@@ -43,7 +43,7 @@
   {% if !error_list("form").is_empty() %}
     <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
   {% else if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
   <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">

@@ -30,6 +30,6 @@
   {{ pager::pagination(page_links, "Seiten unten") }}
 
   {%- if show_archive_hint %}
-  <p class="cf-older-entries-archive">Ältere Threads findest du im <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">Archiv</a>.</p>
+  <p class="cf-older-entries-archive">Ältere Threads finden Sie im <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">Archiv</a>.</p>
   {%- endif %}
 {% endblock %}

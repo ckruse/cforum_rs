@@ -13,9 +13,9 @@
   {% include "search/_list_form.html.j2" %}
 
   {%- if headers.is_empty() && !term.is_empty() %}
-  <p class="empty">Keine abonnierten Beiträge passen zu deiner Suche.</p>
+  <p class="empty">Keine abonnierten Beiträge passen zu Ihrer Suche.</p>
   {%- else if headers.is_empty() %}
-  <p class="empty">Du hast bisher keine Beiträge abonniert.</p>
+  <p class="empty">Sie haben bisher keine Beiträge abonniert.</p>
   {%- else %}
   {{ pager::pagination(page_links, "Seiten oben") }}
 

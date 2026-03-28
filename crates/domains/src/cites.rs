@@ -195,7 +195,7 @@ pub async fn validate(
     let max = settings.max_message_length.unwrap_or(i64::MAX).max(0) as usize;
 
     if current_url != Some(input.url.as_str()) {
-        validations::required(&mut errors, "url", url, "Bitte gib eine URL an.");
+        validations::required(&mut errors, "url", url, "Bitte geben Sie eine URL an.");
         validations::url_format(
             &mut errors,
             "url",
@@ -216,10 +216,10 @@ pub async fn validate(
     }
 
     if source.is_none() {
-        validations::required(&mut errors, "author", Some(input.author.as_str()), "Bitte gib einen Autor an.");
+        validations::required(&mut errors, "author", Some(input.author.as_str()), "Bitte geben Sie einen Autor an.");
     }
 
-    validations::required(&mut errors, "cite", cite, "Bitte gib einen Zitattext an.");
+    validations::required(&mut errors, "cite", cite, "Bitte geben Sie einen Zitattext an.");
     validations::max_length(
         &mut errors,
         "cite",
@@ -298,7 +298,7 @@ async fn validate_changes(
         &mut errors,
         "creator",
         Some(changes.creator.as_str()),
-        "Bitte gib an, wer das Zitat eingereicht hat.",
+        "Bitte geben Sie an, wer das Zitat eingereicht hat.",
     );
 
     Ok((errors, source))

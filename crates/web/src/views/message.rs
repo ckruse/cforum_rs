@@ -796,7 +796,7 @@ fn mention_highlights(ctx: &Ctx, user_id: i64, name: &str) -> (String, String) {
 
     if highlights.own {
         classes.push(".highlighted-self");
-        status.push("du selbst");
+        status.push("Sie selbst");
     }
 
     if highlights.highlighted {

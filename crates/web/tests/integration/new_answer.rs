@@ -209,7 +209,7 @@ async fn invalid_answers_and_previews_are_not_saved(pool: PgPool) {
     assert_eq!(StatusCode::OK, response.status());
 
     let body = super::body_text(response).await;
-    assert!(body.contains("Vorschau deines Beitrags"), "preview missing in {body}");
+    assert!(body.contains("Vorschau Ihres Beitrags"), "preview missing in {body}");
     assert!(!body.contains("<p>Zweite Zeile</p>"), "parent shown in {body}");
 
     assert!(answers(&pool, &setup.parent).await.is_empty());

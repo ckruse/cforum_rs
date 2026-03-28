@@ -27,9 +27,9 @@
   <div class="cf-cgroup">
     <label class="checkbox" for="message_save_identity">
       <input id="message_save_identity" name="save_identity" type="checkbox" value="true"{% if form_data.save_identity %} checked{% endif %} aria-describedby="save_identity-help">
-      speichere die Identität in einem Cookie
+      Identität in einem Cookie speichern
     </label>
-    <p class="help-text" id="save_identity-help">Deine Identität in einem Cookie zu speichern erlaubt es dir, deine Beiträge zu editieren. Außerdem musst du dann bei neuen Beiträgen nicht mehr die Felder Name, E-Mail und Homepage ausfüllen.</p>
+    <p class="help-text" id="save_identity-help">Ihre Identität in einem Cookie zu speichern erlaubt es Ihnen, Ihre Beiträge zu editieren. Außerdem müssen Sie dann bei neuen Beiträgen nicht mehr die Felder Name, E-Mail und Homepage ausfüllen.</p>
   </div>
 {% endif %}
 
@@ -38,7 +38,7 @@
 </div>
 
 <ul id="charta">
-  <li>Formuliere bitte <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Charta_des_SELFHTML-Forums"><strong>höflich und wertschätzend</strong></a>.</li>
-  <li>Im Wiki erhältst du <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge"><strong>Hilfe bei der Formatierung deiner Beiträge</strong></a>.</li>
-  <li>Dein Beitrag wird <strong>dauerhaft</strong> <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">archiviert</a>.</li>
+  <li>Formulieren Sie bitte <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Charta_des_SELFHTML-Forums"><strong>höflich und wertschätzend</strong></a>.</li>
+  <li>Im Wiki erhalten Sie <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge"><strong>Hilfe bei der Formatierung Ihrer Beiträge</strong></a>.</li>
+  <li>Ihr Beitrag wird <strong>dauerhaft</strong> <a href="{{ paths::archive_url(ctx, ctx.current_forum.as_deref()) }}">archiviert</a>.</li>
 </ul>

@@ -1089,10 +1089,10 @@ fn public_reason(form: &ReasonForm) -> Result<Option<&str>, FieldErrors> {
 
     match form.reason.as_str() {
         "none" => return Ok(None),
-        "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte gib einen Grund an."),
+        "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte geben Sie einen Grund an."),
         "custom" => return Ok(Some(&form.custom_reason)),
         key if MODERATION_REASONS.iter().any(|(k, _)| *k == key) => return Ok(Some(key)),
-        _ => errors.add("reason", "Bitte wähle einen Grund aus."),
+        _ => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
     }
 
     Err(errors)

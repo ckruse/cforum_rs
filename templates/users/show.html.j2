@@ -30,7 +30,7 @@
 
           {%- if own %}
           {%- if let Some(email) = user.email %}
-          <p class="cf-user-email"><span class="visually-hidden">E-Mail-Adresse: </span><span class="u-email">{{ email }}</span> <em>(nur für dich sichtbar)</em></p>
+          <p class="cf-user-email"><span class="visually-hidden">E-Mail-Adresse: </span><span class="u-email">{{ email }}</span> <em>(nur für Sie sichtbar)</em></p>
           {%- endif %}
           {%- endif %}
         </div>
@@ -62,7 +62,7 @@
       {%- endif %}
 
       {%- if personal_hidden_note %}
-      <p class="cf-personal-note">Deine persönlichen Angaben sind für andere sichtbar, sobald einer deiner Beiträge {{ public_after_days }} Tage alt ist.</p>
+      <p class="cf-personal-note">Ihre persönlichen Angaben sind für andere sichtbar, sobald einer Ihrer Beiträge {{ public_after_days }} Tage alt ist.</p>
       {%- endif %}
     </div>
 

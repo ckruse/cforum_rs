@@ -11,7 +11,7 @@
     <div class="cf-error cf-alert" role="alert">
       {%- let base = error_list("base") -%}
       {%- if base.is_empty() -%}
-        Es ist etwas schief gelaufen! Bitte prüfe die untenstehenden Fehler.
+        Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.
       {%- else -%}
         {%- for message in base %}{{ message }}{% endfor -%}
       {%- endif -%}
@@ -19,10 +19,10 @@
   {% endif %}
 
   <form class="cf-form" method="post" action="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}" aria-labelledby="delete-title">
-    <p><strong>Achtung!</strong> Das Löschen dieses Benutzerkontos kann nicht rückgängig gemacht werden. Wenn das Konto erst einmal gelöscht worden ist, dann ist es endgültig weg. Geschriebene Beiträge bleiben erhalten, aber ohne Verbindung zum Benutzerkonto. Bist du sicher, dass du das willst?</p>
+    <p><strong>Achtung!</strong> Das Löschen dieses Benutzerkontos kann nicht rückgängig gemacht werden. Wenn das Konto erst einmal gelöscht worden ist, dann ist es endgültig weg. Geschriebene Beiträge bleiben erhalten, aber ohne Verbindung zum Benutzerkonto. Sind Sie sicher, dass Sie das wollen?</p>
 
     {%- if own %}
-    {{ form::text_field("password", "Dein Passwort zur Bestätigung", "", "password", 0, "", true, "", "autocomplete=\"current-password\"") }}
+    {{ form::text_field("password", "Ihr Passwort zur Bestätigung", "", "password", 0, "", true, "", "autocomplete=\"current-password\"") }}
     {%- endif %}
 
     <p class="form-actions">

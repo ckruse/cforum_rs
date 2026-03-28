@@ -69,7 +69,7 @@ pub async fn validate(
 pub(crate) fn validate_author(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let author = Some(input.author.as_str());
 
-    validations::required(errors, "author", author, "Bitte gib deinen Namen an.");
+    validations::required(errors, "author", author, "Bitte geben Sie Ihren Namen an.");
     validations::min_length(errors, "author", author, 2, "Der Name muss mindestens 2 Zeichen lang sein.");
     validations::max_length(errors, "author", author, 60, "Der Name darf höchstens 60 Zeichen lang sein.");
     validations::denylist(errors, "author", author, denylist(&settings.nick_black_list), SPAM);
@@ -78,7 +78,7 @@ pub(crate) fn validate_author(errors: &mut FieldErrors, input: &NewMessage, sett
 pub(crate) fn validate_subject(errors: &mut FieldErrors, input: &NewMessage, settings: &Options) {
     let subject = Some(input.subject.as_str());
 
-    validations::required(errors, "subject", subject, "Bitte gib einen Betreff an.");
+    validations::required(errors, "subject", subject, "Bitte geben Sie einen Betreff an.");
     validations::min_length(errors, "subject", subject, 4, "Der Betreff muss mindestens 4 Zeichen lang sein.");
     validations::max_length(errors, "subject", subject, 250, "Der Betreff darf höchstens 250 Zeichen lang sein.");
     validations::denylist(errors, "subject", subject, denylist(&settings.subject_black_list), SPAM);
@@ -89,7 +89,7 @@ pub(crate) fn validate_content(errors: &mut FieldErrors, input: &NewMessage, set
     let min = settings.min_message_length.unwrap_or_default().max(0) as usize;
     let max = settings.max_message_length.unwrap_or(i64::MAX).max(0) as usize;
 
-    validations::required(errors, "content", content, "Bitte gib einen Beitragstext an.");
+    validations::required(errors, "content", content, "Bitte geben Sie einen Beitragstext an.");
     validations::min_length(
         errors,
         "content",
@@ -112,7 +112,7 @@ pub(crate) fn validate_contact(errors: &mut FieldErrors, input: &NewMessage, set
 
     validations::min_length(errors, "email", email, 6, "Die E-Mail-Adresse muss mindestens 6 Zeichen lang sein.");
     validations::max_length(errors, "email", email, 60, "Die E-Mail-Adresse darf höchstens 60 Zeichen lang sein.");
-    validations::email_format(errors, "email", email, "Bitte gib eine gültige E-Mail-Adresse an.");
+    validations::email_format(errors, "email", email, "Bitte geben Sie eine gültige E-Mail-Adresse an.");
 
     for (field, value) in [
         ("homepage", input.homepage.as_str()),
@@ -140,13 +140,13 @@ pub async fn validate_tags(
     if let Some(min) = settings.min_tags_per_message
         && count < min
     {
-        errors.add("tags", format!("Bitte gib mindestens {min} Tags an."));
+        errors.add("tags", format!("Bitte geben Sie mindestens {min} Tags an."));
     }
 
     if let Some(max) = settings.max_tags_per_message
         && count > max
     {
-        errors.add("tags", format!("Bitte gib höchstens {max} Tags an."));
+        errors.add("tags", format!("Bitte geben Sie höchstens {max} Tags an."));
     }
 
     if !create_tags && !tags.unknown.is_empty() {

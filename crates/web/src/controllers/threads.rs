@@ -794,7 +794,7 @@ pub async fn create(
 
     let Some(forum) = target_forum(&ctx, data.forum_id) else {
         let mut errors = FieldErrors::new();
-        errors.add("forum_id", "Bitte wähle ein Forum aus.");
+        errors.add("forum_id", "Bitte wählen Sie ein Forum aus.");
 
         return Ok((
             StatusCode::UNPROCESSABLE_ENTITY,
