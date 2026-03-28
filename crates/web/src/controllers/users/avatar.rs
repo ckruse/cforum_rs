@@ -2,6 +2,7 @@ use axum::debug_handler;
 use axum::extract::{Multipart, Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::accounts::{self, AvatarError};
+use cf_domains::effects::Effects;
 use cf_domains::{AppState, media};
 use tower_sessions::Session;
 
@@ -29,7 +30,7 @@ pub async fn upload(
         Ok(Some((bytes, _))) if !bytes.is_empty() => {
             match accounts::replace_avatar(&state.config.avatar_dir, user.user_id, bytes, &state.pool).await {
                 Ok(()) => {
-                    state.users.invalidate(&user.user_id).await;
+                    Effects::new().user_changed(user.user_id).apply(&state).await;
                     "Der Avatar wurde gespeichert.".to_owned()
                 }
                 Err(AvatarError::Failed(error)) => return Err(error.into()),
@@ -57,7 +58,7 @@ pub async fn delete(
     let (user, _own) = editable_user(&state, &ctx, user_id).await?;
 
     accounts::delete_avatar(&state.config.avatar_dir, user.user_id, &state.pool).await?;
-    state.users.invalidate(&user.user_id).await;
+    Effects::new().user_changed(user.user_id).apply(&state).await;
 
     session.insert("flash", "Der Avatar wurde gelöscht.").await?;
 

@@ -10,7 +10,7 @@ use cf_core::validations::FieldErrors;
 use cf_domains::cites::{
     self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, IndexCiteJob, NewCite,
 };
-use cf_domains::live::LiveEvent;
+use cf_domains::effects::Effects;
 use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
 use cf_jobs::EnqueueOpts;
@@ -449,9 +449,7 @@ pub async fn delete(
     let mut conn = state.pool.acquire().await?;
     let users = cites::delete(&cite, user.user_id, &mut conn).await?;
 
-    for user_id in users {
-        state.live.publish(LiveEvent::CountsChanged { user_id });
-    }
+    Effects::new().counts_changed_for(users).apply(&state).await;
 
     session.insert("flash", "Das Zitat wurde gelöscht.").await?;
 

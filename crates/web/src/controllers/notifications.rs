@@ -5,7 +5,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
-use cf_domains::live::LiveEvent;
+use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, Column, Notification};
 use cf_domains::{AppState, paths as domain_paths, threads};
 use serde::Deserialize;
@@ -115,7 +115,7 @@ pub async fn show(
         notifications::mark_read(user.user_id, Some(&ids), true, &state.pool).await?;
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     if return_url::is_local(&ctx.config, &notification.path) || is_local_path(&notification.path) {
         return Ok(Redirect::to(&notification.path).into_response());
@@ -145,7 +145,7 @@ pub async fn unread(
         return Err(WebError::NotFound);
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     session
         .insert("flash", "Benachrichtigung erfolgreich als ungelesen markiert.")
@@ -167,7 +167,7 @@ pub async fn delete(
         return Err(WebError::NotFound);
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     session
         .insert("flash", "Benachrichtigung erfolgreich gelöscht.")
@@ -248,7 +248,7 @@ pub async fn batch(
         _ => return Err(WebError::NotFound),
     };
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
     session.insert("flash", message).await?;
 
     Ok(back_to_list(&ctx, data.p, &data.list))

@@ -17,6 +17,7 @@ mod sweeper_job;
 mod tests;
 
 pub use invalidation::invalidate_thread;
+pub(crate) use invalidation::{ThreadPages, invalidate_thread_pages};
 pub use sweeper_job::PageCacheSweeperJob;
 
 const MAGIC: &[u8; 4] = b"CFPC";

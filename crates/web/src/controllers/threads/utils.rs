@@ -5,8 +5,8 @@ use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::validations::FieldErrors;
+use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
-use cf_domains::live::LiveEvent;
 use cf_domains::notifications::MESSAGE_NOTIFICATION_TYPES;
 use cf_domains::policies::{CreateThread, ModerateForum, Policy};
 use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads};
@@ -191,7 +191,7 @@ pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_
     };
 
     if !newly_read.is_empty() || deleted > 0 {
-        state.live.publish(LiveEvent::CountsChanged { user_id });
+        Effects::new().counts_changed(user_id).apply(state).await;
     }
 
     Ok(())

@@ -11,6 +11,7 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, Author, ContextCount};
+use cf_domains::effects::Effects;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::composition;
 use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage};
@@ -168,7 +169,7 @@ pub async fn show(
 
     let marked = priv_messages::mark_thread_read(user.user_id, thread_id, &state.pool).await?;
     let ctx = if marked > 0 {
-        state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+        Effects::new().counts_changed(user.user_id).apply(&state).await;
 
         ctx.with_counts(ContextCount {
             mails: (ctx.counts.mails - marked as i64).max(0),
@@ -457,12 +458,15 @@ pub async fn create(
 
     tx.commit().await?;
 
-    state.live.publish(LiveEvent::PrivMessageCreated {
-        user_id: recipient.user_id,
-        sender: user.username.clone(),
-        subject: data.subject.clone(),
-        path: domain_paths::mail_url(&state.config, created.thread_id, created.foreign_id),
-    });
+    Effects::new()
+        .notify(LiveEvent::PrivMessageCreated {
+            user_id: recipient.user_id,
+            sender: user.username.clone(),
+            subject: data.subject.clone(),
+            path: domain_paths::mail_url(&state.config, created.thread_id, created.foreign_id),
+        })
+        .apply(&state)
+        .await;
 
     session
         .insert("flash", "Private Nachricht erfolgreich gespeichert.")
@@ -585,7 +589,7 @@ pub async fn unread(
         return Err(WebError::NotFound);
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     session
         .insert("flash", "Private Nachricht erfolgreich als ungelesen markiert.")
@@ -631,7 +635,7 @@ pub async fn delete(
         return Err(WebError::NotFound);
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     session
         .insert("flash", "Private Nachricht erfolgreich gelöscht.")
@@ -685,7 +689,7 @@ pub async fn delete_thread(
         return Err(WebError::NotFound);
     }
 
-    state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
 
     session.insert("flash", "Unterhaltung erfolgreich gelöscht.").await?;
 

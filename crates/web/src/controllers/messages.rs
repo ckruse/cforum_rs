@@ -10,15 +10,14 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::badges::NewMessageBadgeDistributorJob;
+use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
-use cf_domains::live::LiveEvent;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
-use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::messages::votes::{self, VoteResult, VoteState, VoteType};
 use cf_domains::messages::{deletion, no_answer, versions as message_versions};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
-use cf_domains::page_cache::invalidate_thread;
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
@@ -216,13 +215,10 @@ pub async fn create(
 
     tx.commit().await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-    state.live.publish(LiveEvent::MessageCreated {
-        forum_id: target.forum.forum_id,
-        thread_id: target.thread.thread_id,
-        message_id,
-        new_thread: false,
-    });
+    Effects::new()
+        .message_created(&target.forum, &target.thread, message_id, false)
+        .apply(&state)
+        .await;
 
     if data.save_identity
         && let Some(uuid) = &uuid
@@ -323,9 +319,7 @@ pub async fn unread(
     }
 
     messages::mark_message_unread(action.mid, action.user_id, &action.pool).await?;
-    state.live.publish(LiveEvent::CountsChanged {
-        user_id: action.user_id,
-    });
+    Effects::new().counts_changed(action.user_id).apply(&state).await;
 
     let message = "Der Beitrag wurde als ungelesen markiert.";
 
@@ -350,16 +344,8 @@ pub async fn upvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
 
-    voting_response(
-        &state,
-        &session,
-        &headers,
-        &target,
-        user.user_id,
-        vote_message(result),
-        params.return_to.as_deref(),
-    )
-    .await
+    let vote_state = apply_vote(&state, &target, user.user_id, Effects::new()).await?;
+    voting_response(&session, &headers, &target, &vote_state, vote_message(result), params.return_to.as_deref()).await
 }
 
 #[debug_handler(state = AppState)]
@@ -374,16 +360,8 @@ pub async fn downvote(
     let mut conn = state.pool.acquire().await?;
     let result = votes::vote(target.message(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
 
-    voting_response(
-        &state,
-        &session,
-        &headers,
-        &target,
-        user.user_id,
-        vote_message(result),
-        params.return_to.as_deref(),
-    )
-    .await
+    let vote_state = apply_vote(&state, &target, user.user_id, Effects::new()).await?;
+    voting_response(&session, &headers, &target, &vote_state, vote_message(result), params.return_to.as_deref()).await
 }
 
 fn vote_message(result: VoteResult) -> &'static str {
@@ -404,16 +382,14 @@ pub async fn accept(
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
     votes::accept(&target.thread, target.message(), user.user_id, &target.ctx.settings, &mut conn).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
 
+    let effects = Effects::new().thread_changed(&target.forum, &target.thread, &[]);
+    let vote_state = apply_vote(&state, &target, user.user_id, effects).await?;
     voting_response(
-        &state,
         &session,
         &headers,
         &target,
-        user.user_id,
+        &vote_state,
         "Die Antwort wurde als Lösung akzeptiert.",
         params.return_to.as_deref(),
     )
@@ -431,50 +407,58 @@ pub async fn unaccept(
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
     votes::unaccept(target.message(), user.user_id, &mut conn).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
 
+    let effects = Effects::new().thread_changed(&target.forum, &target.thread, &[]);
+    let vote_state = apply_vote(&state, &target, user.user_id, effects).await?;
     voting_response(
-        &state,
         &session,
         &headers,
         &target,
-        user.user_id,
+        &vote_state,
         "Die Antwort ist nicht länger als Lösung akzeptiert.",
         params.return_to.as_deref(),
     )
     .await
 }
 
-async fn voting_response<C>(
+async fn apply_vote<C>(
     state: &AppState,
+    target: &MessageTarget<C>,
+    user_id: i64,
+    effects: Effects,
+) -> Result<VoteState, WebError> {
+    let vote_state = votes::vote_state(target.mid, user_id, &state.pool).await;
+
+    let mut effects = match &vote_state {
+        Ok(vote_state) => effects.message_scored(
+            &target.forum,
+            &target.thread,
+            target.mid,
+            vote_state.upvotes.into(),
+            vote_state.downvotes.into(),
+        ),
+        Err(_) => effects.thread_changed(&target.forum, &target.thread, &[]),
+    }
+    .user_changed(user_id)
+    .counts_changed(user_id);
+
+    if let Some(author_id) = target.message().user_id {
+        effects = effects.user_changed(author_id).counts_changed(author_id);
+    }
+
+    effects.apply(state).await;
+
+    Ok(vote_state?)
+}
+
+async fn voting_response<C>(
     session: &Session,
     headers: &HeaderMap,
     target: &MessageTarget<C>,
-    user_id: i64,
+    vote_state: &VoteState,
     message: &'static str,
     return_to: Option<&str>,
 ) -> Result<Response, WebError> {
-    invalidate_thread(state, &target.forum, &target.thread, &[]).await?;
-    state.users.invalidate(&user_id).await;
-    state.live.publish(LiveEvent::CountsChanged { user_id });
-
-    if let Some(author_id) = target.message().user_id {
-        state.users.invalidate(&author_id).await;
-        state.live.publish(LiveEvent::CountsChanged { user_id: author_id });
-    }
-
-    let vote_state = votes::vote_state(target.mid, user_id, &state.pool).await?;
-
-    state.live.publish(LiveEvent::MessageScored {
-        forum_id: target.forum.forum_id,
-        thread_id: target.thread.thread_id,
-        message_id: target.mid,
-        upvotes: vote_state.upvotes.into(),
-        downvotes: vote_state.downvotes.into(),
-    });
-
     if !helpers::wants_json(headers) {
         session.insert("flash", message).await?;
         return Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)));
@@ -482,7 +466,7 @@ async fn voting_response<C>(
 
     let accept_url = target.action_url(if vote_state.accepted { "unaccept" } else { "accept" });
 
-    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(voting_result(&vote_state, accept_url, message)))
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(voting_result(vote_state, accept_url, message)))
         .into_response())
 }
 
@@ -581,10 +565,11 @@ pub async fn retag(
     cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &target.message().tags).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &target.message().tags)
+        .apply(&state)
+        .await;
+
     session.insert("flash", "Die Tags wurden neu vergeben.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
@@ -740,10 +725,11 @@ pub async fn update(
 
     tx.commit().await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &target.message().tags).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &target.message().tags)
+        .apply(&state)
+        .await;
+
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
@@ -917,12 +903,12 @@ pub async fn split(
 
     tx.commit().await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &message.tags).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
-    invalidate_thread(&state, &to, &new_thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(&to, &new_thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &message.tags)
+        .thread_changed(&to, &new_thread, &[])
+        .apply(&state)
+        .await;
+
     session.insert("flash", "Der Thread wurde geteilt.").await?;
 
     let url = paths::message_url(ctx, Some(&to), &new_thread, message_id);
@@ -1016,7 +1002,7 @@ pub async fn mark_all_read(
     };
 
     if marked > 0 || deleted > 0 {
-        state.live.publish(LiveEvent::CountsChanged { user_id: user.user_id });
+        Effects::new().counts_changed(user.user_id).apply(&state).await;
     }
 
     let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
@@ -1123,14 +1109,11 @@ pub async fn delete(
     let mut conn = state.pool.acquire().await?;
     let notified = deletion::delete(target.message(), reason, user.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
-
-    for user_id in notified {
-        state.live.publish(LiveEvent::CountsChanged { user_id });
-    }
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &[])
+        .counts_changed_for(notified)
+        .apply(&state)
+        .await;
 
     session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
 
@@ -1162,10 +1145,11 @@ pub async fn no_answer(
     let mut conn = state.pool.acquire().await?;
     no_answer::forbid(target.message(), reason, user.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &[])
+        .apply(&state)
+        .await;
+
     session
         .insert("flash", "Antworten auf den Beitrag wurden verboten.")
         .await?;
@@ -1183,10 +1167,11 @@ pub async fn answer(
     let mut conn = state.pool.acquire().await?;
     no_answer::allow(target.message(), user.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &[])
+        .apply(&state)
+        .await;
+
     session
         .insert("flash", "Antworten auf den Beitrag sind wieder erlaubt.")
         .await?;
@@ -1210,10 +1195,11 @@ pub async fn restore(
 
     tx.commit().await?;
 
-    invalidate_thread(&state, &target.forum, &target.thread, &[]).await?;
-    state
-        .live
-        .publish(LiveEvent::thread_changed(&target.forum, &target.thread));
+    Effects::new()
+        .thread_changed(&target.forum, &target.thread, &[])
+        .apply(&state)
+        .await;
+
     session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))

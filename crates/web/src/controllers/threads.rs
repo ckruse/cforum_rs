@@ -12,10 +12,10 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::badges::NewMessageBadgeDistributorJob;
+use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
-use cf_domains::live::LiveEvent;
 use cf_domains::messages::create::{self, CreateOptions};
-use cf_domains::page_cache::{CachePolicy, invalidate_thread};
+use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{SortOrder, StandardView};
@@ -561,8 +561,11 @@ pub async fn sticky(
     let mut conn = state.pool.acquire().await?;
     moderation::stick(&action.thread, action.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, forum, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
+    Effects::new()
+        .thread_changed(forum, &action.thread, &[])
+        .apply(&state)
+        .await;
+
     action
         .redirect("Der Thread wurde angepinnt.", params.return_to.as_deref())
         .await
@@ -578,8 +581,11 @@ pub async fn unsticky(
     let mut conn = state.pool.acquire().await?;
     moderation::unstick(&action.thread, action.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, forum, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
+    Effects::new()
+        .thread_changed(forum, &action.thread, &[])
+        .apply(&state)
+        .await;
+
     action
         .redirect("Der Thread ist nicht mehr angepinnt.", params.return_to.as_deref())
         .await
@@ -595,8 +601,11 @@ pub async fn no_archive(
     let mut conn = state.pool.acquire().await?;
     moderation::forbid_archive(&action.thread, action.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, forum, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
+    Effects::new()
+        .thread_changed(forum, &action.thread, &[])
+        .apply(&state)
+        .await;
+
     action
         .redirect("Der Thread wird beim Archivieren gelöscht.", params.return_to.as_deref())
         .await
@@ -612,8 +621,11 @@ pub async fn do_archive(
     let mut conn = state.pool.acquire().await?;
     moderation::allow_archive(&action.thread, action.user_id, &mut conn).await?;
 
-    invalidate_thread(&state, forum, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(forum, &action.thread));
+    Effects::new()
+        .thread_changed(forum, &action.thread, &[])
+        .apply(&state)
+        .await;
+
     action
         .redirect("Der Thread wird archiviert.", params.return_to.as_deref())
         .await
@@ -686,10 +698,12 @@ pub async fn move_thread(
     cf_jobs::enqueue(notify, EnqueueOpts::default(), &mut tx).await?;
     tx.commit().await?;
 
-    invalidate_thread(&state, from, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(from, &action.thread));
-    invalidate_thread(&state, &to, &action.thread, &[]).await?;
-    state.live.publish(LiveEvent::thread_changed(&to, &action.thread));
+    Effects::new()
+        .thread_changed(from, &action.thread, &[])
+        .thread_changed(&to, &action.thread, &[])
+        .apply(&state)
+        .await;
+
     action.session.insert("flash", "Der Thread wurde verschoben.").await?;
 
     let url = paths::message_url(&action.ctx, Some(&to), &action.thread, action.thread.message_id);
@@ -860,13 +874,10 @@ pub async fn create(
 
     tx.commit().await?;
 
-    invalidate_thread(&state, &forum, &thread, &[]).await?;
-    state.live.publish(LiveEvent::MessageCreated {
-        forum_id: forum.forum_id,
-        thread_id: thread.thread_id,
-        message_id,
-        new_thread: true,
-    });
+    Effects::new()
+        .message_created(&forum, &thread, message_id, true)
+        .apply(&state)
+        .await;
 
     if data.save_identity
         && let Some(uuid) = &uuid

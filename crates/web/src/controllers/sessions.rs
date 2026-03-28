@@ -6,7 +6,8 @@ use axum::debug_handler;
 use axum::extract::{Form, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::effects::Effects;
+use cf_domains::live::Affected;
 use cf_domains::{AppState, accounts};
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -154,9 +155,10 @@ pub async fn logout(
     session.flush().await?;
 
     if let Some(user_id) = ctx.user_id() {
-        state
-            .live
-            .publish(LiveEvent::AccessChanged(Affected::Users(vec![user_id])));
+        Effects::new()
+            .access_changed(Affected::Users(vec![user_id]))
+            .apply(&state)
+            .await;
     }
 
     let signed = cookies.signed(&ctx.config.cookie_key);

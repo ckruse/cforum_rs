@@ -10,7 +10,8 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, User};
 use cf_domains::badges::BadgeType;
-use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::effects::Effects;
+use cf_domains::live::Affected;
 use cf_domains::{AppState, paths as domain_paths, profiles, settings};
 use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
@@ -195,10 +196,10 @@ pub async fn update(
         Err(e) => return Err(e.into()),
     }
 
-    state.users.invalidate(&user.user_id).await;
-    state
-        .live
-        .publish(LiveEvent::AccessChanged(Affected::Users(vec![user.user_id])));
+    Effects::new()
+        .access_changed(Affected::Users(vec![user.user_id]))
+        .apply(&state)
+        .await;
 
     Ok(Redirect::to(&paths::edit_user_url(&ctx, user.user_id)).into_response())
 }
@@ -220,7 +221,7 @@ pub async fn confirm_email(
 
     let flash = match accounts::confirm_email_change(&params.token, &mut conn).await? {
         EmailConfirmation::Confirmed(user_id) => {
-            state.users.invalidate(&user_id).await;
+            Effects::new().user_changed(user_id).apply(&state).await;
             "Die neue Email-Adresse wurde bestätigt."
         }
 

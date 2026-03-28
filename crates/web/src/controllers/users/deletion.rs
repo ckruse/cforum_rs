@@ -8,7 +8,8 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, User};
 use cf_domains::auditing::Act;
-use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::effects::Effects;
+use cf_domains::live::Affected;
 use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -102,10 +103,10 @@ pub async fn delete(
     let actor_id = ctx.user_id();
     let mut conn = state.pool.acquire().await?;
     accounts::delete_user(user.user_id, Act::Destroy, actor_id, &mut conn).await?;
-    state.users.invalidate(&user.user_id).await;
-    state
-        .live
-        .publish(LiveEvent::AccessChanged(Affected::Users(vec![user.user_id])));
+    Effects::new()
+        .access_changed(Affected::Users(vec![user.user_id]))
+        .apply(&state)
+        .await;
 
     if own {
         session.flush().await?;

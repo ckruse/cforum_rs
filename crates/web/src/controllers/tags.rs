@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_domains::effects::Effects;
 use cf_domains::page_cache::{CachePolicy, Site};
 use cf_domains::policies::{CreateTag, EditTag, EditTagSynonyms, Policy};
 use cf_domains::tags::synonyms::{self, Synonym};
@@ -333,7 +334,7 @@ pub async fn create(
 
     tx.commit().await?;
 
-    state.page_cache.invalidate(Site::Forum, &["/tags"]).await;
+    Effects::new().page(Site::Forum, "/tags").apply(&state).await;
     session.insert("flash", "Das Tag wurde erfolgreich angelegt.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &paths::show_tag_path(&ctx.config, &tag)))
@@ -370,7 +371,7 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
 
     tx.commit().await?;
 
-    action.state.page_cache.invalidate_all().await;
+    Effects::new().all_pages().apply(&action.state).await;
 
     action
         .redirect("Das Tag wurde erfolgreich gespeichert.", &paths::show_tag_path(&action.ctx.config, &tag))
@@ -473,7 +474,7 @@ pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Re
         action.tag.tag_name, target.tag_name
     );
 
-    action.state.page_cache.invalidate_all().await;
+    Effects::new().all_pages().apply(&action.state).await;
 
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &target))
@@ -535,7 +536,7 @@ pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> 
     tx.commit().await?;
 
     let flash = format!("Das Tag „{}“ wurde gelöscht.", tag.tag_name);
-    action.state.page_cache.invalidate_all().await;
+    Effects::new().all_pages().apply(&action.state).await;
     action.redirect(&flash, &paths::tags_path(&action.ctx.config)).await
 }
 

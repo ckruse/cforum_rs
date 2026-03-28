@@ -1,0 +1,126 @@
+use std::sync::Arc;
+
+use cf_domains::effects::Effects;
+use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::page_cache::{CacheKey, CachePolicy, PageCache, Site};
+use cf_fixtures::{ForumBuilder, ThreadBuilder};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+use tokio::sync::broadcast::Receiver;
+
+async fn store(cache: &PageCache, path: &str) {
+    let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+    cache
+        .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+        .await;
+}
+
+async fn cached(cache: &PageCache, path: &str) -> bool {
+    let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+    cache.get(&key).await.is_some()
+}
+
+fn received(rx: &mut Receiver<Arc<LiveEvent>>) -> Vec<LiveEvent> {
+    std::iter::from_fn(|| rx.try_recv().ok())
+        .map(|event| (*event).clone())
+        .collect()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let forum = ForumBuilder::new().slug("self").create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2025/nov/23/thread")
+        .create(&db)
+        .await;
+
+    store(&state.page_cache, "/self/").await;
+    store(&state.page_cache, "/tags").await;
+    store(&state.page_cache, "/other").await;
+
+    let mut rx = state.live.subscribe();
+
+    Effects::new()
+        .access_changed(Affected::Users(vec![3]))
+        .counts_changed(2)
+        .message_scored(&forum, &thread, 7, 1, 0)
+        .thread_changed(&forum, &thread, &[])
+        .thread_changed(&forum, &thread, &[])
+        .apply(&state)
+        .await;
+
+    assert!(!cached(&state.page_cache, "/self/").await);
+    assert!(!cached(&state.page_cache, "/tags").await);
+    assert!(cached(&state.page_cache, "/other").await);
+
+    assert_eq!(
+        received(&mut rx),
+        vec![
+            LiveEvent::ThreadChanged {
+                forum_id: forum.forum_id,
+                thread_id: thread.thread_id,
+            },
+            LiveEvent::MessageScored {
+                forum_id: forum.forum_id,
+                thread_id: thread.thread_id,
+                message_id: 7,
+                upvotes: 1,
+                downvotes: 0,
+            },
+            LiveEvent::CountsChanged { user_id: 2 },
+            LiveEvent::AccessChanged(Affected::Users(vec![3])),
+        ]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn message_created_replaces_thread_changed(db: PgPool) {
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let forum = ForumBuilder::new().slug("self").create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+
+    store(&state.page_cache, "/self/").await;
+
+    let mut rx = state.live.subscribe();
+
+    Effects::new()
+        .message_created(&forum, &thread, 5, true)
+        .apply(&state)
+        .await;
+
+    assert!(!cached(&state.page_cache, "/self/").await);
+    assert_eq!(
+        received(&mut rx),
+        vec![LiveEvent::MessageCreated {
+            forum_id: forum.forum_id,
+            thread_id: thread.thread_id,
+            message_id: 5,
+            new_thread: true,
+        }]
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn falls_back_to_invalidating_everything_when_thread_lookup_fails(db: PgPool) {
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let forum = ForumBuilder::new().slug("self").create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+
+    store(&state.page_cache, "/unrelated").await;
+    db.close().await;
+
+    let mut rx = state.live.subscribe();
+
+    Effects::new().thread_changed(&forum, &thread, &[]).apply(&state).await;
+
+    assert!(!cached(&state.page_cache, "/unrelated").await);
+    assert_eq!(
+        received(&mut rx),
+        vec![LiveEvent::ThreadChanged {
+            forum_id: forum.forum_id,
+            thread_id: thread.thread_id,
+        }]
+    );
+}
