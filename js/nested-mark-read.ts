@@ -1,15 +1,27 @@
 import { nestedMarkReadSelector } from "./selectors";
 
 const DELAY = 500;
+const RETRY_DELAY = 1000;
+const MAX_RETRY_DELAY = 30_000;
 const POSTING = "article.cf-thread-message";
 
+export type SeenResult = "ok" | "retry" | "drop";
+
 export const createReporter = (
-  send: (ids: string[]) => Promise<boolean>,
+  send: (ids: string[]) => Promise<SeenResult>,
   done: (id: string) => void,
   schedule: (fn: () => void, ms: number) => unknown = setTimeout,
 ) => {
   const waiting = new Set<string>();
   let scheduled = false;
+  let failures = 0;
+
+  const plan = (ms: number): void => {
+    if (scheduled) return;
+
+    scheduled = true;
+    schedule(() => void flush(), ms);
+  };
 
   const flush = async (): Promise<void> => {
     scheduled = false;
@@ -18,26 +30,29 @@ export const createReporter = (
 
     waiting.clear();
 
-    if (await send(ids)) {
-      ids.forEach(done);
-    } else {
+    const result = await send(ids);
+
+    if (result === "retry") {
       for (const id of ids) waiting.add(id);
+      plan(Math.min(MAX_RETRY_DELAY, RETRY_DELAY * 2 ** failures));
+      failures += 1;
+      return;
     }
+
+    failures = 0;
+    if (result === "ok") ids.forEach(done);
   };
 
   return {
     flush,
     seen(id: string): void {
       waiting.add(id);
-      if (scheduled) return;
-
-      scheduled = true;
-      schedule(() => void flush(), DELAY);
+      plan(DELAY);
     },
   };
 };
 
-export const sendSeen = async (url: string, ids: string[]): Promise<boolean> => {
+export const sendSeen = async (url: string, ids: string[]): Promise<SeenResult> => {
   const body = new URLSearchParams();
   for (const id of ids) body.append("message_ids", id);
 
@@ -50,9 +65,10 @@ export const sendSeen = async (url: string, ids: string[]): Promise<boolean> => 
       body,
     });
 
-    return response.ok;
+    if (response.ok) return "ok";
+    return response.status >= 500 ? "retry" : "drop";
   } catch {
-    return false;
+    return "retry";
   }
 };
 

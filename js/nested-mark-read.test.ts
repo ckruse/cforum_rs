@@ -1,26 +1,30 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createReporter, sendSeen } from "./nested-mark-read";
+import { createReporter, sendSeen, type SeenResult } from "./nested-mark-read";
 
-const setup = (answers: boolean[]) => {
+const setup = (answers: SeenResult[]) => {
   const sent: string[][] = [];
   const done: string[] = [];
   const timers: (() => void)[] = [];
+  const delays: number[] = [];
   const reporter = createReporter(
     async (ids) => {
       sent.push(ids);
-      return answers.shift() ?? true;
+      return answers.shift() ?? "ok";
     },
     (id) => done.push(id),
-    (fn) => timers.push(fn),
+    (fn, ms) => {
+      timers.push(fn);
+      delays.push(ms);
+    },
   );
-  return { reporter, sent, done, timers };
+  return { reporter, sent, done, timers, delays };
 };
 
 describe("createReporter", () => {
   it("sends what was seen together, once", async () => {
-    const { reporter, sent, done, timers } = setup([true]);
+    const { reporter, sent, done, timers } = setup(["ok"]);
     reporter.seen("1");
     reporter.seen("2");
     reporter.seen("1");
@@ -30,15 +34,32 @@ describe("createReporter", () => {
     expect(done).toEqual(["1", "2"]);
   });
 
-  it("keeps what failed for the next time", async () => {
-    const { reporter, sent, done } = setup([false, true]);
+  it("retries transient failures with growing delays", async () => {
+    const { reporter, sent, done, delays } = setup(["retry", "retry", "ok"]);
     reporter.seen("1");
     await reporter.flush();
     expect(done).toEqual([]);
+    expect(delays).toEqual([500, 1000]);
+
     reporter.seen("2");
+    expect(delays).toEqual([500, 1000]);
+
     await reporter.flush();
-    expect(sent).toEqual([["1"], ["1", "2"]]);
+    expect(delays).toEqual([500, 1000, 2000]);
+
+    await reporter.flush();
+    expect(sent).toEqual([["1"], ["1", "2"], ["1", "2"]]);
     expect(done).toEqual(["1", "2"]);
+  });
+
+  it("drops what will not succeed when repeated", async () => {
+    const { reporter, sent, done, delays } = setup(["drop"]);
+    reporter.seen("1");
+    await reporter.flush();
+    await reporter.flush();
+    expect(sent).toEqual([["1"]]);
+    expect(done).toEqual([]);
+    expect(delays).toEqual([500]);
   });
 
   it("sends nothing without news", async () => {
@@ -56,7 +77,7 @@ describe("sendSeen", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 204 }));
 
-    expect(await sendSeen("/forum/2025/nov/25/thema/mark-read", ["1", "2"])).toBe(true);
+    expect(await sendSeen("/forum/2025/nov/25/thema/mark-read", ["1", "2"])).toBe("ok");
 
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toBe("/forum/2025/nov/25/thema/mark-read");
@@ -64,11 +85,16 @@ describe("sendSeen", () => {
     expect(String(init?.body)).toBe("message_ids=1&message_ids=2");
   });
 
-  it("reports failures", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 500 }));
-    expect(await sendSeen("/x/mark-read", ["1"])).toBe(false);
+  it("asks for a retry on transient failures", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
+    expect(await sendSeen("/x/mark-read", ["1"])).toBe("retry");
 
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
-    expect(await sendSeen("/x/mark-read", ["1"])).toBe(false);
+    expect(await sendSeen("/x/mark-read", ["1"])).toBe("retry");
+  });
+
+  it("drops requests the server rejects", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 403 }));
+    expect(await sendSeen("/x/mark-read", ["1"])).toBe("drop");
   });
 });
