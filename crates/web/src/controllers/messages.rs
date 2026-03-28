@@ -9,24 +9,18 @@ use axum::{Json, debug_handler};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::badges::NewMessageBadgeDistributorJob;
 use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
-use cf_domains::messages::jobs::{
-    IndexMessageImagesJob, ModerationMailerJob, NotifyMentionsJob, NotifyNewMessageJob, mentioned_users,
-};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
-use cf_domains::messages::votes::{self, VoteResult, VoteState, VoteType};
-use cf_domains::messages::{deletion, no_answer, versions as message_versions};
+use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::messages::{MessageRef, deletion, no_answer, versions as message_versions};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
-use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, media, messages, tags};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -191,34 +185,26 @@ pub async fn create(
         settings: &settings,
     };
 
-    let mut tx = state.pool.begin().await?;
+    let parent = MessageRef {
+        forum: &target.forum,
+        thread: &target.thread,
+        message: target.parent(),
+    };
 
-    let message_id =
-        match create::create_answer(&target.thread, target.parent(), &input, &tags, &mentions, opts, &mut tx).await {
-            Ok(message_id) => message_id,
+    let mut conn = state.pool.acquire().await?;
 
-            Err(CoreError::Validation(errors)) => {
-                let form = answer_form(ctx, &settings, &target, data, errors, tags.unknown.clone(), None);
-                return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
-            }
+    let (message_id, effects) = match create::create_answer(parent, &input, &tags, &mentions, opts, &mut conn).await {
+        Ok(created) => created,
 
-            Err(err) => return Err(err.into()),
-        };
+        Err(CoreError::Validation(errors)) => {
+            let form = answer_form(ctx, &settings, &target, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
 
-    cf_jobs::enqueue(NotifyNewMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+        Err(err) => return Err(err.into()),
+    };
 
-    if ctx.user_id().is_some() {
-        cf_jobs::enqueue(NewMessageBadgeDistributorJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
-
-    tx.commit().await?;
-
-    Effects::new()
-        .message_created(&target.forum, &target.thread, message_id, false)
-        .apply(&state)
-        .await;
+    effects.apply(&state).await;
 
     if data.save_identity
         && let Some(uuid) = &uuid
@@ -342,10 +328,13 @@ pub async fn upvote(
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    let result = votes::vote(target.message(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
+    let (result, effects) =
+        votes::vote(target.message_ref(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
 
-    let vote_state = apply_vote(&state, &target, user.user_id, Effects::new()).await?;
-    voting_response(&session, &headers, &target, &vote_state, vote_message(result), params.return_to.as_deref()).await
+    effects.apply(&state).await;
+
+    let message = vote_message(result);
+    voting_response(&state, &session, &headers, &target, user.user_id, message, params.return_to.as_deref()).await
 }
 
 #[debug_handler(state = AppState)]
@@ -358,10 +347,13 @@ pub async fn downvote(
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    let result = votes::vote(target.message(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
+    let (result, effects) =
+        votes::vote(target.message_ref(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
 
-    let vote_state = apply_vote(&state, &target, user.user_id, Effects::new()).await?;
-    voting_response(&session, &headers, &target, &vote_state, vote_message(result), params.return_to.as_deref()).await
+    effects.apply(&state).await;
+
+    let message = vote_message(result);
+    voting_response(&state, &session, &headers, &target, user.user_id, message, params.return_to.as_deref()).await
 }
 
 fn vote_message(result: VoteResult) -> &'static str {
@@ -381,15 +373,17 @@ pub async fn accept(
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    votes::accept(&target.thread, target.message(), user.user_id, &target.ctx.settings, &mut conn).await?;
+    votes::accept(target.message_ref(), user.user_id, &target.ctx.settings, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
 
-    let effects = Effects::new().thread_changed(&target.forum, &target.thread, &[]);
-    let vote_state = apply_vote(&state, &target, user.user_id, effects).await?;
     voting_response(
+        &state,
         &session,
         &headers,
         &target,
-        &vote_state,
+        user.user_id,
         "Die Antwort wurde als Lösung akzeptiert.",
         params.return_to.as_deref(),
     )
@@ -406,59 +400,34 @@ pub async fn unaccept(
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    votes::unaccept(target.message(), user.user_id, &mut conn).await?;
+    votes::unaccept(target.message_ref(), user.user_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
 
-    let effects = Effects::new().thread_changed(&target.forum, &target.thread, &[]);
-    let vote_state = apply_vote(&state, &target, user.user_id, effects).await?;
     voting_response(
+        &state,
         &session,
         &headers,
         &target,
-        &vote_state,
+        user.user_id,
         "Die Antwort ist nicht länger als Lösung akzeptiert.",
         params.return_to.as_deref(),
     )
     .await
 }
 
-async fn apply_vote<C>(
-    state: &AppState,
-    target: &MessageTarget<C>,
-    user_id: i64,
-    effects: Effects,
-) -> Result<VoteState, WebError> {
-    let vote_state = votes::vote_state(target.mid, user_id, &state.pool).await;
-
-    let mut effects = match &vote_state {
-        Ok(vote_state) => effects.message_scored(
-            &target.forum,
-            &target.thread,
-            target.mid,
-            vote_state.upvotes.into(),
-            vote_state.downvotes.into(),
-        ),
-        Err(_) => effects.thread_changed(&target.forum, &target.thread, &[]),
-    }
-    .user_changed(user_id)
-    .counts_changed(user_id);
-
-    if let Some(author_id) = target.message().user_id {
-        effects = effects.user_changed(author_id).counts_changed(author_id);
-    }
-
-    effects.apply(state).await;
-
-    Ok(vote_state?)
-}
-
 async fn voting_response<C>(
+    state: &AppState,
     session: &Session,
     headers: &HeaderMap,
     target: &MessageTarget<C>,
-    vote_state: &VoteState,
+    user_id: i64,
     message: &'static str,
     return_to: Option<&str>,
 ) -> Result<Response, WebError> {
+    let vote_state = votes::vote_state(target.mid, user_id, &state.pool).await?;
+
     if !helpers::wants_json(headers) {
         session.insert("flash", message).await?;
         return Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)));
@@ -466,7 +435,7 @@ async fn voting_response<C>(
 
     let accept_url = target.action_url(if vote_state.accepted { "unaccept" } else { "accept" });
 
-    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(voting_result(vote_state, accept_url, message)))
+    Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(voting_result(&vote_state, accept_url, message)))
         .into_response())
 }
 
@@ -549,10 +518,12 @@ pub async fn retag(
     let names = normalize_tags(&data.tags);
 
     let tags = tags::resolve(&names, &state.pool).await?;
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
+    let retagged =
+        create::retag(target.message_ref(), &names, &tags, create_tags, &settings, ctx.user_id(), &mut conn).await;
 
-    match create::retag(target.message(), &names, &tags, create_tags, &settings, ctx.user_id(), &mut tx).await {
-        Ok(()) => {}
+    match retagged {
+        Ok(effects) => effects.apply(&state).await,
 
         Err(CoreError::Validation(errors)) => {
             let form = retag_form(&target, &settings, &data.tags, tags.unknown.clone(), errors);
@@ -561,14 +532,6 @@ pub async fn retag(
 
         Err(err) => return Err(err.into()),
     }
-
-    cf_jobs::enqueue(IndexMessageJob { message_id: target.mid }, EnqueueOpts::default(), &mut tx).await?;
-    tx.commit().await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &target.message().tags)
-        .apply(&state)
-        .await;
 
     session.insert("flash", "Die Tags wurden neu vergeben.").await?;
 
@@ -704,12 +667,10 @@ pub async fn update(
         settings: &settings,
     };
 
-    let message_id = target.mid;
-    let previous = mentioned_users(message);
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    match update::update_message(message, &input, &tags, &mentions, &editor, opts, &mut tx).await {
-        Ok(()) => {}
+    match update::update_message(target.message_ref(), &input, &tags, &mentions, &editor, opts, &mut conn).await {
+        Ok(effects) => effects.apply(&state).await,
 
         Err(CoreError::Validation(errors)) => {
             let form = edit_form(&target, &settings, data, errors, tags.unknown.clone(), None);
@@ -718,17 +679,6 @@ pub async fn update(
 
         Err(err) => return Err(err.into()),
     }
-
-    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;
-
-    tx.commit().await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &target.message().tags)
-        .apply(&state)
-        .await;
 
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
@@ -880,34 +830,27 @@ pub async fn split(
     };
 
     let message_id = target.mid;
-    let previous = mentioned_users(message);
     let mut tx = state.pool.begin().await?;
 
-    match update::update_message(message, &input, &tags, &mentions, &editor, opts, &mut tx).await {
-        Ok(()) => {}
+    let effects =
+        match update::update_message(target.message_ref(), &input, &tags, &mentions, &editor, opts, &mut tx).await {
+            Ok(effects) => effects,
 
-        Err(CoreError::Validation(errors)) => {
-            let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
-        }
+            Err(CoreError::Validation(errors)) => {
+                let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+                return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+            }
 
-        Err(err) => return Err(err.into()),
-    }
+            Err(err) => return Err(err.into()),
+        };
 
     let new_thread =
         moderation::split_thread(&target.thread, message, &input.subject, &target.forum, &to, user.user_id, &mut tx)
             .await?;
 
-    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;
-
     tx.commit().await?;
 
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &message.tags)
-        .thread_changed(&to, &new_thread, &[])
-        .apply(&state)
-        .await;
+    effects.thread_changed(&to, &new_thread, &[]).apply(&state).await;
 
     session.insert("flash", "Der Thread wurde geteilt.").await?;
 
@@ -1107,11 +1050,8 @@ pub async fn delete(
     ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
     let mut conn = state.pool.acquire().await?;
-    let notified = deletion::delete(target.message(), reason, user.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &[])
-        .counts_changed_for(notified)
+    deletion::delete(target.message_ref(), reason, user.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -1143,10 +1083,8 @@ pub async fn no_answer(
     ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
     let mut conn = state.pool.acquire().await?;
-    no_answer::forbid(target.message(), reason, user.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &[])
+    no_answer::forbid(target.message_ref(), reason, user.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -1165,10 +1103,8 @@ pub async fn answer(
     target: ModerateTarget,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    no_answer::allow(target.message(), user.user_id, &mut conn).await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &[])
+    no_answer::allow(target.message_ref(), user.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -1186,17 +1122,10 @@ pub async fn restore(
     session: Session,
     target: ModerateTarget,
 ) -> Result<Response, WebError> {
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    for message_id in deletion::restore(target.message(), user.user_id, &mut tx).await? {
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-        cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
-
-    tx.commit().await?;
-
-    Effects::new()
-        .thread_changed(&target.forum, &target.thread, &[])
+    deletion::restore(target.message_ref(), user.user_id, &mut conn)
+        .await?
         .apply(&state)
         .await;
 
@@ -1278,30 +1207,17 @@ pub async fn flag(
     HtmlForm(form): HtmlForm<FlagForm>,
 ) -> Result<Response, WebError> {
     let input = ReportInput::from(form);
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let entry = match moderation_queue::report(target.message(), &input, &mut tx).await {
-        Ok(entry) => entry,
+    match moderation_queue::report(target.message(), &input, &mut conn).await {
+        Ok(_) => {}
 
         Err(CoreError::Validation(errors)) => {
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, flag_form(&target, input, errors)).into_response());
         }
 
         Err(err) => return Err(err.into()),
-    };
-
-    if let Some(entry) = entry {
-        cf_jobs::enqueue(
-            ModerationMailerJob {
-                entry_id: entry.moderation_queue_entry_id,
-            },
-            EnqueueOpts::default(),
-            &mut tx,
-        )
-        .await?;
     }
-
-    tx.commit().await?;
 
     session
         .insert("flash", "Der Beitrag wurde erfolgreich gemeldet.")

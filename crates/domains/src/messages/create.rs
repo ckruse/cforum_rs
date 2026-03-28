@@ -1,5 +1,6 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use jiff_sqlx::ToSqlx;
@@ -7,9 +8,13 @@ use serde::Serialize;
 use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::Message;
+use super::jobs::{IndexMessageImagesJob, NotifyNewMessageJob};
+use super::{Message, MessageRef};
 use crate::auditing::{self, Act};
+use crate::badges::NewMessageBadgeDistributorJob;
+use crate::effects::Effects;
 use crate::messages::subscribe;
+use crate::search::IndexMessageJob;
 use crate::settings::{Autosubscribe, Options};
 use crate::slug::slugify;
 use crate::tags::{self, ResolvedTags};
@@ -186,14 +191,14 @@ pub(crate) async fn author_taken(
 }
 
 pub async fn create_answer(
-    thread: &Thread,
-    parent: &Message,
+    target: MessageRef<'_>,
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
     opts: CreateOptions<'_>,
     db: &mut PgConnection,
-) -> Result<i64, CoreError> {
+) -> Result<(i64, Effects), CoreError> {
+    let (thread, parent) = (target.thread, target.message);
     let mut tx = db.begin().await?;
 
     validate(input, tags, opts.settings, opts.create_tags, &mut tx)
@@ -212,9 +217,19 @@ pub async fn create_answer(
 
     auditing::audit(&message, Act::Create, input.user_id, &mut tx).await?;
 
+    cf_jobs::enqueue(NotifyNewMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+
+    if input.user_id.is_some() {
+        cf_jobs::enqueue(NewMessageBadgeDistributorJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
-    Ok(message_id)
+    let effects = Effects::new().message_created(target.forum, thread, message_id, false);
+
+    Ok((message_id, effects))
 }
 
 pub(crate) async fn next_message_id(db: &mut PgConnection) -> Result<i64, CoreError> {
@@ -265,14 +280,15 @@ pub(crate) async fn insert_message(
 }
 
 pub async fn retag(
-    message: &Message,
+    target: MessageRef<'_>,
     names: &[String],
     tags: &ResolvedTags,
     create_tags: bool,
     settings: &Options,
     user_id: Option<i64>,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let mut errors = FieldErrors::new();
@@ -282,9 +298,12 @@ pub async fn retag(
     replace_tags(message.message_id, tags, create_tags, user_id, &mut tx).await?;
     auditing::audit(message, Act::Retag, user_id, &mut tx).await?;
 
+    let message_id = message.message_id;
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().thread_changed(target.forum, target.thread, &message.tags))
 }
 
 pub(crate) async fn replace_tags(

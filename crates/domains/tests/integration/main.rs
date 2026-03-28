@@ -15,6 +15,7 @@ mod page_cache;
 mod priv_messages;
 mod search;
 mod settings;
+mod support;
 mod tags;
 mod threads;
 mod visibility;

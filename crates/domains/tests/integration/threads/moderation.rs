@@ -6,6 +6,8 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+use crate::support::located;
+
 async fn state(thread_id: i64, db: &PgPool) -> (bool, bool) {
     sqlx::query_as("SELECT sticky, COALESCE(flags->>'no-archive' = 'yes', false) FROM threads WHERE thread_id = $1")
         .bind(thread_id)
@@ -221,8 +223,9 @@ async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
     let split = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
     MessageBuilder::new().thread(&thread).parent(&split).create(&db).await;
 
+    let target = located(&split, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    deletion::delete(&split, None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
         .await
         .unwrap();
     let new_thread =

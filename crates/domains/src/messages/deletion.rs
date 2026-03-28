@@ -1,16 +1,21 @@
 use cf_core::CoreError;
+use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
-use super::{Message, subtree_ids};
+use super::jobs::IndexMessageImagesJob;
+use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
 use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
+use crate::search::IndexMessageJob;
 
 pub async fn delete(
-    message: &Message,
+    target: MessageRef<'_>,
     reason: Option<&str>,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<Vec<i64>, CoreError> {
+) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
@@ -41,17 +46,6 @@ pub async fn delete(
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query!(
-        r#"
-        DELETE FROM search_documents
-        WHERE reference_id = ANY($1)
-          AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'forum')
-        "#,
-        &subtree
-    )
-    .execute(&mut *tx)
-    .await?;
-
     sqlx::query!("DELETE FROM messages_media WHERE message_id = ANY($1)", &subtree)
         .execute(&mut *tx)
         .await?;
@@ -71,12 +65,20 @@ pub async fn delete(
 
     auditing::audit(&deleted, Act::Destroy, Some(user_id), &mut tx).await?;
 
+    for &message_id in &subtree {
+        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
-    Ok(notified)
+    Ok(Effects::new()
+        .thread_changed(target.forum, target.thread, &[])
+        .unread_changed(target.forum.forum_id)
+        .counts_changed_for(notified))
 }
 
-pub async fn restore(message: &Message, user_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
+pub async fn restore(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
@@ -92,7 +94,14 @@ pub async fn restore(message: &Message, user_id: i64, db: &mut PgConnection) -> 
 
     auditing::audit(&restored, Act::Restore, Some(user_id), &mut tx).await?;
 
+    for &message_id in &subtree {
+        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+        cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
-    Ok(subtree)
+    Ok(Effects::new()
+        .thread_changed(target.forum, target.thread, &[])
+        .unread_changed(target.forum.forum_id))
 }

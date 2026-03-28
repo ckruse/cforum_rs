@@ -1,10 +1,12 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use jiff_sqlx::DateTime;
 use sqlx::{Connection, PgConnection};
 
 use crate::forums::Forum;
 use crate::messages::Message;
+use crate::messages::jobs::ModerationMailerJob;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
@@ -142,6 +144,27 @@ pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnectio
     let reason = input.reason().expect("validated reason");
     let mut tx = db.begin().await?;
 
+    let entry = record_report(message, input, reason, &mut tx).await?;
+
+    if let Some(entry) = &entry {
+        let job = ModerationMailerJob {
+            entry_id: entry.moderation_queue_entry_id,
+        };
+
+        cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    Ok(entry)
+}
+
+async fn record_report(
+    message: &Message,
+    input: &ReportInput,
+    reason: Reason,
+    db: &mut PgConnection,
+) -> Result<Option<Entry>, CoreError> {
     let inserted = sqlx::query_as!(
         Entry,
         r#"
@@ -155,12 +178,11 @@ pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnectio
         input.duplicate_url(),
         input.custom_reason()
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut *db)
     .await?;
 
-    if let Some(entry) = inserted {
-        tx.commit().await?;
-        return Ok(Some(entry));
+    if inserted.is_some() {
+        return Ok(inserted);
     }
 
     let existing = sqlx::query_as!(
@@ -173,7 +195,7 @@ pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnectio
         "#,
         message.message_id
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *db)
     .await?;
 
     let same_reason = existing.reason == reason
@@ -198,7 +220,7 @@ pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnectio
             input.duplicate_url(),
             input.custom_reason()
         )
-        .fetch_one(&mut *tx)
+        .fetch_one(&mut *db)
         .await?;
 
         Some(entry)
@@ -211,13 +233,11 @@ pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnectio
             "#,
             existing.moderation_queue_entry_id
         )
-        .execute(&mut *tx)
+        .execute(&mut *db)
         .await?;
 
         None
     };
-
-    tx.commit().await?;
 
     Ok(entry)
 }

@@ -1,15 +1,17 @@
 use cf_core::CoreError;
 use sqlx::{Connection, PgConnection};
 
-use super::{Message, subtree_ids};
+use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
 
 pub async fn forbid(
-    message: &Message,
+    target: MessageRef<'_>,
     reason: Option<&str>,
     user_id: i64,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let answer_ids = subtree_ids(message.message_id, &mut tx)
@@ -43,10 +45,11 @@ pub async fn forbid(
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().thread_changed(target.forum, target.thread, &[]))
 }
 
-pub async fn allow(message: &Message, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn allow(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
@@ -68,5 +71,5 @@ pub async fn allow(message: &Message, user_id: i64, db: &mut PgConnection) -> Re
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().thread_changed(target.forum, target.thread, &[]))
 }

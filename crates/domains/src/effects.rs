@@ -22,6 +22,7 @@ pub struct Effects {
     all_pages: bool,
     users: Vec<i64>,
     counts: Vec<i64>,
+    unread: Vec<i64>,
     access: Option<Affected>,
     events: Vec<LiveEvent>,
 }
@@ -103,6 +104,11 @@ impl Effects {
         self
     }
 
+    pub fn unread_changed(mut self, forum_id: i64) -> Self {
+        push_unique(&mut self.unread, forum_id);
+        self
+    }
+
     pub fn counts_changed_for(self, user_ids: impl IntoIterator<Item = i64>) -> Self {
         user_ids.into_iter().fold(self, Self::counts_changed)
     }
@@ -134,6 +140,7 @@ impl Effects {
             all_pages,
             users,
             counts,
+            unread,
             access,
             events,
         } = other;
@@ -149,6 +156,7 @@ impl Effects {
         this.all_pages |= all_pages;
         this = users.into_iter().fold(this, Self::user_changed);
         this = counts.into_iter().fold(this, Self::counts_changed);
+        this = unread.into_iter().fold(this, Self::unread_changed);
 
         if let Some(access) = access {
             this = this.access_changed(access);
@@ -204,6 +212,10 @@ impl Effects {
 
         for event in self.events {
             state.live.publish(event);
+        }
+
+        for forum_id in self.unread {
+            state.live.publish(LiveEvent::UnreadChanged { forum_id });
         }
 
         for user_id in self.counts {

@@ -12,6 +12,8 @@ use jiff::{Timestamp, ToSpan};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+use crate::support::located;
+
 async fn badges_of(user_id: i64, db: &PgPool) -> Vec<String> {
     sqlx::query_scalar(
         "SELECT b.slug FROM badges_users bu JOIN badges b USING (badge_id) WHERE bu.user_id = $1 ORDER BY b.slug",
@@ -38,8 +40,9 @@ async fn badge_audits(db: &PgPool) -> i64 {
 }
 
 async fn upvote(message: &Message, user_id: i64, db: &PgPool) -> i64 {
+    let target = located(message, db).await;
     let mut conn = db.acquire().await.unwrap();
-    votes::vote(message, user_id, VoteType::Up, &Options::default(), &mut conn)
+    let _ = votes::vote(target.target(), user_id, VoteType::Up, &Options::default(), &mut conn)
         .await
         .unwrap();
 
@@ -134,8 +137,9 @@ async fn withdrawn_votes_grant_nothing(db: PgPool) {
     let message = MessageBuilder::new().create(&db).await;
 
     let vote_id = upvote(&message, voter.user_id, &db).await;
+    let target = located(&message, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    votes::vote(&message, voter.user_id, VoteType::Up, &Options::default(), &mut conn)
+    let _ = votes::vote(target.target(), voter.user_id, VoteType::Up, &Options::default(), &mut conn)
         .await
         .unwrap();
     distribute(vote_id, &db).await;

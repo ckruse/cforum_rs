@@ -6,7 +6,7 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
-use cf_domains::messages::Message;
+use cf_domains::messages::{Message, MessageRef};
 use cf_domains::policies::{
     AcceptMessage, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
 };
@@ -243,6 +243,14 @@ impl<C> MessageTarget<C> {
             .iter()
             .find(|m| m.message_id == self.mid)
             .expect("message is part of the thread")
+    }
+
+    pub fn message_ref(&self) -> MessageRef<'_> {
+        MessageRef {
+            forum: &self.forum,
+            thread: &self.thread,
+            message: self.message(),
+        }
     }
 
     pub fn action_url(&self, action: &str) -> String {

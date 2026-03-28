@@ -1,5 +1,6 @@
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_jobs::EnqueueOpts;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use jiff_sqlx::{DateTime, ToSqlx};
@@ -7,9 +8,12 @@ use serde::Serialize;
 use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::Message;
 use super::create::{self, NewMessage, optional};
+use super::jobs::{IndexMessageImagesJob, NotifyMentionsJob, mentioned_users};
+use super::{Message, MessageRef};
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
+use crate::search::IndexMessageJob;
 use crate::settings::Options;
 use crate::tags::ResolvedTags;
 
@@ -62,15 +66,17 @@ pub async fn validate(
 }
 
 pub async fn update_message(
-    original: &Message,
+    target: MessageRef<'_>,
     input: &NewMessage,
     tags: &ResolvedTags,
     mentions: &[(String, i64, bool)],
     editor: &Editor,
     opts: UpdateOptions<'_>,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
+    let original = target.message;
     let message_id = original.message_id;
+    let previous = mentioned_users(original);
     let mut tx = db.begin().await?;
 
     validate(input, original, tags, opts.settings, opts.create_tags, &mut tx)
@@ -151,9 +157,13 @@ pub async fn update_message(
     create::replace_tags(message_id, tags, opts.create_tags, editor.user_id, &mut tx).await?;
     auditing::audit(&message, Act::Update, editor.user_id, &mut tx).await?;
 
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(NotifyMentionsJob { message_id, previous }, EnqueueOpts::default(), &mut tx).await?;
+
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().thread_changed(target.forum, target.thread, &original.tags))
 }
 
 pub async fn versions(message_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<MessageVersion>, CoreError> {

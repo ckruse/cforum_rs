@@ -1,13 +1,15 @@
 use cf_core::CoreError;
 use cf_domains::accounts::User;
-use cf_domains::messages::Message;
 use cf_domains::messages::create::{self, CreateOptions, NewMessage};
+use cf_domains::messages::{Message, MessageRef};
 use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_fixtures::{MessageBuilder, OptionsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::locate;
 
 async fn thread_with_answer(db: &PgPool) -> (Thread, Message) {
     let thread = ThreadBuilder::new().create(db).await;
@@ -45,10 +47,19 @@ async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscr
         settings: &settings,
     };
 
+    let (forum, _) = locate(parent, db).await;
+    let target = MessageRef {
+        forum: &forum,
+        thread,
+        message: parent,
+    };
+
     let mut conn = db.acquire().await.unwrap();
-    create::create_answer(thread, parent, &input, &ResolvedTags::default(), &[], opts, &mut conn)
+    let (message_id, _) = create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn)
         .await
-        .unwrap()
+        .unwrap();
+
+    message_id
 }
 
 async fn subscriptions(db: &PgPool, user: &User) -> Vec<i64> {
@@ -125,8 +136,15 @@ async fn create_answer_rejects_invalid_input(db: PgPool) {
         settings: &settings,
     };
 
+    let (forum, _) = locate(&parent, &db).await;
+    let target = MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &parent,
+    };
+
     let mut conn = db.acquire().await.unwrap();
-    let result = create::create_answer(&thread, &parent, &input, &ResolvedTags::default(), &[], opts, &mut conn).await;
+    let result = create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))));
 }

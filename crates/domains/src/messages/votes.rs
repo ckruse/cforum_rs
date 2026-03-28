@@ -2,12 +2,12 @@ use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::Message;
+use super::{Message, MessageRef};
 use crate::auditing::{self, Act};
 use crate::badges::{ScoreBadgeDistributorJob, VoteBadgeDistributorJob};
+use crate::effects::Effects;
 use crate::search::IndexMessageJob;
 use crate::settings::Options;
-use crate::threads::Thread;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "varchar")]
@@ -24,13 +24,26 @@ pub enum VoteResult {
     Withdrawn,
 }
 
+fn scored(target: MessageRef<'_>, scored: &Message, actor_id: i64) -> Effects {
+    let effects = Effects::new()
+        .message_scored(target.forum, target.thread, scored.message_id, scored.upvotes.into(), scored.downvotes.into())
+        .user_changed(actor_id)
+        .counts_changed(actor_id);
+
+    match scored.user_id {
+        Some(author_id) => effects.user_changed(author_id).counts_changed(author_id),
+        None => effects,
+    }
+}
+
 pub async fn vote(
-    message: &Message,
+    target: MessageRef<'_>,
     user_id: i64,
     vote_type: VoteType,
     settings: &Options,
     db: &mut PgConnection,
-) -> Result<VoteResult, CoreError> {
+) -> Result<(VoteResult, Effects), CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let previous = sqlx::query!(
@@ -69,9 +82,14 @@ pub async fn vote(
     )
     .await?;
 
+    let voted: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
     tx.commit().await?;
 
-    Ok(result)
+    Ok((result, scored(target, &voted, user_id)))
 }
 
 async fn cast(
@@ -172,12 +190,12 @@ pub async fn vote_state(message_id: i64, user_id: i64, db: impl PgExecutor<'_>) 
 }
 
 pub async fn accept(
-    thread: &Thread,
-    message: &Message,
+    target: MessageRef<'_>,
     user_id: i64,
     settings: &Options,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
+    let (thread, message) = (target.thread, target.message);
     let mut tx = db.begin().await?;
 
     let accepted: Option<Message> = sqlx::query_as(
@@ -192,7 +210,7 @@ pub async fn accept(
     .await?;
 
     let Some(accepted) = accepted else {
-        return Ok(());
+        return Ok(Effects::new());
     };
 
     if let Some(author_id) = accepted.user_id {
@@ -235,10 +253,11 @@ pub async fn accept(
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(scored(target, &accepted, user_id).thread_changed(target.forum, target.thread, &[]))
 }
 
-pub async fn unaccept(message: &Message, user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+pub async fn unaccept(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let message = target.message;
     let mut tx = db.begin().await?;
 
     let unaccepted: Option<Message> = sqlx::query_as(
@@ -250,7 +269,7 @@ pub async fn unaccept(message: &Message, user_id: i64, db: &mut PgConnection) ->
     .await?;
 
     let Some(unaccepted) = unaccepted else {
-        return Ok(());
+        return Ok(Effects::new());
     };
 
     sqlx::query!("DELETE FROM scores WHERE message_id = $1 AND vote_id IS NULL", unaccepted.message_id)
@@ -270,5 +289,5 @@ pub async fn unaccept(message: &Message, user_id: i64, db: &mut PgConnection) ->
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(scored(target, &unaccepted, user_id).thread_changed(target.forum, target.thread, &[]))
 }

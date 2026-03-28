@@ -1,10 +1,13 @@
-use cf_domains::messages::Message;
+use cf_domains::effects::Effects;
 use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::messages::{Message, MessageRef};
 use cf_domains::settings::Options;
 use cf_domains::threads::Thread;
 use cf_fixtures::{MessageBuilder, OptionsBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::{locate, located};
 
 async fn counters(message: &Message, db: &PgPool) -> (i32, i32) {
     sqlx::query_as("SELECT upvotes, downvotes FROM messages WHERE message_id = $1")
@@ -61,17 +64,28 @@ async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    let target = located(&message, &db).await;
     let settings = Options::default();
     let mut conn = db.acquire().await.unwrap();
 
-    let result = votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+    let (result, effects) = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
     assert_eq!(VoteResult::Cast, result);
+    assert_eq!(
+        effects,
+        Effects::new()
+            .message_scored(&target.forum, &target.thread, message.message_id, 1, 0)
+            .user_changed(voter.user_id)
+            .counts_changed(voter.user_id)
+            .user_changed(author.user_id)
+            .counts_changed(author.user_id)
+    );
+
     assert_eq!((1, 0), counters(&message, &db).await);
     assert_eq!(10, score(author.user_id, &db).await);
 
-    let result = votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+    let (result, _) = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
     assert_eq!(VoteResult::Withdrawn, result);
@@ -84,13 +98,14 @@ async fn switching_to_a_downvote_replaces_the_upvote_and_charges_the_voter(db: P
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    let target = located(&message, &db).await;
     let settings = Options::default();
     let mut conn = db.acquire().await.unwrap();
 
-    votes::vote(&message, voter.user_id, VoteType::Up, &settings, &mut conn)
+    let _ = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
-    let result = votes::vote(&message, voter.user_id, VoteType::Down, &settings, &mut conn)
+    let (result, _) = votes::vote(target.target(), voter.user_id, VoteType::Down, &settings, &mut conn)
         .await
         .unwrap();
 
@@ -114,18 +129,35 @@ async fn accepting_scores_the_author_and_unaccepting_takes_it_back(db: PgPool) {
         .create(&db)
         .await;
     let thread = with_messages(thread, &db).await;
+    let (forum, _) = locate(&answer, &db).await;
+    let target = MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &answer,
+    };
+
     let settings = Options::default();
     let mut conn = db.acquire().await.unwrap();
 
-    votes::accept(&thread, &answer, starter.user_id, &settings, &mut conn)
+    let scored = Effects::new()
+        .message_scored(&forum, &thread, answer.message_id, 0, 0)
+        .user_changed(starter.user_id)
+        .counts_changed(starter.user_id)
+        .user_changed(author.user_id)
+        .counts_changed(author.user_id)
+        .thread_changed(&forum, &thread, &[]);
+
+    let effects = votes::accept(target, starter.user_id, &settings, &mut conn)
         .await
         .unwrap();
+    assert_eq!(effects, scored);
     assert_eq!(Some("yes".to_owned()), accepted(&answer, &db).await);
     assert_eq!(15, score(author.user_id, &db).await);
     assert_eq!(1, audits(answer.message_id, "accepted-score", &db).await);
     assert_eq!(vec![serde_json::json!({ "user_id": author.user_id })], score_badge_jobs(&db).await);
 
-    votes::unaccept(&answer, starter.user_id, &mut conn).await.unwrap();
+    let effects = votes::unaccept(target, starter.user_id, &mut conn).await.unwrap();
+    assert_eq!(effects, scored);
     assert_eq!(None, accepted(&answer, &db).await);
     assert_eq!(0, score(author.user_id, &db).await);
     assert_eq!(1, audits(answer.message_id, "accepted-no-unscore", &db).await);
@@ -144,10 +176,17 @@ async fn accepting_an_own_answer_uses_the_self_value(db: PgPool) {
         .create(&db)
         .await;
     let thread = with_messages(thread, &db).await;
+    let (forum, _) = locate(&answer, &db).await;
+    let target = MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &answer,
+    };
+
     let settings = OptionsBuilder::new().accept_self_value(Some(5)).build();
     let mut conn = db.acquire().await.unwrap();
 
-    votes::accept(&thread, &answer, starter.user_id, &settings, &mut conn)
+    let _ = votes::accept(target, starter.user_id, &settings, &mut conn)
         .await
         .unwrap();
 

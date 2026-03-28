@@ -73,6 +73,63 @@ async fn indexes_messages_once(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn removes_documents_of_messages_that_are_no_longer_visible(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let model = cf_fixtures::job_model::<IndexMessageJob>();
+
+    for message_id in [thread.message_id, answer.message_id] {
+        IndexMessageJob { message_id }
+            .execute(state.clone(), &model)
+            .await
+            .unwrap();
+    }
+
+    assert_eq!(2, documents(&db).await.len());
+
+    sqlx::query!("UPDATE messages SET deleted = true WHERE message_id = $1", answer.message_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    IndexMessageJob {
+        message_id: answer.message_id,
+    }
+    .execute(state.clone(), &model)
+    .await
+    .unwrap();
+
+    let remaining = documents(&db)
+        .await
+        .into_iter()
+        .map(|document| document.reference_id)
+        .collect::<Vec<_>>();
+
+    assert_eq!(vec![Some(thread.message_id)], remaining);
+
+    sqlx::query!("DELETE FROM threads WHERE thread_id = $1", thread.thread_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    IndexMessageJob {
+        message_id: thread.message_id,
+    }
+    .execute(state, &model)
+    .await
+    .unwrap();
+
+    assert_eq!(Vec::<StoredDocument>::new(), documents(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn uses_sections_created_after_startup(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")

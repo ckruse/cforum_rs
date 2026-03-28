@@ -42,6 +42,22 @@ pub fn relevance(base: f64, message: &Message) -> f64 {
     base + score + accepted + year
 }
 
+pub async fn remove_message_documents(message_ids: &[i64], db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE
+            reference_id = ANY($1)
+            AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'forum')
+        "#,
+        message_ids
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
 pub async fn upsert_document(document: &Document<'_>, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
     sqlx::query!(
         r#"

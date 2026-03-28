@@ -9,6 +9,7 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::accounts::{self, Author};
 use crate::auditing::{self, Auditable};
+use crate::forums::Forum;
 use crate::tags::{self, Tag};
 use crate::threads::Thread;
 use crate::visibility::Visibility;
@@ -76,6 +77,13 @@ impl Flags {
     pub fn no_answer(&self) -> bool {
         self.no_answer_admin.unwrap_or(self.no_answer)
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MessageRef<'a> {
+    pub forum: &'a Forum,
+    pub thread: &'a Thread,
+    pub message: &'a Message,
 }
 
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]

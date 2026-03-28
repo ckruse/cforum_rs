@@ -1,8 +1,13 @@
+use cf_domains::effects::Effects;
 use cf_domains::messages::{Message, deletion};
 use cf_domains::notifications::ObjectType;
+use cf_domains::search::IndexMessageJob;
 use cf_fixtures::{MessageBuilder, NotificationBuilder, ThreadBuilder, UserBuilder};
+use cf_jobs::Job;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::{located, queued_message_ids};
 
 async fn states(message_ids: &[i64], db: &PgPool) -> Vec<(i64, bool, Option<String>)> {
     sqlx::query_as(
@@ -38,10 +43,21 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
         .create(&db)
         .await;
 
+    let target = located(&deleted, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    deletion::delete(&deleted, Some("spam"), moderator.user_id, &mut conn)
+    let effects = deletion::delete(target.target(), Some("spam"), moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(
+        effects,
+        Effects::new()
+            .thread_changed(&target.forum, &target.thread, &[])
+            .unread_changed(target.forum.forum_id)
+            .counts_changed(recipient.user_id)
+    );
+
+    assert_eq!(queued_message_ids(IndexMessageJob::NAME, &db).await, vec![deleted.message_id, answer.message_id]);
 
     assert_eq!(
         states(&[root.message_id, deleted.message_id, answer.message_id], &db).await,
@@ -68,13 +84,28 @@ async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
     let root = MessageBuilder::new().thread(&thread).create(&db).await;
     let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
 
+    let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    deletion::delete(&root, Some("spam"), moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), Some("spam"), moderator.user_id, &mut conn)
         .await
         .unwrap();
-    let restored = deletion::restore(&root, moderator.user_id, &mut conn).await.unwrap();
 
-    assert_eq!(restored.len(), 2);
+    let effects = deletion::restore(target.target(), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        effects,
+        Effects::new()
+            .thread_changed(&target.forum, &target.thread, &[])
+            .unread_changed(target.forum.forum_id)
+    );
+
+    assert_eq!(
+        queued_message_ids(IndexMessageJob::NAME, &db).await,
+        vec![root.message_id, answer.message_id, root.message_id, answer.message_id]
+    );
+
     assert_eq!(
         states(&[root.message_id, answer.message_id], &db).await,
         vec![(root.message_id, false, None), (answer.message_id, false, None)]
@@ -106,13 +137,17 @@ async fn deleting_and_restoring_the_root_syncs_the_thread(db: PgPool) {
     MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
     assert!(!thread_deleted(thread.thread_id, &db).await);
 
+    let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    deletion::delete(&root, None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
         .await
         .unwrap();
     assert!(thread_deleted(thread.thread_id, &db).await);
 
-    deletion::restore(&root, moderator.user_id, &mut conn).await.unwrap();
+    let _ = deletion::restore(target.target(), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
     assert!(!thread_deleted(thread.thread_id, &db).await);
 }
 
@@ -123,8 +158,9 @@ async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
     let root = load(thread.message_id, &db).await;
     let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
 
+    let target = located(&answer, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    deletion::delete(&answer, None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
         .await
         .unwrap();
 

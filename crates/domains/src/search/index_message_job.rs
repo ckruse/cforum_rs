@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use url::Url;
 
-use super::{Document, relevance, sections, upsert_document};
+use super::{Document, relevance, remove_message_documents, sections, upsert_document};
 use crate::forums::Forum;
 use crate::messages::{Message, MessageFormat};
 use crate::threads::{Thread, ThreadQuery};
@@ -69,16 +69,22 @@ async fn index(state: &AppState, message_id: i64) -> Result<(), JobError> {
         .fetch_optional(&state.pool)
         .await?;
 
-    let Some(thread) = thread else {
-        return Ok(());
-    };
+    let found = thread.as_ref().and_then(|thread| {
+        let message = thread
+            .messages
+            .iter()
+            .find(|message| message.message_id == message_id)?;
 
-    let Some(message) = thread.messages.iter().find(|message| message.message_id == message_id) else {
+        Some((thread, message))
+    });
+
+    let Some((thread, message)) = found else {
+        remove_message_documents(&[message_id], &state.pool).await?;
         return Ok(());
     };
 
     let mut conn = state.pool.acquire().await.map_err(CoreError::from)?;
-    index_message(state, &forums, &thread, message, &mut conn).await
+    index_message(state, &forums, thread, message, &mut conn).await
 }
 
 pub(super) async fn index_message(

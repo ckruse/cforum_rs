@@ -46,6 +46,10 @@ pub enum LiveEvent {
         user_id: i64,
     },
 
+    UnreadChanged {
+        forum_id: i64,
+    },
+
     AccessChanged(Affected),
 }
 

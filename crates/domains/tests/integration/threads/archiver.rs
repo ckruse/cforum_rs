@@ -14,6 +14,8 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+use crate::support::located;
+
 fn days_ago(days: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(days * 24))
         .to_zoned(TimeZone::UTC)
@@ -220,7 +222,8 @@ async fn archives_expired_deleted_threads(db: PgPool) {
             .fetch_one(&db)
             .await
             .unwrap();
-        deletion::delete(&root, None, moderator.user_id, &mut conn)
+        let target = located(&root, &db).await;
+        let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
             .await
             .unwrap();
     }

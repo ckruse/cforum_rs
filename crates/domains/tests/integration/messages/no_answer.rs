@@ -1,7 +1,10 @@
+use cf_domains::effects::Effects;
 use cf_domains::messages::no_answer;
 use cf_fixtures::{MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::located;
 
 async fn states(message_ids: &[i64], db: &PgPool) -> Vec<(i64, Option<String>, Option<String>)> {
     sqlx::query_as(
@@ -31,10 +34,13 @@ async fn forbid_flags_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     let closed = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
     let answer = MessageBuilder::new().thread(&thread).parent(&closed).create(&db).await;
 
+    let target = located(&closed, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    no_answer::forbid(&closed, Some("off-topic"), moderator.user_id, &mut conn)
+    let effects = no_answer::forbid(target.target(), Some("off-topic"), moderator.user_id, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(effects, Effects::new().thread_changed(&target.forum, &target.thread, &[]));
 
     let yes = Some("yes".to_owned());
     assert_eq!(
@@ -55,11 +61,16 @@ async fn allow_unflags_subtree_and_drops_reason(db: PgPool) {
     let root = MessageBuilder::new().thread(&thread).create(&db).await;
     let answer = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
 
+    let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    no_answer::forbid(&root, Some("spam"), moderator.user_id, &mut conn)
+    let _ = no_answer::forbid(target.target(), Some("spam"), moderator.user_id, &mut conn)
         .await
         .unwrap();
-    no_answer::allow(&root, moderator.user_id, &mut conn).await.unwrap();
+    let effects = no_answer::allow(target.target(), moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(effects, Effects::new().thread_changed(&target.forum, &target.thread, &[]));
 
     assert_eq!(
         states(&[root.message_id, answer.message_id], &db).await,

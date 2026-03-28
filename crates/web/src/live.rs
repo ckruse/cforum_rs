@@ -170,7 +170,7 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
                 })
                 .collect::<Vec<_>>();
 
-            if viewer.counts_unread && subs.user.is_some() && viewer.forum_ids.contains(forum_id) {
+            if counts_unread_in(viewer, subs, *forum_id) {
                 actions.push(Action::Unread);
             }
 
@@ -228,6 +228,8 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
 
         LiveEvent::CountsChanged { user_id } if subs.is_user(*user_id) => vec![Action::Counts],
 
+        LiveEvent::UnreadChanged { forum_id } if counts_unread_in(viewer, subs, *forum_id) => vec![Action::Unread],
+
         LiveEvent::AccessChanged(affected) => {
             let affects_viewer = match (affected, viewer.user_id) {
                 (Affected::Everyone, _) => true,
@@ -244,6 +246,10 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
 
         _ => Vec::new(),
     }
+}
+
+fn counts_unread_in(viewer: &Viewer, subs: &Subscriptions, forum_id: i64) -> bool {
+    viewer.counts_unread && subs.user.is_some() && viewer.forum_ids.contains(&forum_id)
 }
 
 pub(crate) fn revalidated_thread(subs: &Subscriptions, event: &LiveEvent) -> Option<i64> {

@@ -53,6 +53,21 @@ fn new_messages_only_refresh_unread_counts() {
 }
 
 #[test]
+fn unread_changes_refresh_unread_counts_of_forum_readers() {
+    let counting = Viewer {
+        counts_unread: true,
+        ..viewer(Some(1))
+    };
+
+    let event = |forum_id| LiveEvent::UnreadChanged { forum_id };
+
+    assert_eq!(actions(&counting, &subs(Some(1), None, vec![]), &event(1)), vec![Action::Unread]);
+    assert_eq!(actions(&counting, &subs(Some(1), None, vec![]), &event(3)), vec![]);
+    assert_eq!(actions(&counting, &subs(None, None, vec![]), &event(1)), vec![]);
+    assert_eq!(actions(&viewer(Some(1)), &subs(Some(1), None, vec![]), &event(1)), vec![]);
+}
+
+#[test]
 fn pending_counts_keep_deadline_and_merge_flags() {
     let now = Instant::now();
     let delay = Duration::from_secs(3);
