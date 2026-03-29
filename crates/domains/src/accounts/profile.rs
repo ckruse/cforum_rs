@@ -2,10 +2,13 @@ use std::collections::HashMap;
 
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::{User, generate_token, hash_token, validate_email, validate_username};
+use super::{EmailChangeMailerJob, User, generate_token, hash_token, validate_email, validate_username};
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
+use crate::live::Affected;
 use crate::settings::{self, Options};
 
 #[derive(Debug, Clone)]
@@ -124,7 +127,7 @@ pub async fn update_profile(
     conf: &Options,
     editor_id: i64,
     db: &mut PgConnection,
-) -> Result<ProfileUpdate, CoreError> {
+) -> Result<(ProfileUpdate, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     validate_profile(data, user, conf, &mut *tx).await?.into_result()?;
@@ -168,13 +171,26 @@ pub async fn update_profile(
 
     auditing::audit(&updated, Act::Update, Some(editor_id), &mut tx).await?;
 
+    if email_changed {
+        let job = EmailChangeMailerJob { user_id: user.user_id };
+        cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
+    }
+
     tx.commit().await?;
 
-    if email_changed {
-        Ok(ProfileUpdate::EmailChanged)
-    } else {
-        Ok(ProfileUpdate::Updated)
+    let mut effects = Effects::new().access_changed(Affected::Users(vec![user.user_id]));
+
+    if updated.username != user.username {
+        effects = effects.all_pages();
     }
+
+    let update = if email_changed {
+        ProfileUpdate::EmailChanged
+    } else {
+        ProfileUpdate::Updated
+    };
+
+    Ok((update, effects))
 }
 
 pub async fn create_email_change_token(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<String>, CoreError> {
@@ -207,7 +223,10 @@ pub async fn create_email_change_token(user_id: i64, db: impl PgExecutor<'_>) ->
     }
 }
 
-pub async fn confirm_email_change(token: &str, db: &mut PgConnection) -> Result<EmailConfirmation, CoreError> {
+pub async fn confirm_email_change(
+    token: &str,
+    db: &mut PgConnection,
+) -> Result<(EmailConfirmation, Effects), CoreError> {
     let token = hash_token(token);
     let mut tx = db.begin().await?;
 
@@ -236,9 +255,9 @@ pub async fn confirm_email_change(token: &str, db: &mut PgConnection) -> Result<
 
     let user = match result {
         Ok(Some(user)) => user,
-        Ok(None) => return Ok(EmailConfirmation::Invalid),
+        Ok(None) => return Ok((EmailConfirmation::Invalid, Effects::new())),
         Err(sqlx::Error::Database(err)) if err.constraint() == Some("users_email_idx") => {
-            return Ok(EmailConfirmation::Taken);
+            return Ok((EmailConfirmation::Taken, Effects::new()));
         }
         Err(e) => return Err(e.into()),
     };
@@ -246,5 +265,7 @@ pub async fn confirm_email_change(token: &str, db: &mut PgConnection) -> Result<
     auditing::audit(&user, Act::Update, Some(user.user_id), &mut tx).await?;
     tx.commit().await?;
 
-    Ok(EmailConfirmation::Confirmed(user.user_id))
+    let effects = Effects::new().access_changed(Affected::Users(vec![user.user_id]));
+
+    Ok((EmailConfirmation::Confirmed(user.user_id), effects))
 }

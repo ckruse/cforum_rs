@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::AppState;
 use crate::accounts::delete_user;
 use crate::auditing::Act;
-use crate::live::{Affected, LiveEvent};
+use crate::effects::Effects;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct UserCleanupJob;
@@ -43,14 +43,18 @@ impl WorkerJob<AppState> for UserCleanupJob {
         .fetch_all(&mut *tx)
         .await?;
 
-        for &user_id in &users {
-            delete_user(user_id, Act::Autodestroy, None, &mut tx)
+        let mut effects = Effects::new();
+
+        for user_id in users {
+            let deleted = delete_user(user_id, Act::Autodestroy, None, &mut tx)
                 .await
                 .map_err(|e| WorkerError::Retry(e.to_string()))?;
+
+            effects = effects.merge(deleted);
         }
 
         tx.commit().await?;
-        state.live.publish(LiveEvent::AccessChanged(Affected::Users(users)));
+        effects.apply(&state).await;
 
         Ok(())
     }

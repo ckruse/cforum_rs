@@ -15,7 +15,9 @@ fn change_data(old_password: &str, password: &str, password_confirmation: &str) 
 }
 
 async fn change(user_id: i64, data: accounts::PasswordChange, db: &PgPool) -> Result<Option<i32>, CoreError> {
-    accounts::change_password(user_id, &data, db).await
+    accounts::change_password(user_id, &data, db)
+        .await
+        .map(|changed| changed.map(|(session_version, _)| session_version))
 }
 
 fn validation_errors(result: Result<Option<i32>, CoreError>) -> cf_core::validations::FieldErrors {

@@ -6,11 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::accounts::ResetPasswordMailerJob;
-use cf_domains::effects::Effects;
-use cf_domains::live::Affected;
 use cf_domains::{AppState, accounts};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -84,19 +80,7 @@ pub async fn create(
         return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
     };
 
-    let Some(token) = accounts::create_password_reset_token(user.user_id, &mut *conn).await? else {
-        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
-    };
-
-    cf_jobs::enqueue(
-        ResetPasswordMailerJob {
-            user_id: user.user_id,
-            token,
-        },
-        EnqueueOpts::default(),
-        &mut conn,
-    )
-    .await?;
+    accounts::request_password_reset(user.user_id, &mut conn).await?;
 
     Ok(Redirect::to(&paths::root_url(&ctx)).into_response())
 }
@@ -184,26 +168,26 @@ pub async fn update(
 
     let mut conn = state.pool.acquire().await?;
 
-    let Some(user) = accounts::get_user_by_reset_password_token(&data.token, &mut *conn).await? else {
+    if accounts::get_user_by_reset_password_token(&data.token, &mut *conn)
+        .await?
+        .is_none()
+    {
         session.insert("flash", "Das Reset-Token ist ungültig!").await?;
         return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
-    };
+    }
 
     let data: accounts::PasswordReset = data.into();
 
     match accounts::reset_password(&data, &mut conn).await {
-        Ok(true) => {
-            Effects::new()
-                .access_changed(Affected::Users(vec![user.user_id]))
-                .apply(&state)
-                .await;
+        Ok(Some(effects)) => {
+            effects.apply(&state).await;
 
             session
                 .insert("flash", "Das Passwort wurde erfolgreich zurück gesetzt!")
                 .await?;
         }
 
-        Ok(false) => {
+        Ok(None) => {
             session.insert("flash", "Das Reset-Token ist ungültig!").await?;
         }
 
@@ -295,11 +279,8 @@ pub async fn change(
     let data: accounts::PasswordChange = data.into();
 
     match accounts::change_password(user_id, &data, &state.pool).await {
-        Ok(Some(session_version)) => {
-            Effects::new()
-                .access_changed(Affected::Users(vec![user_id]))
-                .apply(&state)
-                .await;
+        Ok(Some((session_version, effects))) => {
+            effects.apply(&state).await;
 
             session.insert("session_version", session_version).await?;
             session.cycle_id().await?;

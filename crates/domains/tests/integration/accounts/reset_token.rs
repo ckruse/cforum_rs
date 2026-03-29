@@ -1,5 +1,7 @@
 use cf_core::CoreError;
 use cf_domains::accounts;
+use cf_domains::effects::Effects;
+use cf_domains::live::Affected;
 use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -101,9 +103,10 @@ async fn reset_token_expires_after_24_hours(db: PgPool) {
 
     let mut conn = db.acquire().await.unwrap();
     assert!(
-        !accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+        accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
             .await
             .unwrap()
+            .is_none()
     );
 }
 
@@ -123,11 +126,11 @@ async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
         .unwrap();
 
     let mut conn = db.acquire().await.unwrap();
-    assert!(
-        accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
-            .await
-            .unwrap()
-    );
+    let effects = accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(effects, Some(Effects::new().access_changed(Affected::Users(vec![user.user_id]))));
     drop(conn);
 
     let updated = accounts::get_active_user(user.user_id, &db).await.unwrap().unwrap();
@@ -162,11 +165,13 @@ async fn reset_token_can_only_be_used_once(db: PgPool) {
         accounts::reset_password(&reset_data(&token, "first-long-secret"), &mut conn)
             .await
             .unwrap()
+            .is_some()
     );
     assert!(
-        !accounts::reset_password(&reset_data(&token, "second-long-secret"), &mut conn)
+        accounts::reset_password(&reset_data(&token, "second-long-secret"), &mut conn)
             .await
             .unwrap()
+            .is_none()
     );
 }
 
@@ -193,9 +198,10 @@ async fn inactive_user_cannot_use_reset_token(db: PgPool) {
 
     let mut conn = db.acquire().await.unwrap();
     assert!(
-        !accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
+        accounts::reset_password(&reset_data(&token, "new-long-secret"), &mut conn)
             .await
             .unwrap()
+            .is_none()
     );
 }
 
@@ -238,4 +244,22 @@ async fn reset_password_rejects_invalid_password_and_keeps_token(db: PgPool) {
             .unwrap()
             .is_some()
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn request_password_reset_enqueues_mailer_once_per_window(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    accounts::request_password_reset(user.user_id, &mut conn).await.unwrap();
+    accounts::request_password_reset(user.user_id, &mut conn).await.unwrap();
+
+    let queued: Vec<i64> = sqlx::query_scalar(
+        "SELECT (payload->>'user_id')::bigint FROM jobs WHERE job_name = 'ResetPasswordMailerJob' ORDER BY id",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+
+    assert_eq!(queued, vec![user.user_id]);
 }

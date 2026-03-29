@@ -1,9 +1,14 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
 use tokio::time::Instant;
 
-use super::{User, authentication, delete_all_tokens, generate_token, get_active_user, hash_token};
+use super::{
+    ResetPasswordMailerJob, User, authentication, delete_all_tokens, generate_token, get_active_user, hash_token,
+};
+use crate::effects::Effects;
+use crate::live::Affected;
 
 #[cfg(test)]
 mod tests;
@@ -35,6 +40,18 @@ pub async fn create_password_reset_token(user_id: i64, db: impl PgExecutor<'_>) 
     } else {
         Ok(None)
     }
+}
+
+pub async fn request_password_reset(user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    let mut tx = db.begin().await?;
+
+    if let Some(token) = create_password_reset_token(user_id, &mut *tx).await? {
+        cf_jobs::enqueue(ResetPasswordMailerJob { user_id, token }, EnqueueOpts::default(), &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    Ok(())
 }
 
 #[derive(Clone, Debug)]
@@ -70,7 +87,7 @@ pub fn validate_password(errors: &mut FieldErrors, password: &str, password_conf
     );
 }
 
-pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Result<bool, CoreError> {
+pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Result<Option<Effects>, CoreError> {
     validate_password_reset(data).into_result()?;
 
     let hashed_token = hash_token(&data.token);
@@ -91,7 +108,7 @@ pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Resu
     .await?;
 
     if user_id.is_none() {
-        return Ok(false);
+        return Ok(None);
     };
 
     let hashed_password = authentication::hash_password(&data.password).await?;
@@ -121,14 +138,14 @@ pub async fn reset_password(data: &PasswordReset, db: &mut PgConnection) -> Resu
     .await?;
 
     let Some(user_id) = user_id else {
-        return Ok(false);
+        return Ok(None);
     };
 
     delete_all_tokens(user_id, &mut *tx).await?;
 
     tx.commit().await?;
 
-    Ok(true)
+    Ok(Some(Effects::new().access_changed(Affected::Users(vec![user_id]))))
 }
 
 pub async fn get_user_by_reset_password_token(token: &str, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
@@ -173,7 +190,11 @@ pub fn validate_password_change(data: &PasswordChange) -> FieldErrors {
     errors
 }
 
-pub async fn change_password(user_id: i64, data: &PasswordChange, db: &PgPool) -> Result<Option<i32>, CoreError> {
+pub async fn change_password(
+    user_id: i64,
+    data: &PasswordChange,
+    db: &PgPool,
+) -> Result<Option<(i32, Effects)>, CoreError> {
     validate_password_change(data).into_result()?;
 
     let deadline = Instant::now() + authentication::MIN_FAILED_LOGIN_DURATION;
@@ -238,5 +259,7 @@ pub async fn change_password(user_id: i64, data: &PasswordChange, db: &PgPool) -
 
     tx.commit().await?;
 
-    Ok(Some(session_version))
+    let effects = Effects::new().access_changed(Affected::Users(vec![user_id]));
+
+    Ok(Some((session_version, effects)))
 }

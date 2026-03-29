@@ -6,9 +6,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::accounts::{ResendUserConfirmationMailerJob, UserConfirmationMailerJob};
 use cf_domains::{AppState, accounts};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -111,31 +109,10 @@ pub async fn create(
     }
 
     let data: accounts::RegistrationData = data.into();
-    let mut conn = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
     match accounts::create_user(&data, ctx.settings.nick_black_list.as_deref().unwrap_or_default(), &mut conn).await {
-        Ok(accounts::Create::Created(user)) => {
-            cf_jobs::enqueue(UserConfirmationMailerJob { user_id: user.user_id }, EnqueueOpts::default(), &mut conn)
-                .await?;
-
-            conn.commit().await?;
-
-            Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response())
-        }
-
-        Ok(accounts::Create::EmailTaken) => {
-            cf_jobs::enqueue(
-                ResendUserConfirmationMailerJob {
-                    email: data.email,
-                    rogue: true,
-                },
-                EnqueueOpts::default(),
-                &mut conn,
-            )
-            .await?;
-
-            conn.commit().await?;
-
+        Ok(accounts::Create::Created(_) | accounts::Create::EmailTaken) => {
             Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response())
         }
 
@@ -260,16 +237,7 @@ pub async fn resend(
     match spam::RESEND_CONFIRMATION.check(&cookies, &ctx.config) {
         FormCheck::Valid => {
             let mut conn = state.pool.acquire().await?;
-
-            cf_jobs::enqueue(
-                ResendUserConfirmationMailerJob {
-                    email: data.email,
-                    rogue: false,
-                },
-                EnqueueOpts::default(),
-                &mut conn,
-            )
-            .await?;
+            accounts::resend_confirmation(&data.email, false, &mut conn).await?;
         }
 
         FormCheck::Expired => return spam::RESEND_CONFIRMATION.expired(&session, &ctx.config).await,

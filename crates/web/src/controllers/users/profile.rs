@@ -8,12 +8,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::accounts::{self, EmailChangeMailerJob, EmailConfirmation, ProfileData, ProfileUpdate, User};
+use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, User};
 use cf_domains::badges::BadgeType;
-use cf_domains::effects::Effects;
-use cf_domains::live::Affected;
 use cf_domains::{AppState, paths as domain_paths, profiles, settings};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -164,20 +161,27 @@ pub async fn update(
 
     let global = state.settings(None);
     let editor_id = ctx.user_id().ok_or(WebError::Forbidden)?;
-    let mut conn = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let result = accounts::update_profile(&user, &data, &global, editor_id, &mut conn).await;
+    let (update, effects) = match accounts::update_profile(&user, &data, &global, editor_id, &mut conn).await {
+        Ok(updated) => updated,
 
-    match result {
-        Ok(ProfileUpdate::Updated) => {
-            conn.commit().await?;
+        Err(CoreError::Validation(errors)) => {
+            let page = edit_page(&ctx, user, own, sections, values, errors);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
+        }
+
+        Err(e) => return Err(e.into()),
+    };
+
+    effects.apply(&state).await;
+
+    match update {
+        ProfileUpdate::Updated => {
             session.insert("flash", "Das Profil wurde gespeichert.").await?;
         }
 
-        Ok(ProfileUpdate::EmailChanged) => {
-            cf_jobs::enqueue(EmailChangeMailerJob { user_id: user.user_id }, EnqueueOpts::default(), &mut conn).await?;
-            conn.commit().await?;
-
+        ProfileUpdate::EmailChanged => {
             session
                 .insert(
                     "flash",
@@ -186,19 +190,7 @@ pub async fn update(
                 )
                 .await?;
         }
-
-        Err(CoreError::Validation(errors)) => {
-            let page = edit_page(&ctx, user, own, sections, values, errors);
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
-        }
-
-        Err(e) => return Err(e.into()),
     }
-
-    Effects::new()
-        .access_changed(Affected::Users(vec![user.user_id]))
-        .apply(&state)
-        .await;
 
     Ok(Redirect::to(&paths::edit_user_url(&ctx, user.user_id)).into_response())
 }
@@ -218,11 +210,11 @@ pub async fn confirm_email(
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
 
-    let flash = match accounts::confirm_email_change(&params.token, &mut conn).await? {
-        EmailConfirmation::Confirmed(user_id) => {
-            Effects::new().user_changed(user_id).apply(&state).await;
-            "Die neue Email-Adresse wurde bestätigt."
-        }
+    let (confirmation, effects) = accounts::confirm_email_change(&params.token, &mut conn).await?;
+    effects.apply(&state).await;
+
+    let flash = match confirmation {
+        EmailConfirmation::Confirmed(_) => "Die neue Email-Adresse wurde bestätigt.",
 
         EmailConfirmation::Taken => "Die Email-Adresse wird bereits von einem anderen Benutzerkonto verwendet.",
         EmailConfirmation::Invalid => "Der Bestätigungslink ist ungültig oder abgelaufen.",

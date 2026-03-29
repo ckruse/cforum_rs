@@ -4,6 +4,8 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::User;
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
+use crate::live::Affected;
 
 mod delete_user_job;
 mod user_cleanup_job;
@@ -16,7 +18,7 @@ pub async fn delete_user(
     act: Act,
     actor_id: Option<i64>,
     db: &mut PgConnection,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
 
     let user = sqlx::query_as!(
@@ -42,7 +44,7 @@ pub async fn delete_user(
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(Effects::new().access_changed(Affected::Users(vec![user_id])))
 }
 
 pub async fn is_last_admin(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {

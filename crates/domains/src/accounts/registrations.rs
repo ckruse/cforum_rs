@@ -1,8 +1,12 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use sqlx::{Acquire, PgConnection, PgExecutor, Postgres};
 
-use super::{User, authentication, generate_token, hash_token, validate_password};
+use super::{
+    ResendUserConfirmationMailerJob, User, UserConfirmationMailerJob, authentication, generate_token, hash_token,
+    validate_password,
+};
 use crate::auditing::{self, Act};
 
 mod cleanup_unconfirmed_users_job;
@@ -125,7 +129,12 @@ pub async fn create_user(
     match result {
         Ok(user) => {
             auditing::audit(&user, Act::Create, None, &mut tx).await?;
+
+            let job = UserConfirmationMailerJob { user_id: user.user_id };
+            cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
+
             tx.commit().await?;
+
             Ok(Create::Created(user))
         }
 
@@ -136,12 +145,29 @@ pub async fn create_user(
                 Err(CoreError::Validation(errors))
             }
 
-            Some("users_email_idx") => Ok(Create::EmailTaken),
+            Some("users_email_idx") => {
+                tx.rollback().await?;
+                resend_confirmation(&data.email, true, db).await?;
+
+                Ok(Create::EmailTaken)
+            }
+
             _ => Err(sqlx::Error::Database(err).into()),
         },
 
         Err(e) => Err(e.into()),
     }
+}
+
+pub async fn resend_confirmation(email: &str, rogue: bool, db: &mut PgConnection) -> Result<(), CoreError> {
+    let job = ResendUserConfirmationMailerJob {
+        email: email.to_owned(),
+        rogue,
+    };
+
+    cf_jobs::enqueue(job, EnqueueOpts::default(), db).await?;
+
+    Ok(())
 }
 
 pub async fn confirm_user(token: &str, db: impl Acquire<'_, Database = Postgres>) -> Result<Option<User>, CoreError> {

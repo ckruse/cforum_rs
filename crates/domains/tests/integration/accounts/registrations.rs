@@ -1,6 +1,8 @@
 use cf_core::CoreError;
 use cf_domains::accounts::{self, RegistrationData};
 use cf_domains::auditing::Act;
+use cf_domains::effects::Effects;
+use cf_domains::live::Affected;
 use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -159,9 +161,11 @@ async fn confirm_user_rejects_user_in_deletion(db: PgPool) {
     let token = confirmation_token(user.user_id, &db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
+    let effects = accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
         .await
         .unwrap();
+
+    assert_eq!(effects, Effects::new().access_changed(Affected::Users(vec![user.user_id])));
 
     assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
 }

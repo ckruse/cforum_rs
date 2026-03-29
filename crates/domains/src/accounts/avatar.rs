@@ -6,6 +6,7 @@ use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat};
 use sqlx::PgExecutor;
 
+use crate::effects::Effects;
 use crate::media::{self, MediaError};
 use crate::paths::id_partition;
 
@@ -99,7 +100,7 @@ pub async fn replace_avatar(
     user_id: i64,
     bytes: Vec<u8>,
     db: impl PgExecutor<'_>,
-) -> Result<(), AvatarError> {
+) -> Result<Effects, AvatarError> {
     let inspected = media::inspect(&bytes)?;
 
     if !media::is_scalable(inspected.content_type) {
@@ -155,10 +156,10 @@ pub async fn replace_avatar(
         remove_avatar_files(avatar_dir, user_id, &previous).await;
     }
 
-    Ok(())
+    Ok(Effects::new().user_changed(user_id))
 }
 
-pub async fn delete_avatar(avatar_dir: &Path, user_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+pub async fn delete_avatar(avatar_dir: &Path, user_id: i64, db: impl PgExecutor<'_>) -> Result<Effects, CoreError> {
     let previous = sqlx::query_scalar!(
         r#"
         UPDATE users u
@@ -182,5 +183,5 @@ pub async fn delete_avatar(avatar_dir: &Path, user_id: i64, db: impl PgExecutor<
         remove_avatar_files(avatar_dir, user_id, &previous).await;
     }
 
-    Ok(())
+    Ok(Effects::new().user_changed(user_id))
 }
