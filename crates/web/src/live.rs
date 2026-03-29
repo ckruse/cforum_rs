@@ -15,7 +15,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 
-use crate::middlewares::context::{Ctx, cached_user, unread_messages};
+use crate::middlewares::context::{Ctx, unread_messages};
 use crate::middlewares::csrf;
 use crate::thread_queries;
 use crate::views::live::{self as views, Frame};
@@ -498,7 +498,7 @@ impl Connection {
             },
         };
 
-        let user = cached_user(&self.state, user_id).await;
+        let user = self.state.session_user(user_id).await;
 
         let unread_count = match &self.cache {
             Some(cache) if !unread => cache.unread,

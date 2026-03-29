@@ -16,7 +16,6 @@ mod sweeper_job;
 #[cfg(test)]
 mod tests;
 
-pub use invalidation::invalidate_thread;
 pub(crate) use invalidation::{ThreadPages, invalidate_thread_pages};
 pub use sweeper_job::PageCacheSweeperJob;
 
@@ -403,7 +402,7 @@ impl PageCache {
         Ok(())
     }
 
-    pub async fn invalidate(&self, site: Site, paths: &[&str]) {
+    pub(crate) async fn invalidate(&self, site: Site, paths: &[&str]) {
         self.generation.fetch_add(1, Ordering::SeqCst);
 
         for path in paths {
@@ -416,7 +415,7 @@ impl PageCache {
         }
     }
 
-    pub async fn invalidate_tree(&self, site: Site, path: &str) {
+    pub(crate) async fn invalidate_tree(&self, site: Site, path: &str) {
         self.generation.fetch_add(1, Ordering::SeqCst);
 
         let segments = path.trim_matches('/');
@@ -464,7 +463,7 @@ impl PageCache {
         }
     }
 
-    pub async fn invalidate_all(&self) {
+    pub(crate) async fn invalidate_all(&self) {
         self.generation.fetch_add(1, Ordering::SeqCst);
 
         for site in Site::ALL {

@@ -1,6 +1,7 @@
 use axum::http::{StatusCode, header};
 use cf_core::config::Config;
 use cf_domains::accounts;
+use cf_domains::effects::Effects;
 use cf_fixtures::UserBuilder;
 use jiff::{SignedDuration, Timestamp};
 use pretty_assertions::{assert_eq, assert_ne};
@@ -28,7 +29,7 @@ async fn outdated_session_version_logs_out(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    app.state.users.invalidate(&user.user_id).await;
+    Effects::new().user_changed(user.user_id).apply(&app.state).await;
 
     let response = cf_fixtures::get("/login")
         .cookie(super::session_cookie(session))

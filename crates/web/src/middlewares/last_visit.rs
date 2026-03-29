@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -7,7 +5,6 @@ use cf_domains::AppState;
 use cf_domains::accounts::{self, LAST_VISIT_UPDATE_INTERVAL, SessionUser};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use moka::ops::compute::Op;
 
 use crate::middlewares::context::Ctx;
 
@@ -44,19 +41,5 @@ async fn reset_user(state: AppState, user_id: i64) {
         }
     };
 
-    state
-        .users
-        .entry(user_id)
-        .and_compute_with(|entry| async move {
-            match entry {
-                Some(entry) => {
-                    let mut user = Arc::unwrap_or_clone(entry.into_value());
-                    user.last_visit = Some(last_visit);
-                    Op::Put(Arc::new(user))
-                }
-
-                None => Op::Nop,
-            }
-        })
-        .await;
+    state.cache_last_visit(user_id, last_visit).await;
 }

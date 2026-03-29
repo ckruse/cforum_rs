@@ -37,12 +37,6 @@ impl From<sqlx::Error> for WebError {
     }
 }
 
-impl From<cf_jobs::JobError> for WebError {
-    fn from(value: cf_jobs::JobError) -> Self {
-        Self::Internal(value.to_string())
-    }
-}
-
 impl WebError {
     fn status(&self) -> StatusCode {
         match self {

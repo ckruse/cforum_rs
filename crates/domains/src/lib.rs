@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use arc_swap::ArcSwap;
 use cf_core::{CoreError, config};
+use jiff_sqlx::DateTime;
 use moka::future::{Cache, CacheBuilder};
+use moka::ops::compute::Op;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
@@ -66,7 +68,7 @@ pub struct Inner {
     forums: ArcSwap<Vec<Arc<Forum>>>,
     settings: ArcSwap<PreloadedSettings>,
     search_sections: ArcSwap<Vec<Arc<SearchSection>>>,
-    pub users: Cache<i64, Arc<SessionUser>>,
+    pub(crate) users: Cache<i64, Arc<SessionUser>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
     pub page_cache: PageCache,
@@ -132,6 +134,36 @@ impl AppState {
             page_cache,
             live: Live::new(),
         })))
+    }
+
+    pub async fn session_user(&self, user_id: i64) -> Option<Arc<SessionUser>> {
+        self.users
+            .entry(user_id)
+            .or_optionally_insert_with(async {
+                accounts::get_session_user(user_id, &self.pool)
+                    .await
+                    .unwrap_or(None)
+                    .map(Arc::new)
+            })
+            .await
+            .map(|entry| entry.into_value())
+    }
+
+    pub async fn cache_last_visit(&self, user_id: i64, last_visit: DateTime) {
+        self.users
+            .entry(user_id)
+            .and_compute_with(|entry| async move {
+                match entry {
+                    Some(entry) => {
+                        let mut user = Arc::unwrap_or_clone(entry.into_value());
+                        user.last_visit = Some(last_visit);
+                        Op::Put(Arc::new(user))
+                    }
+
+                    None => Op::Nop,
+                }
+            })
+            .await;
     }
 
     pub fn forums(&self) -> Arc<Vec<Arc<Forum>>> {

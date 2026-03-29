@@ -184,7 +184,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
 
 async fn session_user(state: &AppState, session: &Session) -> Option<Arc<SessionUser>> {
     let user_id: i64 = session.get("user_id").await.unwrap_or(None)?;
-    let user = cached_user(state, user_id).await?;
+    let user = state.session_user(user_id).await?;
 
     let version: Option<i32> = session.get("session_version").await.unwrap_or(None);
 
@@ -194,20 +194,6 @@ async fn session_user(state: &AppState, session: &Session) -> Option<Arc<Session
         let _ = session.flush().await;
         None
     }
-}
-
-pub(crate) async fn cached_user(state: &AppState, user_id: i64) -> Option<Arc<SessionUser>> {
-    state
-        .users
-        .entry(user_id)
-        .or_optionally_insert_with(async {
-            accounts::get_session_user(user_id, &state.pool)
-                .await
-                .unwrap_or(None)
-                .map(Arc::new)
-        })
-        .await
-        .map(|v| v.into_value())
 }
 
 pub(crate) async fn unread_messages(

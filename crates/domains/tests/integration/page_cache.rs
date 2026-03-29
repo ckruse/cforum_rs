@@ -1,4 +1,5 @@
-use cf_domains::page_cache::{self, CacheKey, CachePolicy, PageCache, Site};
+use cf_domains::effects::Effects;
+use cf_domains::page_cache::{CacheKey, CachePolicy, PageCache, Site};
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use jiff::civil::date;
 use sqlx::PgPool;
@@ -9,7 +10,7 @@ async fn cached(cache: &PageCache, path: &str) -> bool {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn invalidate_thread_removes_only_affected_pages(db: PgPool) {
+async fn thread_changes_invalidate_only_affected_pages(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let forum = ForumBuilder::new().slug("self").create(&db).await;
     let thread = ThreadBuilder::new()
@@ -42,9 +43,7 @@ async fn invalidate_thread_removes_only_affected_pages(db: PgPool) {
             .await;
     }
 
-    page_cache::invalidate_thread(&state, &forum, &thread, &[])
-        .await
-        .unwrap();
+    Effects::new().thread_changed(&forum, &thread, &[]).apply(&state).await;
 
     for path in affected {
         assert!(!cached(&state.page_cache, path).await, "{path} should be invalidated");

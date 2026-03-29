@@ -74,7 +74,7 @@ impl Live {
         Self::default()
     }
 
-    pub fn publish(&self, event: LiveEvent) {
+    pub(crate) fn publish(&self, event: LiveEvent) {
         let _ = self.0.send(Arc::new(event));
     }
 

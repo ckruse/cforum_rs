@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use cf_domains::accounts::{self, DeleteUserJob};
 use cf_domains::auditing::Act;
 use cf_domains::effects::Effects;
@@ -33,8 +31,7 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
         .store(&page, "text/html", b"page".to_vec(), CachePolicy::default(), state.page_cache.generation())
         .await;
 
-    let session_user = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
-    state.users.insert(user.user_id, Arc::new(session_user)).await;
+    assert!(state.session_user(user.user_id).await.is_some());
 
     let mut conn = db.acquire().await.unwrap();
     let effects = accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
@@ -49,7 +46,7 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
         .expect("job should succeed");
 
     assert!(!user_exists(user.user_id, &db).await);
-    assert!(state.users.get(&user.user_id).await.is_none());
+    assert!(state.session_user(user.user_id).await.is_none());
     assert!(state.page_cache.get(&page).await.is_none());
     assert_eq!(vec![message.message_id], queued_message_ids(IndexMessageJob::NAME, &db).await);
 }

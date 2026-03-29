@@ -50,15 +50,6 @@ impl ThreadPages {
     }
 }
 
-pub async fn invalidate_thread(
-    state: &AppState,
-    forum: &Forum,
-    thread: &Thread,
-    removed_tags: &[Tag],
-) -> Result<(), CoreError> {
-    invalidate_thread_pages(state, &ThreadPages::new(forum, thread, removed_tags)).await
-}
-
 pub(crate) async fn invalidate_thread_pages(state: &AppState, thread: &ThreadPages) -> Result<(), CoreError> {
     let mut tag_slugs = sqlx::query_scalar!(
         r#"
