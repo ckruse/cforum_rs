@@ -4,9 +4,14 @@ use cf_domains::accounts::{self, DeleteUserJob};
 use cf_domains::auditing::Act;
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
-use cf_fixtures::UserBuilder;
-use cf_jobs::WorkerJob;
+use cf_domains::page_cache::{CacheKey, CachePolicy, Site};
+use cf_domains::search::IndexMessageJob;
+use cf_fixtures::{MessageBuilder, UserBuilder};
+use cf_jobs::{Job, WorkerJob};
+use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::queued_message_ids;
 
 async fn user_exists(user_id: i64, db: &PgPool) -> bool {
     sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE user_id = $1)")
@@ -19,7 +24,14 @@ async fn user_exists(user_id: i64, db: &PgPool) -> bool {
 #[sqlx::test(migrations = "../../migrations")]
 async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().user_id(user.user_id).create(&db).await;
     let state = cf_fixtures::app_state(db.clone()).await;
+    let page = CacheKey::new(Site::Forum, "/", "_").unwrap();
+
+    state
+        .page_cache
+        .store(&page, "text/html", b"page".to_vec(), CachePolicy::default(), state.page_cache.generation())
+        .await;
 
     let session_user = accounts::get_session_user(user.user_id, &db).await.unwrap().unwrap();
     state.users.insert(user.user_id, Arc::new(session_user)).await;
@@ -38,6 +50,8 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
 
     assert!(!user_exists(user.user_id, &db).await);
     assert!(state.users.get(&user.user_id).await.is_none());
+    assert!(state.page_cache.get(&page).await.is_none());
+    assert_eq!(vec![message.message_id], queued_message_ids(IndexMessageJob::NAME, &db).await);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

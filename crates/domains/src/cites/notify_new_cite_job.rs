@@ -3,6 +3,7 @@ use cf_jobs::{EnqueueOpts, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
 use super::CiteNotificationMailerJob;
+use crate::effects::Effects;
 use crate::live::LiveEvent;
 use crate::notifications::{self, ObjectType};
 use crate::settings::Notify;
@@ -56,13 +57,13 @@ async fn notify(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     let path = paths::cite_url(&state.config, cite.cite_id);
 
     let mut tx = state.pool.begin().await?;
-    let mut created = Vec::new();
+    let mut effects = Effects::new();
 
     for (user_id, setting) in notifications::cite_watchers(cite.creator_user_id, &mut *tx).await? {
         let notification_id =
             notifications::create(user_id, &subject, &path, cite.cite_id, ObjectType::CiteCreate, &mut *tx).await?;
 
-        created.push(LiveEvent::NotificationCreated {
+        effects = effects.notify(LiveEvent::NotificationCreated {
             user_id,
             subject: subject.clone(),
             path: paths::notification_url(&state.config, notification_id),
@@ -80,10 +81,7 @@ async fn notify(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     }
 
     tx.commit().await?;
-
-    for event in created {
-        state.live.publish(event);
-    }
+    effects.apply(state).await;
 
     Ok(())
 }

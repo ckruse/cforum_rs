@@ -6,6 +6,7 @@ use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
 use crate::abilities::{self, Access};
+use crate::effects::Effects;
 use crate::forums::Forum;
 use crate::live::LiveEvent;
 use crate::messages::Message;
@@ -141,7 +142,7 @@ async fn deliver(
     conn: &mut PgConnection,
 ) -> Result<(), NotifyError> {
     let mut tx = conn.begin().await?;
-    let mut created = Vec::with_capacity(recipients.len());
+    let mut effects = Effects::new();
 
     for recipient in recipients {
         let notification_id = notifications::create(
@@ -154,7 +155,7 @@ async fn deliver(
         )
         .await?;
 
-        created.push(LiveEvent::NotificationCreated {
+        effects = effects.notify(LiveEvent::NotificationCreated {
             user_id: recipient.user_id,
             subject: recipient.subject.clone(),
             path: paths::notification_url(&state.config, notification_id),
@@ -172,10 +173,7 @@ async fn deliver(
     }
 
     tx.commit().await?;
-
-    for event in created {
-        state.live.publish(event);
-    }
+    effects.apply(state).await;
 
     Ok(())
 }

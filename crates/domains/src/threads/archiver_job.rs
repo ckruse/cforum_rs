@@ -1,15 +1,16 @@
 use cf_core::CoreError;
-use cf_jobs::{CronJob, Job, WorkerJob};
+use cf_jobs::{CronJob, EnqueueOpts, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
+use crate::AppState;
 use crate::auditing::{self, Act};
+use crate::effects::Effects;
 use crate::forums::{self, Forum};
-use crate::live::LiveEvent;
+use crate::search::IndexMessageJob;
 use crate::settings::ArchiveBy;
 use crate::tags::Tag;
 use crate::threads::Thread;
-use crate::{AppState, page_cache};
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct ArchiverJob;
@@ -29,6 +30,8 @@ enum JobError {
     Core(#[from] CoreError),
     #[error("{0}")]
     Sqlx(#[from] sqlx::Error),
+    #[error("{0}")]
+    Jobs(#[from] cf_jobs::JobError),
 }
 
 impl From<JobError> for cf_jobs::WorkerError {
@@ -215,23 +218,16 @@ async fn threads_exceeding_forum_limit(
 
 async fn archive_threads(state: &AppState, forum: &Forum, thread_ids: &[i64]) {
     for &thread_id in thread_ids {
-        let (thread, removed_tags) = match archive_thread(thread_id, &state.pool).await {
-            Ok(result) => result,
+        match archive_thread(forum, thread_id, &state.pool).await {
+            Ok(effects) => effects.apply(state).await,
             Err(error) => {
                 tracing::error!(%error, thread_id, forum_id = forum.forum_id, "could not archive thread");
-                continue;
             }
-        };
-
-        if let Err(error) = page_cache::invalidate_thread(state, forum, &thread, &removed_tags).await {
-            tracing::warn!(%error, thread_id, forum_id = forum.forum_id, "could not invalidate archived thread");
         }
-
-        state.live.publish(LiveEvent::thread_changed(forum, &thread));
     }
 }
 
-async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<(Thread, Vec<Tag>), JobError> {
+async fn archive_thread(forum: &Forum, thread_id: i64, db: &PgPool) -> Result<Effects, JobError> {
     let mut tx = db.begin().await?;
 
     let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1 FOR UPDATE")
@@ -255,20 +251,13 @@ async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<(Thread, Vec<Tag>
 
         auditing::audit(&thread, Act::Autodestroy, None, &mut tx).await?;
 
-        sqlx::query!(
-            r#"
-            DELETE FROM search_documents d
-            USING messages m, search_sections s
-            WHERE
-              s.search_section_id = d.search_section_id
-              AND s.section_type = 'forum'
-              AND m.message_id = d.reference_id
-              AND m.thread_id = $1
-            "#,
-            thread_id
-        )
-        .execute(&mut *tx)
-        .await?;
+        let message_ids = sqlx::query_scalar!("SELECT message_id FROM messages WHERE thread_id = $1", thread_id)
+            .fetch_all(&mut *tx)
+            .await?;
+
+        for message_id in message_ids {
+            cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
+        }
 
         sqlx::query!("DELETE FROM threads WHERE thread_id = $1", thread_id)
             .execute(&mut *tx)
@@ -314,5 +303,9 @@ async fn archive_thread(thread_id: i64, db: &PgPool) -> Result<(Thread, Vec<Tag>
 
     tx.commit().await?;
 
-    Ok(result)
+    let (thread, removed_tags) = result;
+
+    Ok(Effects::new()
+        .thread_changed(forum, &thread, &removed_tags)
+        .unread_changed(forum.forum_id))
 }

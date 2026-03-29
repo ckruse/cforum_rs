@@ -1,20 +1,21 @@
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, deletion};
 use cf_domains::page_cache::{CacheKey, CachePolicy, Site};
+use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::Options;
 use cf_domains::threads::{ArchiverJob, Flags};
 use cf_fixtures::{
     ForumBuilder, MessageBuilder, MessageTagBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, TagBuilder,
     ThreadBuilder, UserBuilder,
 };
-use cf_jobs::WorkerJob;
+use cf_jobs::{Job, WorkerJob};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use crate::support::located;
+use crate::support::{located, queued_message_ids};
 
 fn days_ago(days: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(days * 24))
@@ -131,6 +132,7 @@ async fn deletes_expired_no_archive_threads(db: PgPool) {
 
     assert_eq!(vec![fresh.thread_id], remaining);
     assert_eq!(vec![(expired.thread_id, "autodestroy".to_owned())], audit_acts(&db).await);
+    assert_eq!(vec![expired.message_id], queued_message_ids(IndexMessageJob::NAME, &db).await);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -6,7 +6,7 @@ use sqlx::PgPool;
 use super::{Cite, IndexCiteJob, remove};
 use crate::AppState;
 use crate::auditing::{self, Act};
-use crate::live::LiveEvent;
+use crate::effects::Effects;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct CiteArchiverJob;
@@ -47,9 +47,8 @@ impl WorkerJob<AppState> for CiteArchiverJob {
         }
 
         for cite_id in candidates(weeks, &state.pool).await? {
-            for user_id in archive_cite(cite_id, &state.pool).await? {
-                state.live.publish(LiveEvent::CountsChanged { user_id });
-            }
+            let notified = archive_cite(cite_id, &state.pool).await?;
+            Effects::new().counts_changed_for(notified).apply(&state).await;
         }
 
         Ok(())

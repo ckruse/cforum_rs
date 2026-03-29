@@ -6,7 +6,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::{Badge, grant_badge};
 use crate::AppState;
-use crate::live::LiveEvent;
+use crate::effects::Effects;
 
 #[derive(Serialize, Deserialize)]
 pub struct ScoreBadgeDistributorJob {
@@ -26,8 +26,11 @@ impl WorkerJob<AppState> for ScoreBadgeDistributorJob {
             .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
 
         if granted {
-            state.users.invalidate(&self.user_id).await;
-            state.live.publish(LiveEvent::CountsChanged { user_id: self.user_id });
+            Effects::new()
+                .user_changed(self.user_id)
+                .counts_changed(self.user_id)
+                .apply(&state)
+                .await;
         }
 
         Ok(())

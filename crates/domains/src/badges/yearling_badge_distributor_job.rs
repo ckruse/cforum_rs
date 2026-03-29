@@ -5,7 +5,7 @@ use sqlx::PgExecutor;
 
 use super::{get_badge_by_slug, grant_badge};
 use crate::AppState;
-use crate::live::LiveEvent;
+use crate::effects::Effects;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct YearlingBadgeDistributorJob;
@@ -39,8 +39,11 @@ impl WorkerJob<AppState> for YearlingBadgeDistributorJob {
                 .await
                 .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
 
-            state.users.invalidate(&user_id).await;
-            state.live.publish(LiveEvent::CountsChanged { user_id });
+            Effects::new()
+                .user_changed(user_id)
+                .counts_changed(user_id)
+                .apply(&state)
+                .await;
         }
 
         Ok(())

@@ -7,7 +7,7 @@ use sqlx::{Connection, PgConnection};
 use super::score_badge_distributor_job::grant_badges_by_score;
 use super::{badge_count, get_badge_by_slug, grant_badge, grant_once};
 use crate::AppState;
-use crate::live::LiveEvent;
+use crate::effects::Effects;
 use crate::messages::votes::VoteType;
 
 const VOTER_BADGE_LIMITS: [i64; 7] = [100, 250, 500, 1000, 2500, 5000, 10_000];
@@ -39,10 +39,11 @@ impl WorkerJob<AppState> for VoteBadgeDistributorJob {
             .await
             .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
 
-        for user_id in users {
-            state.users.invalidate(&user_id).await;
-            state.live.publish(LiveEvent::CountsChanged { user_id });
-        }
+        users
+            .into_iter()
+            .fold(Effects::new(), |effects, user_id| effects.user_changed(user_id).counts_changed(user_id))
+            .apply(&state)
+            .await;
 
         Ok(())
     }

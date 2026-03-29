@@ -8,8 +8,9 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 use crate::accounts::SessionUser;
+use crate::effects::Effects;
 use crate::forums::Forum;
-use crate::live::{Affected, Live, LiveEvent};
+use crate::live::{Affected, Live};
 use crate::mail::Outbox;
 use crate::page_cache::PageCache;
 use crate::rate_limit::RateLimits;
@@ -144,8 +145,11 @@ impl AppState {
             .map(Arc::new)
             .collect::<Vec<_>>();
         self.forums.store(Arc::new(forums));
-        self.page_cache.invalidate_all().await;
-        self.live.publish(LiveEvent::AccessChanged(Affected::Everyone));
+        Effects::new()
+            .all_pages()
+            .access_changed(Affected::Everyone)
+            .apply(self)
+            .await;
 
         Ok(())
     }
@@ -157,8 +161,11 @@ impl AppState {
     pub async fn reload_settings(&self) -> Result<(), CoreError> {
         let settings = settings::load_settings(&self.pool).await?;
         self.settings.store(Arc::new(PreloadedSettings::new(settings)));
-        self.page_cache.invalidate_all().await;
-        self.live.publish(LiveEvent::AccessChanged(Affected::Everyone));
+        Effects::new()
+            .all_pages()
+            .access_changed(Affected::Everyone)
+            .apply(self)
+            .await;
 
         Ok(())
     }
@@ -174,7 +181,7 @@ impl AppState {
             .map(Arc::new)
             .collect::<Vec<_>>();
         self.search_sections.store(Arc::new(sections));
-        self.page_cache.invalidate_all().await;
+        Effects::new().all_pages().apply(self).await;
 
         Ok(())
     }
