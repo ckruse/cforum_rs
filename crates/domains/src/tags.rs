@@ -6,9 +6,11 @@ use cf_jobs::EnqueueOpts;
 use serde::Serialize;
 use serde_json::json;
 use sqlx::error::ErrorKind;
-use sqlx::{PgConnection, PgExecutor};
+use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
+use crate::page_cache::Site;
 use crate::search::IndexMessageJob;
 use crate::slug::slugify;
 
@@ -324,8 +326,10 @@ pub async fn create_tag(
     suggest: bool,
     user_id: Option<i64>,
     db: &mut PgConnection,
-) -> Result<Tag, CoreError> {
-    name_problems(name, None, &mut *db).await?.into_result()?;
+) -> Result<(Tag, Effects), CoreError> {
+    let mut tx = db.begin().await?;
+
+    name_problems(name, None, &mut tx).await?.into_result()?;
 
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
@@ -336,41 +340,54 @@ pub async fn create_tag(
         slug,
         suggest
     )
-    .fetch_one(&mut *db)
+    .fetch_one(&mut *tx)
     .await
     .map_err(|err| conflict_error(err, "tag_name"))?;
 
-    auditing::audit(&tag, Act::Create, user_id, &mut *db).await?;
+    auditing::audit(&tag, Act::Create, user_id, &mut tx).await?;
 
-    Ok(tag)
+    tx.commit().await?;
+
+    Ok((tag, Effects::new().page(Site::Forum, "/tags")))
 }
 
 pub async fn update_tag(
-    tag_id: i64,
+    original: &Tag,
     name: &str,
     suggest: bool,
     user_id: Option<i64>,
     db: &mut PgConnection,
-) -> Result<Tag, CoreError> {
-    name_problems(name, Some(tag_id), &mut *db).await?.into_result()?;
+) -> Result<(Tag, Effects), CoreError> {
+    let mut tx = db.begin().await?;
+
+    name_problems(name, Some(original.tag_id), &mut tx)
+        .await?
+        .into_result()?;
 
     let slug = slugify(name).ok_or_else(|| CoreError::General(format!("tag {name:?} has no slug")))?;
 
     let tag = sqlx::query_as!(
         Tag,
         "UPDATE tags SET tag_name = $2, slug = $3, suggest = $4 WHERE tag_id = $1 RETURNING *",
-        tag_id,
+        original.tag_id,
         name,
         slug,
         suggest
     )
-    .fetch_one(&mut *db)
+    .fetch_one(&mut *tx)
     .await
     .map_err(|err| conflict_error(err, "tag_name"))?;
 
-    auditing::audit(&tag, Act::Update, user_id, &mut *db).await?;
+    auditing::audit(&tag, Act::Update, user_id, &mut tx).await?;
 
-    Ok(tag)
+    if tag.tag_name != original.tag_name {
+        let message_ids = message_ids(tag.tag_id, &mut *tx).await?;
+        reindex(&message_ids, &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    Ok((tag, Effects::new().all_pages()))
 }
 
 pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
@@ -380,10 +397,12 @@ pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64
         .map_err(CoreError::from)
 }
 
-pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
-    auditing::audit(old, Act::Merge, user_id, &mut *db).await?;
+pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let mut tx = db.begin().await?;
 
-    let message_ids = message_ids(old.tag_id, &mut *db).await?;
+    auditing::audit(old, Act::Merge, user_id, &mut tx).await?;
+
+    let message_ids = message_ids(old.tag_id, &mut *tx).await?;
 
     sqlx::query!(
         r#"
@@ -394,15 +413,15 @@ pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnec
         old.tag_id,
         new.tag_id
     )
-    .execute(&mut *db)
+    .execute(&mut *tx)
     .await?;
 
     sqlx::query!("UPDATE tag_synonyms SET tag_id = $2 WHERE tag_id = $1", old.tag_id, new.tag_id)
-        .execute(&mut *db)
+        .execute(&mut *tx)
         .await?;
 
     sqlx::query!("DELETE FROM tags WHERE tag_id = $1", old.tag_id)
-        .execute(&mut *db)
+        .execute(&mut *tx)
         .await?;
 
     sqlx::query!(
@@ -410,27 +429,36 @@ pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnec
         new.tag_id,
         old.tag_name
     )
-    .execute(&mut *db)
+    .execute(&mut *tx)
     .await?;
 
-    auditing::audit(new, Act::Merge, user_id, &mut *db).await?;
+    auditing::audit(new, Act::Merge, user_id, &mut tx).await?;
+    reindex(&message_ids, &mut tx).await?;
 
-    Ok(message_ids)
+    tx.commit().await?;
+
+    Ok(Effects::new().all_pages())
 }
 
-pub async fn delete_tag(tag: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
-    let message_ids = message_ids(tag.tag_id, &mut *db).await?;
+pub async fn delete_tag(tag: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let mut tx = db.begin().await?;
 
-    auditing::audit(tag, Act::Destroy, user_id, &mut *db).await?;
+    let message_ids = message_ids(tag.tag_id, &mut *tx).await?;
+
+    auditing::audit(tag, Act::Destroy, user_id, &mut tx).await?;
 
     sqlx::query!("DELETE FROM tags WHERE tag_id = $1", tag.tag_id)
-        .execute(&mut *db)
+        .execute(&mut *tx)
         .await?;
 
-    Ok(message_ids)
+    reindex(&message_ids, &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(Effects::new().all_pages())
 }
 
-pub async fn reindex(message_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreError> {
+async fn reindex(message_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreError> {
     for &message_id in message_ids {
         cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut *db).await?;
     }

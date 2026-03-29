@@ -58,6 +58,21 @@ pub async fn remove_message_documents(message_ids: &[i64], db: impl PgExecutor<'
     Ok(())
 }
 
+pub async fn remove_cite_documents(cite_ids: &[i64], db: impl PgExecutor<'_>) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE reference_id = ANY($1)
+          AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'cites')
+        "#,
+        cite_ids
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
 pub async fn upsert_document(document: &Document<'_>, db: impl PgExecutor<'_>) -> Result<(), CoreError> {
     sqlx::query!(
         r#"

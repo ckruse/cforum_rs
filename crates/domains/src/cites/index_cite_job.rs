@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
 use super::{Cite, get_cite};
-use crate::search::{Document, sections, upsert_document};
+use crate::search::{Document, remove_cite_documents, sections, upsert_document};
 use crate::{AppState, paths};
 
 #[derive(Serialize, Deserialize)]
@@ -47,6 +47,7 @@ impl WorkerJob<AppState> for IndexCiteJob {
 
 async fn index(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     let Some(cite) = get_cite(cite_id, &state.pool).await? else {
+        remove_cite_documents(&[cite_id], &state.pool).await?;
         return Ok(());
     };
 

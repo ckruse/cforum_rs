@@ -3,8 +3,10 @@ use cf_core::validations::FieldErrors;
 use serde_json::json;
 use sqlx::{Acquire, PgConnection, PgExecutor, Postgres};
 
-use super::{conflict_error, get_tag_by_id};
+use super::{Tag, conflict_error, get_tag_by_id};
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
+use crate::page_cache::Site;
 
 pub const MAX_SYNONYM_LENGTH: usize = 250;
 
@@ -98,12 +100,16 @@ pub async fn synonym_problems(
     Ok(errors)
 }
 
+fn tag_page(tag: &Tag) -> Effects {
+    Effects::new().page(Site::Forum, format!("/tags/{}", tag.slug))
+}
+
 pub async fn create_synonym(
-    tag_id: i64,
+    tag: &Tag,
     synonym: &str,
     user_id: Option<i64>,
     db: impl Acquire<'_, Database = Postgres>,
-) -> Result<Synonym, CoreError> {
+) -> Result<(Synonym, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     synonym_problems(synonym, None, &mut tx).await?.into_result()?;
@@ -111,7 +117,7 @@ pub async fn create_synonym(
     let synonym = sqlx::query_as!(
         Synonym,
         "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) RETURNING *",
-        tag_id,
+        tag.tag_id,
         synonym
     )
     .fetch_one(&mut *tx)
@@ -121,15 +127,16 @@ pub async fn create_synonym(
     auditing::audit(&synonym, Act::Create, user_id, &mut tx).await?;
     tx.commit().await?;
 
-    Ok(synonym)
+    Ok((synonym, tag_page(tag)))
 }
 
 pub async fn update_synonym(
+    tag: &Tag,
     tag_synonym_id: i64,
     synonym: &str,
     user_id: Option<i64>,
     db: impl Acquire<'_, Database = Postgres>,
-) -> Result<Synonym, CoreError> {
+) -> Result<(Synonym, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     synonym_problems(synonym, Some(tag_synonym_id), &mut tx)
@@ -149,14 +156,15 @@ pub async fn update_synonym(
     auditing::audit(&synonym, Act::Update, user_id, &mut tx).await?;
     tx.commit().await?;
 
-    Ok(synonym)
+    Ok((synonym, tag_page(tag)))
 }
 
 pub async fn delete_synonym(
+    tag: &Tag,
     synonym: &Synonym,
     user_id: Option<i64>,
     db: impl Acquire<'_, Database = Postgres>,
-) -> Result<(), CoreError> {
+) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
 
     auditing::audit(synonym, Act::Destroy, user_id, &mut tx).await?;
@@ -167,5 +175,5 @@ pub async fn delete_synonym(
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(tag_page(tag))
 }

@@ -9,8 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::effects::Effects;
-use cf_domains::page_cache::{CachePolicy, Site};
+use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, EditTag, EditTagSynonyms, Policy};
 use cf_domains::tags::synonyms::{self, Synonym};
 use cf_domains::tags::{RelatedTag, Tag};
@@ -322,19 +321,17 @@ pub async fn create(
     CreateTag::new(ctx.actor()).check()?;
 
     let suggest = data.suggest();
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let tag = match tags::create_tag(&data.tag_name, suggest, ctx.user_id(), &mut tx).await {
-        Ok(tag) => tag,
+    let (tag, effects) = match tags::create_tag(&data.tag_name, suggest, ctx.user_id(), &mut conn).await {
+        Ok(created) => created,
         Err(CoreError::Validation(errors)) => {
             return Ok(unprocessable(new_form(ctx, data.tag_name, suggest, errors)));
         }
         Err(err) => return Err(err.into()),
     };
 
-    tx.commit().await?;
-
-    Effects::new().page(Site::Forum, "/tags").apply(&state).await;
+    effects.apply(&state).await;
     session.insert("flash", "Das Tag wurde erfolgreich angelegt.").await?;
 
     Ok(helpers::redirect(StatusCode::SEE_OTHER, &paths::show_tag_path(&ctx.config, &tag)))
@@ -353,10 +350,11 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
     EditTag::new(action.ctx.actor()).check()?;
 
     let suggest = data.suggest();
-    let mut tx = action.state.pool.begin().await?;
+    let mut conn = action.state.pool.acquire().await?;
+    let updated = tags::update_tag(&action.tag, &data.tag_name, suggest, action.ctx.user_id(), &mut conn).await;
 
-    let tag = match tags::update_tag(action.tag.tag_id, &data.tag_name, suggest, action.ctx.user_id(), &mut tx).await {
-        Ok(tag) => tag,
+    let (tag, effects) = match updated {
+        Ok(updated) => updated,
         Err(CoreError::Validation(errors)) => {
             let form = edit_form(action.ctx.clone(), &action.tag, data.tag_name, suggest, errors);
             return Ok(unprocessable(form));
@@ -364,14 +362,7 @@ pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Res
         Err(err) => return Err(err.into()),
     };
 
-    if tag.tag_name != action.tag.tag_name {
-        let message_ids = tags::message_ids(tag.tag_id, &mut *tx).await?;
-        tags::reindex(&message_ids, &mut tx).await?;
-    }
-
-    tx.commit().await?;
-
-    Effects::new().all_pages().apply(&action.state).await;
+    effects.apply(&action.state).await;
 
     action
         .redirect("Das Tag wurde erfolgreich gespeichert.", &paths::show_tag_path(&action.ctx.config, &tag))
@@ -449,10 +440,8 @@ pub struct MergeForm {
 pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Result<Response, WebError> {
     EditTag::new(action.ctx.actor()).check()?;
 
-    let mut tx = action.state.pool.begin().await?;
-
     let target = match data.existing_tag_id {
-        Some(tag_id) if tag_id != action.tag.tag_id => tags::get_tag_by_id(tag_id, &mut *tx).await?,
+        Some(tag_id) if tag_id != action.tag.tag_id => tags::get_tag_by_id(tag_id, &action.state.pool).await?,
         _ => None,
     };
 
@@ -465,16 +454,17 @@ pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Re
         return Ok(unprocessable(form));
     };
 
-    let message_ids = tags::merge(&action.tag, &target, action.ctx.user_id(), &mut tx).await?;
-    tags::reindex(&message_ids, &mut tx).await?;
-    tx.commit().await?;
+    let mut conn = action.state.pool.acquire().await?;
+
+    tags::merge(&action.tag, &target, action.ctx.user_id(), &mut conn)
+        .await?
+        .apply(&action.state)
+        .await;
 
     let flash = format!(
         "Das Tag „{}“ wurde erfolgreich mit dem Tag „{}“ zusammengeführt.",
         action.tag.tag_name, target.tag_name
     );
-
-    Effects::new().all_pages().apply(&action.state).await;
 
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &target))
@@ -530,13 +520,14 @@ pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> 
         .into_response());
     }
 
-    let mut tx = action.state.pool.begin().await?;
-    let message_ids = tags::delete_tag(tag, action.ctx.user_id(), &mut tx).await?;
-    tags::reindex(&message_ids, &mut tx).await?;
-    tx.commit().await?;
+    let mut conn = action.state.pool.acquire().await?;
+
+    tags::delete_tag(tag, action.ctx.user_id(), &mut conn)
+        .await?
+        .apply(&action.state)
+        .await;
 
     let flash = format!("Das Tag „{}“ wurde gelöscht.", tag.tag_name);
-    Effects::new().all_pages().apply(&action.state).await;
     action.redirect(&flash, &paths::tags_path(&action.ctx.config)).await
 }
 
@@ -616,8 +607,8 @@ pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymF
 
     let mut conn = action.state.pool.acquire().await?;
 
-    match synonyms::create_synonym(action.tag.tag_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
-        Ok(_) => {}
+    match synonyms::create_synonym(&action.tag, &data.synonym, action.ctx.user_id(), &mut *conn).await {
+        Ok((_, effects)) => effects.apply(&action.state).await,
 
         Err(CoreError::Validation(errors)) => {
             return Ok(unprocessable(new_synonym_form(action.ctx.clone(), action.tag.clone(), data.synonym, errors)));
@@ -627,7 +618,6 @@ pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymF
     }
 
     let flash = format!("Das Synonym „{}“ wurde angelegt.", data.synonym);
-    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &action.tag))
         .await
@@ -654,8 +644,8 @@ pub async fn update_synonym(
     let existing = load_synonym(&action, synonym_id).await?;
     let mut conn = action.state.pool.acquire().await?;
 
-    match synonyms::update_synonym(synonym_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
-        Ok(_) => {}
+    match synonyms::update_synonym(&action.tag, synonym_id, &data.synonym, action.ctx.user_id(), &mut *conn).await {
+        Ok((_, effects)) => effects.apply(&action.state).await,
 
         Err(CoreError::Validation(errors)) => {
             let form = edit_synonym_form(action.ctx.clone(), action.tag.clone(), &existing, data.synonym, errors);
@@ -666,7 +656,6 @@ pub async fn update_synonym(
     }
 
     let flash = format!("Das Synonym „{}“ wurde gespeichert.", data.synonym);
-    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, &action.tag))
         .await
@@ -702,10 +691,12 @@ pub async fn delete_synonym(
         .into_response());
     }
 
-    synonyms::delete_synonym(&synonym, action.ctx.user_id(), &action.state.pool).await?;
+    synonyms::delete_synonym(tag, &synonym, action.ctx.user_id(), &action.state.pool)
+        .await?
+        .apply(&action.state)
+        .await;
 
     let flash = format!("Das Synonym „{}“ wurde gelöscht.", synonym.synonym);
-    action.invalidate_tag_page().await;
     action
         .redirect(&flash, &paths::show_tag_path(&action.ctx.config, tag))
         .await

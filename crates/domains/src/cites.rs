@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use cf_core::CoreError;
 use cf_core::config::Config;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use jiff_sqlx::DateTime;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,7 @@ use sqlx::{Acquire, PgConnection, PgExecutor};
 
 use crate::accounts::Author;
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
 use crate::messages::MessageWithThread;
 use crate::paths;
 use crate::profiles::MonthCount;
@@ -283,6 +285,10 @@ pub async fn create(
     vote(cite.cite_id, new.creator_user_id, CiteVoteType::Up, &mut tx).await?;
     auditing::audit(&cite, Act::Create, Some(new.creator_user_id), &mut tx).await?;
 
+    let cite_id = cite.cite_id;
+    cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
+    cf_jobs::enqueue(NotifyNewCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
+
     tx.commit().await?;
 
     Ok(cite)
@@ -352,30 +358,24 @@ pub async fn update(
 
     auditing::audit(&updated, Act::Update, Some(user_id), &mut tx).await?;
 
+    let cite_id = updated.cite_id;
+    cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
+
     tx.commit().await?;
 
     Ok(updated)
 }
 
-pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
-    remove(cite, Act::Destroy, Some(user_id), db).await
+pub async fn delete(cite: &Cite, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    let notified = remove(cite, Act::Destroy, Some(user_id), db).await?;
+
+    Ok(Effects::new().counts_changed_for(notified))
 }
 
 async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
     let mut tx = db.begin().await?;
 
     auditing::audit(cite, act, user_id, &mut tx).await?;
-
-    sqlx::query!(
-        r#"
-        DELETE FROM search_documents
-        WHERE reference_id = $1
-          AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'cites')
-        "#,
-        cite.cite_id
-    )
-    .execute(&mut *tx)
-    .await?;
 
     let notified = sqlx::query_scalar!(
         "DELETE FROM notifications WHERE oid = $1 AND otype = 'cite:create' RETURNING recipient_id",
@@ -387,6 +387,9 @@ async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnecti
     sqlx::query!("DELETE FROM cites WHERE cite_id = $1", cite.cite_id)
         .execute(&mut *tx)
         .await?;
+
+    let cite_id = cite.cite_id;
+    cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
 
     tx.commit().await?;
 

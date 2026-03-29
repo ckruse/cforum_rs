@@ -7,14 +7,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_domains::cites::{
-    self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, IndexCiteJob, NewCite,
-    NotifyNewCiteJob,
-};
-use cf_domains::effects::Effects;
+use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
 use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -308,9 +303,9 @@ pub async fn create(
         creator_user_id: user.user_id,
     };
 
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    let cite = match cites::create(&new_cite, &ctx.config, &ctx.settings, &forum_ids, &mut tx).await {
+    let cite = match cites::create(&new_cite, &ctx.config, &ctx.settings, &forum_ids, &mut conn).await {
         Ok(cite) => cite,
 
         Err(CoreError::Validation(errors)) => {
@@ -321,9 +316,6 @@ pub async fn create(
     };
 
     let cite_id = cite.cite_id;
-    cf_jobs::enqueue(IndexCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
-    cf_jobs::enqueue(NotifyNewCiteJob { cite_id }, EnqueueOpts::default(), &mut tx).await?;
-    tx.commit().await?;
 
     session
         .insert("flash", "Das Zitat wurde erfolgreich vorgeschlagen.")
@@ -380,9 +372,9 @@ pub async fn update(
     let forum_ids = ctx.visible_forums.iter().map(|f| f.forum_id).collect::<Vec<_>>();
     let changes = CiteChanges { input, creator };
 
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
 
-    match cites::update(&cite, &changes, user.user_id, &ctx.config, &ctx.settings, &forum_ids, &mut tx).await {
+    match cites::update(&cite, &changes, user.user_id, &ctx.config, &ctx.settings, &forum_ids, &mut conn).await {
         Ok(_) => {}
 
         Err(CoreError::Validation(errors)) => {
@@ -392,9 +384,6 @@ pub async fn update(
 
         Err(err) => return Err(err.into()),
     }
-
-    cf_jobs::enqueue(IndexCiteJob { cite_id: cite.cite_id }, EnqueueOpts::default(), &mut tx).await?;
-    tx.commit().await?;
 
     session
         .insert("flash", "Das Zitat wurde erfolgreich gespeichert.")
@@ -447,9 +436,7 @@ pub async fn delete(
     DeleteCite::new(ctx.actor()).check()?;
 
     let mut conn = state.pool.acquire().await?;
-    let users = cites::delete(&cite, user.user_id, &mut conn).await?;
-
-    Effects::new().counts_changed_for(users).apply(&state).await;
+    cites::delete(&cite, user.user_id, &mut conn).await?.apply(&state).await;
 
     session.insert("flash", "Das Zitat wurde gelöscht.").await?;
 

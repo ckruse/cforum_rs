@@ -1,9 +1,14 @@
+use cf_domains::effects::Effects;
 use cf_domains::groups::PermissionType;
+use cf_domains::search::IndexMessageJob;
 use cf_domains::tags::{self, synonyms};
 use cf_domains::visibility::Visibility;
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
+use cf_jobs::Job;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+use crate::support::queued_message_ids;
 
 async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
     sqlx::query_scalar("SELECT message_id FROM messages_tags WHERE tag_id = $1 ORDER BY message_id")
@@ -17,7 +22,7 @@ async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
 async fn merge_moves_messages_and_synonyms(db: PgPool) {
     let html = TagBuilder::new().tag_name("html").create(&db).await;
     let html5 = TagBuilder::new().tag_name("html5").create(&db).await;
-    synonyms::create_synonym(html5.tag_id, "h5", None, &db).await.unwrap();
+    let _ = synonyms::create_synonym(&html5, "h5", None, &db).await.unwrap();
 
     let both = ThreadBuilder::new().create(&db).await;
     let only_old = ThreadBuilder::new().create(&db).await;
@@ -34,15 +39,15 @@ async fn merge_moves_messages_and_synonyms(db: PgPool) {
             .await;
     }
 
-    let mut tx = db.begin().await.unwrap();
-    let message_ids = tags::merge(&html5, &html, None, &mut tx).await.unwrap();
-    tx.commit().await.unwrap();
+    let mut conn = db.acquire().await.unwrap();
+    let effects = tags::merge(&html5, &html, None, &mut conn).await.unwrap();
 
     let mut expected_ids = vec![both.message_id, only_old.message_id];
     expected_ids.sort_unstable();
-    let mut message_ids = message_ids;
+    let mut message_ids = queued_message_ids(IndexMessageJob::NAME, &db).await;
     message_ids.sort_unstable();
 
+    assert_eq!(effects, Effects::new().all_pages());
     assert_eq!(expected_ids, message_ids);
     assert_eq!(expected_ids, tag_links(&db, html.tag_id).await);
     assert_eq!(None, tags::get_tag_by_id(html5.tag_id, &db).await.unwrap());

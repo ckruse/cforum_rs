@@ -3,6 +3,7 @@ use cf_domains::cites::{
     self, Cite, CiteArchiverJob, CiteChanges, CiteInput, CiteQuery, CiteVoteType, IndexCiteJob, NewCite,
     ReindexCitesJob,
 };
+use cf_domains::effects::Effects;
 use cf_domains::paths;
 use cf_domains::settings::Options;
 use cf_fixtures::{CiteBuilder, CiteVoteBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
@@ -237,7 +238,9 @@ async fn delete_removes_cite_with_votes_and_audits(db: PgPool) {
     CiteVoteBuilder::new().cite(&cite).user(&voter).create(&db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    cites::delete(&cite, admin.user_id, &mut conn).await.unwrap();
+    let effects = cites::delete(&cite, admin.user_id, &mut conn).await.unwrap();
+
+    assert_eq!(effects, Effects::new());
 
     assert!(
         CiteQuery::new()
@@ -318,11 +321,19 @@ async fn archiver_archives_upvoted_and_discards_unvoted_old_cites(db: PgPool) {
         ]
     );
 
-    let jobs: Vec<serde_json::Value> = sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'IndexCiteJob'")
-        .fetch_all(&db)
-        .await
-        .unwrap();
-    assert_eq!(jobs, vec![serde_json::json!({ "cite_id": upvoted.cite_id })]);
+    let jobs: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'IndexCiteJob' ORDER BY id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+
+    assert_eq!(
+        jobs,
+        vec![
+            serde_json::json!({ "cite_id": upvoted.cite_id }),
+            serde_json::json!({ "cite_id": unvoted.cite_id })
+        ]
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -339,6 +350,26 @@ async fn index_cite_job_creates_section_and_document(db: PgPool) {
         cite_documents(&db).await,
         vec![(Some(cite.cite_id), format!("Zitat #{}", cite.cite_id), paths::cite_url(&state.config, cite.cite_id))]
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn index_cite_job_removes_documents_of_deleted_cites(db: PgPool) {
+    let cite = CiteBuilder::new().create(&db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let job = IndexCiteJob { cite_id: cite.cite_id };
+    let model = cf_fixtures::job_model::<IndexCiteJob>();
+
+    job.execute(state.clone(), &model).await.unwrap();
+
+    sqlx::query("DELETE FROM cites WHERE cite_id = $1")
+        .bind(cite.cite_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    job.execute(state, &model).await.unwrap();
+
+    assert!(cite_documents(&db).await.is_empty());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

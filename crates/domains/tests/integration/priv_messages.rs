@@ -1,6 +1,10 @@
 use cf_core::CoreError;
 use cf_domains::accounts::User;
+use cf_domains::effects::Effects;
+use cf_domains::live::LiveEvent;
+use cf_domains::paths;
 use cf_domains::priv_messages::{self, Column, NewPrivMessage};
+use cf_domains::settings::Options;
 use cf_fixtures::{PrivMessageBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -37,13 +41,29 @@ async fn create_stores_a_copy_for_sender_and_recipient(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
 
+    let config = cf_fixtures::config();
+    let defaults = Options::default();
     let mut conn = db.acquire().await.unwrap();
-    let created = priv_messages::create(&new_mail(&sender, &recipient, None), 0, &mut conn)
+
+    let (created, effects) =
+        priv_messages::create(&new_mail(&sender, &recipient, None), &defaults, &config, 0, &mut conn)
+            .await
+            .unwrap();
+
+    let answer = new_mail(&recipient, &sender, Some(created.thread_id));
+    let (answer, _) = priv_messages::create(&answer, &defaults, &config, 0, &mut conn)
         .await
         .unwrap();
-    let answer = priv_messages::create(&new_mail(&recipient, &sender, Some(created.thread_id)), 0, &mut conn)
-        .await
-        .unwrap();
+
+    assert_eq!(
+        effects,
+        Effects::new().notify(LiveEvent::PrivMessageCreated {
+            user_id: recipient.user_id,
+            sender: sender.username.clone(),
+            subject: "Hallo".to_owned(),
+            path: paths::mail_url(&config, created.thread_id, created.foreign_id),
+        })
+    );
 
     let own = priv_messages::get(sender.user_id, created.own_id, &db)
         .await
@@ -111,10 +131,13 @@ async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
 
+    let config = cf_fixtures::config();
     let mut conn = db.acquire().await.unwrap();
-    let created = priv_messages::create(&new_mail(&sender, &recipient, None), 0, &mut conn)
-        .await
-        .unwrap();
+
+    let (created, _) =
+        priv_messages::create(&new_mail(&sender, &recipient, None), &Options::default(), &config, 0, &mut conn)
+            .await
+            .unwrap();
 
     priv_messages::delete_thread(sender.user_id, created.thread_id, &db)
         .await
@@ -139,8 +162,10 @@ async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
 async fn create_rejects_mails_to_oneself(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
 
+    let config = cf_fixtures::config();
     let mut conn = db.acquire().await.unwrap();
-    let result = priv_messages::create(&new_mail(&sender, &sender, None), 0, &mut conn).await;
+    let result =
+        priv_messages::create(&new_mail(&sender, &sender, None), &Options::default(), &config, 0, &mut conn).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))));
 }

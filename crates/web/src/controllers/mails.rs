@@ -12,14 +12,11 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, Author, ContextCount};
 use cf_domains::effects::Effects;
-use cf_domains::live::LiveEvent;
 use cf_domains::messages::composition;
-use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage, PrivMessageMailerJob};
-use cf_domains::settings::{self, Notify, SortOrder};
+use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage};
+use cf_domains::settings::SortOrder;
 use cf_domains::{AppState, media, paths as domain_paths, threads};
-use cf_jobs::EnqueueOpts;
 use serde::Deserialize;
-use sqlx::PgConnection;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
@@ -435,9 +432,10 @@ pub async fn create(
         thread_id: parent.as_ref().map(|parent| parent.thread_id),
     };
 
-    let mut tx = state.pool.begin().await?;
+    let mut conn = state.pool.acquire().await?;
+    let defaults = state.settings(None);
 
-    let created = match priv_messages::create(&mail, max_length, &mut tx).await {
+    let (created, effects) = match priv_messages::create(&mail, &defaults, &state.config, max_length, &mut conn).await {
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
@@ -448,24 +446,7 @@ pub async fn create(
         Err(err) => return Err(err.into()),
     };
 
-    if wants_mail(&state, recipient.user_id, &mut tx).await? {
-        let job = PrivMessageMailerJob {
-            priv_message_id: created.foreign_id,
-        };
-        cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
-    }
-
-    tx.commit().await?;
-
-    Effects::new()
-        .notify(LiveEvent::PrivMessageCreated {
-            user_id: recipient.user_id,
-            sender: user.username.clone(),
-            subject: data.subject.clone(),
-            path: domain_paths::mail_url(&state.config, created.thread_id, created.foreign_id),
-        })
-        .apply(&state)
-        .await;
+    effects.apply(&state).await;
 
     session
         .insert("flash", "Private Nachricht erfolgreich gespeichert.")
@@ -528,17 +509,6 @@ async fn named_recipient(username: &str, state: &AppState) -> Result<Result<acco
     let recipient = accounts::get_active_user_by_username(username, &state.pool).await?;
 
     Ok(recipient.ok_or("gibt es nicht"))
-}
-
-async fn wants_mail(state: &AppState, user_id: i64, conn: &mut PgConnection) -> Result<bool, CoreError> {
-    let defaults = state.settings(None);
-
-    let notify = match settings::load_user_settings(user_id, &mut *conn).await? {
-        Some(own) => own.options.0.notify_on_new_mail.or(defaults.notify_on_new_mail),
-        None => defaults.notify_on_new_mail,
-    };
-
-    Ok(notify == Some(Notify::Email))
 }
 
 #[derive(Debug, Default, Deserialize)]

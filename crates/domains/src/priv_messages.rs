@@ -1,11 +1,16 @@
 use cf_core::CoreError;
+use cf_core::config::Config;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
 use serde::Deserialize;
-use sqlx::{PgConnection, PgExecutor};
+use sqlx::{Connection, PgConnection, PgExecutor};
 
-use crate::CountResult;
+use crate::effects::Effects;
+use crate::live::LiveEvent;
+use crate::settings::{self, Notify, Options};
+use crate::{CountResult, paths};
 
 mod priv_message_mailer_job;
 
@@ -318,8 +323,16 @@ pub struct Created {
     pub foreign_id: i64,
 }
 
-pub async fn create(mail: &NewPrivMessage, max_length: usize, db: &mut PgConnection) -> Result<Created, CoreError> {
+pub async fn create(
+    mail: &NewPrivMessage,
+    defaults: &Options,
+    config: &Config,
+    max_length: usize,
+    db: &mut PgConnection,
+) -> Result<(Created, Effects), CoreError> {
     validate(&mail.subject, &mail.body, mail.sender_id, Some(mail.recipient_id), max_length).into_result()?;
+
+    let mut tx = db.begin().await?;
 
     let foreign = sqlx::query!(
         r#"
@@ -339,7 +352,7 @@ pub async fn create(mail: &NewPrivMessage, max_length: usize, db: &mut PgConnect
         mail.body,
         mail.thread_id
     )
-    .fetch_one(&mut *db)
+    .fetch_one(&mut *tx)
     .await?;
 
     let own_id = sqlx::query_scalar!(
@@ -359,14 +372,42 @@ pub async fn create(mail: &NewPrivMessage, max_length: usize, db: &mut PgConnect
         mail.body,
         foreign.thread_id
     )
-    .fetch_one(&mut *db)
+    .fetch_one(&mut *tx)
     .await?;
 
-    Ok(Created {
+    if wants_mail(mail.recipient_id, defaults, &mut tx).await? {
+        let job = PrivMessageMailerJob {
+            priv_message_id: foreign.priv_message_id,
+        };
+
+        cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
+    }
+
+    tx.commit().await?;
+
+    let created = Created {
         thread_id: foreign.thread_id,
         own_id,
         foreign_id: foreign.priv_message_id,
-    })
+    };
+
+    let effects = Effects::new().notify(LiveEvent::PrivMessageCreated {
+        user_id: mail.recipient_id,
+        sender: mail.sender_name.clone(),
+        subject: mail.subject.clone(),
+        path: paths::mail_url(config, created.thread_id, created.foreign_id),
+    });
+
+    Ok((created, effects))
+}
+
+async fn wants_mail(user_id: i64, defaults: &Options, db: &mut PgConnection) -> Result<bool, CoreError> {
+    let notify = match settings::load_user_settings(user_id, &mut *db).await? {
+        Some(own) => own.options.0.notify_on_new_mail.or(defaults.notify_on_new_mail),
+        None => defaults.notify_on_new_mail,
+    };
+
+    Ok(notify == Some(Notify::Email))
 }
 
 pub fn validate(
