@@ -1,5 +1,6 @@
 mod archiver;
 mod create;
+mod latest_message;
 mod moderation;
 
 use cf_domains::messages::Flags;
