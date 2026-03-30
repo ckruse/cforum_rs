@@ -1,15 +1,13 @@
 use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path};
-use axum::http::StatusCode;
 use axum::http::request::Parts;
-use axum::response::Response;
+use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::tags::{self, Tag};
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 
@@ -24,7 +22,7 @@ impl TagAction {
     pub async fn redirect(&self, flash: &str, url: &str) -> Result<Response, WebError> {
         self.session.insert("flash", flash).await?;
 
-        Ok(helpers::redirect(StatusCode::SEE_OTHER, url))
+        Ok(Redirect::to(url).into_response())
     }
 }
 

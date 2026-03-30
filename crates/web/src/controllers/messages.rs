@@ -41,8 +41,8 @@ use crate::{identity, paths};
 mod utils;
 
 use utils::{
-    AcceptTarget, DeleteVersionTarget, DownvoteTarget, EditTarget, FlagTarget, MessageAction, MessageTarget,
-    ModerateTarget, RemoveAction, RetagTarget, SplitTarget, Target, UpvoteTarget, VersionsTarget,
+    AcceptTarget, AnswerTarget, DeleteVersionTarget, DownvoteTarget, EditTarget, FlagTarget, MessageAction,
+    MessageTarget, ModerateTarget, RemoveAction, RetagTarget, SplitTarget, UpvoteTarget, VersionsTarget,
 };
 
 #[derive(Debug, Deserialize)]
@@ -96,33 +96,32 @@ impl NewAnswerTpl {
 
 #[debug_handler(state = AppState)]
 pub async fn new(
-    ctx: Ctx,
     cookies: Cookies,
-    target: Target,
+    target: AnswerTarget,
     Query(params): Query<NewParams>,
 ) -> Result<Response, WebError> {
+    let ctx = &target.ctx;
     let with_quote = params
         .with_quote
         .unwrap_or(ctx.settings.quote_by_default == Some(QuoteByDefault::Yes));
 
-    spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.form_url(&ctx));
-    let form_data = MessageInput::for_answer(&ctx, &cookies, target.parent(), with_quote);
+    spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
+    let form_data = MessageInput::for_answer(ctx, &cookies, target.message(), with_quote);
 
-    Ok(answer_form(ctx.clone(), &ctx.settings, &target, form_data, FieldErrors::new(), Vec::new(), None)
-        .into_response())
+    Ok(answer_form(&target, &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
 }
 
 #[debug_handler]
 pub async fn create(
     State(state): State<AppState>,
-    ctx: Ctx,
     session: Session,
     cookies: Cookies,
     ClientIp(ip): ClientIp,
-    target: Target,
+    target: AnswerTarget,
     HtmlForm(data): HtmlForm<MessageInput>,
 ) -> Result<Response, WebError> {
-    let parent_url = paths::message_url(&ctx, Some(&target.forum), &target.thread, target.mid);
+    let ctx = &target.ctx;
+    let parent_url = target.message_url();
 
     if !data.website.is_empty() {
         spam::NEW_ANSWER.log_rejection("honeypot", ip);
@@ -133,14 +132,14 @@ pub async fn create(
         FormCheck::Valid => {}
 
         FormCheck::Expired => {
-            spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.form_url(&ctx));
+            spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
 
             let mut errors = FieldErrors::new();
             errors.add("form", spam::EXPIRED_MESSAGE);
 
             return Ok((
                 StatusCode::UNPROCESSABLE_ENTITY,
-                answer_form(ctx.clone(), &ctx.settings, &target, data, errors, Vec::new(), None),
+                answer_form(&target, &ctx.settings, data, errors, Vec::new(), None),
             )
                 .into_response());
         }
@@ -153,8 +152,8 @@ pub async fn create(
 
     let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
     let create_tags = CreateTag::new(ctx.actor()).allowed();
-    let uuid = identity::anonymous_uuid(&ctx);
-    let input = data.to_new_message(&ctx, uuid.clone());
+    let uuid = identity::anonymous_uuid(ctx);
+    let input = data.to_new_message(ctx, uuid.clone());
 
     let tags = tags::resolve(&input.tags, &state.pool).await?;
     let errors = create::validate(&input, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
@@ -162,7 +161,7 @@ pub async fn create(
     if !errors.is_empty() {
         return Ok((
             StatusCode::UNPROCESSABLE_ENTITY,
-            answer_form(ctx, &settings, &target, data, errors, tags.unknown.clone(), None),
+            answer_form(&target, &settings, data, errors, tags.unknown.clone(), None),
         )
             .into_response());
     }
@@ -170,11 +169,11 @@ pub async fn create(
     let mentions = accounts::resolve_mentions(&input.content, &state.pool).await?;
 
     if data.preview {
-        let preview = preview_html(&ctx, &input.content, &mentions);
-        return Ok(answer_form(ctx, &settings, &target, data, errors, Vec::new(), Some(preview)).into_response());
+        let preview = preview_html(ctx, &input.content, &mentions);
+        return Ok(answer_form(&target, &settings, data, errors, Vec::new(), Some(preview)).into_response());
     }
 
-    if let Err(retry_after) = hit_post_limit(&state, &ctx, ip).await {
+    if let Err(retry_after) = hit_post_limit(&state, ctx, ip).await {
         tracing::info!(%ip, "answer creation limit exceeded");
         return Err(WebError::TooManyRequests(retry_after));
     }
@@ -188,7 +187,7 @@ pub async fn create(
     let parent = MessageRef {
         forum: &target.forum,
         thread: &target.thread,
-        message: target.parent(),
+        message: target.message(),
     };
 
     let mut conn = state.pool.acquire().await?;
@@ -197,7 +196,7 @@ pub async fn create(
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
-            let form = answer_form(ctx, &settings, &target, data, errors, tags.unknown.clone(), None);
+            let form = answer_form(&target, &settings, data, errors, tags.unknown.clone(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
@@ -214,25 +213,25 @@ pub async fn create(
 
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
-    Ok(helpers::redirect_to_message(&ctx, &target.thread, message_id, StatusCode::SEE_OTHER))
+    Ok(Redirect::to(&paths::message_url(ctx, Some(&target.forum), &target.thread, message_id)).into_response())
 }
 
 fn answer_form(
-    ctx: Ctx,
+    target: &AnswerTarget,
     settings: &Options,
-    target: &Target,
     form_data: MessageInput,
     errors: FieldErrors,
     unknown_tags: Vec<String>,
     preview: Option<String>,
 ) -> NewAnswerTpl {
     let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
-    let cancel_url = paths::message_url(&ctx, Some(&target.forum), &target.thread, target.mid);
+    let ctx = &target.ctx;
+    let cancel_url = target.message_url();
 
     let parent = if preview.is_none() {
-        let root = target.thread.root().unwrap_or(target.parent());
-        let builder = PostingBuilder::new(&ctx, &target.thread, root, target.mid, &cancel_url).without_controls();
-        Some(builder.posting(target.parent(), None, 2, false).to_string())
+        let root = target.thread.root().unwrap_or(target.message());
+        let builder = PostingBuilder::new(ctx, &target.thread, root, target.mid, &cancel_url).without_controls();
+        Some(builder.posting(target.message(), None, 2, false).to_string())
     } else {
         None
     };
@@ -246,7 +245,7 @@ fn answer_form(
         min_length: settings.min_message_length.unwrap_or_default(),
         max_length: settings.max_message_length.unwrap_or_default(),
         upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
-        action_url: target.form_url(&ctx),
+        action_url: target.action_url("new"),
         thread_id: target.thread.thread_id,
         cancel_url,
         parent,
@@ -254,7 +253,7 @@ fn answer_form(
         errors,
         unknown_tags,
         preview,
-        ctx,
+        ctx: ctx.clone(),
     }
 }
 
@@ -308,14 +307,9 @@ pub async fn unread(
     Effects::new().counts_changed(action.user_id).apply(&state).await;
 
     let message = "Der Beitrag wurde als ungelesen markiert.";
+    let url = action.back_url_outside_thread(params.return_to.as_deref());
 
-    if helpers::wants_json(&action.headers) {
-        return Ok(helpers::json_message(message));
-    }
-
-    action.session.insert("flash", message).await?;
-
-    Ok(Redirect::to(&action.back_url_outside_thread(params.return_to.as_deref())).into_response())
+    helpers::flash_or_json(&action.session, &action.headers, message, &url).await
 }
 
 #[debug_handler(state = AppState)]
@@ -430,7 +424,7 @@ async fn voting_response<C>(
 
     if !helpers::wants_json(headers) {
         session.insert("flash", message).await?;
-        return Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.back_url(headers, return_to)));
+        return Ok(Redirect::to(&target.back_url(headers, return_to)).into_response());
     }
 
     let accept_url = target.action_url(if vote_state.accepted { "unaccept" } else { "accept" });
@@ -535,7 +529,7 @@ pub async fn retag(
 
     session.insert("flash", "Die Tags wurden neu vergeben.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[derive(Debug, Template, WebTemplate)]
@@ -682,7 +676,7 @@ pub async fn update(
 
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[derive(Debug, Template, WebTemplate)]
@@ -856,7 +850,7 @@ pub async fn split(
 
     let url = paths::message_url(ctx, Some(&to), &new_thread, message_id);
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &url))
+    Ok(Redirect::to(&url).into_response())
 }
 
 #[derive(Template, WebTemplate)]
@@ -923,7 +917,7 @@ pub async fn delete_version(
 
     session.insert("flash", "Die Version wurde gelöscht.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.action_url("versions")))
+    Ok(Redirect::to(&target.action_url("versions")).into_response())
 }
 
 #[debug_handler]
@@ -1057,7 +1051,7 @@ pub async fn delete(
 
     session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[debug_handler(state = AppState)]
@@ -1092,7 +1086,7 @@ pub async fn no_answer(
         .insert("flash", "Antworten auf den Beitrag wurden verboten.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[debug_handler(state = AppState)]
@@ -1112,7 +1106,7 @@ pub async fn answer(
         .insert("flash", "Antworten auf den Beitrag sind wieder erlaubt.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[debug_handler(state = AppState)]
@@ -1131,7 +1125,7 @@ pub async fn restore(
 
     session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1223,5 +1217,5 @@ pub async fn flag(
         .insert("flash", "Der Beitrag wurde erfolgreich gemeldet.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &target.message_url()))
+    Ok(Redirect::to(&target.message_url()).into_response())
 }

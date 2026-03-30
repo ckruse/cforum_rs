@@ -6,7 +6,7 @@ use axum::body::Body;
 use axum::debug_handler;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::media::Medium;
 use cf_domains::policies::{DeleteImage, ListImages, Policy};
 use cf_domains::{AppState, media, paths as domain_paths};
@@ -203,5 +203,5 @@ pub async fn delete(
 
     session.insert("flash", "Das Bild wurde gelöscht.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::images_url(&ctx.config)))
+    Ok(Redirect::to(&domain_paths::images_url(&ctx.config)).into_response())
 }

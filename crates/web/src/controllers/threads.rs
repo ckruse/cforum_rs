@@ -42,8 +42,8 @@ use crate::{identity, page_cache, paths};
 mod utils;
 
 use utils::{
-    ThreadAction, auto_open_state, check_create_access, list_base_url, list_query, live_list, mark_shown_read,
-    move_page, move_targets, new_thread_form, target_forum,
+    ModerateThreadAction, PersonalThreadAction, auto_open_state, check_create_access, list_base_url, list_query,
+    live_list, mark_shown_read, move_page, move_targets, new_thread_form, target_forum,
 };
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
@@ -472,7 +472,7 @@ pub async fn show_thread(
 }
 
 #[debug_handler(state = AppState)]
-pub async fn open(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn open(action: PersonalThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     let open_state = auto_open_state(&action.ctx, &action.thread);
     threads::open_thread(action.thread.thread_id, action.user_id, open_state, &action.pool).await?;
 
@@ -482,7 +482,7 @@ pub async fn open(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<
 }
 
 #[debug_handler(state = AppState)]
-pub async fn close(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn close(action: PersonalThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     let open_state = auto_open_state(&action.ctx, &action.thread);
     threads::close_thread(action.thread.thread_id, action.user_id, open_state, &action.pool).await?;
 
@@ -492,7 +492,7 @@ pub async fn close(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result
 }
 
 #[debug_handler(state = AppState)]
-pub async fn hide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn hide(action: PersonalThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     threads::hide_thread(action.thread.thread_id, action.user_id, &action.pool).await?;
 
     action
@@ -501,7 +501,7 @@ pub async fn hide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<
 }
 
 #[debug_handler(state = AppState)]
-pub async fn unhide(action: ThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+pub async fn unhide(action: PersonalThreadAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     threads::unhide_thread(action.thread.thread_id, action.user_id, &action.pool).await?;
 
     action
@@ -520,7 +520,7 @@ pub struct MarkReadParams {
 #[debug_handler(state = AppState)]
 pub async fn mark_read(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: PersonalThreadAction,
     HtmlForm(params): HtmlForm<MarkReadParams>,
 ) -> Result<Response, WebError> {
     if !params.message_ids.is_empty() {
@@ -549,12 +549,11 @@ pub async fn mark_read(
 #[debug_handler(state = AppState)]
 pub async fn sticky(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::stick(forum, &action.thread, action.user_id, &mut conn)
+    moderation::stick(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -567,12 +566,11 @@ pub async fn sticky(
 #[debug_handler(state = AppState)]
 pub async fn unsticky(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::unstick(forum, &action.thread, action.user_id, &mut conn)
+    moderation::unstick(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -585,12 +583,11 @@ pub async fn unsticky(
 #[debug_handler(state = AppState)]
 pub async fn no_archive(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::forbid_archive(forum, &action.thread, action.user_id, &mut conn)
+    moderation::forbid_archive(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -603,12 +600,11 @@ pub async fn no_archive(
 #[debug_handler(state = AppState)]
 pub async fn do_archive(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    let forum = action.moderated_forum()?;
     let mut conn = state.pool.acquire().await?;
-    moderation::allow_archive(forum, &action.thread, action.user_id, &mut conn)
+    moderation::allow_archive(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -650,19 +646,16 @@ impl MoveTpl {
 }
 
 #[debug_handler(state = AppState)]
-pub async fn move_form(action: ThreadAction) -> Result<Response, WebError> {
-    let forum = action.moderated_forum()?;
-
-    Ok(move_page(&action, forum, MoveForm::default(), FieldErrors::new()).into_response())
+pub async fn move_form(action: ModerateThreadAction) -> Result<Response, WebError> {
+    Ok(move_page(&action, MoveForm::default(), FieldErrors::new()).into_response())
 }
 
 #[debug_handler(state = AppState)]
 pub async fn move_thread(
     State(state): State<AppState>,
-    action: ThreadAction,
+    action: ModerateThreadAction,
     HtmlForm(form): HtmlForm<MoveForm>,
 ) -> Result<Response, WebError> {
-    let from = action.moderated_forum()?;
     let target = move_targets(&action)
         .into_iter()
         .find(|forum| Some(forum.forum_id) == form.forum_id);
@@ -671,12 +664,12 @@ pub async fn move_thread(
         let mut errors = FieldErrors::new();
         errors.add("forum_id", "Bitte ein Forum wählen.");
 
-        return Ok((StatusCode::UNPROCESSABLE_ENTITY, move_page(&action, from, form, errors)).into_response());
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, move_page(&action, form, errors)).into_response());
     };
 
     let mut conn = state.pool.acquire().await?;
 
-    moderation::move_thread(&action.thread, from, &to, action.user_id, &mut conn)
+    moderation::move_thread(&action.thread, &action.forum, &to, action.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -685,7 +678,7 @@ pub async fn move_thread(
 
     let url = paths::message_url(&action.ctx, Some(&to), &action.thread, action.thread.message_id);
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &url))
+    Ok(Redirect::to(&url).into_response())
 }
 
 #[derive(Debug, Template, WebTemplate)]
@@ -851,5 +844,6 @@ pub async fn create(
 
     session.insert("flash", "Thread erfolgreich erstellt.").await?;
 
-    Ok(helpers::redirect_to_message(&ctx, &thread, message_id, StatusCode::SEE_OTHER))
+    Ok(Redirect::to(&paths::message_url(&ctx, helpers::thread_forum(&ctx, &thread), &thread, message_id))
+        .into_response())
 }

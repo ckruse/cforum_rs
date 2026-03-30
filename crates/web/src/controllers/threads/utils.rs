@@ -1,9 +1,10 @@
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::Response;
 use cf_core::validations::FieldErrors;
 use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
@@ -27,39 +28,52 @@ use crate::return_url::return_url;
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::view_options::{ViewOptions, order_str};
 
-pub struct ThreadAction {
+pub trait ThreadCheck {
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread) -> Result<(), WebError>;
+}
+
+pub struct Personal;
+pub struct Moderate;
+
+impl ThreadCheck for Personal {
+    fn check(_ctx: &Ctx, _forum: &Forum, _thread: &Thread) -> Result<(), WebError> {
+        Ok(())
+    }
+}
+
+impl ThreadCheck for Moderate {
+    fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread) -> Result<(), WebError> {
+        ModerateForum::new(ctx.actor(), forum).check()?;
+
+        Ok(())
+    }
+}
+
+pub type PersonalThreadAction = ThreadAction<Personal>;
+pub type ModerateThreadAction = ThreadAction<Moderate>;
+
+pub struct ThreadAction<C> {
     pub ctx: Ctx,
     pub pool: PgPool,
     pub session: Session,
     pub headers: HeaderMap,
     pub user_id: i64,
     pub thread: Thread,
+    pub forum: Forum,
+    check: PhantomData<C>,
 }
 
-impl ThreadAction {
+impl<C> ThreadAction<C> {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
-        if helpers::wants_json(&self.headers) {
-            return Ok(helpers::json_message(flash));
-        }
-
-        self.session.insert("flash", flash).await?;
-
         let anchor = format!("t{}", self.thread.thread_id);
         let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
         let url = return_url(&self.ctx.config, &self.headers, return_to, &fallback, Some(&anchor));
 
-        Ok(Redirect::to(&url).into_response())
-    }
-
-    pub fn moderated_forum(&self) -> Result<&Forum, WebError> {
-        let forum = helpers::thread_forum(&self.ctx, &self.thread).ok_or(WebError::NotFound)?;
-        ModerateForum::new(self.ctx.actor(), forum).check()?;
-
-        Ok(forum)
+        helpers::flash_or_json(&self.session, &self.headers, flash, &url).await
     }
 }
 
-impl FromRequestParts<AppState> for ThreadAction {
+impl<C: ThreadCheck> FromRequestParts<AppState> for ThreadAction<C> {
     type Rejection = WebError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
@@ -78,6 +92,9 @@ impl FromRequestParts<AppState> for ThreadAction {
             .await?
             .ok_or(WebError::NotFound)?;
 
+        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
+        C::check(&ctx, &forum, &thread)?;
+
         Ok(Self {
             headers: parts.headers.clone(),
             pool: state.pool.clone(),
@@ -85,6 +102,8 @@ impl FromRequestParts<AppState> for ThreadAction {
             ctx,
             session,
             thread,
+            forum,
+            check: PhantomData,
         })
     }
 }
@@ -197,14 +216,14 @@ pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_
     Ok(())
 }
 
-pub fn move_targets(action: &ThreadAction) -> Vec<Arc<Forum>> {
+pub fn move_targets(action: &ModerateThreadAction) -> Vec<Arc<Forum>> {
     helpers::moderated_forums(&action.ctx)
         .into_iter()
         .filter(|forum| forum.forum_id != action.thread.forum_id)
         .collect()
 }
 
-pub fn move_page(action: &ThreadAction, forum: &Forum, input: MoveForm, errors: FieldErrors) -> MoveTpl {
+pub fn move_page(action: &ModerateThreadAction, input: MoveForm, errors: FieldErrors) -> MoveTpl {
     let subject = action.thread.root().map(|m| m.subject.as_str()).unwrap_or_default();
 
     MoveTpl {
@@ -212,11 +231,11 @@ pub fn move_page(action: &ThreadAction, forum: &Forum, input: MoveForm, errors: 
         action_url: paths::thread_action_url(
             &action.ctx.config,
             &action.ctx.url_flags,
-            Some(forum),
+            Some(&action.forum),
             &action.thread,
             "move",
         ),
-        cancel_url: paths::message_url(&action.ctx, Some(forum), &action.thread, action.thread.message_id),
+        cancel_url: paths::message_url(&action.ctx, Some(&action.forum), &action.thread, action.thread.message_id),
         forums: move_targets(action),
         ctx: action.ctx.clone(),
         input,

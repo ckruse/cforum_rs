@@ -5,7 +5,7 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
@@ -334,7 +334,7 @@ pub async fn create(
     effects.apply(&state).await;
     session.insert("flash", "Das Tag wurde erfolgreich angelegt.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &paths::show_tag_path(&ctx.config, &tag)))
+    Ok(Redirect::to(&paths::show_tag_path(&ctx.config, &tag)).into_response())
 }
 
 #[debug_handler(state = AppState)]

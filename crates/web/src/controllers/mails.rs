@@ -452,7 +452,7 @@ pub async fn create(
         .insert("flash", "Private Nachricht erfolgreich gespeichert.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &paths::mail_url(&ctx, created.thread_id, created.own_id)))
+    Ok(Redirect::to(&paths::mail_url(&ctx, created.thread_id, created.own_id)).into_response())
 }
 
 fn mail_form(

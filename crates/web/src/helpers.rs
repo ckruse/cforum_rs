@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::Multipart;
 use axum::extract::multipart::MultipartError;
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::time;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
@@ -18,7 +18,9 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
 use serde_json::json;
+use tower_sessions::Session;
 
+use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 use crate::paths;
 use crate::url_flags::UrlFlags;
@@ -330,6 +332,21 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
         .iter()
         .filter_map(|value| value.to_str().ok())
         .any(|value| value.contains("application/json"))
+}
+
+pub async fn flash_or_json(
+    session: &Session,
+    headers: &HeaderMap,
+    flash: &str,
+    url: &str,
+) -> Result<Response, WebError> {
+    if wants_json(headers) {
+        return Ok(json_message(flash));
+    }
+
+    session.insert("flash", flash).await?;
+
+    Ok(Redirect::to(url).into_response())
 }
 
 pub fn is_js_fetch(headers: &HeaderMap) -> bool {

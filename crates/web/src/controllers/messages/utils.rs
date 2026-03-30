@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::Response;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, MessageRef};
@@ -23,58 +23,6 @@ use crate::return_url::{return_target, with_anchor};
 use crate::thread_queries::base_query;
 use crate::{helpers, paths};
 
-pub struct Target {
-    pub thread: Thread,
-    pub forum: Forum,
-    pub mid: i64,
-}
-
-impl Target {
-    pub fn parent(&self) -> &Message {
-        self.thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == self.mid)
-            .expect("parent is part of the thread")
-    }
-
-    pub fn form_url(&self, ctx: &Ctx) -> String {
-        paths::message_action_url(&ctx.config, &ctx.url_flags, Some(&self.forum), &self.thread, self.mid, "new")
-    }
-}
-
-impl FromRequestParts<AppState> for Target {
-    type Rejection = WebError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let ctx = Ctx::from_request_parts(parts, state).await?;
-        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
-        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
-
-        let thread = base_query(&ctx)
-            .slug(slug)
-            .message_id(mid)
-            .with_tags(true)
-            .fetch_optional(&state.pool)
-            .await?
-            .ok_or(WebError::NotFound)?;
-
-        let forum = helpers::thread_forum(&ctx, &thread).ok_or(WebError::NotFound)?.clone();
-        let target = Target { thread, forum, mid };
-
-        let parent = target
-            .thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == mid)
-            .ok_or(WebError::NotFound)?;
-
-        AnswerMessage::new(ctx.actor(), &target.forum, &target.thread, parent).check()?;
-
-        Ok(target)
-    }
-}
-
 pub trait TargetCheck {
     const REQUIRE_LOGIN: bool;
     const WITH_TAGS: bool;
@@ -82,6 +30,7 @@ pub trait TargetCheck {
     fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError>;
 }
 
+pub struct Answer;
 pub struct Retag;
 pub struct Edit;
 pub struct Versions;
@@ -92,6 +41,17 @@ pub struct DeleteVersion;
 pub struct Upvote;
 pub struct Downvote;
 pub struct Accept;
+
+impl TargetCheck for Answer {
+    const REQUIRE_LOGIN: bool = false;
+    const WITH_TAGS: bool = true;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        AnswerMessage::new(ctx.actor(), forum, thread, message).check()?;
+
+        Ok(())
+    }
+}
 
 impl TargetCheck for Retag {
     const REQUIRE_LOGIN: bool = true;
@@ -217,6 +177,7 @@ impl TargetCheck for Accept {
     }
 }
 
+pub type AnswerTarget = MessageTarget<Answer>;
 pub type RetagTarget = MessageTarget<Retag>;
 pub type UpvoteTarget = MessageTarget<Upvote>;
 pub type DownvoteTarget = MessageTarget<Downvote>;
@@ -344,15 +305,9 @@ pub struct MessageAction<K = Add> {
 
 impl<K> MessageAction<K> {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
-        if helpers::wants_json(&self.headers) {
-            return Ok(helpers::json_message(flash));
-        }
-
-        self.session.insert("flash", flash).await?;
-
         let target = back_url(&self.ctx, &self.headers, &self.thread, self.mid, return_to);
 
-        Ok(Redirect::to(&target).into_response())
+        helpers::flash_or_json(&self.session, &self.headers, flash, &target).await
     }
 
     pub fn back_url_outside_thread(&self, return_to: Option<&str>) -> String {

@@ -321,7 +321,7 @@ pub async fn create(
         .insert("flash", "Das Zitat wurde erfolgreich vorgeschlagen.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite_id)))
+    Ok(Redirect::to(&domain_paths::cite_url(&ctx.config, cite_id)).into_response())
 }
 
 #[debug_handler]
@@ -389,7 +389,7 @@ pub async fn update(
         .insert("flash", "Das Zitat wurde erfolgreich gespeichert.")
         .await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cite_url(&ctx.config, cite.cite_id)))
+    Ok(Redirect::to(&domain_paths::cite_url(&ctx.config, cite.cite_id)).into_response())
 }
 
 #[derive(Template, WebTemplate)]
@@ -440,5 +440,5 @@ pub async fn delete(
 
     session.insert("flash", "Das Zitat wurde gelöscht.").await?;
 
-    Ok(helpers::redirect(StatusCode::SEE_OTHER, &domain_paths::cites_url(&ctx.config)))
+    Ok(Redirect::to(&domain_paths::cites_url(&ctx.config)).into_response())
 }
