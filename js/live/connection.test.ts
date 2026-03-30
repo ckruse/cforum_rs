@@ -78,6 +78,40 @@ describe("live connection", () => {
     expect(current.sent).toEqual([{ unsubscribe: "thread:7" }]);
   });
 
+  it("keeps backing off while connections drop right after opening", () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const stop = subscribe("forum:4", () => undefined);
+    const delays: number[] = [];
+
+    for (let i = 0; i < 3; i++) {
+      const current = FakeSocket.latest();
+      current.open();
+      current.close();
+
+      const started = Date.now();
+      while (FakeSocket.latest() === current) vi.advanceTimersByTime(100);
+      delays.push(Date.now() - started);
+    }
+
+    const [first = 0, second = 0, third = 0] = delays;
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+
+    FakeSocket.latest().open();
+    vi.advanceTimersByTime(30_000);
+    FakeSocket.latest().close();
+
+    const started = Date.now();
+    const current = FakeSocket.latest();
+    while (FakeSocket.latest() === current) vi.advanceTimersByTime(100);
+    expect(Date.now() - started).toBeLessThanOrEqual(1000);
+
+    FakeSocket.latest().open();
+    stop();
+    vi.restoreAllMocks();
+  });
+
   it("reports the connection status", () => {
     vi.useFakeTimers();
     const states: boolean[] = [];

@@ -9,6 +9,7 @@ export type StatusHandler = (open: boolean) => void;
 
 const MIN_DELAY = 1000;
 const MAX_DELAY = 60_000;
+const STABLE_AFTER = 30_000;
 
 const handlers = new Map<string, Set<LiveHandler>>();
 const statusHandlers = new Set<StatusHandler>();
@@ -17,6 +18,7 @@ let attempts = 0;
 let connectedBefore = false;
 let paused = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let stableTimer: ReturnType<typeof setTimeout> | undefined;
 
 const socketUrl = (): string => {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -77,7 +79,9 @@ const connect = (): void => {
     if (connectedBefore) broadcast({ type: "resync" });
 
     connectedBefore = true;
-    attempts = 0;
+    stableTimer = setTimeout(() => {
+      attempts = 0;
+    }, STABLE_AFTER);
     notifyStatus(true);
   });
 
@@ -92,6 +96,7 @@ const connect = (): void => {
   current.addEventListener("close", () => {
     if (socket !== current) return;
 
+    clearTimeout(stableTimer);
     socket = undefined;
     notifyStatus(false);
     scheduleReconnect();
@@ -101,6 +106,7 @@ const connect = (): void => {
 const pause = (): void => {
   paused = true;
   clearTimeout(timer);
+  clearTimeout(stableTimer);
   timer = undefined;
 
   const current = socket;
