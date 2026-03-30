@@ -223,7 +223,7 @@ impl Effects {
         }
 
         if let Some(affected) = self.access {
-            state.live.publish(LiveEvent::AccessChanged(affected));
+            state.live.access_changed(affected);
         }
     }
 }

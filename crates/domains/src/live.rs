@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use tokio::sync::broadcast;
 
@@ -50,7 +51,10 @@ pub enum LiveEvent {
         forum_id: i64,
     },
 
-    AccessChanged(Affected),
+    AccessChanged {
+        affected: Affected,
+        generation: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,12 +64,19 @@ pub enum Affected {
 }
 
 #[derive(Debug, Clone)]
-pub struct Live(broadcast::Sender<Arc<LiveEvent>>);
+pub struct Live {
+    sender: broadcast::Sender<Arc<LiveEvent>>,
+    access_generation: Arc<AtomicU64>,
+}
 
 impl Default for Live {
     fn default() -> Self {
         let (sender, _) = broadcast::channel(CAPACITY);
-        Self(sender)
+
+        Self {
+            sender,
+            access_generation: Arc::new(AtomicU64::new(0)),
+        }
     }
 }
 
@@ -75,11 +86,20 @@ impl Live {
     }
 
     pub(crate) fn publish(&self, event: LiveEvent) {
-        let _ = self.0.send(Arc::new(event));
+        let _ = self.sender.send(Arc::new(event));
+    }
+
+    pub(crate) fn access_changed(&self, affected: Affected) {
+        let generation = self.access_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.publish(LiveEvent::AccessChanged { affected, generation });
+    }
+
+    pub fn access_generation(&self) -> u64 {
+        self.access_generation.load(Ordering::SeqCst)
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Arc<LiveEvent>> {
-        self.0.subscribe()
+        self.sender.subscribe()
     }
 }
 

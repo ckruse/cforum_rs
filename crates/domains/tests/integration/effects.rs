@@ -70,9 +70,13 @@ async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
                 downvotes: 0,
             },
             LiveEvent::CountsChanged { user_id: 2 },
-            LiveEvent::AccessChanged(Affected::Users(vec![3])),
+            LiveEvent::AccessChanged {
+                affected: Affected::Users(vec![3]),
+                generation: 1,
+            },
         ]
     );
+    assert_eq!(state.live.access_generation(), 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

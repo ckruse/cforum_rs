@@ -166,7 +166,11 @@ async fn logout_closes_live_connections(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 
     let event = events.try_recv().expect("an event should be published");
-    let LiveEvent::AccessChanged(Affected::Users(ref users)) = *event else {
+    let LiveEvent::AccessChanged {
+        affected: Affected::Users(ref users),
+        ..
+    } = *event
+    else {
         panic!("unexpected event {event:?}");
     };
 

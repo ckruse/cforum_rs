@@ -40,6 +40,11 @@ const broadcast = (frame: LiveFrame): void => {
 };
 
 const dispatch = (frame: LiveFrame): void => {
+  if (frame.type === "resync" && frame.topic === undefined) {
+    broadcast(frame);
+    return;
+  }
+
   if (frame.topic === undefined) return;
 
   for (const handler of handlers.get(frame.topic) ?? []) handler(frame);

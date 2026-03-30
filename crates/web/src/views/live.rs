@@ -12,6 +12,9 @@ pub enum Frame {
     #[serde(rename = "subscribed")]
     Subscribed { topic: String },
 
+    #[serde(rename = "resync")]
+    Resync,
+
     #[serde(rename = "error")]
     Error { topic: String, error: &'static str },
 

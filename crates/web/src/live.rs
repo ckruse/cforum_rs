@@ -230,7 +230,7 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
 
         LiveEvent::UnreadChanged { forum_id } if counts_unread_in(viewer, subs, *forum_id) => vec![Action::Unread],
 
-        LiveEvent::AccessChanged(affected) => {
+        LiveEvent::AccessChanged { affected, .. } => {
             let affects_viewer = match (affected, viewer.user_id) {
                 (Affected::Everyone, _) => true,
                 (Affected::Users(ids), Some(user_id)) => ids.contains(&user_id),
@@ -250,6 +250,20 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
 
 fn counts_unread_in(viewer: &Viewer, subs: &Subscriptions, forum_id: i64) -> bool {
     viewer.counts_unread && subs.user.is_some() && viewer.forum_ids.contains(&forum_id)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LagAction {
+    Resync,
+    Close,
+}
+
+pub(crate) fn lag_action(access_seen: u64, current: u64) -> LagAction {
+    if current > access_seen {
+        LagAction::Close
+    } else {
+        LagAction::Resync
+    }
 }
 
 pub(crate) fn revalidated_thread(subs: &Subscriptions, event: &LiveEvent) -> Option<i64> {
@@ -302,6 +316,7 @@ struct Connection {
     socket: WebSocket,
     pending: Option<PendingCounts>,
     cache: Option<CountsCache>,
+    access_seen: u64,
 }
 
 async fn sleep_until_pending(deadline: Option<Instant>) {
@@ -319,12 +334,18 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
     let mut conn = Connection {
         viewer: Viewer::new(&ctx),
         subs: Subscriptions::default(),
+        access_seen: ctx.access_generation,
         state,
         ctx,
         socket,
         pending: None,
         cache: None,
     };
+
+    if conn.state.live.access_generation() != conn.access_seen {
+        let _ = conn.close().await;
+        return;
+    }
 
     ping.tick().await;
 
@@ -345,8 +366,8 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
             event = events.recv() => match event {
                 Ok(event) => conn.deliver(&event).await,
                 Err(RecvError::Lagged(skipped)) => {
-                    tracing::debug!(skipped, "live connection lagged, closing");
-                    conn.close().await
+                    tracing::debug!(skipped, "live connection lagged");
+                    conn.on_lag().await
                 }
                 Err(RecvError::Closed) => ControlFlow::Break(()),
             },
@@ -442,11 +463,12 @@ impl Connection {
     }
 
     async fn deliver(&mut self, event: &LiveEvent) -> ControlFlow<()> {
-        if let Some(id) = revalidated_thread(&self.subs, event)
-            && !may_read_thread(&self.state, &self.ctx, id).await
-        {
-            self.subs.threads.retain(|t| *t != id);
-            self.error(&Topic::Thread(id).to_string(), "forbidden").await?;
+        if let LiveEvent::AccessChanged { generation, .. } = event {
+            self.access_seen = self.access_seen.max(*generation);
+        }
+
+        if let Some(id) = revalidated_thread(&self.subs, event) {
+            self.revalidate_thread(id).await?;
         }
 
         for action in actions(&self.viewer, &self.subs, event) {
@@ -459,6 +481,28 @@ impl Connection {
         }
 
         ControlFlow::Continue(())
+    }
+
+    async fn on_lag(&mut self) -> ControlFlow<()> {
+        if lag_action(self.access_seen, self.state.live.access_generation()) == LagAction::Close {
+            return self.close().await;
+        }
+
+        for id in self.subs.threads.clone() {
+            self.revalidate_thread(id).await?;
+        }
+
+        self.mark_counts(true, true);
+        self.send(Frame::Resync).await
+    }
+
+    async fn revalidate_thread(&mut self, id: i64) -> ControlFlow<()> {
+        if may_read_thread(&self.state, &self.ctx, id).await {
+            return ControlFlow::Continue(());
+        }
+
+        self.subs.threads.retain(|t| *t != id);
+        self.error(&Topic::Thread(id).to_string(), "forbidden").await
     }
 
     async fn close(&mut self) -> ControlFlow<()> {

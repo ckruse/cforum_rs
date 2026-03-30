@@ -133,14 +133,26 @@ fn scores_reach_forum_and_thread_topics() {
 
 #[test]
 fn access_changes_close_affected_connections_only() {
-    let users = LiveEvent::AccessChanged(Affected::Users(vec![1]));
-    let everyone = LiveEvent::AccessChanged(Affected::Everyone);
+    let users = LiveEvent::AccessChanged {
+        affected: Affected::Users(vec![1]),
+        generation: 1,
+    };
+    let everyone = LiveEvent::AccessChanged {
+        affected: Affected::Everyone,
+        generation: 2,
+    };
     let none = Subscriptions::default();
 
     assert_eq!(actions(&viewer(Some(1)), &none, &users), vec![Action::Close]);
     assert_eq!(actions(&viewer(Some(2)), &none, &users), vec![]);
     assert_eq!(actions(&viewer(None), &none, &users), vec![]);
     assert_eq!(actions(&viewer(None), &none, &everyone), vec![Action::Close]);
+}
+
+#[test]
+fn lag_resyncs_unless_access_changed_meanwhile() {
+    assert_eq!(lag_action(3, 3), LagAction::Resync);
+    assert_eq!(lag_action(3, 4), LagAction::Close);
 }
 
 #[test]

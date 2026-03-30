@@ -32,6 +32,27 @@ describe("live connection", () => {
     expect(frames.map((frame) => frame.type)).toEqual(["message:new", "resync"]);
   });
 
+  it("hands a server resync to every handler", () => {
+    vi.useFakeTimers();
+    const forum: LiveFrame[] = [];
+    const thread: LiveFrame[] = [];
+
+    const stopForum = subscribe("forum:2", (frame) => forum.push(frame));
+    const stopThread = subscribe("thread:3", (frame) => thread.push(frame));
+    const current = FakeSocket.latest();
+    current.open();
+    forum.length = 0;
+    thread.length = 0;
+
+    current.receive({ type: "resync" });
+
+    expect(forum.map((frame) => frame.type)).toEqual(["resync"]);
+    expect(thread.map((frame) => frame.type)).toEqual(["resync"]);
+
+    stopForum();
+    stopThread();
+  });
+
   it("unsubscribes a topic once its last handler is gone", () => {
     vi.useFakeTimers();
     const first: LiveFrame[] = [];

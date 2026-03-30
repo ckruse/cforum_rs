@@ -45,6 +45,7 @@ pub struct Inner {
     pub header_search_sections: Vec<i32>,
     pub motds: Vec<String>,
     pub own_assets: bool,
+    pub access_generation: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +128,7 @@ impl Ctx {
 }
 
 pub async fn load(State(state): State<AppState>, session: Session, mut request: Request, next: Next) -> Response {
+    let access_generation = state.live.access_generation();
     let current_user = session_user(&state, &session).await;
     let visible_forums = visible_forums(&state, current_user.as_deref());
 
@@ -157,6 +159,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         motds: motds(&state.settings(None), &state.settings(current_forum.as_ref().map(|f| f.forum_id))),
         is_blog: request.uri().path().starts_with("/__blog"),
         own_assets: true,
+        access_generation,
         config: state.config.clone(),
         current_user,
         current_forum,
