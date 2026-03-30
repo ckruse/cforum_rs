@@ -145,11 +145,12 @@ async fn notifications_are_published_to_recipients(pool: PgPool) {
     .expect("notifications should be created");
 
     let event = events.try_recv().expect("an event should be published");
-    let LiveEvent::NotificationCreated { user_id, .. } = *event else {
+    let LiveEvent::NotificationsCreated(ref notifications) = *event else {
         panic!("unexpected event {event:?}");
     };
 
-    assert_eq!(subscriber.user_id, user_id);
+    let user_ids = notifications.iter().map(|n| n.user_id).collect::<Vec<_>>();
+    assert_eq!(vec![subscriber.user_id], user_ids);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

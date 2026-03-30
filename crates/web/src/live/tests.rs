@@ -34,10 +34,34 @@ fn message_new(topic: &str) -> Action {
 
 #[test]
 fn user_events_only_reach_their_recipient() {
-    let event = LiveEvent::CountsChanged { user_id: 1 };
+    let event = LiveEvent::CountsChanged(vec![1, 3].into());
 
     assert_eq!(actions(&viewer(Some(1)), &subs(Some(1), None, vec![]), &event), vec![Action::Counts]);
     assert_eq!(actions(&viewer(Some(2)), &subs(Some(2), None, vec![]), &event), vec![]);
+}
+
+#[test]
+fn bundled_notifications_reach_only_their_recipients() {
+    let notification = |user_id| cf_domains::live::UserNotification {
+        user_id,
+        subject: format!("s{user_id}"),
+        path: format!("/n/{user_id}"),
+    };
+    let event = LiveEvent::NotificationsCreated(vec![notification(1), notification(2)].into());
+
+    assert_eq!(
+        actions(&viewer(Some(2)), &subs(Some(2), None, vec![]), &event),
+        vec![
+            Action::Send(Frame::NotificationNew {
+                topic: "user:2".to_owned(),
+                subject: "s2".to_owned(),
+                path: "/n/2".to_owned(),
+            }),
+            Action::Counts,
+        ]
+    );
+    assert_eq!(actions(&viewer(Some(3)), &subs(Some(3), None, vec![]), &event), vec![]);
+    assert_eq!(actions(&viewer(None), &subs(None, None, vec![]), &event), vec![]);
 }
 
 #[test]

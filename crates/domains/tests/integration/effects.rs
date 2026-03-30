@@ -69,7 +69,7 @@ async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
                 upvotes: 1,
                 downvotes: 0,
             },
-            LiveEvent::CountsChanged { user_id: 2 },
+            LiveEvent::CountsChanged(vec![2].into()),
             LiveEvent::AccessChanged {
                 affected: Affected::Users(vec![3]),
                 generation: 1,
@@ -127,4 +127,33 @@ async fn falls_back_to_invalidating_everything_when_thread_lookup_fails(db: PgPo
             thread_id: thread.thread_id,
         }]
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn large_fan_outs_publish_one_event_per_kind(db: PgPool) {
+    let state = cf_fixtures::app_state(db).await;
+    let mut rx = state.live.subscribe();
+
+    (1..=1000)
+        .fold(Effects::new(), |effects, user_id| {
+            effects
+                .notification(user_id, "Neue Antwort", format!("/n/{user_id}"))
+                .counts_changed(user_id)
+        })
+        .apply(&state)
+        .await;
+
+    let events = received(&mut rx);
+    assert_eq!(2, events.len());
+
+    let [
+        LiveEvent::NotificationsCreated(notifications),
+        LiveEvent::CountsChanged(counts),
+    ] = events.as_slice()
+    else {
+        panic!("unexpected events {events:?}");
+    };
+
+    assert_eq!(1000, notifications.len());
+    assert_eq!(1000, counts.len());
 }

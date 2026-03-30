@@ -202,14 +202,25 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
             .map(|topic| Action::Send(views::message_scored(topic.to_string(), *message_id, *upvotes, *downvotes)))
             .collect(),
 
-        LiveEvent::NotificationCreated { user_id, subject, path } if subs.is_user(*user_id) => vec![
-            Action::Send(Frame::NotificationNew {
-                topic: Topic::User(*user_id).to_string(),
-                subject: subject.clone(),
-                path: path.clone(),
-            }),
-            Action::Counts,
-        ],
+        LiveEvent::NotificationsCreated(notifications) => {
+            let mut actions = notifications
+                .iter()
+                .filter(|notification| subs.is_user(notification.user_id))
+                .map(|notification| {
+                    Action::Send(Frame::NotificationNew {
+                        topic: Topic::User(notification.user_id).to_string(),
+                        subject: notification.subject.clone(),
+                        path: notification.path.clone(),
+                    })
+                })
+                .collect::<Vec<_>>();
+
+            if !actions.is_empty() {
+                actions.push(Action::Counts);
+            }
+
+            actions
+        }
 
         LiveEvent::PrivMessageCreated {
             user_id,
@@ -226,7 +237,7 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
             Action::Counts,
         ],
 
-        LiveEvent::CountsChanged { user_id } if subs.is_user(*user_id) => vec![Action::Counts],
+        LiveEvent::CountsChanged(user_ids) if user_ids.iter().any(|id| subs.is_user(*id)) => vec![Action::Counts],
 
         LiveEvent::UnreadChanged { forum_id } if counts_unread_in(viewer, subs, *forum_id) => vec![Action::Unread],
 

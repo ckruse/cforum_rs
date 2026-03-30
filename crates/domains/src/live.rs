@@ -30,11 +30,7 @@ pub enum LiveEvent {
         downvotes: i64,
     },
 
-    NotificationCreated {
-        user_id: i64,
-        subject: String,
-        path: String,
-    },
+    NotificationsCreated(Arc<[UserNotification]>),
 
     PrivMessageCreated {
         user_id: i64,
@@ -43,9 +39,7 @@ pub enum LiveEvent {
         path: String,
     },
 
-    CountsChanged {
-        user_id: i64,
-    },
+    CountsChanged(Arc<[i64]>),
 
     UnreadChanged {
         forum_id: i64,
@@ -55,6 +49,13 @@ pub enum LiveEvent {
         affected: Affected,
         generation: u64,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserNotification {
+    pub user_id: i64,
+    pub subject: String,
+    pub path: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

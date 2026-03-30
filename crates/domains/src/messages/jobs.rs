@@ -8,7 +8,6 @@ use sqlx::{Connection, PgConnection};
 use crate::abilities::{self, Access};
 use crate::effects::Effects;
 use crate::forums::Forum;
-use crate::live::LiveEvent;
 use crate::messages::Message;
 use crate::notifications::{self, ObjectType};
 use crate::settings::{self, Notify, Options};
@@ -155,11 +154,11 @@ async fn deliver(
         )
         .await?;
 
-        effects = effects.notify(LiveEvent::NotificationCreated {
-            user_id: recipient.user_id,
-            subject: recipient.subject.clone(),
-            path: paths::notification_url(&state.config, notification_id),
-        });
+        effects = effects.notification(
+            recipient.user_id,
+            recipient.subject.clone(),
+            paths::notification_url(&state.config, notification_id),
+        );
 
         if recipient.email {
             let job = NotificationMailerJob {

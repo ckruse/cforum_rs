@@ -530,7 +530,7 @@ async fn notifications_stay_when_deleting_is_disabled(pool: PgPool) {
 
 fn counts_changed_for(events: &mut broadcast::Receiver<Arc<LiveEvent>>, user: &User) -> usize {
     std::iter::from_fn(|| events.try_recv().ok())
-        .filter(|event| matches!(**event, LiveEvent::CountsChanged { user_id } if user_id == user.user_id))
+        .filter(|event| matches!(&**event, LiveEvent::CountsChanged(ids) if ids.contains(&user.user_id)))
         .count()
 }
 

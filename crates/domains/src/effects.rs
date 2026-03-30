@@ -1,6 +1,6 @@
 use crate::AppState;
 use crate::forums::Forum;
-use crate::live::{Affected, LiveEvent};
+use crate::live::{Affected, LiveEvent, UserNotification};
 use crate::page_cache::{self, Site, ThreadPages};
 use crate::tags::Tag;
 use crate::threads::Thread;
@@ -25,6 +25,7 @@ pub struct Effects {
     unread: Vec<i64>,
     access: Option<Affected>,
     events: Vec<LiveEvent>,
+    notifications: Vec<UserNotification>,
 }
 
 fn push_unique<T: PartialEq>(list: &mut Vec<T>, value: T) {
@@ -128,6 +129,15 @@ impl Effects {
         self
     }
 
+    pub fn notification(mut self, user_id: i64, subject: impl Into<String>, path: impl Into<String>) -> Self {
+        self.notifications.push(UserNotification {
+            user_id,
+            subject: subject.into(),
+            path: path.into(),
+        });
+        self
+    }
+
     pub fn notify(mut self, event: LiveEvent) -> Self {
         push_unique(&mut self.events, event);
         self
@@ -143,6 +153,7 @@ impl Effects {
             unread,
             access,
             events,
+            notifications,
         } = other;
 
         let mut this = threads
@@ -162,6 +173,7 @@ impl Effects {
             this = this.access_changed(access);
         }
 
+        this.notifications.extend(notifications);
         events.into_iter().fold(this, Self::notify)
     }
 
@@ -218,8 +230,14 @@ impl Effects {
             state.live.publish(LiveEvent::UnreadChanged { forum_id });
         }
 
-        for user_id in self.counts {
-            state.live.publish(LiveEvent::CountsChanged { user_id });
+        if !self.notifications.is_empty() {
+            state
+                .live
+                .publish(LiveEvent::NotificationsCreated(self.notifications.into()));
+        }
+
+        if !self.counts.is_empty() {
+            state.live.publish(LiveEvent::CountsChanged(self.counts.into()));
         }
 
         if let Some(affected) = self.access {
