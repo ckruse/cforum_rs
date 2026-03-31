@@ -60,6 +60,13 @@ impl WorkerJob<AppState> for ArchiverJob {
 }
 
 async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> {
+    let mut effects = Effects::new();
+    let result = archive_forum_threads(state, forum, &mut effects).await;
+    effects.apply(state).await;
+    result
+}
+
+async fn archive_forum_threads(state: &AppState, forum: &Forum, effects: &mut Effects) -> Result<(), JobError> {
     let settings = state.settings(Some(forum.forum_id));
 
     if settings.archiver_active != Some(true) {
@@ -70,21 +77,21 @@ async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> 
         && days > 0
     {
         let threads = deleted_threads(forum.forum_id, days, &state.pool).await?;
-        archive_threads(state, forum, Criterion::Deleted { days }, &threads).await;
+        archive_threads(state, forum, Criterion::Deleted { days }, &threads, effects).await;
     }
 
     if let Some(days) = settings.max_age_no_archive
         && days > 0
     {
         let threads = no_archive_threads(forum.forum_id, days, &state.pool).await?;
-        archive_threads(state, forum, Criterion::NoArchive { days }, &threads).await;
+        archive_threads(state, forum, Criterion::NoArchive { days }, &threads, effects).await;
     }
 
     if let Some(max_messages) = settings.max_messages_per_thread
         && max_messages > 0
     {
         let threads = threads_exceeding_messages(forum.forum_id, max_messages, &state.pool).await?;
-        archive_threads(state, forum, Criterion::TooManyMessages, &threads).await;
+        archive_threads(state, forum, Criterion::TooManyMessages, &threads, effects).await;
     }
 
     if let Some(max_threads) = settings.max_threads
@@ -92,7 +99,7 @@ async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> 
     {
         let archive_by = settings.archive_by.unwrap_or(ArchiveBy::OldestMessage);
         let threads = threads_exceeding_forum_limit(forum.forum_id, max_threads, archive_by, &state.pool).await?;
-        archive_threads(state, forum, Criterion::ForumLimit, &threads).await;
+        archive_threads(state, forum, Criterion::ForumLimit, &threads, effects).await;
     }
 
     Ok(())
@@ -267,10 +274,16 @@ fn still_applies(criterion: Criterion, thread: Locked, now: civil::DateTime) -> 
     }
 }
 
-async fn archive_threads(state: &AppState, forum: &Forum, criterion: Criterion, thread_ids: &[i64]) {
+async fn archive_threads(
+    state: &AppState,
+    forum: &Forum,
+    criterion: Criterion,
+    thread_ids: &[i64],
+    effects: &mut Effects,
+) {
     for &thread_id in thread_ids {
         match archive_thread(forum, criterion, thread_id, &state.pool).await {
-            Ok(Some(effects)) => effects.apply(state).await,
+            Ok(Some(archived)) => *effects = std::mem::take(effects).merge(archived),
             Ok(None) => {}
             Err(error) => {
                 tracing::error!(%error, thread_id, forum_id = forum.forum_id, "could not archive thread");

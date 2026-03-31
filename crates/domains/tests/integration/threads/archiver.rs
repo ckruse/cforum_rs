@@ -1,4 +1,5 @@
 use cf_domains::forums::Forum;
+use cf_domains::live::LiveEvent;
 use cf_domains::messages::{Message, deletion};
 use cf_domains::page_cache::{CacheKey, CachePolicy, Site};
 use cf_domains::search::IndexMessageJob;
@@ -234,4 +235,40 @@ async fn archives_expired_deleted_threads(db: PgPool) {
     run(&db).await;
 
     assert_eq!(vec![expired.thread_id], archived_ids(&db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn applies_effects_once_per_forum(db: PgPool) {
+    let options = OptionsBuilder::new().max_threads(Some(1)).build();
+    let forum = forum_with(options, &db).await;
+
+    for days in 1..=4 {
+        ThreadBuilder::new()
+            .forum(&forum)
+            .created_at(days_ago(days))
+            .create(&db)
+            .await;
+    }
+
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let mut events = state.live.subscribe();
+
+    ArchiverJob
+        .execute(state, &cf_fixtures::job_model::<ArchiverJob>())
+        .await
+        .expect("job should succeed");
+
+    let events = std::iter::from_fn(|| events.try_recv().ok()).collect::<Vec<_>>();
+    let unread = events
+        .iter()
+        .filter(|event| matches!(***event, LiveEvent::UnreadChanged { forum_id } if forum_id == forum.forum_id))
+        .count();
+    let changed = events
+        .iter()
+        .filter(|event| matches!(***event, LiveEvent::ThreadChanged { .. }))
+        .count();
+
+    assert_eq!(3, archived_ids(&db).await.len());
+    assert_eq!(1, unread);
+    assert_eq!(3, changed);
 }
