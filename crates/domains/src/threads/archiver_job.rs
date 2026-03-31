@@ -1,5 +1,7 @@
 use cf_core::CoreError;
 use cf_jobs::{CronJob, EnqueueOpts, Job, WorkerJob};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp, civil};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
@@ -11,6 +13,9 @@ use crate::search::IndexMessageJob;
 use crate::settings::ArchiveBy;
 use crate::tags::Tag;
 use crate::threads::Thread;
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct ArchiverJob;
@@ -65,21 +70,21 @@ async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> 
         && days > 0
     {
         let threads = deleted_threads(forum.forum_id, days, &state.pool).await?;
-        archive_threads(state, forum, &threads).await;
+        archive_threads(state, forum, Criterion::Deleted { days }, &threads).await;
     }
 
     if let Some(days) = settings.max_age_no_archive
         && days > 0
     {
         let threads = no_archive_threads(forum.forum_id, days, &state.pool).await?;
-        archive_threads(state, forum, &threads).await;
+        archive_threads(state, forum, Criterion::NoArchive { days }, &threads).await;
     }
 
     if let Some(max_messages) = settings.max_messages_per_thread
         && max_messages > 0
     {
         let threads = threads_exceeding_messages(forum.forum_id, max_messages, &state.pool).await?;
-        archive_threads(state, forum, &threads).await;
+        archive_threads(state, forum, Criterion::TooManyMessages, &threads).await;
     }
 
     if let Some(max_threads) = settings.max_threads
@@ -87,7 +92,7 @@ async fn archive_forum(state: &AppState, forum: &Forum) -> Result<(), JobError> 
     {
         let archive_by = settings.archive_by.unwrap_or(ArchiveBy::OldestMessage);
         let threads = threads_exceeding_forum_limit(forum.forum_id, max_threads, archive_by, &state.pool).await?;
-        archive_threads(state, forum, &threads).await;
+        archive_threads(state, forum, Criterion::ForumLimit, &threads).await;
     }
 
     Ok(())
@@ -216,10 +221,57 @@ async fn threads_exceeding_forum_limit(
     Ok(threads)
 }
 
-async fn archive_threads(state: &AppState, forum: &Forum, thread_ids: &[i64]) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Criterion {
+    Deleted { days: i64 },
+    NoArchive { days: i64 },
+    TooManyMessages,
+    ForumLimit,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Locked {
+    archived: bool,
+    sticky: bool,
+    deleted: bool,
+    no_archive: bool,
+    latest_message: civil::DateTime,
+}
+
+impl Locked {
+    fn new(thread: &Thread) -> Self {
+        Self {
+            archived: thread.archived,
+            sticky: thread.sticky,
+            deleted: thread.deleted,
+            no_archive: thread.flags.no_archive,
+            latest_message: thread.latest_message.to_jiff(),
+        }
+    }
+}
+
+fn still_applies(criterion: Criterion, thread: Locked, now: civil::DateTime) -> bool {
+    if thread.archived || thread.sticky {
+        return false;
+    }
+
+    let older_than = |days: i64| {
+        now.checked_sub(SignedDuration::from_hours(days.saturating_mul(24)))
+            .is_ok_and(|cutoff| thread.latest_message < cutoff)
+    };
+
+    match criterion {
+        Criterion::Deleted { days } => thread.deleted && older_than(days),
+        Criterion::NoArchive { days } => thread.no_archive && older_than(days),
+        Criterion::TooManyMessages | Criterion::ForumLimit => true,
+    }
+}
+
+async fn archive_threads(state: &AppState, forum: &Forum, criterion: Criterion, thread_ids: &[i64]) {
     for &thread_id in thread_ids {
-        match archive_thread(forum, thread_id, &state.pool).await {
-            Ok(effects) => effects.apply(state).await,
+        match archive_thread(forum, criterion, thread_id, &state.pool).await {
+            Ok(Some(effects)) => effects.apply(state).await,
+            Ok(None) => {}
             Err(error) => {
                 tracing::error!(%error, thread_id, forum_id = forum.forum_id, "could not archive thread");
             }
@@ -227,13 +279,24 @@ async fn archive_threads(state: &AppState, forum: &Forum, thread_ids: &[i64]) {
     }
 }
 
-async fn archive_thread(forum: &Forum, thread_id: i64, db: &PgPool) -> Result<Effects, JobError> {
+async fn archive_thread(
+    forum: &Forum,
+    criterion: Criterion,
+    thread_id: i64,
+    db: &PgPool,
+) -> Result<Option<Effects>, JobError> {
     let mut tx = db.begin().await?;
 
-    let thread: Thread = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1 FOR UPDATE")
+    let thread: Option<Thread> = sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1 FOR UPDATE")
         .bind(thread_id)
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
+
+    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
+
+    let Some(thread) = thread.filter(|thread| still_applies(criterion, Locked::new(thread), now)) else {
+        return Ok(None);
+    };
 
     let result = if thread.flags.no_archive {
         let tags: Vec<Tag> = sqlx::query_as(
@@ -305,7 +368,9 @@ async fn archive_thread(forum: &Forum, thread_id: i64, db: &PgPool) -> Result<Ef
 
     let (thread, removed_tags) = result;
 
-    Ok(Effects::new()
-        .thread_changed(forum, &thread, &removed_tags)
-        .unread_changed(forum.forum_id))
+    Ok(Some(
+        Effects::new()
+            .thread_changed(forum, &thread, &removed_tags)
+            .unread_changed(forum.forum_id),
+    ))
 }
