@@ -13,6 +13,7 @@ const STABLE_AFTER = 30_000;
 
 const handlers = new Map<string, Set<LiveHandler>>();
 const statusHandlers = new Set<StatusHandler>();
+const pendingResync = new Set<string>();
 let socket: WebSocket | undefined;
 let attempts = 0;
 let connectedBefore = false;
@@ -49,7 +50,13 @@ const dispatch = (frame: LiveFrame): void => {
 
   if (frame.topic === undefined) return;
 
-  for (const handler of handlers.get(frame.topic) ?? []) handler(frame);
+  const topicHandlers = handlers.get(frame.topic) ?? [];
+  for (const handler of topicHandlers) handler(frame);
+
+  const confirmed = frame.type === "subscribed" || frame.type === "error";
+  if (!confirmed || !pendingResync.delete(frame.topic) || frame.type !== "subscribed") return;
+
+  for (const handler of topicHandlers) handler({ type: "resync", topic: frame.topic });
 };
 
 const scheduleReconnect = (): void => {
@@ -74,9 +81,10 @@ const connect = (): void => {
   socket = current;
 
   current.addEventListener("open", () => {
-    for (const topic of handlers.keys()) send({ subscribe: topic });
-
-    if (connectedBefore) broadcast({ type: "resync" });
+    for (const topic of handlers.keys()) {
+      if (connectedBefore) pendingResync.add(topic);
+      send({ subscribe: topic });
+    }
 
     connectedBefore = true;
     stableTimer = setTimeout(() => {
@@ -97,6 +105,7 @@ const connect = (): void => {
     if (socket !== current) return;
 
     clearTimeout(stableTimer);
+    pendingResync.clear();
     socket = undefined;
     notifyStatus(false);
     scheduleReconnect();
@@ -136,6 +145,7 @@ export const subscribe = (topic: string, handler: LiveHandler): (() => void) => 
     if (!current?.delete(handler) || current.size > 0) return;
 
     handlers.delete(topic);
+    pendingResync.delete(topic);
     send({ unsubscribe: topic });
   };
 };

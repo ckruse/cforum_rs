@@ -57,8 +57,13 @@ const submitForEntry = async (
   const entry = result.ok ? await fetchThreadEntry(entryUrl, thread.id.slice(1)) : undefined;
   button.removeAttribute("aria-disabled");
 
-  if (!result.ok || entry === undefined) {
+  if (!result.ok) {
     form.submit();
+    return;
+  }
+
+  if (entry === undefined) {
+    location.reload();
     return;
   }
 

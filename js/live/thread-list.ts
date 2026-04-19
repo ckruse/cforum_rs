@@ -64,6 +64,7 @@ export const setupLiveList = (list: HTMLElement): void => {
   const moveUp = list.hasAttribute("data-live-move");
   const changes = new Map<string, Change>();
   const generations = new Map<string, number>();
+  let epoch = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const place = (threadId: string, entry: HTMLElement | null, change: Change): void => {
@@ -89,11 +90,12 @@ export const setupLiveList = (list: HTMLElement): void => {
 
   const fetchEntry = async (threadId: string, change: Change): Promise<void> => {
     const started = (generations.get(threadId) ?? 0) + 1;
+    const startedEpoch = epoch;
     generations.set(threadId, started);
 
     const entry = await fetchThreadEntry(entryUrl, threadId);
 
-    if (entry === undefined || generations.get(threadId) !== started) {
+    if (entry === undefined || generations.get(threadId) !== started || epoch !== startedEpoch) {
       return;
     }
 
@@ -113,9 +115,10 @@ export const setupLiveList = (list: HTMLElement): void => {
   };
 
   const resync = async (): Promise<void> => {
+    const started = ++epoch;
     const doc = await getDocument(location.href);
     const fresh = doc?.querySelector(".cf-thread-list");
-    if (!fresh) return;
+    if (!fresh || started !== epoch) return;
 
     const before = headerIds(list);
     const focus = captureFocus(list);

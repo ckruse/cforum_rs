@@ -29,7 +29,36 @@ describe("live connection", () => {
     second.open();
 
     expect(second.sent).toEqual([{ subscribe: "forum:1" }]);
-    expect(frames.map((frame) => frame.type)).toEqual(["message:new", "resync"]);
+    expect(frames.map((frame) => frame.type)).toEqual(["message:new"]);
+
+    second.receive({ type: "subscribed", topic: "forum:1" });
+
+    expect(frames.map((frame) => frame.type)).toEqual(["message:new", "subscribed", "resync"]);
+  });
+
+  it("resyncs only topics the server confirmed after reconnecting", () => {
+    vi.useFakeTimers();
+    const allowed: LiveFrame[] = [];
+    const denied: LiveFrame[] = [];
+
+    const stopAllowed = subscribe("forum:5", (frame) => allowed.push(frame));
+    const stopDenied = subscribe("forum:6", (frame) => denied.push(frame));
+    const first = FakeSocket.latest();
+    first.open();
+    first.close();
+    vi.advanceTimersByTime(60_000);
+
+    const second = FakeSocket.latest();
+    second.open();
+    second.receive({ type: "error", topic: "forum:6", error: "forbidden" });
+    second.receive({ type: "subscribed", topic: "forum:5" });
+    second.receive({ type: "subscribed", topic: "forum:5" });
+
+    expect(allowed.map((frame) => frame.type)).toEqual(["subscribed", "resync", "subscribed"]);
+    expect(denied.map((frame) => frame.type)).toEqual(["error"]);
+
+    stopAllowed();
+    stopDenied();
   });
 
   it("hands a server resync to every handler", () => {

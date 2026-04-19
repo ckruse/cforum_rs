@@ -26,6 +26,11 @@ const list = (threads: string): string => `
     ${threads}
   </div>`;
 
+const topicList = (threads: string): string => `
+  <div class="cf-thread-list" data-live-topic="forum:9" data-live-entry="/nine/threads/:id/entry" data-live-insert="top">
+    ${threads}
+  </div>`;
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("live thread list", () => {
@@ -50,6 +55,7 @@ describe("live thread list", () => {
     vi.useRealTimers();
 
     FakeSocket.latest().open();
+    FakeSocket.latest().receive({ type: "subscribed", topic: "forum:all" });
     await settle();
     await settle();
 
@@ -62,6 +68,42 @@ describe("live thread list", () => {
     expect(marked).toEqual(["m30", "m11"]);
     expect(document.querySelector("#m11 .details .new-svg")).not.toBeNull();
     expect(document.activeElement).toBe(document.querySelector("#m10 a"));
+  });
+
+  it("drops entries that were fetched before a newer resync", async () => {
+    document.body.innerHTML = topicList(thread(9, [90]));
+
+    let answerEntry: ((response: Response) => void) | undefined;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).startsWith("/nine/threads/")) {
+        return new Promise<Response>((resolve) => {
+          answerEntry = resolve;
+        });
+      }
+
+      return Promise.resolve(
+        new Response(`<html><body>${topicList(thread(9, [90, 91, 92]))}</body></html>`),
+      );
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    setupLiveList(document.querySelector<HTMLElement>(".cf-thread-list")!);
+
+    const socket = FakeSocket.latest();
+    socket.receive({ type: "thread:changed", topic: "forum:9", thread_id: 9 });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    socket.receive({ type: "resync" });
+    await settle();
+    await settle();
+
+    answerEntry?.(new Response(thread(9, [90, 91])));
+    await settle();
+    await settle();
+
+    const messages = [...document.querySelectorAll("#t9 .cf-message-header")].map(
+      (element) => element.id,
+    );
+    expect(messages).toEqual(["m90", "m91", "m92"]);
   });
 
   it("moves answered sticky threads to the top of the list", async () => {

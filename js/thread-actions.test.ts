@@ -148,6 +148,24 @@ describe("thread actions", () => {
     expect(document.activeElement).toBe(document.querySelector("#t2 .message-link"));
   });
 
+  it("reloads instead of posting again when only the entry fails to load", async () => {
+    document.body.innerHTML = page(liveList(unread(1)));
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ message: "Der Thread wurde ausgeblendet." }))
+      .mockResolvedValueOnce(new Response("", { status: 500 }));
+    const form = document.querySelector<HTMLButtonElement>(
+      '#t1 [title="Thread ausblenden"]',
+    )!.form!;
+    const submit = vi.spyOn(form, "submit").mockImplementation(() => {});
+    const reload = vi.spyOn(location, "reload").mockImplementation(() => {});
+
+    await click('#t1 [title="Thread ausblenden"]');
+    await settle();
+
+    expect(reload).toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("ignores clicks while a request is pending", async () => {
     document.body.innerHTML = page(unread(1));
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));

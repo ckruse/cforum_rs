@@ -14,6 +14,7 @@ export const createReporter = (
 ) => {
   const waiting = new Set<string>();
   let scheduled = false;
+  let inFlight = false;
   let failures = 0;
 
   const plan = (ms: number): void => {
@@ -23,14 +24,18 @@ export const createReporter = (
     schedule(() => void flush(), ms);
   };
 
-  const flush = async (): Promise<void> => {
+  const flush = async (force = false): Promise<void> => {
     scheduled = false;
+    if (inFlight && !force) return;
+
     const ids = [...waiting];
     if (ids.length === 0) return;
 
     waiting.clear();
+    inFlight = true;
 
     const result = await send(ids);
+    inFlight = false;
 
     if (result === "retry") {
       for (const id of ids) waiting.add(id);
@@ -41,6 +46,7 @@ export const createReporter = (
 
     failures = 0;
     if (result === "ok") ids.forEach(done);
+    if (waiting.size > 0) plan(DELAY);
   };
 
   return {
@@ -130,5 +136,5 @@ export const setupNestedMarkRead = (): void => {
     }
   }).observe(nested, { childList: true, subtree: true });
 
-  window.addEventListener("pagehide", () => void reporter.flush());
+  window.addEventListener("pagehide", () => void reporter.flush(true));
 };

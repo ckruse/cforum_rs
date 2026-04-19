@@ -62,6 +62,37 @@ describe("createReporter", () => {
     expect(delays).toEqual([500]);
   });
 
+  it("does not send in parallel while a request is in flight", async () => {
+    const sent: string[][] = [];
+    const timers: (() => void)[] = [];
+    let answer: ((result: SeenResult) => void) | undefined;
+    const reporter = createReporter(
+      (ids) => {
+        sent.push(ids);
+        return new Promise<SeenResult>((resolve) => {
+          answer = resolve;
+        });
+      },
+      () => undefined,
+      (fn) => {
+        timers.push(fn);
+      },
+    );
+
+    reporter.seen("1");
+    const first = reporter.flush();
+    reporter.seen("2");
+    timers.at(-1)?.();
+
+    expect(sent).toEqual([["1"]]);
+
+    answer?.("ok");
+    await first;
+    timers.at(-1)?.();
+
+    expect(sent).toEqual([["1"], ["2"]]);
+  });
+
   it("sends nothing without news", async () => {
     const { reporter, sent } = setup([]);
     await reporter.flush();
