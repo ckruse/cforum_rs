@@ -4,7 +4,7 @@ use cf_domains::badges::{
 use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
-use cf_fixtures::{BadgeBuilder, MessageBuilder, UserBuilder};
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -175,6 +175,33 @@ async fn answering_an_upvoted_foreign_message_earns_teacher(db: PgPool) {
     BadgeBuilder::new().slug("teacher").create(&db).await;
     let asker = UserBuilder::new().create(&db).await;
     let author = UserBuilder::new().create(&db).await;
+    let parent = MessageBuilder::new()
+        .user_id(asker.user_id)
+        .upvotes(1)
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .parent(&parent)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    distribute_for_message(answer.message_id, &db).await;
+
+    assert_eq!(vec!["teacher".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deactivated_teacher_badge_is_not_granted_again(db: PgPool) {
+    let teacher = BadgeBuilder::new().slug("teacher").create(&db).await;
+    let asker = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    BadgeUserBuilder::new()
+        .user(&author)
+        .badge(&teacher)
+        .active(false)
+        .create(&db)
+        .await;
     let parent = MessageBuilder::new()
         .user_id(asker.user_id)
         .upvotes(1)

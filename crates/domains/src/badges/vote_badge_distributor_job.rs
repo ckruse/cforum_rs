@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection};
 
 use super::score_badge_distributor_job::grant_badges_by_score;
-use super::{badge_count, get_badge_by_slug, grant_badge, grant_once};
+use super::{badge_count, get_badge_by_slug, grant_badge, grant_once, lock_users};
 use crate::AppState;
 use crate::effects::Effects;
 use crate::messages::votes::VoteType;
@@ -76,6 +76,12 @@ async fn distribute(vote_id: i64, config: &Config, db: &mut PgConnection) -> Res
     let Some(vote) = vote else {
         return Ok(Vec::new());
     };
+
+    let locked = [Some(vote.user_id), vote.author_id]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+    lock_users(&locked, &mut tx).await?;
 
     let mut users = Vec::new();
 

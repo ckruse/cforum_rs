@@ -163,6 +163,14 @@ pub async fn badge_count(user_id: i64, badge_id: i64, db: impl PgExecutor<'_>) -
     .map_err(CoreError::from)
 }
 
+async fn lock_users(user_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query!("SELECT 1 AS locked FROM users WHERE user_id = ANY($1) ORDER BY user_id FOR UPDATE", user_ids)
+        .fetch_all(db)
+        .await?;
+
+    Ok(())
+}
+
 pub async fn grant_badge(badge: &Badge, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
 

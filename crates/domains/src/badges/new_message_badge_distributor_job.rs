@@ -4,7 +4,7 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection};
 
-use super::{get_badge_by_slug, grant_badge, grant_once};
+use super::{get_badge_by_slug, grant_badge, grant_once, lock_users};
 use crate::AppState;
 use crate::effects::Effects;
 
@@ -81,6 +81,8 @@ async fn distribute(message_id: i64, config: &Config, db: &mut PgConnection) -> 
         return Ok(None);
     };
 
+    lock_users(&[user_id], &mut tx).await?;
+
     let by_count = grant_message_count_badges(user_id, config, &mut tx).await?;
     let teacher = grant_teacher_badge(&message, user_id, config, &mut tx).await?;
 
@@ -131,7 +133,7 @@ async fn grant_teacher_badge(
     let voted_or_teacher = sqlx::query_scalar!(
         r#"
         SELECT EXISTS(SELECT 1 FROM votes WHERE user_id = $1 AND message_id = $2)
-            OR EXISTS(SELECT 1 FROM badges_users WHERE user_id = $1 AND badge_id = $3 AND active) AS "exists!"
+            OR EXISTS(SELECT 1 FROM badges_users WHERE user_id = $1 AND badge_id = $3) AS "exists!"
         "#,
         user_id,
         parent_id,
