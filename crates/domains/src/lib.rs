@@ -142,7 +142,9 @@ impl AppState {
             .or_optionally_insert_with(async {
                 accounts::get_session_user(user_id, &self.pool)
                     .await
-                    .unwrap_or(None)
+                    .inspect_err(|e| tracing::error!(e = ?e, user_id, "could not load session user"))
+                    .ok()
+                    .flatten()
                     .map(Arc::new)
             })
             .await
