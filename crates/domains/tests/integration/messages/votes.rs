@@ -192,3 +192,57 @@ async fn accepting_an_own_answer_uses_the_self_value(db: PgPool) {
 
     assert_eq!(5, score(starter.user_id, &db).await);
 }
+
+async fn wait_for_lock_waiters(count: i64, db: &PgPool) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(db)
+        .await
+        .unwrap();
+
+        if waiting >= count {
+            return;
+        }
+
+        tokio::task::yield_now().await;
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+
+    panic!("expected {count} transactions waiting for locks");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn concurrent_first_votes_do_not_collide(db: PgPool) {
+    let author = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
+    let target = located(&message, &db).await;
+    let settings = Options::default();
+
+    let mut blocker = db.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM messages WHERE message_id = $1 FOR UPDATE")
+        .bind(message.message_id)
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+
+    let mut first = db.acquire().await.unwrap();
+    let mut second = db.acquire().await.unwrap();
+
+    let (first, second, ()) = tokio::join!(
+        votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut first),
+        votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut second),
+        async {
+            wait_for_lock_waiters(2, &db).await;
+            blocker.commit().await.unwrap();
+        }
+    );
+
+    let mut results = vec![first.unwrap().0, second.unwrap().0];
+    results.sort_by_key(|result| *result == VoteResult::Withdrawn);
+
+    assert_eq!(vec![VoteResult::Cast, VoteResult::Withdrawn], results);
+    assert_eq!((0, 0), counters(&message, &db).await);
+}

@@ -46,8 +46,12 @@ pub async fn vote(
     let message = target.message;
     let mut tx = db.begin().await?;
 
+    sqlx::query!("SELECT 1 AS locked FROM messages WHERE message_id = $1 FOR UPDATE", message.message_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
     let previous = sqlx::query!(
-        r#"SELECT vote_id, vtype AS "vtype: VoteType" FROM votes WHERE user_id = $1 AND message_id = $2 FOR UPDATE"#,
+        r#"SELECT vote_id, vtype AS "vtype: VoteType" FROM votes WHERE user_id = $1 AND message_id = $2"#,
         user_id,
         message.message_id
     )
