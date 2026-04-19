@@ -39,7 +39,12 @@ pub async fn create_thread(
     let message_id = create::next_message_id(&mut tx).await?;
 
     let thread = insert_thread(forum.forum_id, message_id, &input.subject, now, &mut tx).await?;
-    let message = create::insert_message(&thread, message_id, None, input, mentions, now, &mut tx).await?;
+    let placement = create::Placement {
+        thread_id: thread.thread_id,
+        forum_id: thread.forum_id,
+        parent_id: None,
+    };
+    let message = create::insert_message(placement, message_id, input, mentions, now, &mut tx).await?;
     create::insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
     if opts.autosubscribe != Autosubscribe::No

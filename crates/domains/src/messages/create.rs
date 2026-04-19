@@ -205,10 +205,19 @@ pub async fn create_answer(
         .await?
         .into_result()?;
 
-    let message_id = next_message_id(&mut tx).await?;
+    let located =
+        sqlx::query!("SELECT thread_id, forum_id FROM messages WHERE message_id = $1 FOR SHARE", parent.message_id)
+            .fetch_one(&mut *tx)
+            .await?;
 
-    let message =
-        insert_message(thread, message_id, Some(parent.message_id), input, mentions, Timestamp::now(), &mut tx).await?;
+    let message_id = next_message_id(&mut tx).await?;
+    let placement = Placement {
+        thread_id: located.thread_id,
+        forum_id: located.forum_id,
+        parent_id: Some(parent.message_id),
+    };
+
+    let message = insert_message(placement, message_id, input, mentions, Timestamp::now(), &mut tx).await?;
     insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
     if let Some(user_id) = input.user_id {
@@ -239,10 +248,16 @@ pub(crate) async fn next_message_id(db: &mut PgConnection) -> Result<i64, CoreEr
         .map_err(CoreError::from)
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Placement {
+    pub thread_id: i64,
+    pub forum_id: i64,
+    pub parent_id: Option<i64>,
+}
+
 pub(crate) async fn insert_message(
-    thread: &Thread,
+    placement: Placement,
     message_id: i64,
-    parent_id: Option<i64>,
     input: &NewMessage,
     mentions: &[(String, i64, bool)],
     now: Timestamp,
@@ -261,9 +276,9 @@ pub(crate) async fn insert_message(
         "#,
     )
     .bind(message_id)
-    .bind(thread.thread_id)
-    .bind(thread.forum_id)
-    .bind(parent_id)
+    .bind(placement.thread_id)
+    .bind(placement.forum_id)
+    .bind(placement.parent_id)
     .bind(input.user_id)
     .bind(input.uuid.as_deref())
     .bind(&input.author)

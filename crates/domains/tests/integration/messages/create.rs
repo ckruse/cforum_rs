@@ -4,8 +4,8 @@ use cf_domains::messages::create::{self, CreateOptions, NewMessage};
 use cf_domains::messages::{Message, MessageRef};
 use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::ResolvedTags;
-use cf_domains::threads::{Thread, ThreadQuery};
-use cf_fixtures::{MessageBuilder, OptionsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
+use cf_domains::threads::{Thread, ThreadQuery, moderation};
+use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -147,4 +147,46 @@ async fn create_answer_rejects_invalid_input(db: PgPool) {
     let result = create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))));
+}
+
+async fn placement(message_id: i64, db: &PgPool) -> (i64, i64) {
+    sqlx::query_as("SELECT thread_id, forum_id FROM messages WHERE message_id = $1")
+        .bind(message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn answers_follow_their_parent_into_a_split_thread(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+    let (forum, _) = locate(&parent, &db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let (new_thread, _) =
+        moderation::split_thread(&thread, &parent, "Abgespalten", &forum, &forum, user.user_id, &mut conn)
+            .await
+            .unwrap();
+
+    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+
+    assert_eq!((new_thread.thread_id, forum.forum_id), placement(message_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn answers_follow_their_parent_into_a_moved_thread(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+    let (from, _) = locate(&parent, &db).await;
+    let to = ForumBuilder::new().create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let _ = moderation::move_thread(&thread, &from, &to, user.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+
+    assert_eq!((thread.thread_id, to.forum_id), placement(message_id, &db).await);
 }

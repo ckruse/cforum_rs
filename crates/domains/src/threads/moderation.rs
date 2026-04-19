@@ -83,6 +83,7 @@ pub async fn move_thread(
     db: &mut PgConnection,
 ) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
+    lock_thread_messages(thread.thread_id, &mut tx).await?;
 
     let moved: Thread = sqlx::query_as("UPDATE threads SET forum_id = $2 WHERE thread_id = $1 RETURNING *")
         .bind(thread.thread_id)
@@ -138,6 +139,7 @@ pub async fn split_thread(
     db: &mut PgConnection,
 ) -> Result<(Thread, Effects), CoreError> {
     let mut tx = db.begin().await?;
+    lock_thread_messages(thread.thread_id, &mut tx).await?;
 
     let message_ids = subtree_ids(message.message_id, &mut tx).await?;
     let new_thread = create::insert_thread(to.forum_id, message.message_id, subject, Timestamp::now(), &mut tx).await?;
@@ -199,6 +201,14 @@ pub async fn split_thread(
     }
 
     Ok((new_thread, effects))
+}
+
+async fn lock_thread_messages(thread_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query!("SELECT 1 AS locked FROM messages WHERE thread_id = $1 FOR UPDATE", thread_id)
+        .fetch_all(db)
+        .await?;
+
+    Ok(())
 }
 
 fn thread_path(forum: &Forum, thread: &Thread) -> String {
