@@ -15,7 +15,7 @@ struct ThreadTouch {
 }
 
 #[must_use = "effects must be applied after the transaction committed"]
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Effects {
     threads: Vec<ThreadTouch>,
     pages: Vec<(Site, String)>,

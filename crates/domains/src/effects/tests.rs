@@ -43,7 +43,7 @@ fn access_merges_users_and_everyone_wins() {
 
     assert_eq!(users.access, Some(Affected::Users(vec![1, 2, 3])));
 
-    let everyone = users.clone().access_changed(Affected::Everyone);
+    let everyone = users.access_changed(Affected::Everyone);
     assert_eq!(everyone.access, Some(Affected::Everyone));
 
     let still_everyone = everyone.access_changed(Affected::Users(vec![4]));
