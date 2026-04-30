@@ -77,6 +77,40 @@ pub async fn enqueue_raw(
     Ok(inserted)
 }
 
+pub async fn enqueue_many<J: Job>(jobs: impl IntoIterator<Item = J>, db: &mut PgConnection) -> Result<u64, JobError> {
+    let payloads = jobs
+        .into_iter()
+        .map(|job| serde_json::to_value(&job))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    if payloads.is_empty() {
+        return Ok(0);
+    }
+
+    let inserted = sqlx::query(
+        r#"
+        INSERT INTO jobs (inserted_at, updated_at, job_name, queue, payload, max_attempts, run_at)
+        SELECT NOW(), NOW(), $1, $2, t.payload, $3, NOW()
+        FROM unnest($4::jsonb[]) WITH ORDINALITY AS t(payload, n)
+        ORDER BY t.n
+        "#,
+    )
+    .bind(J::NAME)
+    .bind(J::QUEUE)
+    .bind(J::MAX_ATTEMPTS)
+    .bind(&payloads)
+    .execute(&mut *db)
+    .await?
+    .rows_affected();
+
+    sqlx::query("SELECT pg_notify($1, '')")
+        .bind(broadcast_channel(J::QUEUE))
+        .execute(&mut *db)
+        .await?;
+
+    Ok(inserted)
+}
+
 pub async fn is_queued(id: i64, job_name: &str, key: &str, db: &mut PgConnection) -> Result<bool, JobError> {
     sqlx::query_scalar!(
         r#"

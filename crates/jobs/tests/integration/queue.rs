@@ -258,3 +258,46 @@ async fn is_queued_matches_open_jobs_by_payload_key(pool: PgPool) {
     cf_jobs::mark_job_done(id, &mut conn).await.unwrap();
     assert!(!cf_jobs::is_queued(7, "Mailer", "user_id", &mut conn).await.unwrap());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn enqueue_many_stores_all_jobs_in_order_and_notifies_once(pool: PgPool) {
+    let mut listener = PgListener::connect_with(&pool).await.unwrap();
+    listener.listen(&format!("jobs_{QUEUE}")).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+
+    let inserted = cf_jobs::enqueue_many([record("a"), record("b"), record("c")], &mut conn)
+        .await
+        .unwrap();
+
+    tokio::time::timeout(Duration::from_secs(1), listener.recv())
+        .await
+        .expect("enqueued jobs should notify")
+        .unwrap();
+
+    let jobs: Vec<(String, String, serde_json::Value, i32, JobStatus)> =
+        sqlx::query_as("SELECT job_name, queue, payload, max_attempts, status FROM jobs ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+
+    let expected = ["a", "b", "c"]
+        .into_iter()
+        .map(|value| ("RecordJob".to_owned(), QUEUE.to_owned(), json!({ "value": value }), 3, JobStatus::Pending))
+        .collect::<Vec<_>>();
+
+    assert_eq!(3, inserted);
+    assert_eq!(expected, jobs);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn enqueue_many_without_jobs_inserts_nothing(pool: PgPool) {
+    let mut conn = pool.acquire().await.unwrap();
+
+    let inserted = cf_jobs::enqueue_many(Vec::<RecordJob>::new(), &mut conn).await.unwrap();
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!((0, 0), (inserted, count));
+}
