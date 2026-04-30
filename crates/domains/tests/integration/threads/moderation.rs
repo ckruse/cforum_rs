@@ -1,7 +1,11 @@
+use cf_core::CoreError;
 use cf_domains::effects::Effects;
+use cf_domains::messages::create::NewMessage;
+use cf_domains::messages::update::{Editor, UpdateOptions};
 use cf_domains::messages::{self, Message, deletion};
-use cf_domains::threads::moderation;
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_domains::tags::ResolvedTags;
+use cf_domains::threads::moderation::{self, SplitRequest};
+use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, ThreadBuilder, UserBuilder};
 use jiff::civil::date;
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
@@ -332,4 +336,89 @@ async fn split_thread_recomputes_latest_message_of_both_threads(db: PgPool) {
             (new_thread.thread_id, answer.created_at)
         ]
     );
+}
+
+fn split_input(message: &Message, subject: &str) -> NewMessage {
+    NewMessage {
+        subject: subject.to_owned(),
+        author: message.author.clone(),
+        content: "Neuer Inhalt für den abgespaltenen Thread.".to_owned(),
+        user_id: message.user_id,
+        email: String::new(),
+        homepage: String::new(),
+        problematic_site: String::new(),
+        tags: Vec::new(),
+        uuid: None,
+    }
+}
+
+async fn split_with(
+    message: &Message,
+    subject: &str,
+    moderator: i64,
+    db: &PgPool,
+) -> Result<(cf_domains::threads::Thread, Effects), CoreError> {
+    let target = located(message, db).await;
+    let input = split_input(message, subject);
+    let settings = OptionsBuilder::new().min_tags_per_message(None).build();
+    let editor = Editor {
+        user_id: Some(moderator),
+        name: message.author.clone(),
+        change_author: true,
+    };
+    let request = SplitRequest {
+        input: &input,
+        tags: &ResolvedTags::default(),
+        mentions: &[],
+        editor: &editor,
+        opts: UpdateOptions {
+            create_tags: false,
+            delete_versions: false,
+            settings: &settings,
+        },
+        to: &target.forum,
+        user_id: moderator,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    moderation::split_message(target.target(), request, &mut conn).await
+}
+
+async fn subject_and_thread(message_id: i64, db: &PgPool) -> (String, i64) {
+    sqlx::query_as("SELECT subject, thread_id FROM messages WHERE message_id = $1")
+        .bind(message_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_message_updates_and_splits_together(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    let (new_thread, _) = split_with(&answer, "Neues Thema", moderator.user_id, &db)
+        .await
+        .unwrap();
+
+    assert_ne!(thread.thread_id, new_thread.thread_id);
+    assert_eq!(("Neues Thema".to_owned(), new_thread.thread_id), subject_and_thread(answer.message_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn split_message_leaves_everything_alone_on_invalid_input(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+
+    let result = split_with(&answer, "", moderator.user_id, &db).await;
+    let threads: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM threads")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert!(matches!(result, Err(CoreError::Validation(_))), "unexpected result {result:?}");
+    assert_eq!(1, threads);
+    assert_eq!((answer.subject.clone(), thread.thread_id), subject_and_thread(answer.message_id, &db).await);
 }

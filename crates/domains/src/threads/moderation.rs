@@ -7,10 +7,13 @@ use super::{Thread, create};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::forums::Forum;
+use crate::messages::create::NewMessage;
 use crate::messages::jobs::NotifyThreadMovedJob;
-use crate::messages::{Message, subtree_ids};
+use crate::messages::update::{self, Editor, UpdateOptions};
+use crate::messages::{Message, MessageRef, subtree_ids};
 use crate::redirections;
 use crate::search::IndexMessageJob;
+use crate::tags::ResolvedTags;
 
 pub async fn stick(forum: &Forum, thread: &Thread, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
     update_audited(
@@ -211,6 +214,50 @@ async fn lock_thread_messages(thread_id: i64, db: &mut PgConnection) -> Result<(
         .await?;
 
     Ok(())
+}
+
+pub struct SplitRequest<'a> {
+    pub input: &'a NewMessage,
+    pub tags: &'a ResolvedTags,
+    pub mentions: &'a [(String, i64, bool)],
+    pub editor: &'a Editor,
+    pub opts: UpdateOptions<'a>,
+    pub to: &'a Forum,
+    pub user_id: i64,
+}
+
+pub async fn split_message(
+    target: MessageRef<'_>,
+    request: SplitRequest<'_>,
+    db: &mut PgConnection,
+) -> Result<(Thread, Effects), CoreError> {
+    let mut tx = db.begin().await?;
+
+    let updated = update::update_message(
+        target,
+        request.input,
+        request.tags,
+        request.mentions,
+        request.editor,
+        request.opts,
+        &mut tx,
+    )
+    .await?;
+
+    let (new_thread, split) = split_thread(
+        target.thread,
+        target.message,
+        &request.input.subject,
+        target.forum,
+        request.to,
+        request.user_id,
+        &mut tx,
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok((new_thread, updated.merge(split)))
 }
 
 fn thread_path(forum: &Forum, thread: &Thread) -> String {

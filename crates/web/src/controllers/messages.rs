@@ -824,27 +824,30 @@ pub async fn split(
     };
 
     let message_id = target.mid;
-    let mut tx = state.pool.begin().await?;
+    let request = moderation::SplitRequest {
+        input: &input,
+        tags: &tags,
+        mentions: &mentions,
+        editor: &editor,
+        opts,
+        to: &to,
+        user_id: user.user_id,
+    };
 
-    let effects =
-        match update::update_message(target.message_ref(), &input, &tags, &mentions, &editor, opts, &mut tx).await {
-            Ok(effects) => effects,
+    let split = moderation::split_message(target.message_ref(), request, &mut *state.pool.acquire().await?).await;
 
-            Err(CoreError::Validation(errors)) => {
-                let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
-                return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
-            }
+    let (new_thread, effects) = match split {
+        Ok(split) => split,
 
-            Err(err) => return Err(err.into()),
-        };
+        Err(CoreError::Validation(errors)) => {
+            let form = split_form(&target, &settings, data, errors, tags.unknown.clone(), None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
+        }
 
-    let (new_thread, split_effects) =
-        moderation::split_thread(&target.thread, message, &input.subject, &target.forum, &to, user.user_id, &mut tx)
-            .await?;
+        Err(err) => return Err(err.into()),
+    };
 
-    tx.commit().await?;
-
-    effects.merge(split_effects).apply(&state).await;
+    effects.apply(&state).await;
 
     session.insert("flash", "Der Thread wurde geteilt.").await?;
 
