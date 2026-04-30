@@ -1,4 +1,4 @@
-use cf_jobs::{EnqueueOpts, Job, WorkerJob};
+use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -31,9 +31,8 @@ impl WorkerJob<AppState> for DeleteUserJob {
         let mut effects = Effects::new().access_changed(Affected::Users(vec![self.user_id]));
 
         if deleted.rows_affected() > 0 {
-            for message_id in message_ids {
-                cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-            }
+            cf_jobs::enqueue_many(message_ids.into_iter().map(|message_id| IndexMessageJob { message_id }), &mut tx)
+                .await?;
 
             effects = effects.all_pages();
         }

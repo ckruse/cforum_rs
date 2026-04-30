@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
-use cf_jobs::EnqueueOpts;
 use serde::Serialize;
 use serde_json::json;
 use sqlx::error::ErrorKind;
@@ -459,9 +458,7 @@ pub async fn delete_tag(tag: &Tag, user_id: Option<i64>, db: &mut PgConnection) 
 }
 
 async fn reindex(message_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreError> {
-    for &message_id in message_ids {
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut *db).await?;
-    }
+    cf_jobs::enqueue_many(message_ids.iter().map(|&message_id| IndexMessageJob { message_id }), db).await?;
 
     Ok(())
 }

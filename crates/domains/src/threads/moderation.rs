@@ -104,11 +104,12 @@ pub async fn move_thread(
 
     redirections::replace(&old_path, &new_path, &mut tx).await?;
 
-    for message_id in message_ids {
+    for message_id in &message_ids {
         redirections::replace(&format!("{old_path}/{message_id}"), &format!("{new_path}/{message_id}"), &mut tx)
             .await?;
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     }
+
+    cf_jobs::enqueue_many(message_ids.iter().map(|&message_id| IndexMessageJob { message_id }), &mut tx).await?;
 
     auditing::audit(&moved, Act::Move, Some(user_id), &mut tx).await?;
 
@@ -182,11 +183,12 @@ pub async fn split_thread(
     let old_path = thread_path(from, thread);
     let new_path = thread_path(to, &new_thread);
 
-    for message_id in message_ids {
+    for message_id in &message_ids {
         redirections::replace(&format!("{old_path}/{message_id}"), &format!("{new_path}/{message_id}"), &mut tx)
             .await?;
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
     }
+
+    cf_jobs::enqueue_many(message_ids.iter().map(|&message_id| IndexMessageJob { message_id }), &mut tx).await?;
 
     auditing::audit(&new_thread, Act::Split, Some(user_id), &mut tx).await?;
 

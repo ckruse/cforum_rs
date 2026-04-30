@@ -1,5 +1,5 @@
 use cf_core::CoreError;
-use cf_jobs::{CronJob, EnqueueOpts, Job, WorkerJob};
+use cf_jobs::{CronJob, Job, WorkerJob};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, civil};
 use serde::{Deserialize, Serialize};
@@ -331,9 +331,8 @@ async fn archive_thread(
             .fetch_all(&mut *tx)
             .await?;
 
-        for message_id in message_ids {
-            cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-        }
+        cf_jobs::enqueue_many(message_ids.into_iter().map(|message_id| IndexMessageJob { message_id }), &mut tx)
+            .await?;
 
         sqlx::query!("DELETE FROM threads WHERE thread_id = $1", thread_id)
             .execute(&mut *tx)

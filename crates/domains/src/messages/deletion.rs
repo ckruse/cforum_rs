@@ -1,5 +1,4 @@
 use cf_core::CoreError;
-use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
 use super::jobs::IndexMessageImagesJob;
@@ -65,9 +64,7 @@ pub async fn delete(
 
     auditing::audit(&deleted, Act::Destroy, Some(user_id), &mut tx).await?;
 
-    for &message_id in &subtree {
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
+    cf_jobs::enqueue_many(subtree.iter().map(|&message_id| IndexMessageJob { message_id }), &mut tx).await?;
 
     tx.commit().await?;
 
@@ -94,10 +91,8 @@ pub async fn restore(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection
 
     auditing::audit(&restored, Act::Restore, Some(user_id), &mut tx).await?;
 
-    for &message_id in &subtree {
-        cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-        cf_jobs::enqueue(IndexMessageImagesJob { message_id }, EnqueueOpts::default(), &mut tx).await?;
-    }
+    cf_jobs::enqueue_many(subtree.iter().map(|&message_id| IndexMessageJob { message_id }), &mut tx).await?;
+    cf_jobs::enqueue_many(subtree.iter().map(|&message_id| IndexMessageImagesJob { message_id }), &mut tx).await?;
 
     tx.commit().await?;
 
