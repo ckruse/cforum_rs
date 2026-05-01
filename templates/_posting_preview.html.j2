@@ -1,11 +1,11 @@
-{% if let Some(preview) = preview %}
+{% if let Some(preview) = posting.preview %}
   <article class="cf-thread-message preview" aria-labelledby="preview-role preview-title">
     <header class="posting-header">
       <div class="posting-head">
         <p class="cf-posting-role" id="preview-role">Vorschau Ihres Beitrags</p>
-        <h2 class="subject" id="preview-title">{{ form_data.subject }}</h2>
+        <h2 class="subject" id="preview-title">{{ posting.form_data.subject }}</h2>
         <div class="details">
-          <span class="author">{{ preview_author() }}</span>
+          <span class="author">{{ posting.preview_author }}</span>
         </div>
       </div>
     </header>

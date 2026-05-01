@@ -50,6 +50,10 @@ pub fn max_filesize_mb(settings: &Options) -> i64 {
     settings.max_image_filesize.unwrap_or(2).clamp(1, MAX_UPLOAD_MB)
 }
 
+pub fn max_upload_bytes(settings: &Options) -> i64 {
+    max_filesize_mb(settings) * 1024 * 1024
+}
+
 pub fn is_delivered(content_type: &str) -> bool {
     DELIVERED.contains(&content_type)
 }

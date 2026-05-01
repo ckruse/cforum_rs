@@ -35,6 +35,7 @@ use crate::thread_queries::base_query;
 use crate::url_flags::UrlFlags;
 use crate::view_options::{ViewOptions, readmode_str};
 use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
+use crate::views::posting_form::PostingFormFields;
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{identity, page_cache, paths};
@@ -686,24 +687,14 @@ pub async fn move_thread(
 pub struct NewTpl {
     ctx: Ctx,
     title: &'static str,
-    form_data: MessageInput,
+    posting: PostingFormFields,
     forums: Vec<Arc<Forum>>,
-    errors: FieldErrors,
-    tag_inputs: Vec<(usize, String)>,
-    min_tags: i64,
-    unknown_tags: Vec<String>,
-    preview: Option<String>,
-    show_author: bool,
-    min_length: i64,
-    max_length: i64,
-    upload_max: i64,
-    anonymous: bool,
     cancel_url: String,
 }
 
 impl NewTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
-        self.errors.get(name)
+        self.posting.errors.get(name)
     }
 
     fn field_id(&self, name: &str) -> String {
@@ -711,18 +702,7 @@ impl NewTpl {
     }
 
     fn forum_selected(&self, forum_id: &i64) -> bool {
-        self.form_data.forum_id == Some(*forum_id)
-    }
-
-    fn tag_unknown(&self, value: &str) -> bool {
-        self.unknown_tags.contains(&value.trim().to_lowercase())
-    }
-
-    fn preview_author(&self) -> &str {
-        match self.ctx.current_user.as_deref() {
-            Some(user) => &user.username,
-            None => &self.form_data.author,
-        }
+        self.posting.form_data.forum_id == Some(*forum_id)
     }
 }
 

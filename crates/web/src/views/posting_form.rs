@@ -1,0 +1,84 @@
+use cf_core::validations::FieldErrors;
+use cf_domains::media;
+use cf_domains::settings::Options;
+
+use crate::helpers::DEFAULT_MAX_TAGS;
+use crate::message_input::MessageInput;
+use crate::middlewares::context::Ctx;
+
+#[derive(Debug)]
+pub struct TagInputs {
+    pub inputs: Vec<(usize, String)>,
+    pub min: i64,
+    unknown: Vec<String>,
+}
+
+impl TagInputs {
+    pub fn new(settings: &Options, values: &[String], unknown: Vec<String>) -> Self {
+        let max = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+        let inputs = (0..max.max(values.len()))
+            .map(|i| (i + 1, values.get(i).cloned().unwrap_or_default()))
+            .collect();
+
+        Self {
+            inputs,
+            min: settings.min_tags_per_message.unwrap_or_default(),
+            unknown,
+        }
+    }
+
+    pub fn is_unknown(&self, value: &str) -> bool {
+        self.unknown.contains(&value.trim().to_lowercase())
+    }
+}
+
+pub enum Authorship<'a> {
+    New(&'a Ctx),
+    Existing { editable: bool },
+}
+
+#[derive(Debug)]
+pub struct PostingFormFields {
+    pub form_data: MessageInput,
+    pub errors: FieldErrors,
+    pub tags: TagInputs,
+    pub preview: Option<String>,
+    pub preview_author: String,
+    pub show_author: bool,
+    pub anonymous: bool,
+    pub min_length: i64,
+    pub max_length: i64,
+    pub upload_max: i64,
+}
+
+impl PostingFormFields {
+    pub fn new(
+        settings: &Options,
+        authorship: Authorship<'_>,
+        form_data: MessageInput,
+        errors: FieldErrors,
+        unknown_tags: Vec<String>,
+        preview: Option<String>,
+    ) -> Self {
+        let (show_author, anonymous, preview_author) = match authorship {
+            Authorship::New(ctx) => match ctx.current_user.as_deref() {
+                Some(user) => (false, false, user.username.clone()),
+                None => (true, true, form_data.author.clone()),
+            },
+            Authorship::Existing { editable } => (editable, false, form_data.author.clone()),
+        };
+
+        Self {
+            tags: TagInputs::new(settings, &form_data.tags, unknown_tags),
+            min_length: settings.min_message_length.unwrap_or_default(),
+            max_length: settings.max_message_length.unwrap_or_default(),
+            upload_max: media::max_upload_bytes(settings),
+            preview_author,
+            show_author,
+            anonymous,
+            form_data,
+            errors,
+            preview,
+        }
+    }
+}

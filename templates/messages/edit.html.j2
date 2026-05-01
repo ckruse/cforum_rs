@@ -2,7 +2,7 @@
 
 {%- import "_form.html.j2" as form -%}
 
-{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+{% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block content %}
   {% include "_posting_preview.html.j2" %}
@@ -11,18 +11,18 @@
 
   {% if !error_list("form").is_empty() %}
     <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
-  {% else if !errors.is_empty() %}
+  {% else if !posting.errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
-  <cf-posting-form data-draft-key="{{ action_url }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+  <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       {% include "_posting_form.html.j2" %}
 
       {% if may_delete_versions %}
         <div class="cf-cgroup">
           <label class="checkbox" for="message_delete_previous_versions">
-            <input id="message_delete_previous_versions" name="delete_previous_versions" type="checkbox" value="true"{% if form_data.delete_previous_versions %} checked{% endif %}>
+            <input id="message_delete_previous_versions" name="delete_previous_versions" type="checkbox" value="true"{% if posting.form_data.delete_previous_versions %} checked{% endif %}>
             vorherige Versionen löschen
           </label>
         </div>

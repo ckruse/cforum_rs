@@ -20,13 +20,13 @@ use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::policies::{CreateTag, ModerateForum, ModerateMessage, Policy};
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::threads::moderation;
-use cf_domains::{AppState, accounts, media, messages, tags};
+use cf_domains::{AppState, accounts, messages, tags};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::{self, DEFAULT_MAX_TAGS, hit_post_limit};
+use crate::helpers::{self, hit_post_limit};
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
@@ -36,6 +36,7 @@ use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
 use crate::views::message::{PostingBuilder, preview_html, voting_result};
+use crate::views::posting_form::{Authorship, PostingFormFields, TagInputs};
 use crate::{identity, paths};
 
 mod utils;
@@ -57,17 +58,7 @@ pub struct NewAnswerTpl {
     ctx: Ctx,
     thread_id: i64,
     title: &'static str,
-    form_data: MessageInput,
-    errors: FieldErrors,
-    tag_inputs: Vec<(usize, String)>,
-    min_tags: i64,
-    unknown_tags: Vec<String>,
-    preview: Option<String>,
-    show_author: bool,
-    min_length: i64,
-    max_length: i64,
-    upload_max: i64,
-    anonymous: bool,
+    posting: PostingFormFields,
     action_url: String,
     cancel_url: String,
     parent: Option<String>,
@@ -75,22 +66,11 @@ pub struct NewAnswerTpl {
 
 impl NewAnswerTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
-        self.errors.get(name)
+        self.posting.errors.get(name)
     }
 
     fn field_id(&self, name: &str) -> String {
         name.to_owned()
-    }
-
-    fn tag_unknown(&self, value: &str) -> bool {
-        self.unknown_tags.contains(&value.trim().to_lowercase())
-    }
-
-    fn preview_author(&self) -> &str {
-        match self.ctx.current_user.as_deref() {
-            Some(user) => &user.username,
-            None => &self.form_data.author,
-        }
     }
 }
 
@@ -224,7 +204,6 @@ fn answer_form(
     unknown_tags: Vec<String>,
     preview: Option<String>,
 ) -> NewAnswerTpl {
-    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
     let ctx = &target.ctx;
     let cancel_url = target.message_url();
 
@@ -238,21 +217,11 @@ fn answer_form(
 
     NewAnswerTpl {
         title: "Antwort verfassen",
-        tag_inputs: form_data.tag_inputs(max_tags),
-        min_tags: settings.min_tags_per_message.unwrap_or_default(),
-        show_author: ctx.current_user.is_none(),
-        anonymous: ctx.current_user.is_none(),
-        min_length: settings.min_message_length.unwrap_or_default(),
-        max_length: settings.max_message_length.unwrap_or_default(),
-        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        posting: PostingFormFields::new(settings, Authorship::New(ctx), form_data, errors, unknown_tags, preview),
         action_url: target.action_url("new"),
         thread_id: target.thread.thread_id,
         cancel_url,
         parent,
-        form_data,
-        errors,
-        unknown_tags,
-        preview,
         ctx: ctx.clone(),
     }
 }
@@ -440,19 +409,13 @@ pub struct RetagTpl {
     title: String,
     action_url: String,
     cancel_url: String,
-    tag_inputs: Vec<(usize, String)>,
-    min_tags: i64,
-    unknown_tags: Vec<String>,
+    tags: TagInputs,
     errors: FieldErrors,
 }
 
 impl RetagTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
         self.errors.get(name)
-    }
-
-    fn tag_unknown(&self, value: &str) -> bool {
-        self.unknown_tags.contains(&value.trim().to_lowercase())
     }
 }
 
@@ -469,19 +432,12 @@ fn retag_form(
     unknown_tags: Vec<String>,
     errors: FieldErrors,
 ) -> RetagTpl {
-    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
-    let tag_inputs = (0..max_tags.max(tags.len()))
-        .map(|i| (i + 1, tags.get(i).cloned().unwrap_or_default()))
-        .collect();
-
     RetagTpl {
         title: format!("Tags neu vergeben: „{}“", target.message().subject),
         action_url: target.action_url("retag"),
         cancel_url: target.message_url(),
         ctx: target.ctx.clone(),
-        tag_inputs,
-        min_tags: settings.min_tags_per_message.unwrap_or_default(),
-        unknown_tags,
+        tags: TagInputs::new(settings, tags, unknown_tags),
         errors,
     }
 }
@@ -537,17 +493,7 @@ pub async fn retag(
 pub struct EditTpl {
     ctx: Ctx,
     title: &'static str,
-    form_data: MessageInput,
-    errors: FieldErrors,
-    tag_inputs: Vec<(usize, String)>,
-    min_tags: i64,
-    unknown_tags: Vec<String>,
-    preview: Option<String>,
-    show_author: bool,
-    min_length: i64,
-    max_length: i64,
-    upload_max: i64,
-    anonymous: bool,
+    posting: PostingFormFields,
     action_url: String,
     cancel_url: String,
     may_delete_versions: bool,
@@ -555,19 +501,11 @@ pub struct EditTpl {
 
 impl EditTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
-        self.errors.get(name)
+        self.posting.errors.get(name)
     }
 
     fn field_id(&self, name: &str) -> String {
         name.to_owned()
-    }
-
-    fn tag_unknown(&self, value: &str) -> bool {
-        self.unknown_tags.contains(&value.trim().to_lowercase())
-    }
-
-    fn preview_author(&self) -> &str {
-        &self.form_data.author
     }
 }
 
@@ -580,25 +518,17 @@ fn edit_form(
     preview: Option<String>,
 ) -> EditTpl {
     let ctx = &target.ctx;
-    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+    let authorship = Authorship::Existing {
+        editable: ModerateForum::new(ctx.actor(), &target.forum).allowed(),
+    };
 
     EditTpl {
         title: "Beitrag bearbeiten",
-        tag_inputs: form_data.tag_inputs(max_tags),
-        min_tags: settings.min_tags_per_message.unwrap_or_default(),
-        show_author: ModerateForum::new(ctx.actor(), &target.forum).allowed(),
-        anonymous: false,
-        min_length: settings.min_message_length.unwrap_or_default(),
-        max_length: settings.max_message_length.unwrap_or_default(),
-        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        posting: PostingFormFields::new(settings, authorship, form_data, errors, unknown_tags, preview),
         action_url: target.action_url("edit"),
         cancel_url: target.message_url(),
         may_delete_versions: ctx.actor().admin(),
         ctx: ctx.clone(),
-        form_data,
-        errors,
-        unknown_tags,
-        preview,
     }
 }
 
@@ -684,17 +614,7 @@ pub async fn update(
 pub struct SplitTpl {
     ctx: Ctx,
     title: &'static str,
-    form_data: MessageInput,
-    errors: FieldErrors,
-    tag_inputs: Vec<(usize, String)>,
-    min_tags: i64,
-    unknown_tags: Vec<String>,
-    preview: Option<String>,
-    show_author: bool,
-    min_length: i64,
-    max_length: i64,
-    upload_max: i64,
-    anonymous: bool,
+    posting: PostingFormFields,
     action_url: String,
     cancel_url: String,
     forums: Vec<Arc<Forum>>,
@@ -702,23 +622,15 @@ pub struct SplitTpl {
 
 impl SplitTpl {
     fn error_list(&self, name: &str) -> Vec<&str> {
-        self.errors.get(name)
+        self.posting.errors.get(name)
     }
 
     fn field_id(&self, name: &str) -> String {
         name.to_owned()
     }
 
-    fn tag_unknown(&self, value: &str) -> bool {
-        self.unknown_tags.contains(&value.trim().to_lowercase())
-    }
-
-    fn preview_author(&self) -> &str {
-        &self.form_data.author
-    }
-
     fn forum_selected(&self, forum_id: &i64) -> bool {
-        self.form_data.forum_id == Some(*forum_id)
+        self.posting.form_data.forum_id == Some(*forum_id)
     }
 }
 
@@ -731,25 +643,15 @@ fn split_form(
     preview: Option<String>,
 ) -> SplitTpl {
     let ctx = &target.ctx;
-    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
+    let authorship = Authorship::Existing { editable: true };
 
     SplitTpl {
         title: "Thread teilen",
-        tag_inputs: form_data.tag_inputs(max_tags),
-        min_tags: settings.min_tags_per_message.unwrap_or_default(),
-        show_author: true,
-        anonymous: false,
-        min_length: settings.min_message_length.unwrap_or_default(),
-        max_length: settings.max_message_length.unwrap_or_default(),
-        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        posting: PostingFormFields::new(settings, authorship, form_data, errors, unknown_tags, preview),
         action_url: target.action_url("split"),
         cancel_url: target.message_url(),
         forums: helpers::moderated_forums(ctx),
         ctx: ctx.clone(),
-        form_data,
-        errors,
-        unknown_tags,
-        preview,
     }
 }
 

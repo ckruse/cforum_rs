@@ -2,7 +2,7 @@
 
 {%- import "_form.html.j2" as form -%}
 
-{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+{% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block content %}
   {% include "_posting_preview.html.j2" %}
@@ -11,11 +11,11 @@
 
   {% if !error_list("form").is_empty() %}
     <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
-  {% else if !errors.is_empty() %}
+  {% else if !posting.errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
-  <cf-posting-form data-draft-key="{{ action_url }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+  <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
         <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>

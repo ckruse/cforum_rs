@@ -2,7 +2,7 @@
 
 {%- import "_form.html.j2" as form -%}
 
-{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+{% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block content %}
   {% if let Some(parent) = parent %}
@@ -15,11 +15,11 @@
 
   {% if !error_list("form").is_empty() %}
     <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
-  {% else if !errors.is_empty() %}
+  {% else if !posting.errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
-  <cf-posting-form data-draft-key="{{ action_url }}" data-thread-id="{{ thread_id }}" data-live-entry="{{ paths::thread_entry_url(ctx, None, *thread_id) }}"{% if !errors.is_empty() %} data-failed{% endif %}>
+  <cf-posting-form data-draft-key="{{ action_url }}" data-thread-id="{{ thread_id }}" data-live-entry="{{ paths::thread_entry_url(ctx, None, *thread_id) }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       {% include "_posting_form.html.j2" %}
       {% include "_posting_actions.html.j2" %}

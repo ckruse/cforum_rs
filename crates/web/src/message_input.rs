@@ -62,12 +62,6 @@ impl MessageInput {
         }
     }
 
-    pub fn tag_inputs(&self, max_tags: usize) -> Vec<(usize, String)> {
-        (0..max_tags.max(self.tags.len()))
-            .map(|i| (i + 1, self.tags.get(i).cloned().unwrap_or_default()))
-            .collect()
-    }
-
     pub fn for_answer(ctx: &Ctx, cookies: &Cookies, parent: &Message, with_quote: bool) -> Self {
         let quoted = if with_quote {
             composition::quote(&ctx.settings, &markdown_content(ctx, parent))

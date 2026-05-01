@@ -470,7 +470,7 @@ fn mail_form(
     NewTpl {
         title: "neue private Nachricht",
         max_length: ctx.settings.max_message_length.unwrap_or_default(),
-        upload_max: media::max_filesize_mb(&ctx.settings) * 1024 * 1024,
+        upload_max: media::max_upload_bytes(&ctx.settings),
         subnav: views::subnav(&ctx),
         cancel_url,
         form_data,

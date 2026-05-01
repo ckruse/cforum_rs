@@ -12,13 +12,13 @@ use cf_domains::notifications::MESSAGE_NOTIFICATION_TYPES;
 use cf_domains::policies::{CreateThread, ModerateForum, Policy};
 use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads};
 use cf_domains::threads::{Thread, ThreadQuery, tree};
-use cf_domains::{AppState, media, messages, notifications, paths as domain_paths};
+use cf_domains::{AppState, messages, notifications, paths as domain_paths};
 use sqlx::PgPool;
 use tower_sessions::Session;
 
 use super::{LiveList, MoveForm, MoveTpl, NewTpl};
 use crate::error::WebError;
-use crate::helpers::{self, DEFAULT_MAX_TAGS, writable_forums};
+use crate::helpers::{self, writable_forums};
 use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
@@ -27,6 +27,7 @@ use crate::paths;
 use crate::return_url::return_url;
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::view_options::{ViewOptions, order_str};
+use crate::views::posting_form::{Authorship, PostingFormFields};
 
 pub trait ThreadCheck {
     fn check(ctx: &Ctx, forum: &Forum, thread: &Thread) -> Result<(), WebError>;
@@ -257,23 +258,11 @@ pub fn new_thread_form(
         writable_forums(&ctx)
     };
 
-    let max_tags = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
-
     NewTpl {
         title: "neuen Thread erstellen",
-        tag_inputs: form_data.tag_inputs(max_tags),
-        min_tags: settings.min_tags_per_message.unwrap_or_default(),
-        show_author: ctx.current_user.is_none(),
-        anonymous: ctx.current_user.is_none(),
-        min_length: settings.min_message_length.unwrap_or_default(),
-        max_length: settings.max_message_length.unwrap_or_default(),
-        upload_max: media::max_filesize_mb(settings) * 1024 * 1024,
+        posting: PostingFormFields::new(settings, Authorship::New(&ctx), form_data, errors, unknown_tags, preview),
         cancel_url: paths::forum_url(&ctx, ctx.current_forum.as_deref()),
-        form_data,
         forums,
-        errors,
-        unknown_tags,
-        preview,
         ctx,
     }
 }

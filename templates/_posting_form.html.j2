@@ -2,31 +2,32 @@
 
 <fieldset>
   <legend class="visually-hidden">Angaben zum Beitrag</legend>
-  {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
+  {{ form::text_field("subject", "Betreff", posting.form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
 
-  {% if show_author %}
-    {{ form::text_field("author", "Autor", form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}
+  {% if posting.show_author %}
+    {{ form::text_field("author", "Autor", posting.form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}
   {% endif %}
 
-  {{ form::text_field("email", "E-Mail-Adresse", form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "minlength=\"6\" autocomplete=\"email\"") }}
-  {{ form::text_field("homepage", "Homepage", form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"url\"") }}
-  {{ form::text_field("problematic_site", "problematische Seite", form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
+  {{ form::text_field("email", "E-Mail-Adresse", posting.form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "minlength=\"6\" autocomplete=\"email\"") }}
+  {{ form::text_field("homepage", "Homepage", posting.form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"url\"") }}
+  {{ form::text_field("problematic_site", "problematische Seite", posting.form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
 </fieldset>
 
-<cf-editor data-min="{{ min_length }}" data-max="{{ max_length }}" data-upload-max="{{ upload_max }}" data-preview="posting" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+<cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}" data-preview="posting" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
   <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
     <label for="message_content">Beitragstext{{ form::field_errors("content") }}</label>
-    <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ max_length }}"{% if min_length > 0 %} minlength="{{ min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
-{{ form_data.content }}</textarea>
+    <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ posting.max_length }}"{% if posting.min_length > 0 %} minlength="{{ posting.min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
+{{ posting.form_data.content }}</textarea>
   </div>
 </cf-editor>
 
+{%- let tags = posting.tags %}
 {% include "_tag_inputs.html.j2" %}
 
-{% if anonymous %}
+{% if posting.anonymous %}
   <div class="cf-cgroup">
     <label class="checkbox" for="message_save_identity">
-      <input id="message_save_identity" name="save_identity" type="checkbox" value="true"{% if form_data.save_identity %} checked{% endif %} aria-describedby="save_identity-help">
+      <input id="message_save_identity" name="save_identity" type="checkbox" value="true"{% if posting.form_data.save_identity %} checked{% endif %} aria-describedby="save_identity-help">
       Identität in einem Cookie speichern
     </label>
     <p class="help-text" id="save_identity-help">Ihre Identität in einem Cookie zu speichern erlaubt es Ihnen, Ihre Beiträge zu editieren. Außerdem müssen Sie dann bei neuen Beiträgen nicht mehr die Felder Name, E-Mail und Homepage ausfüllen.</p>
