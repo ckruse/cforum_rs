@@ -29,6 +29,7 @@ mod moka_store;
 mod page_cache;
 mod paths;
 mod return_url;
+mod search_filter;
 mod session_store;
 mod spam;
 mod thread_queries;
@@ -136,8 +137,8 @@ where
         .route("/archiv/{year}/{part}", get(controllers::url_rewrite::archive_year_part))
         .route("/archiv/{year}/{month}/{thread}", get(controllers::url_rewrite::archive_month_thread))
         .route("/invisible", get(controllers::invisible_threads::index))
-        .route("/interesting", get(controllers::interesting::index))
-        .route("/subscriptions", get(controllers::subscriptions::index))
+        .route("/interesting", get(controllers::marked::interesting))
+        .route("/subscriptions", get(controllers::marked::subscriptions))
         .route("/notifications", get(controllers::notifications::index))
         .route("/notifications/batch", post(controllers::notifications::batch))
         .route("/notifications/{id}", get(controllers::notifications::show))

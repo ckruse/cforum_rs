@@ -6,11 +6,33 @@ use super::{Message, MessagePage, with_threads, with_user_flags};
 use crate::search::finder::{self, Filter};
 use crate::visibility::Visibility;
 
-fn interesting_query(user_id: i64, vis: &Visibility, search: Option<&Filter>) -> Result<SelectStatement, CoreError> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkedList {
+    Interesting,
+    Subscribed,
+}
+
+impl MarkedList {
+    fn join(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Interesting => ("interesting_messages x", "x.message_id = m.message_id", "x.user_id = $n"),
+            Self::Subscribed => ("subscriptions x", "x.message_id = m.message_id", "x.user_id = $n"),
+        }
+    }
+}
+
+fn marked_query(
+    list: MarkedList,
+    user_id: i64,
+    vis: &Visibility,
+    search: Option<&Filter>,
+) -> Result<SelectStatement, CoreError> {
+    let (table, on, user_condition) = list.join();
+
     let query = sql::select()
         .from("messages m")
-        .inner_join("interesting_messages i", "i.message_id = m.message_id")
-        .and_where_with_args("i.user_id = $n", vec![user_id])?
+        .inner_join(table, on)
+        .and_where_with_args(user_condition, vec![user_id])?
         .and_where_with_args("m.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
 
     let query = match search {
@@ -25,7 +47,8 @@ fn interesting_query(user_id: i64, vis: &Visibility, search: Option<&Filter>) ->
     vis.restrict_messages(query, "m")
 }
 
-pub async fn interesting_messages(
+pub async fn marked_messages(
+    list: MarkedList,
     user_id: i64,
     vis: &Visibility,
     search: Option<&Filter>,
@@ -33,7 +56,7 @@ pub async fn interesting_messages(
     per_page: i64,
     db: &mut PgConnection,
 ) -> Result<Option<MessagePage>, CoreError> {
-    let total: i64 = interesting_query(user_id, vis, search)?
+    let total: i64 = marked_query(list, user_id, vis, search)?
         .select("COUNT(*)")
         .into_query_scalar()
         .fetch_one(&mut *db)
@@ -46,7 +69,7 @@ pub async fn interesting_messages(
     }
 
     let messages: Vec<Message> =
-        with_user_flags(interesting_query(user_id, vis, search)?.select("m.*"), Some(user_id))?
+        with_user_flags(marked_query(list, user_id, vis, search)?.select("m.*"), Some(user_id))?
             .order_by("m.created_at DESC")
             .order_by("m.message_id DESC")
             .limit(per_page)

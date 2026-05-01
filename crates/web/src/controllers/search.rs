@@ -19,17 +19,16 @@ use serde::Deserialize;
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
+use crate::search_filter::{TERM, visible_sections};
 use crate::view_options::ViewOptions;
 use crate::views::search::{HitView, hit_view};
 
 mod utils;
 
-pub use utils::list_filter;
-use utils::{date_param, parse_date, visible_sections};
+use utils::{date_param, parse_date};
 
 const SEARCH_PER_PAGE: i64 = 50;
 
-pub const TERM: &str = "search[term]";
 const SECTIONS: &str = "search[sections][]";
 const START_DATE: &str = "search[start_date]";
 const END_DATE: &str = "search[end_date]";
@@ -47,12 +46,6 @@ pub struct SearchParams {
     end_date: Option<String>,
     #[serde(rename = "search[order]")]
     order: Option<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct ListSearchParams {
-    #[serde(rename = "search[term]", default)]
-    pub term: String,
 }
 
 struct SearchForm {

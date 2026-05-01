@@ -17,17 +17,15 @@ use crate::visibility::Visibility;
 pub mod composition;
 pub mod create;
 pub mod deletion;
-mod interesting;
 pub mod jobs;
+mod marked;
 pub mod no_answer;
 pub mod rendering;
-mod subscriptions;
 pub mod update;
 pub mod versions;
 pub mod votes;
 
-pub use interesting::interesting_messages;
-pub use subscriptions::subscribed_messages;
+pub use marked::{MarkedList, marked_messages};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, sqlx::Type)]
 #[serde(rename_all = "kebab-case")]

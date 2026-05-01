@@ -6,20 +6,19 @@
 {% endblock %}
 
 {% block content %}
-  <h1 id="interesting-title">{{ title }}</h1>
+  <h1 id="{{ texts.heading_id }}">{{ title }}</h1>
 
-  {%- let search_action = cf_domains::paths::interesting_url(ctx.config) %}
-  {%- let search_labelledby = "interesting-title" %}
+  {%- let search_labelledby = texts.heading_id %}
   {% include "search/_list_form.html.j2" %}
 
   {%- if headers.is_empty() && !term.is_empty() %}
-  <p class="empty">Keine interessanten Beiträge passen zu Ihrer Suche.</p>
+  <p class="empty">{{ texts.no_match }}</p>
   {%- else if headers.is_empty() %}
-  <p class="empty">Sie haben bisher keine Beiträge als interessant markiert.</p>
+  <p class="empty">{{ texts.empty }}</p>
   {%- else %}
   {{ pager::pagination(page_links, "Seiten oben") }}
 
-  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="interesting-title">
+  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="{{ texts.heading_id }}">
     <ol class="cf-message-list">
       {%- for header in headers %}
       <li class="cf-thread threadlist">{{ header|safe }}</li>
