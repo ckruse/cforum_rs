@@ -21,9 +21,7 @@ impl Job for ScoreBadgeDistributorJob {
 impl WorkerJob<AppState> for ScoreBadgeDistributorJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
         let mut conn = state.pool.acquire().await?;
-        let granted = distribute(self.user_id, &state.config, &mut conn)
-            .await
-            .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
+        let granted = distribute(self.user_id, &state.config, &mut conn).await?;
 
         if granted {
             Effects::new()

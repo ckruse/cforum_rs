@@ -1,4 +1,4 @@
-use cf_jobs::{CronJob, Job, WorkerError, WorkerJob};
+use cf_jobs::{CronJob, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -39,9 +39,7 @@ impl WorkerJob<AppState> for CleanupUnconfirmedUsersJob {
         let mut effects = Effects::new();
 
         for user_id in users {
-            let deleted = delete_user(user_id, Act::Autodestroy, None, &mut tx)
-                .await
-                .map_err(|e| WorkerError::Retry(e.to_string()))?;
+            let deleted = delete_user(user_id, Act::Autodestroy, None, &mut tx).await?;
 
             effects = effects.merge(deleted);
         }

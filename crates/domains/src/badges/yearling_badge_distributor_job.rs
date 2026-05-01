@@ -23,21 +23,14 @@ impl WorkerJob<AppState> for YearlingBadgeDistributorJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
         let mut conn = state.pool.acquire().await?;
 
-        let Some(yearling) = get_badge_by_slug("yearling", &mut *conn)
-            .await
-            .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?
-        else {
+        let Some(yearling) = get_badge_by_slug("yearling", &mut *conn).await? else {
             return Ok(());
         };
 
-        let user_ids = yearling_candidates(yearling.badge_id, &mut *conn)
-            .await
-            .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
+        let user_ids = yearling_candidates(yearling.badge_id, &mut *conn).await?;
 
         for user_id in user_ids {
-            grant_badge(&yearling, user_id, &state.config, &mut conn)
-                .await
-                .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
+            grant_badge(&yearling, user_id, &state.config, &mut conn).await?;
 
             Effects::new()
                 .user_changed(user_id)

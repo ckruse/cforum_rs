@@ -34,9 +34,7 @@ impl Job for NewMessageBadgeDistributorJob {
 impl WorkerJob<AppState> for NewMessageBadgeDistributorJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
         let mut conn = state.pool.acquire().await?;
-        let user_id = distribute(self.message_id, &state.config, &mut conn)
-            .await
-            .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
+        let user_id = distribute(self.message_id, &state.config, &mut conn).await?;
 
         if let Some(user_id) = user_id {
             Effects::new()

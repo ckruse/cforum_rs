@@ -21,9 +21,7 @@ impl CronJob for CleanImagesJob {
 
 impl WorkerJob<AppState> for CleanImagesJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), WorkerError> {
-        clean_images(&state)
-            .await
-            .map_err(|error| WorkerError::Retry(error.to_string()))
+        Ok(clean_images(&state).await?)
     }
 }
 

@@ -29,3 +29,17 @@ pub enum CoreError {
     #[error("query builder error: {0}")]
     QueryBuilder(#[from] sqlx::error::BoxDynError),
 }
+
+impl From<CoreError> for cf_jobs::WorkerError {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::Sqlx(_) | CoreError::JobError(_) => Self::Retry(error.to_string()),
+            CoreError::Config(_)
+            | CoreError::AuthenticationFailed
+            | CoreError::Forbidden
+            | CoreError::General(_)
+            | CoreError::Validation(_)
+            | CoreError::QueryBuilder(_) => Self::Permanent(error.to_string()),
+        }
+    }
+}

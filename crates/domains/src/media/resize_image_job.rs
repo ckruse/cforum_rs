@@ -31,9 +31,7 @@ impl ResizeImageJob {
 
 impl WorkerJob<AppState> for ResizeImageJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), WorkerError> {
-        let filename = records::filename(self.medium_id, &state.pool)
-            .await
-            .map_err(|error| WorkerError::Retry(error.to_string()))?;
+        let filename = records::filename(self.medium_id, &state.pool).await?;
 
         let Some(filename) = filename else {
             return Ok(());

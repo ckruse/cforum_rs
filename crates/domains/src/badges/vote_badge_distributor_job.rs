@@ -35,9 +35,7 @@ impl Job for VoteBadgeDistributorJob {
 impl WorkerJob<AppState> for VoteBadgeDistributorJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
         let mut conn = state.pool.acquire().await?;
-        let users = distribute(self.vote_id, &state.config, &mut conn)
-            .await
-            .map_err(|error| cf_jobs::WorkerError::Retry(error.to_string()))?;
+        let users = distribute(self.vote_id, &state.config, &mut conn).await?;
 
         users
             .into_iter()
