@@ -1,0 +1,291 @@
+use askama::Template;
+use askama_web::WebTemplate;
+use axum::debug_handler;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum_extra::extract::Form as HtmlForm;
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
+use cf_domains::AppState;
+use cf_domains::messages::{deletion, no_answer};
+use cf_domains::moderation_queue::{self, Reason, ReportInput};
+use cf_domains::policies::{ModerateMessage, Policy};
+use serde::Deserialize;
+use tower_sessions::Session;
+
+use super::utils::{FlagTarget, ModerateTarget};
+use crate::error::WebError;
+use crate::middlewares::auth::CurrentUser;
+use crate::middlewares::context::Ctx;
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ReasonForm {
+    #[serde(default)]
+    reason: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    custom_reason: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "messages/moderate.html.j2")]
+pub struct ModerateTpl {
+    ctx: Ctx,
+    title: String,
+    details: &'static str,
+    submit_label: &'static str,
+    action_url: String,
+    cancel_url: String,
+    reasons: [Reason; 5],
+    input: ReasonForm,
+    errors: FieldErrors,
+}
+
+impl ModerateTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+}
+
+fn delete_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
+    ModerateTpl {
+        title: format!("Beitrag „{}“ löschen", target.message().subject),
+        details: "Der Beitrag und alle Antworten darauf werden gelöscht. Ein öffentlicher Grund wird am Beitrag \
+                  angezeigt.",
+        submit_label: "Beitrag löschen",
+        action_url: target.action_url("delete"),
+        cancel_url: target.message_url(),
+        reasons: Reason::PUBLIC,
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
+    ModerateTpl {
+        title: format!("Antworten auf „{}“ verbieten", target.message().subject),
+        details: "Auf den Beitrag und alle Antworten darauf kann nicht mehr geantwortet werden. Ein öffentlicher \
+                  Grund wird am Beitrag angezeigt.",
+        submit_label: "Antworten verbieten",
+        action_url: target.action_url("no-answer"),
+        cancel_url: target.message_url(),
+        reasons: Reason::PUBLIC,
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+fn public_reason(form: &ReasonForm) -> Result<Option<&str>, FieldErrors> {
+    let mut errors = FieldErrors::new();
+
+    match form.reason.as_str() {
+        "none" => return Ok(None),
+        "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte geben Sie einen Grund an."),
+        "custom" => return Ok(Some(&form.custom_reason)),
+        key if Reason::parse_public(key).is_some() => return Ok(Some(key)),
+        _ => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
+    }
+
+    Err(errors)
+}
+
+#[debug_handler(state = AppState)]
+pub async fn delete_confirm(target: ModerateTarget) -> Result<Response, WebError> {
+    Ok(delete_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn delete(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+    HtmlForm(form): HtmlForm<ReasonForm>,
+) -> Result<Response, WebError> {
+    let reason = match public_reason(&form) {
+        Ok(reason) => reason,
+        Err(errors) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, delete_form(&target, form, errors)).into_response());
+        }
+    };
+
+    ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    deletion::delete(target.message_ref(), reason, user.user_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
+
+    Ok(Redirect::to(&target.message_url()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn no_answer_confirm(target: ModerateTarget) -> Result<Response, WebError> {
+    Ok(no_answer_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn no_answer(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+    HtmlForm(form): HtmlForm<ReasonForm>,
+) -> Result<Response, WebError> {
+    let reason = match public_reason(&form) {
+        Ok(reason) => reason,
+        Err(errors) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, no_answer_form(&target, form, errors)).into_response());
+        }
+    };
+
+    ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
+
+    let mut conn = state.pool.acquire().await?;
+    no_answer::forbid(target.message_ref(), reason, user.user_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session
+        .insert("flash", "Antworten auf den Beitrag wurden verboten.")
+        .await?;
+
+    Ok(Redirect::to(&target.message_url()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn answer(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+    no_answer::allow(target.message_ref(), user.user_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session
+        .insert("flash", "Antworten auf den Beitrag sind wieder erlaubt.")
+        .await?;
+
+    Ok(Redirect::to(&target.message_url()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn restore(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    session: Session,
+    target: ModerateTarget,
+) -> Result<Response, WebError> {
+    let mut conn = state.pool.acquire().await?;
+
+    deletion::restore(target.message_ref(), user.user_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
+
+    Ok(Redirect::to(&target.message_url()).into_response())
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FlagForm {
+    #[serde(default)]
+    reason: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    duplicate_url: String,
+    #[serde(default, deserialize_with = "detrim::string")]
+    custom_reason: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "messages/flag.html.j2")]
+pub struct FlagTpl {
+    ctx: Ctx,
+    title: String,
+    reasons: [Reason; 6],
+    action_url: String,
+    cancel_url: String,
+    input: ReportInput,
+    errors: FieldErrors,
+}
+
+impl FlagTpl {
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        name.to_owned()
+    }
+}
+
+impl From<FlagForm> for ReportInput {
+    fn from(form: FlagForm) -> Self {
+        ReportInput {
+            reason: form.reason,
+            duplicate_url: form.duplicate_url,
+            custom_reason: form.custom_reason,
+        }
+    }
+}
+
+fn flag_form(target: &FlagTarget, input: ReportInput, errors: FieldErrors) -> FlagTpl {
+    let message = target.message();
+
+    FlagTpl {
+        title: format!("Beitrag „{}“ von {} melden", message.subject, message.author),
+        reasons: Reason::ALL,
+        action_url: target.action_url("flag"),
+        cancel_url: target.message_url(),
+        ctx: target.ctx.clone(),
+        input,
+        errors,
+    }
+}
+
+#[debug_handler(state = AppState)]
+pub async fn flag_confirm(target: FlagTarget) -> Result<Response, WebError> {
+    Ok(flag_form(&target, ReportInput::default(), FieldErrors::new()).into_response())
+}
+
+#[debug_handler(state = AppState)]
+pub async fn flag(
+    State(state): State<AppState>,
+    session: Session,
+    target: FlagTarget,
+    HtmlForm(form): HtmlForm<FlagForm>,
+) -> Result<Response, WebError> {
+    let input = ReportInput::from(form);
+    let mut conn = state.pool.acquire().await?;
+
+    match moderation_queue::report(target.message(), &input, &mut conn).await {
+        Ok(_) => {}
+
+        Err(CoreError::Validation(errors)) => {
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, flag_form(&target, input, errors)).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    }
+
+    session
+        .insert("flash", "Der Beitrag wurde erfolgreich gemeldet.")
+        .await?;
+
+    Ok(Redirect::to(&target.message_url()).into_response())
+}
