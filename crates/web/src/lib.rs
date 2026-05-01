@@ -191,6 +191,17 @@ where
                 .route("/{name}/synonyms/{id}/delete", post(controllers::tags::delete_synonym)),
         )
         .nest(
+            "/cites",
+            Router::new()
+                .route("/", get(controllers::cites::index).post(controllers::cites::create))
+                .route("/new", get(controllers::cites::new))
+                .route("/voting", get(controllers::cites::index_voting))
+                .route("/{id}", get(controllers::cites::show).post(controllers::cites::update))
+                .route("/{id}/edit", get(controllers::cites::edit))
+                .route("/{id}/vote", post(controllers::cites::vote))
+                .route("/{id}/delete", get(controllers::cites::delete_confirm).post(controllers::cites::delete)),
+        )
+        .nest(
             "/all",
             Router::new()
                 .route("/", get(controllers::threads::index))
@@ -254,17 +265,6 @@ where
                         .route("/unhide", post(controllers::threads::unhide))
                         .route("/mark-read", post(controllers::threads::mark_read)),
                 ),
-        )
-        .nest(
-            "/cites",
-            Router::new()
-                .route("/", get(controllers::cites::index).post(controllers::cites::create))
-                .route("/new", get(controllers::cites::new))
-                .route("/voting", get(controllers::cites::index_voting))
-                .route("/{id}", get(controllers::cites::show).post(controllers::cites::update))
-                .route("/{id}/edit", get(controllers::cites::edit))
-                .route("/{id}/vote", post(controllers::cites::vote))
-                .route("/{id}/delete", get(controllers::cites::delete_confirm).post(controllers::cites::delete)),
         )
         .fallback(not_found)
         .with_state(state.clone())
