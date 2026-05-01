@@ -794,36 +794,12 @@ fn web_url(url: &str) -> Option<&str> {
     }
 }
 
-pub(crate) const MODERATION_REASONS: [(&str, &str); 5] = [
-    ("off-topic", "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs."),
-    (
-        "not-constructive",
-        "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei.",
-    ),
-    ("illegal", "Beitrag ist rechtlich problematisch."),
-    ("duplicate", "Der Beitrag ist ein Duplikat eines anderen Beitrags."),
-    ("spam", "Beitrag ist Spam."),
-];
-
-pub(crate) fn flag_reason_label(reason: Reason) -> &'static str {
-    match reason {
-        Reason::OffTopic => "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.",
-        Reason::NotConstructive => {
-            "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei."
-        }
-        Reason::Illegal => "Beitrag ist rechtlich problematisch.",
-        Reason::Duplicate => "Der Beitrag ist ein Duplikat eines anderen Beitrags.",
-        Reason::Spam => "Beitrag ist Spam.",
-        Reason::Custom => "sonstiger Grund",
-    }
-}
-
 fn moderation_text(message: &Message) -> Option<String> {
     let reason = message.flags.reason.as_deref().filter(|r| !r.is_empty())?;
-    let reason = MODERATION_REASONS
-        .iter()
-        .find(|(key, _)| *key == reason)
-        .map_or(reason, |(_, text)| text);
+    let reason = match Reason::parse_public(reason) {
+        Some(known) => known.label(),
+        None => reason,
+    };
 
     if message.deleted {
         Some(format!("Dieser Beitrag wurde gelöscht: {reason}"))

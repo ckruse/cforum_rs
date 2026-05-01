@@ -16,11 +16,9 @@
   <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="moderate-title" aria-describedby="moderate-details">
     <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "") }}>
       <legend>Grund{{ form::legend_errors("reason") }}</legend>
-      {{ form::radio("reason", input.reason, "off-topic", "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.") }}
-      {{ form::radio("reason", input.reason, "not-constructive", "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei.") }}
-      {{ form::radio("reason", input.reason, "illegal", "Beitrag ist rechtlich problematisch.") }}
-      {{ form::radio("reason", input.reason, "duplicate", "Der Beitrag ist ein Duplikat eines anderen Beitrags.") }}
-      {{ form::radio("reason", input.reason, "spam", "Beitrag ist Spam.") }}
+      {%- for reason in reasons %}
+      {{ form::radio("reason", input.reason, reason.as_str(), reason.label()) }}
+      {%- endfor %}
       {{ form::radio("reason", input.reason, "custom", "eigener Grund") }}
       {%- if ctx.is_admin() %}
       {{ form::radio("reason", input.reason, "none", "ohne öffentlichen Grund") }}

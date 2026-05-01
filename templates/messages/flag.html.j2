@@ -15,7 +15,7 @@
     <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "") }}>
       <legend>Grund{{ form::legend_errors("reason") }}</legend>
       {%- for reason in reasons %}
-      {{ form::radio("reason", input.reason, reason.as_str(), reason_label(reason)) }}
+      {{ form::radio("reason", input.reason, reason.as_str(), reason.label()) }}
       {%- endfor %}
     </fieldset>
 

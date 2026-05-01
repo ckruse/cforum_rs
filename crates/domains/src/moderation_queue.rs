@@ -40,8 +40,33 @@ impl Reason {
         }
     }
 
+    pub const PUBLIC: [Self; 5] = [
+        Self::OffTopic,
+        Self::NotConstructive,
+        Self::Illegal,
+        Self::Duplicate,
+        Self::Spam,
+    ];
+
     pub fn parse(value: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|reason| reason.as_str() == value)
+    }
+
+    pub fn parse_public(value: &str) -> Option<Self> {
+        Self::PUBLIC.into_iter().find(|reason| reason.as_str() == value)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OffTopic => "Der Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs.",
+            Self::NotConstructive => {
+                "Der Beitrag ist unkonstruktiv oder provokativ und trägt zu einer Verschlechterung der Stimmung bei."
+            }
+            Self::Illegal => "Beitrag ist rechtlich problematisch.",
+            Self::Duplicate => "Der Beitrag ist ein Duplikat eines anderen Beitrags.",
+            Self::Spam => "Beitrag ist Spam.",
+            Self::Custom => "sonstiger Grund",
+        }
     }
 }
 
@@ -292,13 +317,10 @@ pub async fn get_entry(entry_id: i64, db: &mut PgConnection) -> Result<Option<En
 
 pub fn report_reason(entry: &Entry) -> String {
     match entry.reason {
-        Reason::OffTopic => "Beitrag ist außerhalb des durch dieses Forum abgedeckten Themenbereichs".to_owned(),
-        Reason::NotConstructive => "Beitrag ist unkonstruktiv".to_owned(),
-        Reason::Illegal => "Beitrag ist rechtlich problematisch.".to_owned(),
-        Reason::Spam => "Beitrag ist Spam.".to_owned(),
         Reason::Custom => entry.custom_reason.clone().unwrap_or_default(),
         Reason::Duplicate => {
-            format!("Beitrag ist ein Duplikat von {}", entry.duplicate_url.as_deref().unwrap_or_default())
+            format!("{} ({})", entry.reason.label(), entry.duplicate_url.as_deref().unwrap_or_default())
         }
+        reason => reason.label().to_owned(),
     }
 }

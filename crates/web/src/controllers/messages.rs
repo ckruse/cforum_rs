@@ -35,7 +35,7 @@ use crate::return_url::{ReturnTo, return_url};
 use crate::spam::{self, FormCheck};
 use crate::thread_queries::list_forum_ids;
 use crate::views::message::versions::{StandView, stand_view};
-use crate::views::message::{MODERATION_REASONS, PostingBuilder, flag_reason_label, preview_html, voting_result};
+use crate::views::message::{PostingBuilder, preview_html, voting_result};
 use crate::{identity, paths};
 
 mod utils;
@@ -968,6 +968,7 @@ pub struct ModerateTpl {
     submit_label: &'static str,
     action_url: String,
     cancel_url: String,
+    reasons: [Reason; 5],
     input: ReasonForm,
     errors: FieldErrors,
 }
@@ -990,6 +991,7 @@ fn delete_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) 
         submit_label: "Beitrag löschen",
         action_url: target.action_url("delete"),
         cancel_url: target.message_url(),
+        reasons: Reason::PUBLIC,
         ctx: target.ctx.clone(),
         input,
         errors,
@@ -1004,6 +1006,7 @@ fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldError
         submit_label: "Antworten verbieten",
         action_url: target.action_url("no-answer"),
         cancel_url: target.message_url(),
+        reasons: Reason::PUBLIC,
         ctx: target.ctx.clone(),
         input,
         errors,
@@ -1017,7 +1020,7 @@ fn public_reason(form: &ReasonForm) -> Result<Option<&str>, FieldErrors> {
         "none" => return Ok(None),
         "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte geben Sie einen Grund an."),
         "custom" => return Ok(Some(&form.custom_reason)),
-        key if MODERATION_REASONS.iter().any(|(k, _)| *k == key) => return Ok(Some(key)),
+        key if Reason::parse_public(key).is_some() => return Ok(Some(key)),
         _ => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
     }
 
@@ -1160,10 +1163,6 @@ impl FlagTpl {
 
     fn field_id(&self, name: &str) -> String {
         name.to_owned()
-    }
-
-    fn reason_label(&self, reason: &Reason) -> &'static str {
-        flag_reason_label(*reason)
     }
 }
 
