@@ -23,9 +23,9 @@ use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, user_settings};
+use crate::paths;
 use crate::views::message::preview_html;
 use crate::views::posting_form::{Authorship, PostingFormFields};
-use crate::{helpers, paths};
 
 #[derive(Debug, Template, WebTemplate)]
 #[template(path = "threads/split.html.j2")]
@@ -68,7 +68,7 @@ fn split_form(
         posting: PostingFormFields::new(settings, authorship, form_data, errors, unknown_tags, preview),
         action_url: target.action_url("split"),
         cancel_url: target.message_url(),
-        forums: helpers::moderated_forums(ctx),
+        forums: ctx.moderated_forums.clone(),
         ctx: ctx.clone(),
     }
 }
@@ -106,9 +106,11 @@ pub async fn split(
     let mut errors =
         update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
-    let to = match helpers::moderated_forums(ctx)
-        .into_iter()
+    let to = match ctx
+        .moderated_forums
+        .iter()
         .find(|f| Some(f.forum_id) == data.forum_id)
+        .cloned()
     {
         Some(forum) if errors.is_empty() => forum,
         forum => {

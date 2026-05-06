@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use cf_domains::accounts::SessionUser;
+use cf_domains::forums::Forum;
 
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
@@ -34,5 +35,25 @@ impl<S: Send + Sync> FromRequestParts<S> for Admin {
             Some(user) if user.admin => Ok(Self(user)),
             _ => Err(WebError::Forbidden),
         }
+    }
+}
+
+pub struct Moderator {
+    pub forums: Vec<Arc<Forum>>,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Moderator {
+    type Rejection = WebError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let ctx = Ctx::from_request_parts(parts, state).await?;
+
+        if ctx.current_user.is_none() || ctx.moderated_forums.is_empty() {
+            return Err(WebError::Forbidden);
+        }
+
+        Ok(Self {
+            forums: ctx.moderated_forums.clone(),
+        })
     }
 }

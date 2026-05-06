@@ -33,6 +33,7 @@ pub struct Inner {
     pub current_user: Option<Arc<SessionUser>>,
     pub current_forum: Option<Arc<Forum>>,
     pub visible_forums: Vec<Arc<Forum>>,
+    pub moderated_forums: Vec<Arc<Forum>>,
     pub settings: Arc<Options>,
     pub original_path: String,
     pub config: Config,
@@ -145,6 +146,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         header_search_sections(&state, &visible_forums, current_forum.as_deref(), &original_path);
     let settings = user_settings(&state, current_user.as_deref(), current_forum.as_deref());
     let unread_messages = unread_messages(&state, current_user.as_deref(), &settings, &visible_forums).await;
+    let moderated_forums = moderated_forums(current_user.as_deref(), &visible_forums);
 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
@@ -164,6 +166,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         current_user,
         current_forum,
         visible_forums,
+        moderated_forums,
     }));
 
     let mut response = if hidden_forum {
@@ -279,6 +282,18 @@ async fn counts(state: &AppState, user: Option<&SessionUser>) -> ContextCount {
         .await
         .inspect_err(|e| tracing::error!(e = ?e, user_id = user.user_id, "could not count"))
         .unwrap_or_default()
+}
+
+fn moderated_forums(user: Option<&SessionUser>, visible_forums: &[Arc<Forum>]) -> Vec<Arc<Forum>> {
+    let Some(user) = user else {
+        return Vec::new();
+    };
+
+    visible_forums
+        .iter()
+        .filter(|forum| ModerateForum::new(Actor::new(Some(user), None), forum).allowed())
+        .cloned()
+        .collect()
 }
 
 fn can_moderate(user: Option<&SessionUser>, forum: Option<&Forum>) -> bool {
