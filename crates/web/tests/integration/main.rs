@@ -54,6 +54,7 @@ mod thread_moderation;
 mod threads;
 mod url_rewrite;
 mod users;
+mod view_all;
 mod votes;
 
 pub const SESSION_COOKIE: &str = "cforum_session";

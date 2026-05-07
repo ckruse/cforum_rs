@@ -234,11 +234,11 @@ pub async fn count_messages(user_id: i64, vis: &Visibility, db: impl PgExecutor<
              FROM messages m
             WHERE m.user_id = $1
               AND m.forum_id = ANY($2)
-              AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))"#,
+              AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))"#,
         user_id,
         &vis.forum_ids,
         vis.user_id,
-        vis.view_all
+        &vis.view_all_forum_ids
     )
     .fetch_one(db)
     .await
@@ -259,14 +259,14 @@ pub async fn tag_counts(
              JOIN tags t ON t.tag_id = mt.tag_id
             WHERE m.user_id = $1
               AND m.forum_id = ANY($2)
-              AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
+              AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
             GROUP BY t.slug, t.tag_name
             ORDER BY COUNT(*) DESC, t.tag_name
             LIMIT $5"#,
         user_id,
         &vis.forum_ids,
         vis.user_id,
-        vis.view_all,
+        &vis.view_all_forum_ids,
         limit
     )
     .fetch_all(db)
@@ -287,14 +287,14 @@ pub async fn messages_per_month(
                  FROM messages m
                 WHERE m.user_id = $1
                   AND m.forum_id = ANY($2)
-                  AND ($4 OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
+                  AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
                 GROUP BY 1
              ) months
             ORDER BY month"#,
         user_id,
         &vis.forum_ids,
         vis.user_id,
-        vis.view_all
+        &vis.view_all_forum_ids
     )
     .fetch_all(db)
     .await
@@ -374,14 +374,14 @@ pub async fn received_scores(
              LEFT JOIN votes v ON v.vote_id = s.vote_id
              LEFT JOIN messages m2 ON m2.message_id = v.message_id
             WHERE s.user_id = $1
-              AND (m1.message_id IS NULL OR (m1.forum_id = ANY($2) AND ($3 OR NOT m1.deleted)))
-              AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND ($3 OR NOT m2.deleted) AND ($4 OR m2.user_id = $1)))
+              AND (m1.message_id IS NULL OR (m1.forum_id = ANY($2) AND (m1.forum_id = ANY($3) OR NOT m1.deleted)))
+              AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND (m2.forum_id = ANY($3) OR NOT m2.deleted) AND ($4 OR m2.user_id = $1)))
               AND ($4 OR s.value > 0)
             ORDER BY s.created_at DESC, s.score_id DESC
             LIMIT $5 OFFSET $6"#,
         user_id,
         &vis.forum_ids,
-        vis.view_all,
+        &vis.view_all_forum_ids,
         own,
         per_page,
         (page - 1) * per_page
@@ -411,12 +411,12 @@ pub async fn own_votes(
              ) sc ON true
             WHERE v.user_id = $1
               AND m.forum_id = ANY($2)
-              AND ($3 OR NOT m.deleted)
+              AND (m.forum_id = ANY($3) OR NOT m.deleted)
             ORDER BY m.created_at DESC, v.vote_id DESC
             LIMIT $4 OFFSET $5"#,
         user_id,
         &vis.forum_ids,
-        vis.view_all,
+        &vis.view_all_forum_ids,
         per_page,
         (page - 1) * per_page
     )

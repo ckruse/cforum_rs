@@ -178,7 +178,7 @@ impl<'a> ThreadListBuilder<'a> {
         let tree = thread.tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))?;
 
         let open = self.ctx.current_user.is_none()
-            || self.ctx.view_all()
+            || self.ctx.view_all_active()
             || tree::is_open(
                 thread.open_state,
                 settings.open_close_default,
@@ -222,7 +222,7 @@ impl<'a> ThreadListBuilder<'a> {
             root.forum_plate = hctx.forum;
         }
 
-        if self.ctx.view_all() {
+        if self.ctx.view_all_in(thread.forum_id) {
             root.thread_actions = admin_thread_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, thread);
         } else if self.ctx.current_user.is_some() {
             let toggle = if opts.is_some_and(|o| o.mode == StandardView::ThreadView) {
@@ -294,7 +294,7 @@ impl<'a> ThreadListBuilder<'a> {
                 .collect(),
         });
 
-        let message_actions = if self.ctx.view_all() {
+        let message_actions = if self.ctx.view_all_in(hctx.thread.forum_id) {
             admin_message_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, hctx.thread, message)
         } else if self.ctx.current_user.is_some() {
             message_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, hctx.thread, message, parent_subscribed)
@@ -335,7 +335,7 @@ impl<'a> ThreadListBuilder<'a> {
             count: None,
             unread: None,
             forum_plate: None,
-            no_answer: !self.ctx.view_all() && message.flags.no_answer(),
+            no_answer: !self.ctx.view_all_in(hctx.thread.forum_id) && message.flags.no_answer(),
             message_actions,
             thread_actions: vec![],
             return_to: self.return_to,
@@ -669,7 +669,7 @@ pub(crate) fn read_toggle(
     ctx: &Ctx,
     params: &Params,
 ) -> Option<subnav::NavLink> {
-    if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all() {
+    if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all_active() {
         if flags.show_read {
             Some(subnav::NavLink::new(
                 "gelesene Threads ausblenden",

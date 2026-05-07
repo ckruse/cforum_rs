@@ -16,9 +16,8 @@ pub async fn range(vis: &Visibility, db: &PgPool) -> Result<Option<(Date, Date)>
         .from("threads t")
         .and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
 
-    if !vis.view_all {
-        query = query.and_where("NOT t.deleted");
-    }
+    let deleted = vis.deleted_condition(&mut query, "t")?;
+    query = query.and_where(sql::assert_sql_safe(deleted));
 
     let (first, last): (Option<DateTime>, Option<DateTime>) = query.into_query_as().fetch_one(db).await?;
 
@@ -44,8 +43,6 @@ pub async fn months(vis: &Visibility, candidates: &[Date], db: &PgPool) -> Resul
         tos.push(to);
     }
 
-    let deleted = if vis.view_all { "" } else { " AND NOT t.deleted" };
-
     let mut query = sql::select()
         .select("m.month")
         .from("unnest($1::date[], $2::timestamp[], $3::timestamp[]) AS m(month, from_at, to_at)");
@@ -54,11 +51,13 @@ pub async fn months(vis: &Visibility, candidates: &[Date], db: &PgPool) -> Resul
     query.add_arg(froms)?;
     query.add_arg(tos)?;
 
+    let deleted = vis.deleted_condition(&mut query, "t")?;
+
     let months: Vec<jiff_sqlx::Date> = query
         .and_where_with_args(
             sql::assert_sql_safe(format!(
                 "EXISTS (SELECT 1 FROM threads t WHERE t.forum_id = ANY($n) AND t.created_at >= m.from_at AND \
-                 t.created_at < m.to_at{deleted})"
+                 t.created_at < m.to_at AND {deleted})"
             )),
             vec![vis.forum_ids.clone()],
         )?

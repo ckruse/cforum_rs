@@ -76,8 +76,8 @@ impl ThreadQuery {
         self
     }
 
-    pub fn view_all(mut self, view_all: bool) -> Self {
-        self.visibility.view_all = view_all;
+    pub fn view_all_forums(mut self, forum_ids: Vec<i64>) -> Self {
+        self.visibility.view_all_forum_ids = forum_ids;
         self
     }
 
@@ -214,7 +214,7 @@ impl ThreadQuery {
                 )?;
             }
 
-            if self.hide_invisible && !vis.view_all {
+            if self.hide_invisible && !vis.view_all() {
                 query = query.and_where_with_args(
                     "NOT EXISTS (SELECT 1 FROM invisible_threads i WHERE i.thread_id = t.thread_id AND i.user_id = $n)",
                     vec![user_id],
@@ -280,7 +280,7 @@ impl ThreadQuery {
     fn filter_unanswered(&self, query: sql::SelectStatement) -> Result<sql::SelectStatement, CoreError> {
         let vis = &self.visibility;
 
-        let query = query.and_where("NOT root.deleted").and_where(
+        let mut query = query.and_where("NOT root.deleted").and_where(
             r#"
             NOT (
                 CASE
@@ -291,56 +291,23 @@ impl ThreadQuery {
             "#,
         );
 
-        let query = match (vis.view_all, vis.user_id) {
-            (true, _) => query.and_where(
-                r#"
-                NOT EXISTS (
-                    SELECT 1
-                    FROM messages a
-                    WHERE
-                        a.thread_id = t.thread_id
-                        AND a.parent_id IS NOT NULL
-                )
-                "#,
-            ),
-
-            (false, Some(user_id)) => query.and_where_with_args(
-                r#"
-                NOT EXISTS (
-                    SELECT 1
-                    FROM messages a
-                    WHERE
-                        a.thread_id = t.thread_id
-                        AND a.parent_id IS NOT NULL
-                        AND NOT a.deleted
-                        AND (NOT a.draft OR a.user_id = $n)
-                    )
-                "#,
-                vec![user_id],
-            )?,
-
-            (false, None) => query.and_where(
-                r#"
-                NOT EXISTS (
-                    SELECT 1
-                    FROM messages a
-                    WHERE
-                        a.thread_id = t.thread_id
-                        AND a.parent_id IS NOT NULL
-                        AND NOT a.deleted
-                        AND NOT a.draft
-                )
-                "#,
-            ),
+        let answers = Visibility {
+            deleted: Deleted::Hide,
+            ..vis.clone()
         };
 
-        Ok(query)
+        let visible = answers.message_condition(&mut query, "a")?;
+
+        Ok(query.and_where(sql::assert_sql_safe(format!(
+            "NOT EXISTS (SELECT 1 FROM messages a WHERE a.thread_id = t.thread_id AND a.parent_id IS NOT NULL AND \
+             {visible})"
+        ))))
     }
 
     fn filter_read(&self, query: sql::SelectStatement) -> Result<sql::SelectStatement, CoreError> {
         let vis = &self.visibility;
 
-        if vis.view_all {
+        if vis.view_all() {
             return Ok(query);
         }
 

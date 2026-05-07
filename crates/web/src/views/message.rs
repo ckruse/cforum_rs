@@ -237,7 +237,7 @@ impl<'a> PostingBuilder<'a> {
     ) -> Posting<'a> {
         let first = parent.is_none();
         let deleted = message.deleted;
-        let show_body = !deleted || self.ctx.view_all() || self.deleted_body;
+        let show_body = !deleted || self.ctx.view_all_in(self.thread.forum_id) || self.deleted_body;
 
         let heading_visible = !(self.ctx.settings.hide_subjects_unchanged == Some(true)
             && parent.is_some_and(|p| p.subject == message.subject));
@@ -575,7 +575,7 @@ impl<'a> PostingBuilder<'a> {
     }
 
     fn admin_actions(&self, message: &Message) -> Vec<Control> {
-        if !self.ctx.view_all() || !self.may_moderate() {
+        if !self.ctx.view_all_in(self.thread.forum_id) || !self.may_moderate() {
             return Vec::new();
         }
 
@@ -663,7 +663,7 @@ impl<'a> PostingBuilder<'a> {
         if self.may_moderate() {
             let message_url = domain_paths::message_url(&ctx.config, self.forum, self.thread, message.message_id);
 
-            let link = if ctx.view_all() {
+            let link = if ctx.view_all_in(self.thread.forum_id) {
                 // a deleted message is gone in the normal view
                 let url = if message.deleted {
                     paths::with_params(

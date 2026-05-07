@@ -85,8 +85,20 @@ impl Ctx {
         self.current_forum.as_deref().map_or("alle Foren", |f| f.name.as_str())
     }
 
-    pub fn view_all(&self) -> bool {
+    pub fn view_all_active(&self) -> bool {
         self.url_flags.view_all
+    }
+
+    pub fn view_all_in(&self, forum_id: i64) -> bool {
+        self.url_flags.view_all && self.moderated_forums.iter().any(|f| f.forum_id == forum_id)
+    }
+
+    pub fn view_all_forum_ids(&self) -> Vec<i64> {
+        if !self.url_flags.view_all {
+            return Vec::new();
+        }
+
+        self.moderated_forums.iter().map(|f| f.forum_id).collect()
     }
 
     pub fn is_admin(&self) -> bool {
@@ -141,13 +153,13 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let current_forum = if hidden_forum { None } else { requested_forum };
 
     let anonymous = current_user.is_none();
-    let can_moderate = can_moderate(current_user.as_deref(), current_forum.as_deref());
     let original_path = original_path(&request);
     let header_search_sections =
         header_search_sections(&state, &visible_forums, current_forum.as_deref(), &original_path);
     let settings = user_settings(&state, current_user.as_deref(), current_forum.as_deref());
     let unread_messages = unread_messages(&state, current_user.as_deref(), &settings, &visible_forums).await;
     let moderated_forums = moderated_forums(current_user.as_deref(), &visible_forums);
+    let can_moderate = can_moderate(current_user.as_deref(), current_forum.as_deref(), &moderated_forums);
     let open_moderation_entries = open_moderation_entries(&state, &moderated_forums).await;
 
     let ctx = Ctx(Arc::new(Inner {
@@ -222,7 +234,7 @@ pub(crate) async fn unread_messages(
     let vis = Visibility {
         forum_ids: visible_forums.iter().map(|f| f.forum_id).collect(),
         user_id: Some(user.user_id),
-        view_all: false,
+        view_all_forum_ids: Vec::new(),
         deleted: Deleted::Hide,
     };
 
@@ -321,10 +333,10 @@ async fn open_moderation_entries(state: &AppState, moderated_forums: &[Arc<Forum
     Some(count)
 }
 
-fn can_moderate(user: Option<&SessionUser>, forum: Option<&Forum>) -> bool {
+fn can_moderate(user: Option<&SessionUser>, forum: Option<&Forum>, moderated_forums: &[Arc<Forum>]) -> bool {
     match (user, forum) {
         (Some(user), Some(forum)) => ModerateForum::new(Actor::new(Some(user), None), forum).allowed(),
-        (Some(user), None) => user.admin || user.moderator,
+        (Some(_), None) => !moderated_forums.is_empty(),
         (None, _) => false,
     }
 }

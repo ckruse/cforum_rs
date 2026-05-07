@@ -25,7 +25,7 @@ async fn visible_message_ids(thread: &Thread, vis: &Visibility, db: &PgPool) -> 
 fn deleted_with_reason() -> MessageBuilder {
     MessageBuilder::new().deleted(true).flags(Flags {
         reason: Some("spam".to_owned()),
-        mentions: Vec::new(),
+        mentions: vec![],
         no_answer_admin: None,
         no_answer: false,
         accepted: false,
@@ -56,9 +56,9 @@ async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
 
     let vis = Visibility {
         deleted: Deleted::ShowWithReason,
-        forum_ids: Vec::new(),
+        forum_ids: vec![],
         user_id: None,
-        view_all: false,
+        view_all_forum_ids: vec![],
     };
     let ids = visible_message_ids(&thread, &vis, &db).await;
 
@@ -85,8 +85,8 @@ async fn shows_only_own_drafts(db: PgPool) {
 
     let vis = Visibility {
         user_id: Some(user.user_id),
-        forum_ids: Vec::new(),
-        view_all: false,
+        forum_ids: vec![],
+        view_all_forum_ids: vec![],
         deleted: Deleted::Hide,
     };
     assert_eq!(vec![thread.message_id, own_draft.message_id], visible_message_ids(&thread, &vis, &db).await);
@@ -101,12 +101,62 @@ async fn view_all_shows_everything(db: PgPool) {
     let draft = MessageBuilder::new().thread(&thread).draft(true).create(&db).await;
 
     let vis = Visibility {
-        view_all: true,
-        forum_ids: Vec::new(),
+        view_all_forum_ids: vec![thread.forum_id],
+        forum_ids: vec![],
         user_id: None,
         deleted: Deleted::Hide,
     };
     let ids = visible_message_ids(&thread, &vis, &db).await;
 
     assert_eq!(vec![thread.message_id, deleted.message_id, draft.message_id], ids);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn view_all_is_limited_to_listed_forums(db: PgPool) {
+    let moderated = ThreadBuilder::new().create(&db).await;
+    let other = ThreadBuilder::new().create(&db).await;
+    let deleted = MessageBuilder::new().thread(&moderated).deleted(true).create(&db).await;
+    let draft = MessageBuilder::new().thread(&moderated).draft(true).create(&db).await;
+    MessageBuilder::new().thread(&other).deleted(true).create(&db).await;
+    MessageBuilder::new().thread(&other).draft(true).create(&db).await;
+
+    let vis = Visibility {
+        view_all_forum_ids: vec![moderated.forum_id],
+        forum_ids: vec![],
+        user_id: None,
+        deleted: Deleted::Hide,
+    };
+
+    assert_eq!(
+        vec![moderated.message_id, deleted.message_id, draft.message_id],
+        visible_message_ids(&moderated, &vis, &db).await
+    );
+    assert_eq!(vec![other.message_id], visible_message_ids(&other, &vis, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn view_all_keeps_own_drafts_and_reasons_in_other_forums(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let moderated = ThreadBuilder::new().create(&db).await;
+    let other = ThreadBuilder::new().create(&db).await;
+    let own_draft = MessageBuilder::new()
+        .thread(&other)
+        .user_id(user.user_id)
+        .draft(true)
+        .create(&db)
+        .await;
+    let with_reason = deleted_with_reason().thread(&other).create(&db).await;
+    MessageBuilder::new().thread(&other).deleted(true).create(&db).await;
+
+    let vis = Visibility {
+        view_all_forum_ids: vec![moderated.forum_id],
+        forum_ids: vec![],
+        user_id: Some(user.user_id),
+        deleted: Deleted::ShowWithReason,
+    };
+
+    assert_eq!(
+        vec![other.message_id, own_draft.message_id, with_reason.message_id],
+        visible_message_ids(&other, &vis, &db).await
+    );
 }

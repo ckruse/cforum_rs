@@ -79,8 +79,8 @@ impl TargetCheck for Versions {
     const REQUIRE_LOGIN: bool = false;
     const WITH_TAGS: bool = false;
 
-    fn check(ctx: &Ctx, _forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
-        if message.deleted && !ctx.view_all() {
+    fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if message.deleted && !ctx.view_all_in(forum.forum_id) {
             return Err(WebError::NotFound);
         }
 
@@ -131,8 +131,8 @@ impl TargetCheck for Flag {
     const REQUIRE_LOGIN: bool = false;
     const WITH_TAGS: bool = false;
 
-    fn check(ctx: &Ctx, _forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
-        if message.deleted && !ctx.view_all() {
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if message.deleted && !ctx.view_all_in(forum.forum_id) {
             return Err(WebError::NotFound);
         }
 

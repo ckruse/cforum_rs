@@ -13,7 +13,7 @@ pub fn base_query(ctx: &Ctx) -> ThreadQuery {
     ThreadQuery::new()
         .forums(forum_ids)
         .user_id(ctx.current_user.as_ref().map(|u| u.user_id))
-        .view_all(ctx.view_all())
+        .view_all_forums(ctx.view_all_forum_ids())
         .deleted(Deleted::ShowWithReason)
 }
 
@@ -27,7 +27,7 @@ pub fn visibility(ctx: &Ctx) -> Visibility {
     Visibility {
         forum_ids,
         user_id: ctx.current_user.as_ref().map(|u| u.user_id),
-        view_all: ctx.view_all(),
+        view_all_forum_ids: ctx.view_all_forum_ids(),
         deleted: Deleted::Hide,
     }
 }

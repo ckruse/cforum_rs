@@ -398,7 +398,7 @@ pub async fn show(
     };
 
     // a deleted message is gone in the normal view
-    let view_all_base = if ctx.view_all() && message.deleted {
+    let view_all_base = if ctx.view_all_in(thread.forum_id) && message.deleted {
         domain_paths::forum_url(&ctx.config, forum)
     } else {
         message_url.clone()

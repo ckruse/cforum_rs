@@ -21,7 +21,7 @@ fn visibility(forum_ids: Vec<i64>, user_id: Option<i64>) -> Visibility {
     Visibility {
         forum_ids,
         user_id,
-        view_all: false,
+        view_all_forum_ids: vec![],
         deleted: Deleted::Hide,
     }
 }
@@ -138,7 +138,7 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
         .forum(&forum)
         .message(MessageBuilder::new().flags(Flags {
             no_answer: true,
-            mentions: Vec::new(),
+            mentions: vec![],
             no_answer_admin: None,
             accepted: false,
             flagged: None,
@@ -271,7 +271,7 @@ async fn list_threads_shows_sticky_threads_on_every_page(db: PgPool) {
         .create(&db)
         .await;
 
-    let mut normal = Vec::new();
+    let mut normal = vec![];
     for hours in 1..=5 {
         let thread = ThreadBuilder::new()
             .forum(&forum)
@@ -362,7 +362,7 @@ async fn list_threads_hides_read_threads(db: PgPool) {
         .deleted(true)
         .flags(Flags {
             reason: Some("spam".to_owned()),
-            mentions: Vec::new(),
+            mentions: vec![],
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
@@ -474,7 +474,7 @@ async fn list_threads_with_view_all_shows_everything_but_keeps_paging(db: PgPool
     let vis = Visibility {
         forum_ids: vec![forum.forum_id],
         user_id: Some(user.user_id),
-        view_all: true,
+        view_all_forum_ids: vec![forum.forum_id],
         deleted: Deleted::Hide,
     };
 
@@ -696,7 +696,7 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
         .slug("/2023/nov/17/with-reason")
         .message(MessageBuilder::new().deleted(true).flags(Flags {
             reason: Some("spam".to_owned()),
-            mentions: Vec::new(),
+            mentions: vec![],
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
@@ -717,14 +717,14 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
         forum_ids: vec![forum.forum_id],
         deleted: Deleted::Hide,
         user_id: None,
-        view_all: false,
+        view_all_forum_ids: vec![],
     };
     let show = Visibility {
         deleted: Deleted::ShowWithReason,
         ..hide.clone()
     };
     let view_all = Visibility {
-        view_all: true,
+        view_all_forum_ids: vec![forum.forum_id],
         ..hide.clone()
     };
 
@@ -865,4 +865,83 @@ async fn unhide_thread_only_affects_given_user(db: PgPool) {
 
     assert!(!is_hidden(&thread, user.user_id, &db).await);
     assert!(is_hidden(&thread, other.user_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn unanswered_with_view_all_counts_deleted_answers_only_in_listed_forums(db: PgPool) {
+    let moderated = ForumBuilder::new().create(&db).await;
+    let other = ForumBuilder::new().create(&db).await;
+
+    let moderated_thread = ThreadBuilder::new()
+        .forum(&moderated)
+        .created_at(hours_ago(1))
+        .create(&db)
+        .await;
+    MessageBuilder::new()
+        .thread(&moderated_thread)
+        .deleted(true)
+        .create(&db)
+        .await;
+
+    let other_thread = ThreadBuilder::new()
+        .forum(&other)
+        .created_at(hours_ago(2))
+        .create(&db)
+        .await;
+    MessageBuilder::new()
+        .thread(&other_thread)
+        .deleted(true)
+        .create(&db)
+        .await;
+
+    let vis = Visibility {
+        view_all_forum_ids: vec![moderated.forum_id],
+        ..visibility(vec![moderated.forum_id, other.forum_id], None)
+    };
+    let threads = ThreadQuery::new()
+        .visibility(vis)
+        .unanswered(true)
+        .order(SortThreads::Descending)
+        .limit(10)
+        .fetch_all(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(vec![other_thread.thread_id], thread_ids(&threads));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn archive_range_with_view_all_includes_deleted_threads_only_in_listed_forums(db: PgPool) {
+    let moderated = ForumBuilder::new().create(&db).await;
+    let other = ForumBuilder::new().create(&db).await;
+
+    ThreadBuilder::new()
+        .forum(&moderated)
+        .created_at(jiff::civil::date(2022, 6, 1).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+    let moderated_deleted = ThreadBuilder::new()
+        .forum(&moderated)
+        .created_at(jiff::civil::date(2021, 3, 1).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+    let other_deleted = ThreadBuilder::new()
+        .forum(&other)
+        .created_at(jiff::civil::date(2020, 1, 1).at(12, 0, 0, 0))
+        .create(&db)
+        .await;
+
+    sqlx::query("UPDATE threads SET deleted = true WHERE thread_id = ANY($1)")
+        .bind(vec![moderated_deleted.thread_id, other_deleted.thread_id])
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let vis = Visibility {
+        view_all_forum_ids: vec![moderated.forum_id],
+        ..visibility(vec![moderated.forum_id, other.forum_id], None)
+    };
+    let range = threads::archive::range(&vis, &db).await.unwrap();
+
+    assert_eq!(Some((jiff::civil::date(2021, 3, 1), jiff::civil::date(2022, 6, 1))), range);
 }

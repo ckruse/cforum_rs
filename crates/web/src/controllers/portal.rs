@@ -55,7 +55,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         forum_ids,
         user_id,
         deleted: Deleted::Hide,
-        view_all: ctx.view_all(),
+        view_all_forum_ids: ctx.view_all_forum_ids(),
     };
 
     let query = ThreadQuery::new()

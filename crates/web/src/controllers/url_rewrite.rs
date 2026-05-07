@@ -141,7 +141,7 @@ fn rewrite_query(ctx: &Ctx) -> ThreadQuery {
     ThreadQuery::new()
         .forums(ctx.visible_forums.iter().map(|f| f.forum_id).collect())
         .user_id(ctx.user_id())
-        .view_all(ctx.view_all())
+        .view_all_forums(ctx.view_all_forum_ids())
         .deleted(Deleted::Hide)
         .hide_invisible(false)
         .with_messages(true)

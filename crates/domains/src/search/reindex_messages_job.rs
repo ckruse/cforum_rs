@@ -40,7 +40,7 @@ async fn reindex(job: &ReindexMessagesJob, state: &AppState, job_id: i64) -> Res
     let visibility = Visibility {
         forum_ids: forum_ids(job, state)?,
         user_id: None,
-        view_all: false,
+        view_all_forum_ids: vec![],
         deleted: Deleted::Hide,
     };
 

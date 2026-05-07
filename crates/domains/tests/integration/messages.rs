@@ -21,7 +21,7 @@ fn visibility(forum_ids: Vec<i64>, user_id: Option<i64>) -> Visibility {
     Visibility {
         forum_ids,
         user_id,
-        view_all: false,
+        view_all_forum_ids: vec![],
         deleted: Deleted::Hide,
     }
 }
