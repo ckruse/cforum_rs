@@ -43,7 +43,7 @@
     {% if let Some(open) = ctx.open_moderation_entries %}
     <li class="moderation-queue"><a href="{{ cf_domains::paths::moderation_url(ctx.config) }}"{% if ctx.original_path == "/moderation" %} aria-current="page"{% endif %}>Moderations-Queue</a> <span>(<a href="{{ cf_domains::paths::moderation_open_url(ctx.config) }}"{% if ctx.original_path == "/moderation/open" %} aria-current="page"{% endif %}>{{ open }}<span class="visually-hidden"> offene Moderations-Fälle</span></a>)</span></li>
     {% endif %}
-    <li class="cites"><a href="{{ cf_domains::paths::cites_url(ctx.config) }}"{% if ctx.original_path == "/cites" %} aria-current="page"{% endif %}>Zitatesammlung</a>{% if ctx.current_user.is_some() %} <span>(<a href="{{ cf_domains::paths::cites_voting_url(ctx.config) }}"{% if ctx.original_path == "/cites/voting" %} aria-current="page"{% endif %}>{{ ctx.counts.cites }}</a>)</span>{% endif %}</li>
+    <li class="cites"><a href="{{ cf_domains::paths::cites_url(ctx.config) }}"{% if ctx.original_path == "/cites" %} aria-current="page"{% endif %}>Zitatesammlung</a>{% if ctx.current_user.is_some() %} <span>(<a href="{{ cf_domains::paths::cites_voting_url(ctx.config) }}"{% if ctx.original_path == "/cites/voting" %} aria-current="page"{% endif %}>{{ ctx.counts.cites }}<span class="visually-hidden"> offene Abstimmungen</span></a>)</span>{% endif %}</li>
     <li><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == "/search" %} aria-current="page"{% endif %}>Suche</a></li>
     <li><a href="{{ crate::paths::help_url(ctx) }}"{% if ctx.original_path == "/help" %} aria-current="page"{% endif %}>Hilfe</a></li>
 
