@@ -61,6 +61,23 @@ pub async fn forbid_archive(
     .await
 }
 
+pub fn offers_no_archive(thread: &Thread, message: &Message) -> bool {
+    message.parent_id.is_none() && !thread.flags.no_archive
+}
+
+pub(crate) async fn forbid_archive_for_root(
+    target: MessageRef<'_>,
+    no_archive: bool,
+    user_id: i64,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
+    if !no_archive || !offers_no_archive(target.thread, target.message) {
+        return Ok(Effects::new());
+    }
+
+    forbid_archive(target.forum, target.thread, user_id, db).await
+}
+
 pub async fn allow_archive(
     forum: &Forum,
     thread: &Thread,

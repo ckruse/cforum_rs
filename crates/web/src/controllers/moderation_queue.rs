@@ -14,6 +14,7 @@ use cf_domains::moderation_queue::{
     self, DEFAULT_ENTRIES_LIMIT, Entry, EntryWithMessage, Reason, ResolutionAction, ResolveInput,
 };
 use cf_domains::policies::{ModerateMessage, Policy};
+use cf_domains::threads::moderation::offers_no_archive;
 use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -114,6 +115,8 @@ pub struct ResolveForm {
     reason: String,
     #[serde(default, deserialize_with = "detrim::string")]
     custom_reason: String,
+    #[serde(default)]
+    no_archive: Vec<String>,
 }
 
 impl From<ResolveForm> for ResolveInput {
@@ -123,6 +126,7 @@ impl From<ResolveForm> for ResolveInput {
             resolution: form.resolution,
             reason: form.reason,
             custom_reason: form.custom_reason,
+            no_archive: form.no_archive.iter().any(|value| value == "yes"),
         }
     }
 }
@@ -139,6 +143,7 @@ struct ShowTpl {
     actions: [ResolutionAction; 5],
     reasons: [Reason; 5],
     max_length: i64,
+    offer_no_archive: bool,
     input: ResolveInput,
     errors: FieldErrors,
 }
@@ -200,6 +205,7 @@ fn show_page(ctx: Ctx, item: &EntryWithMessage, input: ResolveInput, errors: Fie
         actions: ResolutionAction::CHOICES,
         reasons: Reason::PUBLIC,
         max_length: ctx.settings.max_message_length.unwrap_or_default(),
+        offer_no_archive: offers_no_archive(&item.message.thread, message),
         input,
         errors,
         ctx,
@@ -236,7 +242,8 @@ pub async fn update(
         return Ok(Redirect::to(&entry_url).into_response());
     }
 
-    let input = ResolveInput::from(form);
+    let mut input = ResolveInput::from(form);
+    input.no_archive &= offers_no_archive(&item.message.thread, &item.message.message);
 
     let max_length = ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
     let errors = moderation_queue::validate_resolution(&input, max_length);

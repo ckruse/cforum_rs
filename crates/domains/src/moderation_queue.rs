@@ -536,6 +536,7 @@ pub struct ResolveInput {
     pub resolution: String,
     pub reason: String,
     pub custom_reason: String,
+    pub no_archive: bool,
 }
 
 impl ResolveInput {
@@ -619,8 +620,8 @@ pub async fn resolve(
     let reason = input.public_reason();
 
     let effects = match action {
-        ResolutionAction::Delete => deletion::delete(target, reason, user.user_id, &mut tx).await?,
-        ResolutionAction::Close => no_answer::forbid(target, reason, user.user_id, &mut tx).await?,
+        ResolutionAction::Delete => deletion::delete(target, reason, input.no_archive, user.user_id, &mut tx).await?,
+        ResolutionAction::Close => no_answer::forbid(target, reason, input.no_archive, user.user_id, &mut tx).await?,
         ResolutionAction::NoArchive => {
             threads::moderation::forbid_archive(target.forum, target.thread, user.user_id, &mut tx).await?
         }

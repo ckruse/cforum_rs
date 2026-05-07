@@ -226,7 +226,7 @@ async fn archives_expired_deleted_threads(db: PgPool) {
             .await
             .unwrap();
         let target = located(&root, &db).await;
-        let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
+        let _ = deletion::delete(target.target(), None, false, moderator.user_id, &mut conn)
             .await
             .unwrap();
     }

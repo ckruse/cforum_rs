@@ -27,6 +27,17 @@
 
     {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "") }}
 
+    {%- if offer_no_archive %}
+    <div class="cf-cgroup">
+      <input type="hidden" name="no_archive" value="no">
+      <label class="checkbox" for="no_archive">
+        <input id="no_archive" name="no_archive" type="checkbox" value="yes"{% if input.wants_no_archive() %} checked{% endif %} aria-describedby="no_archive-help">
+        Thread auch auf „nicht archivieren“ setzen
+      </label>
+      <span class="help" id="no_archive-help">Der Thread wird beim Archivieren gelöscht statt archiviert.</span>
+    </div>
+    {%- endif %}
+
     <p class="form-actions">
       <button type="submit" class="cf-destructive-btn">{{ submit_label }}</button>
       <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>

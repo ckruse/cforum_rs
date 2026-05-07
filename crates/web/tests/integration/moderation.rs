@@ -33,6 +33,18 @@ async fn flagged(pool: &PgPool, forum: &Forum, subject: &str, cleared: bool) -> 
     (message, entry_id)
 }
 
+async fn flagged_root(pool: &PgPool, forum: &Forum, subject: &str) -> (i64, i64) {
+    let thread = ThreadBuilder::new()
+        .forum(forum)
+        .message(MessageBuilder::new().subject(subject))
+        .create(pool)
+        .await;
+
+    let entry_id = queue_entry(pool, thread.message_id, false).await;
+
+    (thread.thread_id, entry_id)
+}
+
 async fn queue_entry(pool: &PgPool, message_id: i64, cleared: bool) -> i64 {
     sqlx::query_scalar(
         "INSERT INTO moderation_queue (message_id, reported, reason, cleared, resolution_action, closer_name, \
@@ -44,6 +56,14 @@ async fn queue_entry(pool: &PgPool, message_id: i64, cleared: bool) -> i64 {
     .fetch_one(pool)
     .await
     .unwrap()
+}
+
+async fn thread_no_archive(pool: &PgPool, thread_id: i64) -> Option<String> {
+    sqlx::query_scalar("SELECT flags->>'no-archive' FROM threads WHERE thread_id = $1")
+        .bind(thread_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 async fn forum_moderator(pool: &PgPool, forums: &[&Forum]) -> User {
@@ -512,4 +532,75 @@ async fn forum_moderators_may_not_delete_without_public_reason(pool: PgPool) {
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert_eq!(stored_entry(&pool, entry_id).await.0, false);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
+    let own = forum(&pool, "self").await;
+    let moderator = forum_moderator(&pool, &[&own]).await;
+    let (with_flag, with_flag_entry) = flagged_root(&pool, &own, "Spam-Thread").await;
+    let (without_flag, without_flag_entry) = flagged_root(&pool, &own, "Anderer Spam-Thread").await;
+
+    let app = App::new(pool.clone()).await;
+
+    let body = super::body_text(get(&app, Some(&moderator), &format!("/moderation/{with_flag_entry}")).await).await;
+    assert!(body.contains("name=\"no_archive\" type=\"checkbox\""));
+
+    let response = post(
+        &app,
+        &moderator,
+        &format!("/moderation/{with_flag_entry}"),
+        &[
+            ("resolution_action", "delete"),
+            ("resolution", "Spam"),
+            ("reason", "spam"),
+            ("no_archive", "no"),
+            ("no_archive", "yes"),
+        ],
+    )
+    .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(thread_no_archive(&pool, with_flag).await, Some("yes".to_owned()));
+
+    let response = post(
+        &app,
+        &moderator,
+        &format!("/moderation/{without_flag_entry}"),
+        &[
+            ("resolution_action", "delete"),
+            ("resolution", "Spam"),
+            ("reason", "spam"),
+            ("no_archive", "no"),
+        ],
+    )
+    .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_ne!(thread_no_archive(&pool, without_flag).await.as_deref(), Some("yes"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn answers_do_not_offer_forbidding_archiving(pool: PgPool) {
+    let own = forum(&pool, "self").await;
+    let moderator = forum_moderator(&pool, &[&own]).await;
+    let (message, entry_id) = flagged(&pool, &own, "Antwort", false).await;
+
+    let app = App::new(pool.clone()).await;
+
+    let body = super::body_text(get(&app, Some(&moderator), &format!("/moderation/{entry_id}")).await).await;
+    assert!(!body.contains("name=\"no_archive\""));
+
+    let response = post(
+        &app,
+        &moderator,
+        &format!("/moderation/{entry_id}"),
+        &[
+            ("resolution_action", "delete"),
+            ("resolution", "Spam"),
+            ("reason", "spam"),
+            ("no_archive", "yes"),
+        ],
+    )
+    .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_ne!(thread_no_archive(&pool, message.thread_id).await.as_deref(), Some("yes"));
 }

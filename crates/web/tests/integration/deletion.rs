@@ -95,3 +95,43 @@ async fn only_admins_delete_without_public_reason(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert_eq!(stored(&pool, &setup.message).await, (false, None));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &moderator).await;
+    let root_path = format!("/{}{SLUG}/{}/delete", setup.forum.slug, setup.message.parent_id.unwrap());
+    let answer_path = format!("/{}{SLUG}/{}/delete", setup.forum.slug, setup.message.message_id);
+
+    let root_page = cf_fixtures::get(&root_path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert!(
+        super::body_text(root_page)
+            .await
+            .contains("name=\"no_archive\" type=\"checkbox\"")
+    );
+
+    let answer_page = cf_fixtures::get(&answer_path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert!(!super::body_text(answer_page).await.contains("name=\"no_archive\""));
+
+    let response = cf_fixtures::post(&root_path)
+        .form(&[("reason", "spam"), ("no_archive", "no"), ("no_archive", "yes")])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let flag: Option<String> = sqlx::query_scalar("SELECT flags->>'no-archive' FROM threads WHERE thread_id = $1")
+        .bind(setup.message.thread_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(flag, Some("yes".to_owned()));
+}

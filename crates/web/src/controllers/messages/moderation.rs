@@ -11,6 +11,7 @@ use cf_domains::AppState;
 use cf_domains::messages::{deletion, no_answer};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::policies::{ModerateMessage, Policy};
+use cf_domains::threads::moderation::offers_no_archive;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -25,6 +26,14 @@ pub struct ReasonForm {
     reason: String,
     #[serde(default, deserialize_with = "detrim::string")]
     custom_reason: String,
+    #[serde(default)]
+    no_archive: Vec<String>,
+}
+
+impl ReasonForm {
+    fn wants_no_archive(&self) -> bool {
+        self.no_archive.iter().any(|value| value == "yes")
+    }
 }
 
 #[derive(Template, WebTemplate)]
@@ -37,8 +46,17 @@ pub struct ModerateTpl {
     action_url: String,
     cancel_url: String,
     reasons: [Reason; 5],
+    offer_no_archive: bool,
     input: ReasonForm,
     errors: FieldErrors,
+}
+
+fn offer_no_archive(target: &ModerateTarget) -> bool {
+    offers_no_archive(&target.thread, target.message())
+}
+
+fn no_archive(target: &ModerateTarget, form: &ReasonForm) -> bool {
+    form.wants_no_archive() && offer_no_archive(target)
 }
 
 impl ModerateTpl {
@@ -60,6 +78,7 @@ fn delete_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) 
         action_url: target.action_url("delete"),
         cancel_url: target.message_url(),
         reasons: Reason::PUBLIC,
+        offer_no_archive: offer_no_archive(target),
         ctx: target.ctx.clone(),
         input,
         errors,
@@ -75,6 +94,7 @@ fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldError
         action_url: target.action_url("no-answer"),
         cancel_url: target.message_url(),
         reasons: Reason::PUBLIC,
+        offer_no_archive: offer_no_archive(target),
         ctx: target.ctx.clone(),
         input,
         errors,
@@ -108,7 +128,7 @@ pub async fn delete(
     ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
     let mut conn = state.pool.acquire().await?;
-    deletion::delete(target.message_ref(), reason, user.user_id, &mut conn)
+    deletion::delete(target.message_ref(), reason, no_archive(&target, &form), user.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
@@ -141,7 +161,7 @@ pub async fn no_answer(
     ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
     let mut conn = state.pool.acquire().await?;
-    no_answer::forbid(target.message_ref(), reason, user.user_id, &mut conn)
+    no_answer::forbid(target.message_ref(), reason, no_archive(&target, &form), user.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;

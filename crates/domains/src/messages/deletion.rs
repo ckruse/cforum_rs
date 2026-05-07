@@ -7,10 +7,12 @@ use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
 use crate::search::IndexMessageJob;
+use crate::threads::moderation::forbid_archive_for_root;
 
 pub async fn delete(
     target: MessageRef<'_>,
     reason: Option<&str>,
+    no_archive: bool,
     user_id: i64,
     db: &mut PgConnection,
 ) -> Result<Effects, CoreError> {
@@ -66,12 +68,15 @@ pub async fn delete(
 
     cf_jobs::enqueue_many(subtree.iter().map(|&message_id| IndexMessageJob { message_id }), &mut tx).await?;
 
+    let archive_effects = forbid_archive_for_root(target, no_archive, user_id, &mut tx).await?;
+
     tx.commit().await?;
 
     Ok(Effects::new()
         .thread_changed(target.forum, target.thread, &[])
         .unread_changed(target.forum.forum_id)
-        .counts_changed_for(notified))
+        .counts_changed_for(notified)
+        .merge(archive_effects))
 }
 
 pub async fn restore(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {

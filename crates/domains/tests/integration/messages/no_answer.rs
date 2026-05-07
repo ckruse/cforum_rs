@@ -36,7 +36,7 @@ async fn forbid_flags_subtree_and_keeps_reason_on_root_only(db: PgPool) {
 
     let target = located(&closed, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let effects = no_answer::forbid(target.target(), Some("off-topic"), moderator.user_id, &mut conn)
+    let effects = no_answer::forbid(target.target(), Some("off-topic"), false, moderator.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -63,7 +63,7 @@ async fn allow_unflags_subtree_and_drops_reason(db: PgPool) {
 
     let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = no_answer::forbid(target.target(), Some("spam"), moderator.user_id, &mut conn)
+    let _ = no_answer::forbid(target.target(), Some("spam"), false, moderator.user_id, &mut conn)
         .await
         .unwrap();
     let effects = no_answer::allow(target.target(), moderator.user_id, &mut conn)

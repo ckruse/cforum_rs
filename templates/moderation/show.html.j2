@@ -56,6 +56,17 @@
       <div class="custom-reason">
         {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "class=\"small\"") }}
       </div>
+
+      {%- if offer_no_archive %}
+      <div class="cf-cgroup">
+        <input type="hidden" name="no_archive" value="no">
+        <label class="checkbox" for="no_archive">
+          <input id="no_archive" name="no_archive" type="checkbox" value="yes"{% if input.no_archive %} checked{% endif %} aria-describedby="no_archive-help">
+          Thread auch auf „nicht archivieren“ setzen
+        </label>
+        <span class="help" id="no_archive-help">Der Thread wird beim Archivieren gelöscht statt archiviert; gilt nur beim Löschen oder Sperren.</span>
+      </div>
+      {%- endif %}
     </div>
 
     {{ form::textarea("resolution", "Begründung", input.resolution, "", "nur für Moderatoren sichtbar", "required maxlength=\"" ~ max_length ~ "\"") }}

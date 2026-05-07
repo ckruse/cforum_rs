@@ -263,7 +263,7 @@ async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
 
     let target = located(&split, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, false, moderator.user_id, &mut conn)
         .await
         .unwrap();
     let (new_thread, _) =

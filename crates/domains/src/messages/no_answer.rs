@@ -4,10 +4,12 @@ use sqlx::{Connection, PgConnection};
 use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
+use crate::threads::moderation::forbid_archive_for_root;
 
 pub async fn forbid(
     target: MessageRef<'_>,
     reason: Option<&str>,
+    no_archive: bool,
     user_id: i64,
     db: &mut PgConnection,
 ) -> Result<Effects, CoreError> {
@@ -43,9 +45,13 @@ pub async fn forbid(
 
     auditing::audit(&flagged, Act::FlagNoAnswer, Some(user_id), &mut tx).await?;
 
+    let archive_effects = forbid_archive_for_root(target, no_archive, user_id, &mut tx).await?;
+
     tx.commit().await?;
 
-    Ok(Effects::new().thread_changed(target.forum, target.thread, &[]))
+    Ok(Effects::new()
+        .thread_changed(target.forum, target.thread, &[])
+        .merge(archive_effects))
 }
 
 pub async fn allow(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {

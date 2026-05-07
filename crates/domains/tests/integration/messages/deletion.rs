@@ -45,7 +45,7 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
 
     let target = located(&deleted, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let effects = deletion::delete(target.target(), Some("spam"), moderator.user_id, &mut conn)
+    let effects = deletion::delete(target.target(), Some("spam"), false, moderator.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -86,7 +86,7 @@ async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
 
     let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = deletion::delete(target.target(), Some("spam"), moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), Some("spam"), false, moderator.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -139,7 +139,7 @@ async fn deleting_and_restoring_the_root_syncs_the_thread(db: PgPool) {
 
     let target = located(&root, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, false, moderator.user_id, &mut conn)
         .await
         .unwrap();
     assert!(thread_deleted(thread.thread_id, &db).await);
@@ -160,7 +160,7 @@ async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
 
     let target = located(&answer, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = deletion::delete(target.target(), None, moderator.user_id, &mut conn)
+    let _ = deletion::delete(target.target(), None, false, moderator.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -175,4 +175,48 @@ async fn threads_with_deleted_root_fixture_are_deleted(db: PgPool) {
         .await;
 
     assert!(thread.deleted);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_can_forbid_archiving_for_root_only(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new().create(&db).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let answer_target = located(&answer, &db).await;
+    let _ = deletion::delete(answer_target.target(), None, true, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let thread_audits = |db: PgPool| async move {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM auditing WHERE relation = 'threads' AND relid = $1 AND act = 'no-archive-yes'",
+        )
+        .bind(thread.thread_id)
+        .fetch_one(&db)
+        .await
+        .unwrap()
+    };
+
+    assert_eq!(thread_audits(db.clone()).await, 0);
+
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let root_target = located(&root, &db).await;
+    let _ = deletion::delete(root_target.target(), None, true, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let flag: Option<String> = sqlx::query_scalar("SELECT flags->>'no-archive' FROM threads WHERE thread_id = $1")
+        .bind(thread.thread_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(flag, Some("yes".to_owned()));
+    assert_eq!(thread_audits(db.clone()).await, 1);
 }
