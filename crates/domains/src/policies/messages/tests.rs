@@ -125,7 +125,7 @@ fn user(user_id: i64, badges: &[BadgeType]) -> SessionUser {
         session_version: 1,
         unconfirmed: false,
         badges: badges.to_vec(),
-        moderator: badges.contains(&BadgeType::ModeratorTools),
+        global_moderator: badges.contains(&BadgeType::ModeratorTools),
         permissions: Vec::new(),
         settings: None,
     }

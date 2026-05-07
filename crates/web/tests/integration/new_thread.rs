@@ -7,7 +7,8 @@ use cf_domains::groups::PermissionType;
 use cf_domains::threads::Thread;
 use cf_domains::threads::slug::thread_slug;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, OptionsBuilder, SettingsBuilder, TagBuilder, UserBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, OptionsBuilder, PermissionBuilder,
+    SettingsBuilder, TagBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -607,6 +608,33 @@ async fn admins_and_moderators_are_not_limited(pool: PgPool) {
     }
 
     assert_eq!(10, messages(&pool).await.len());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn group_moderators_are_not_limited(pool: PgPool) {
+    let forum = writable_forum(&pool, "self").await;
+    tag(&pool, "css").await;
+    let group_moderator = UserBuilder::new().create(&pool).await;
+    let group = GroupBuilder::new().create(&pool).await;
+    GroupUserBuilder::new()
+        .group(&group)
+        .user(&group_moderator)
+        .create(&pool)
+        .await;
+    PermissionBuilder::new()
+        .group(&group)
+        .forum(&forum)
+        .permission(PermissionType::Moderate)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    for _ in 0..5 {
+        let response = post_thread(&app, "/self/new", Some(&group_moderator), &thread_form(&["css"])).await;
+        assert_eq!(StatusCode::SEE_OTHER, response.status());
+    }
+
+    assert_eq!(5, messages(&pool).await.len());
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -34,7 +34,7 @@ pub use remember::*;
 
 use crate::auditing::Auditable;
 use crate::badges::{Badge, BadgeType};
-use crate::groups::{self, Permission};
+use crate::groups::{self, Permission, PermissionType};
 use crate::settings::{self, Options};
 
 pub const LAST_VISIT_UPDATE_INTERVAL: SignedDuration = SignedDuration::from_mins(10);
@@ -201,7 +201,7 @@ pub struct SessionUser {
     pub badges: Vec<BadgeType>,
 
     #[sqlx(skip)]
-    pub moderator: bool,
+    pub global_moderator: bool,
 
     #[sqlx(skip)]
     pub permissions: Vec<Permission>,
@@ -213,6 +213,15 @@ pub struct SessionUser {
 impl SessionUser {
     pub fn has_badge(&self, badge: BadgeType) -> bool {
         self.badges.contains(&badge)
+    }
+
+    pub fn moderates_any_forum(&self) -> bool {
+        self.admin
+            || self.global_moderator
+            || self
+                .permissions
+                .iter()
+                .any(|p| p.permission == PermissionType::Moderate)
     }
 }
 
@@ -233,7 +242,7 @@ impl HasAvatar for SessionUser {
 #[async_trait]
 pub trait SessionUserTrait {
     fn is_admin(&self) -> bool;
-    async fn is_moderator(&self, db: &mut PgConnection) -> Result<bool, CoreError>;
+    async fn is_global_moderator(&self, db: &mut PgConnection) -> Result<bool, CoreError>;
     async fn permissions(&self, db: &mut PgConnection) -> Result<Vec<Permission>, CoreError>;
 }
 
@@ -243,7 +252,7 @@ impl SessionUserTrait for User {
         self.admin
     }
 
-    async fn is_moderator(&self, db: &mut PgConnection) -> Result<bool, CoreError> {
+    async fn is_global_moderator(&self, db: &mut PgConnection) -> Result<bool, CoreError> {
         sqlx::query_scalar!(
             r#"
             SELECT EXISTS(
@@ -271,8 +280,8 @@ impl SessionUserTrait for SessionUser {
         self.admin
     }
 
-    async fn is_moderator(&self, _db: &mut PgConnection) -> Result<bool, CoreError> {
-        Ok(self.moderator)
+    async fn is_global_moderator(&self, _db: &mut PgConnection) -> Result<bool, CoreError> {
+        Ok(self.global_moderator)
     }
 
     async fn permissions(&self, _db: &mut PgConnection) -> Result<Vec<Permission>, CoreError> {
@@ -324,7 +333,7 @@ pub async fn get_session_user(user_id: i64, db: &PgPool) -> Result<Option<Sessio
         return Ok(None);
     };
 
-    user.moderator = user.has_badge(BadgeType::ModeratorTools);
+    user.global_moderator = user.has_badge(BadgeType::ModeratorTools);
     user.permissions = groups::permissions_for_user(user.user_id, db).await?;
     user.settings = settings::load_user_settings(user.user_id, db)
         .await?

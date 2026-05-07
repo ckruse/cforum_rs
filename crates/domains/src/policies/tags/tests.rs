@@ -31,7 +31,7 @@ fn user(admin: bool, badges: Vec<BadgeType>) -> SessionUser {
         session_version: 1,
         unconfirmed: false,
         badges,
-        moderator: false,
+        global_moderator: false,
         permissions: Vec::new(),
         settings: None,
     }

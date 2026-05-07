@@ -89,16 +89,15 @@ impl EditTpl {
 
 async fn sections(state: &AppState, ctx: &Ctx, user: &User) -> Result<Sections, WebError> {
     let vis = visibility(ctx);
-    let (messages, session_user, moderators) = tokio::try_join!(
+    let (messages, session_user) = tokio::try_join!(
         profiles::count_messages(user.user_id, &vis, &state.pool),
         accounts::get_session_user(user.user_id, &state.pool),
-        accounts::list_moderators(&state.pool),
     )?;
 
     Ok(Sections {
         personal: messages > 0,
-        seo: session_user.is_some_and(|u| u.has_badge(BadgeType::SeoProfi)),
-        moderator: moderators.iter().any(|m| m.user_id == user.user_id),
+        seo: session_user.as_ref().is_some_and(|u| u.has_badge(BadgeType::SeoProfi)),
+        moderator: session_user.as_ref().is_some_and(|u| u.moderates_any_forum()),
     })
 }
 

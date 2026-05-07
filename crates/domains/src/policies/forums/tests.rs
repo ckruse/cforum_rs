@@ -51,7 +51,7 @@ fn user(permissions: Vec<Permission>) -> SessionUser {
         session_version: 1,
         unconfirmed: false,
         badges: Vec::new(),
-        moderator: false,
+        global_moderator: false,
         permissions,
         settings: None,
     }

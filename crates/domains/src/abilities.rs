@@ -43,7 +43,7 @@ pub async fn access_forum<T: SessionUserTrait>(
         return false;
     };
 
-    let moderator = user.is_moderator(db).await.unwrap_or(false);
+    let moderator = user.is_global_moderator(db).await.unwrap_or(false);
 
     decide(forum, access, true, moderator, &granted(forum, &permissions))
 }
@@ -51,7 +51,7 @@ pub async fn access_forum<T: SessionUserTrait>(
 pub fn session_access_forum(user: Option<&SessionUser>, forum: &Forum, access: Access) -> bool {
     match user {
         Some(user) if user.admin => true,
-        Some(user) => decide(forum, access, true, user.moderator, &granted(forum, &user.permissions)),
+        Some(user) => decide(forum, access, true, user.global_moderator, &granted(forum, &user.permissions)),
         None => decide(forum, access, false, false, &[]),
     }
 }

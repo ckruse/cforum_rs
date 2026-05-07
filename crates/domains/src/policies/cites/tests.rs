@@ -33,7 +33,7 @@ fn user() -> SessionUser {
         session_version: 1,
         unconfirmed: false,
         badges: Vec::new(),
-        moderator: false,
+        global_moderator: false,
         permissions: Vec::new(),
         settings: None,
     }

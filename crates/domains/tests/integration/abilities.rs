@@ -64,7 +64,7 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
         session_version: 1,
         unconfirmed: false,
         badges: Vec::new(),
-        moderator,
+        global_moderator: moderator,
         permissions,
         settings: None,
     }
@@ -178,7 +178,7 @@ impl SessionUserTrait for FailingUser {
         false
     }
 
-    async fn is_moderator(&self, _db: &mut PgConnection) -> Result<bool, CoreError> {
+    async fn is_global_moderator(&self, _db: &mut PgConnection) -> Result<bool, CoreError> {
         Err(CoreError::General("moderator state unavailable".to_owned()))
     }
 

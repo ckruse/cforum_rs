@@ -59,7 +59,7 @@ pub fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
 
 pub async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
     match ctx.current_user.as_deref() {
-        Some(user) if user.admin || user.moderator => Ok(()),
+        Some(user) if user.moderates_any_forum() => Ok(()),
         Some(user) => state.limits.post_user.hit(&user.user_id.to_string()).await,
         None => state.limits.post_ip.hit(&ip_key(ip)).await,
     }
