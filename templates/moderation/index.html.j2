@@ -1,0 +1,25 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+{%- import "moderation/_entry.html.j2" as moderation -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="moderation-title">{{ title }}</h1>
+
+  {%- if entries.is_empty() %}
+  <p class="cf-no-data">keine Moderations-Fälle vorhanden</p>
+  {%- else %}
+  {{ pager::pagination(page_links, "Seiten oben") }}
+
+  <ol class="cf-moderation-queue" aria-labelledby="moderation-title">
+    {%- for view in entries %}
+    <li>{{ moderation::entry(view) }}</li>
+    {%- endfor %}
+  </ol>
+
+  {{ pager::pagination(page_links, "Seiten unten") }}
+  {%- endif %}
+{% endblock %}

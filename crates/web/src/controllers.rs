@@ -9,6 +9,7 @@ pub mod invisible_threads;
 pub mod mails;
 pub mod marked;
 pub mod messages;
+pub mod moderation_queue;
 pub mod notifications;
 pub mod portal;
 pub mod search;

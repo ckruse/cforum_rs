@@ -82,17 +82,7 @@ fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldError
 }
 
 fn public_reason(form: &ReasonForm) -> Result<Option<&str>, FieldErrors> {
-    let mut errors = FieldErrors::new();
-
-    match form.reason.as_str() {
-        "none" => return Ok(None),
-        "custom" if form.custom_reason.is_empty() => errors.add("custom_reason", "Bitte geben Sie einen Grund an."),
-        "custom" => return Ok(Some(&form.custom_reason)),
-        key if Reason::parse_public(key).is_some() => return Ok(Some(key)),
-        _ => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
-    }
-
-    Err(errors)
+    moderation_queue::public_reason(&form.reason, &form.custom_reason)
 }
 
 #[debug_handler(state = AppState)]

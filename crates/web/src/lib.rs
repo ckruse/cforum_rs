@@ -202,6 +202,13 @@ where
                 .route("/{id}/delete", get(controllers::cites::delete_confirm).post(controllers::cites::delete)),
         )
         .nest(
+            "/moderation",
+            Router::new()
+                .route("/", get(controllers::moderation_queue::index))
+                .route("/open", get(controllers::moderation_queue::index_open))
+                .route("/{id}", get(controllers::moderation_queue::show).post(controllers::moderation_queue::update)),
+        )
+        .nest(
             "/all",
             Router::new()
                 .route("/", get(controllers::threads::index))

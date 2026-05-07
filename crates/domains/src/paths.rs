@@ -548,6 +548,30 @@ pub fn cite_url(config: &Config, cite_id: i64) -> String {
     url
 }
 
+pub fn moderation_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 10);
+    url.push_str("moderation");
+
+    url
+}
+
+pub fn moderation_open_url(config: &Config) -> String {
+    let mut url = moderation_url(config);
+    url.push_str("/open");
+
+    url
+}
+
+pub fn moderation_entry_url(config: &Config, entry_id: i64) -> String {
+    let entry_id = entry_id.to_string();
+
+    let mut url = root_url_internal(config, 11 + entry_id.len());
+    url.push_str("moderation/");
+    url.push_str(entry_id.as_str());
+
+    url
+}
+
 pub fn events_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 6);
     url.push_str("events");

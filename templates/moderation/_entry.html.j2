@@ -1,0 +1,20 @@
+{% macro entry(view) -%}
+<div class="cf-moderation-queue-entry" id="moderation-entry-{{ view.entry_id }}">
+  {{ view.posting|safe }}
+
+  <p class="cf-flagged-message">{{ view.flagged }}{% if view.reported > 1 %} ({{ view.reported }}-mal gemeldet){% endif %}</p>
+
+  {%- if let Some(solved) = view.solved %}
+  <p class="cf-resolution">
+    Dieser Moderations-Fall wurde durch {% if let Some(avatar) = solved.closer_avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif %}{% if let Some(url) = solved.closer_url %}<a href="{{ url }}">{{ solved.closer }}</a>{% else %}{{ solved.closer }}{% endif %} geklärt: {{ solved.action }}
+    {%- if let Some(resolution) = solved.resolution %}<br>
+    {{ resolution }}
+    {%- endif %}
+  </p>
+  {%- endif %}
+
+  {%- if let Some(url) = view.solve_url %}
+  <p class="cf-moderation-actions"><a class="cf-primary-btn" href="{{ url }}" aria-describedby="m{{ view.message_id }}-title">lösen</a></p>
+  {%- endif %}
+</div>
+{%- endmacro %}

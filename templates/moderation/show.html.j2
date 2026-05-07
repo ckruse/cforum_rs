@@ -1,0 +1,69 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+{%- import "moderation/_entry.html.j2" as moderation -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="moderation-title">{{ title }}</h1>
+
+  {{ moderation::entry(entry) }}
+
+  {%- if open %}
+  <h2 id="resolve-title">Fall klären</h2>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">
+      Es ist etwas schief gelaufen! Bitte prüfen Sie:
+      <ul>
+        {%- if !error_list("resolution_action").is_empty() %}<li><a href="#resolution_action">Aktion</a></li>{% endif %}
+        {%- if !error_list("reason").is_empty() %}<li><a href="#reason-{{ reasons[0].as_str() }}">öffentlichen Grund</a></li>{% endif %}
+        {%- if !error_list("custom_reason").is_empty() %}<li><a href="#custom_reason">eigenen Grund</a></li>{% endif %}
+        {%- if !error_list("resolution").is_empty() %}<li><a href="#resolution">Begründung</a></li>{% endif %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form class="cf-form cf-moderation-form" method="post" action="{{ action_url }}" aria-labelledby="resolve-title">
+    <div class="cf-cgroup{% if !error_list("resolution_action").is_empty() %} has-error{% endif %}">
+      <label for="resolution_action">Aktion{{ form::field_errors("resolution_action") }}</label>
+
+      <select id="resolution_action" name="resolution_action" required{{ form::described("resolution_action", "") }}>
+        <option value="">Bitte eine Aktion wählen</option>
+        {%- for action in actions %}
+        <option value="{{ action.as_str() }}"{% if input.resolution_action == action.as_str() %} selected{% endif %}>{{ action.choice() }}</option>
+        {%- endfor %}
+      </select>
+    </div>
+
+    <div class="public-reason">
+      <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "reason") }}>
+        <legend>Öffentlicher Grund{{ form::legend_errors("reason") }}</legend>
+        <span class="help" id="reason-help">wird nur beim Löschen oder Sperren am Beitrag angezeigt</span>
+
+        {%- for reason in reasons %}
+        {{ form::radio("reason", input.reason, reason.as_str(), reason.label()) }}
+        {%- endfor %}
+
+        {{ form::radio("reason", input.reason, "custom", "eigener Grund") }}
+
+        {%- if ctx.is_admin() %}
+        {{ form::radio("reason", input.reason, "none", "ohne öffentlichen Grund") }}
+        {%- endif %}
+      </fieldset>
+
+      <div class="custom-reason">
+        {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "class=\"small\"") }}
+      </div>
+    </div>
+
+    {{ form::textarea("resolution", "Begründung", input.resolution, "", "nur für Moderatoren sichtbar", "required maxlength=\"" ~ max_length ~ "\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Fall klären</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+  {%- endif %}
+{% endblock %}

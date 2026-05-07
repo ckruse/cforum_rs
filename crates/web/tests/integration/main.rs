@@ -32,6 +32,7 @@ mod mails;
 mod mark_all_read;
 mod message_versions;
 mod messages;
+mod moderation;
 mod new_answer;
 mod new_thread;
 mod no_answer;

@@ -23,6 +23,7 @@
 @import "pages/images.css" layer(pages);
 @import "pages/search.css" layer(pages);
 @import "pages/stats.css" layer(pages);
+@import "pages/moderation.css" layer(pages);
 @import "components/thread-list.css" layer(components);
 @import "components/message-header.css" layer(components);
 @import "components/thread-message.css" layer(components);

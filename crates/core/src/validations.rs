@@ -24,6 +24,10 @@ impl FieldErrors {
         });
     }
 
+    pub fn merge(&mut self, other: FieldErrors) {
+        self.0.extend(other.0);
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

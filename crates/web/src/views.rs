@@ -7,6 +7,7 @@ pub mod layout;
 pub mod live;
 pub mod mails;
 pub mod message;
+pub mod moderation;
 pub mod motd;
 pub mod notifications;
 pub mod posting_form;

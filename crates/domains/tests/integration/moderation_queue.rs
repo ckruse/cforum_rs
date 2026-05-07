@@ -87,3 +87,98 @@ async fn invalid_reports_are_rejected(db: PgPool) {
     assert!(matches!(result, Err(CoreError::Validation(_))));
     assert_eq!(entries(&db).await, 0);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn list_entries_filters_forums_and_open_state(db: PgPool) {
+    let thread = ThreadBuilder::new().create(&db).await;
+    let open = MessageBuilder::new().thread(&thread).create(&db).await;
+    let solved = MessageBuilder::new().thread(&thread).create(&db).await;
+    let other_thread = ThreadBuilder::new().create(&db).await;
+    let other = MessageBuilder::new().thread(&other_thread).create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    for message in [&open, &solved, &other] {
+        moderation_queue::report(message, &input("spam", ""), &mut conn)
+            .await
+            .unwrap();
+    }
+
+    clear(solved.message_id, &db).await;
+
+    let message_ids = |page: moderation_queue::EntryPage| {
+        page.entries
+            .into_iter()
+            .map(|e| e.message.message.message_id)
+            .collect::<Vec<_>>()
+    };
+
+    let all = moderation_queue::list_entries(&[thread.forum_id], false, 1, 50, None, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(all.total, 2);
+    assert_eq!(message_ids(all), vec![solved.message_id, open.message_id]);
+
+    let only_open = moderation_queue::list_entries(&[thread.forum_id], true, 1, 50, None, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(message_ids(only_open), vec![open.message_id]);
+
+    let beyond = moderation_queue::list_entries(&[thread.forum_id], false, 2, 50, None, &mut conn)
+        .await
+        .unwrap();
+    assert!(beyond.is_none());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn resolve_solves_only_once_and_audits(db: PgPool) {
+    let thread = ThreadBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().thread(&thread).create(&db).await;
+    let user = cf_fixtures::UserBuilder::new().create(&db).await;
+    let session_user = cf_domains::accounts::get_session_user(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    let forum: cf_domains::forums::Forum = sqlx::query_as("SELECT * FROM forums WHERE forum_id = $1")
+        .bind(thread.forum_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let mut conn = db.acquire().await.unwrap();
+
+    let entry = moderation_queue::report(&message, &input("spam", ""), &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let resolution = moderation_queue::ResolveInput {
+        resolution_action: "manual".to_owned(),
+        resolution: "erledigt".to_owned(),
+        ..Default::default()
+    };
+    let target = cf_domains::messages::MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &message,
+    };
+
+    let first = moderation_queue::resolve(&entry, &resolution, target, &session_user, &mut conn)
+        .await
+        .unwrap();
+    assert!(first.is_some());
+
+    let second = moderation_queue::resolve(&entry, &resolution, target, &session_user, &mut conn)
+        .await
+        .unwrap();
+    assert!(second.is_none());
+
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM auditing WHERE relation = 'moderation_queue' AND relid = $1 AND act = 'update'",
+    )
+    .bind(entry.moderation_queue_entry_id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(audits, 1);
+}

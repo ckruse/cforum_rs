@@ -39,6 +39,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Admin {
 }
 
 pub struct Moderator {
+    pub user: Arc<SessionUser>,
     pub forums: Vec<Arc<Forum>>,
 }
 
@@ -48,12 +49,12 @@ impl<S: Send + Sync> FromRequestParts<S> for Moderator {
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = Ctx::from_request_parts(parts, state).await?;
 
-        if ctx.current_user.is_none() || ctx.moderated_forums.is_empty() {
-            return Err(WebError::Forbidden);
+        match ctx.current_user.clone() {
+            Some(user) if !ctx.moderated_forums.is_empty() => Ok(Self {
+                user,
+                forums: ctx.moderated_forums.clone(),
+            }),
+            _ => Err(WebError::Forbidden),
         }
-
-        Ok(Self {
-            forums: ctx.moderated_forums.clone(),
-        })
     }
 }

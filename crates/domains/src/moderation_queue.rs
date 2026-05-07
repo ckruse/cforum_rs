@@ -1,15 +1,25 @@
+use std::sync::Arc;
+
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
 use cf_jobs::EnqueueOpts;
 use jiff_sqlx::DateTime;
+use serde::Serialize;
 use sqlx::{Connection, PgConnection};
 
+use crate::accounts::{self, Author, SessionUser};
+use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
 use crate::forums::Forum;
-use crate::messages::Message;
 use crate::messages::jobs::ModerationMailerJob;
+use crate::messages::{self, Message, MessageRef, MessageWithThread, deletion, no_answer};
+use crate::threads;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+pub const DEFAULT_ENTRIES_LIMIT: i64 = 50;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
+#[serde(rename_all = "kebab-case")]
 pub enum Reason {
     OffTopic,
     NotConstructive,
@@ -70,16 +80,60 @@ impl Reason {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
+#[serde(rename_all = "kebab-case")]
 pub enum ResolutionAction {
     None,
     Delete,
     Manual,
     Close,
+    NoArchive,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl ResolutionAction {
+    pub const CHOICES: [Self; 5] = [Self::None, Self::Manual, Self::NoArchive, Self::Close, Self::Delete];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Delete => "delete",
+            Self::Manual => "manual",
+            Self::Close => "close",
+            Self::NoArchive => "no-archive",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::CHOICES.into_iter().find(|action| action.as_str() == value)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "kein Eingriff",
+            Self::Delete => "Beitrag und Kind-Beiträge gelöscht",
+            Self::Manual => "manueller Eingriff",
+            Self::Close => "Beitrag und Kind-Beiträge gesperrt",
+            Self::NoArchive => "Thread auf „nicht archivieren“ gesetzt",
+        }
+    }
+
+    pub fn choice(self) -> &'static str {
+        match self {
+            Self::None => "nicht eingreifen",
+            Self::Delete => "Beitrag und Kind-Beiträge löschen",
+            Self::Manual => "manueller Eingriff",
+            Self::Close => "Beitrag und Kind-Beiträge sperren",
+            Self::NoArchive => "Thread auf „nicht archivieren“ setzen",
+        }
+    }
+
+    pub fn needs_public_reason(self) -> bool {
+        matches!(self, Self::Close | Self::Delete)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Entry {
     pub moderation_queue_entry_id: i64,
     pub message_id: i64,
@@ -323,4 +377,257 @@ pub fn report_reason(entry: &Entry) -> String {
         }
         reason => reason.label().to_owned(),
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct EntryWithMessage {
+    pub entry: Entry,
+    pub message: MessageWithThread,
+    pub closer: Option<Arc<Author>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EntryPage {
+    pub entries: Vec<EntryWithMessage>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+pub async fn count_entries(forum_ids: &[i64], only_open: bool, db: &mut PgConnection) -> Result<i64, CoreError> {
+    if only_open {
+        return count_open_entries(forum_ids, db).await;
+    }
+
+    let count = sqlx::query_scalar!(
+        r#"
+        SELECT COUNT(*) AS "count!"
+        FROM moderation_queue q
+        JOIN messages m USING (message_id)
+        WHERE m.forum_id = ANY($1)
+        "#,
+        forum_ids
+    )
+    .fetch_one(db)
+    .await?;
+
+    Ok(count)
+}
+
+pub async fn count_open_entries(forum_ids: &[i64], db: &mut PgConnection) -> Result<i64, CoreError> {
+    let count = sqlx::query_scalar!(
+        r#"
+        SELECT COUNT(*) AS "count!"
+        FROM moderation_queue q
+        JOIN messages m USING (message_id)
+        WHERE m.forum_id = ANY($1) AND NOT q.cleared
+        "#,
+        forum_ids
+    )
+    .fetch_one(db)
+    .await?;
+
+    Ok(count)
+}
+
+pub async fn list_entries(
+    forum_ids: &[i64],
+    only_open: bool,
+    page: i64,
+    per_page: i64,
+    viewer: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<Option<EntryPage>, CoreError> {
+    let total = count_entries(forum_ids, only_open, &mut *db).await?;
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let entries = sqlx::query_as!(
+        Entry,
+        r#"
+        SELECT q.*
+        FROM moderation_queue q
+        JOIN messages m USING (message_id)
+        WHERE m.forum_id = ANY($1) AND (NOT $2 OR NOT q.cleared)
+        ORDER BY q.created_at DESC, q.moderation_queue_entry_id DESC
+        LIMIT $3 OFFSET $4
+        "#,
+        forum_ids,
+        only_open,
+        per_page,
+        (page - 1) * per_page
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    let entries = attach(entries, viewer, db).await?;
+
+    Ok(Some(EntryPage { entries, total, pages }))
+}
+
+pub async fn get_entry_with_message(
+    entry_id: i64,
+    viewer: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<Option<EntryWithMessage>, CoreError> {
+    let Some(entry) = get_entry(entry_id, &mut *db).await? else {
+        return Ok(None);
+    };
+
+    Ok(attach(vec![entry], viewer, db).await?.pop())
+}
+
+async fn attach(
+    entries: Vec<Entry>,
+    viewer: Option<i64>,
+    db: &mut PgConnection,
+) -> Result<Vec<EntryWithMessage>, CoreError> {
+    let mut closer_ids = entries.iter().filter_map(|e| e.closer_id).collect::<Vec<_>>();
+    closer_ids.sort_unstable();
+    closer_ids.dedup();
+
+    let closers = accounts::load_authors(&closer_ids, &mut *db).await?;
+
+    let message_ids = entries.iter().map(|e| e.message_id).collect::<Vec<_>>();
+    let mut messages = messages::load_with_threads(message_ids, viewer, db).await?;
+
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| {
+            let message = messages.remove(&entry.message_id)?;
+            let closer = entry.closer_id.and_then(|id| closers.get(&id).cloned());
+
+            Some(EntryWithMessage { entry, message, closer })
+        })
+        .collect())
+}
+
+impl Auditable for Entry {
+    const RELATION: &'static str = "moderation_queue";
+
+    fn audit_id(&self) -> i64 {
+        self.moderation_queue_entry_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
+}
+
+pub fn public_reason<'a>(reason: &'a str, custom_reason: &'a str) -> Result<Option<&'a str>, FieldErrors> {
+    let mut errors = FieldErrors::new();
+
+    match reason {
+        "none" => return Ok(None),
+        "custom" if custom_reason.is_empty() => errors.add("custom_reason", "Bitte geben Sie einen Grund an."),
+        "custom" => return Ok(Some(custom_reason)),
+        key if Reason::parse_public(key).is_some() => return Ok(Some(key)),
+        _ => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
+    }
+
+    Err(errors)
+}
+
+#[derive(Debug, Default)]
+pub struct ResolveInput {
+    pub resolution_action: String,
+    pub resolution: String,
+    pub reason: String,
+    pub custom_reason: String,
+}
+
+impl ResolveInput {
+    pub fn action(&self) -> Option<ResolutionAction> {
+        ResolutionAction::parse(&self.resolution_action)
+    }
+
+    pub fn public_reason(&self) -> Option<&str> {
+        match self.action() {
+            Some(action) if action.needs_public_reason() => {
+                public_reason(&self.reason, &self.custom_reason).ok().flatten()
+            }
+            _ => None,
+        }
+    }
+}
+
+pub fn validate_resolution(input: &ResolveInput, max_length: usize) -> FieldErrors {
+    let mut errors = FieldErrors::new();
+
+    let action = input.action();
+
+    if action.is_none() {
+        errors.add("resolution_action", "Bitte wählen Sie eine Aktion.");
+    }
+
+    if input.resolution.is_empty() {
+        errors.add("resolution", "Bitte geben Sie eine Begründung an.");
+    } else if input.resolution.chars().count() > max_length {
+        errors.add("resolution", "Die Begründung ist zu lang.");
+    }
+
+    if action.is_some_and(ResolutionAction::needs_public_reason)
+        && let Err(reason_errors) = public_reason(&input.reason, &input.custom_reason)
+    {
+        errors.merge(reason_errors);
+    }
+
+    errors
+}
+
+pub async fn resolve(
+    entry: &Entry,
+    input: &ResolveInput,
+    target: MessageRef<'_>,
+    user: &SessionUser,
+    db: &mut PgConnection,
+) -> Result<Option<Effects>, CoreError> {
+    validate_resolution(input, usize::MAX).into_result()?;
+
+    let Some(action) = input.action() else {
+        return Err(CoreError::Forbidden);
+    };
+
+    let mut tx = db.begin().await?;
+
+    let resolved = sqlx::query_as!(
+        Entry,
+        r#"
+        UPDATE moderation_queue
+        SET cleared = true, resolution = $2, resolution_action = $3, closer_id = $4, closer_name = $5,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE moderation_queue_entry_id = $1 AND NOT cleared
+        RETURNING *
+        "#,
+        entry.moderation_queue_entry_id,
+        input.resolution,
+        action as ResolutionAction,
+        user.user_id,
+        user.username
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(resolved) = resolved else {
+        return Ok(None);
+    };
+
+    auditing::audit(&resolved, Act::Update, Some(user.user_id), &mut tx).await?;
+
+    let reason = input.public_reason();
+
+    let effects = match action {
+        ResolutionAction::Delete => deletion::delete(target, reason, user.user_id, &mut tx).await?,
+        ResolutionAction::Close => no_answer::forbid(target, reason, user.user_id, &mut tx).await?,
+        ResolutionAction::NoArchive => {
+            threads::moderation::forbid_archive(target.forum, target.thread, user.user_id, &mut tx).await?
+        }
+        ResolutionAction::None | ResolutionAction::Manual => Effects::new(),
+    };
+
+    tx.commit().await?;
+
+    Ok(Some(effects))
 }

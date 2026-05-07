@@ -13,7 +13,7 @@ use cf_domains::policies::{Actor, ModerateForum, Policy};
 use cf_domains::search::sections;
 use cf_domains::settings::Options;
 use cf_domains::visibility::{Deleted, Visibility};
-use cf_domains::{AppState, accounts, messages};
+use cf_domains::{AppState, accounts, messages, moderation_queue};
 use tower_sessions::Session;
 
 use crate::error::WebError;
@@ -42,6 +42,7 @@ pub struct Inner {
     pub counts: ContextCount,
     pub unread_messages: i64,
     pub can_moderate: bool,
+    pub open_moderation_entries: Option<i64>,
     pub anonymous_uuid: Option<String>,
     pub header_search_sections: Vec<i32>,
     pub motds: Vec<String>,
@@ -147,6 +148,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let settings = user_settings(&state, current_user.as_deref(), current_forum.as_deref());
     let unread_messages = unread_messages(&state, current_user.as_deref(), &settings, &visible_forums).await;
     let moderated_forums = moderated_forums(current_user.as_deref(), &visible_forums);
+    let open_moderation_entries = open_moderation_entries(&state, &moderated_forums).await;
 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
@@ -155,6 +157,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         unread_messages,
         flash: session.remove("flash").await.ok().flatten(),
         can_moderate,
+        open_moderation_entries,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
         original_path,
         header_search_sections,
@@ -294,6 +297,28 @@ fn moderated_forums(user: Option<&SessionUser>, visible_forums: &[Arc<Forum>]) -
         .filter(|forum| ModerateForum::new(Actor::new(Some(user), None), forum).allowed())
         .cloned()
         .collect()
+}
+
+async fn open_moderation_entries(state: &AppState, moderated_forums: &[Arc<Forum>]) -> Option<i64> {
+    if moderated_forums.is_empty() {
+        return None;
+    }
+
+    let forum_ids = moderated_forums.iter().map(|forum| forum.forum_id).collect::<Vec<_>>();
+
+    let mut conn = state
+        .pool
+        .acquire()
+        .await
+        .inspect_err(|e| tracing::error!(e = ?e, "could not acquire connection"))
+        .ok()?;
+
+    let count = moderation_queue::count_open_entries(&forum_ids, &mut conn)
+        .await
+        .inspect_err(|e| tracing::error!(e = ?e, "could not count moderation queue"))
+        .unwrap_or_default();
+
+    Some(count)
 }
 
 fn can_moderate(user: Option<&SessionUser>, forum: Option<&Forum>) -> bool {

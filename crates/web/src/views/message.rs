@@ -186,6 +186,7 @@ pub struct PostingBuilder<'a> {
     now: Timestamp,
     markdown: cf_markdown::Config,
     controls: bool,
+    deleted_body: bool,
     fold_read: Option<&'a HashSet<i64>>,
 }
 
@@ -207,12 +208,18 @@ impl<'a> PostingBuilder<'a> {
             now: Timestamp::now(),
             markdown: markdown_config(ctx),
             controls: true,
+            deleted_body: false,
             fold_read: None,
         }
     }
 
     pub fn without_controls(mut self) -> Self {
         self.controls = false;
+        self
+    }
+
+    pub fn with_deleted_body(mut self) -> Self {
+        self.deleted_body = true;
         self
     }
 
@@ -230,7 +237,7 @@ impl<'a> PostingBuilder<'a> {
     ) -> Posting<'a> {
         let first = parent.is_none();
         let deleted = message.deleted;
-        let show_body = !deleted || self.ctx.view_all();
+        let show_body = !deleted || self.ctx.view_all() || self.deleted_body;
 
         let heading_visible = !(self.ctx.settings.hide_subjects_unchanged == Some(true)
             && parent.is_some_and(|p| p.subject == message.subject));
