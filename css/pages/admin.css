@@ -134,3 +134,12 @@
 .cf-admin-deleted {
   font-style: italic;
 }
+
+.cf-admin-audit-objects {
+  display: grid;
+  gap: 0.25em 1em;
+
+  @media (min-width: 35em) {
+    grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+  }
+}

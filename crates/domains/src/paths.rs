@@ -700,6 +700,38 @@ fn admin_section_url(config: &Config, section: &str) -> String {
     url
 }
 
+fn admin_edit_url(config: &Config, section: &str, id: i64) -> String {
+    format!("{}/{id}/edit", admin_section_url(config, section))
+}
+
+pub fn admin_edit_forum_url(config: &Config, forum_id: i64) -> String {
+    admin_edit_url(config, "forums", forum_id)
+}
+
+pub fn admin_edit_group_url(config: &Config, group_id: i64) -> String {
+    admin_edit_url(config, "groups", group_id)
+}
+
+pub fn admin_edit_badge_url(config: &Config, badge_id: i64) -> String {
+    admin_edit_url(config, "badges", badge_id)
+}
+
+pub fn admin_edit_search_section_url(config: &Config, section_id: i64) -> String {
+    admin_edit_url(config, "search-sections", section_id)
+}
+
+pub fn admin_edit_redirection_url(config: &Config, redirection_id: i64) -> String {
+    admin_edit_url(config, "redirections", redirection_id)
+}
+
+pub fn admin_edit_event_url(config: &Config, event_id: i64) -> String {
+    admin_edit_url(config, "events", event_id)
+}
+
+pub fn admin_edit_advent_day_url(config: &Config, year: &str, day_id: i64) -> String {
+    format!("{}/{year}/{day_id}/edit", admin_section_url(config, "advent-calendars"))
+}
+
 pub fn admin_users_url(config: &Config) -> String {
     admin_section_url(config, "users")
 }

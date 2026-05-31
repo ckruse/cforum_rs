@@ -1,0 +1,51 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+{%- import "_form.html.j2" as form_fields -%}
+{%- import "admin/audit/_table.html.j2" as audit -%}
+
+{% block title %}{% if !form.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="audit-title">{{ title }}</h1>
+
+  {% if !form.errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form cf-admin-audit-filter" method="get" action="{{ cf_domains::paths::admin_audit_url(ctx.config) }}" aria-labelledby="audit-title">
+    {{ form_fields::text_field("search[from]", "Von", form.from, "date", 0, "", false, "", "") }}
+    {{ form_fields::text_field("search[to]", "Bis", form.to, "date", 0, "", false, "", "") }}
+
+    <fieldset class="cf-cgroup cf-choice">
+      <legend>Objekte (ohne Auswahl: alle)</legend>
+      <div class="cf-admin-audit-objects">
+        {%- for object in objects %}
+        <label class="checkbox" for="search_objects_{{ object.value }}">
+          <input id="search_objects_{{ object.value }}" type="checkbox" name="search[objects][]" value="{{ object.value }}"{% if object.checked %} checked{% endif %}>
+          {{ object.label }}
+        </label>
+        {%- endfor %}
+      </div>
+    </fieldset>
+
+    <p class="form-actions"><button type="submit" class="cf-primary-btn">anzeigen</button></p>
+  </form>
+
+  {%- if let Some(results) = results %}
+  <section aria-labelledby="audit-entries-title">
+    <h2 id="audit-entries-title">{{ crate::helpers::number(results.total) }} {% if results.total == 1 %}Eintrag{% else %}Einträge{% endif %}</h2>
+
+    {%- if results.rows.is_empty() %}
+    <p class="cf-no-data">Keine Einträge in diesem Zeitraum.</p>
+    {%- else %}
+    {{ pager::pagination(page_links, "Seiten oben") }}
+    {{ audit::audit_table(&results.rows, "audit-entries-title") }}
+    {{ pager::pagination(page_links, "Seiten unten") }}
+    {%- endif %}
+  </section>
+  {%- endif %}
+{% endblock %}

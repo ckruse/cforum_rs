@@ -298,7 +298,11 @@ impl Auditable for BadgeUser {
         self.badge_user_id
     }
 
-    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
-        auditing::to_json(self)
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let badge = sqlx::query_as!(Badge, "SELECT * FROM badges WHERE badge_id = $1", self.badge_id)
+            .fetch_one(&mut *db)
+            .await?;
+
+        auditing::to_json(&badge)
     }
 }

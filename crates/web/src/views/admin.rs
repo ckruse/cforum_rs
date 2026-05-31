@@ -1,6 +1,6 @@
 use askama::Template;
 use cf_core::config::Config;
-use cf_domains::admin::AuditEntry;
+use cf_domains::auditing::AuditEntry;
 use cf_domains::paths as domain_paths;
 
 use crate::middlewares::context::Ctx;
@@ -106,13 +106,34 @@ pub fn audit_rows(ctx: &Ctx, entries: &[AuditEntry]) -> Vec<AuditRow> {
         .collect()
 }
 
+pub const AUDIT_OBJECTS: [(&str, &str); 21] = [
+    ("threads", "Threads"),
+    ("messages", "Beiträge"),
+    ("message_versions", "Beitragsversionen"),
+    ("moderation_queue", "Moderation"),
+    ("cites", "Zitate"),
+    ("users", "Benutzer"),
+    ("scores", "Punkte"),
+    ("tags", "Tags"),
+    ("tag_synonyms", "Tag-Synonyme"),
+    ("close_votes", "Sperr-Abstimmungen"),
+    ("media", "Medien"),
+    ("events", "Termine"),
+    ("attendees", "Teilnehmer"),
+    ("settings", "Einstellungen"),
+    ("forums", "Foren"),
+    ("groups", "Gruppen"),
+    ("badges", "Medaillen"),
+    ("badges_users", "Medaillen-Vergaben"),
+    ("search_sections", "Suchbereiche"),
+    ("redirections", "Weiterleitungen"),
+    ("advent_calendar_days", "Adventskalender"),
+];
+
+const EXCERPT_LENGTH: usize = 80;
+
 fn audit_object(ctx: &Ctx, entry: &AuditEntry) -> AuditObject {
-    let text = entry
-        .subject
-        .as_ref()
-        .filter(|subject| !subject.is_empty())
-        .cloned()
-        .unwrap_or_else(|| format!("{} #{}", relation_label(&entry.relation), entry.relid));
+    let text = object_text(entry).unwrap_or_else(|| format!("{} #{}", relation_label(&entry.relation), entry.relid));
 
     AuditObject {
         text,
@@ -121,13 +142,72 @@ fn audit_object(ctx: &Ctx, entry: &AuditEntry) -> AuditObject {
     }
 }
 
-fn object_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
-    let thread_slug = entry.link_thread_slug.as_deref()?;
+fn present(value: &Option<String>) -> Option<String> {
+    value.as_ref().filter(|value| !value.is_empty()).cloned()
+}
 
-    if entry.relation == "moderation_queue" {
-        return Some(domain_paths::moderation_entry_url(&ctx.config, entry.relid));
+fn joined(first: Option<String>, second: Option<String>, separator: &str) -> Option<String> {
+    match (first, second) {
+        (Some(first), Some(second)) => Some(format!("{first}{separator}{second}")),
+        (first, second) => first.or(second),
+    }
+}
+
+fn excerpt(value: String) -> String {
+    if value.chars().count() <= EXCERPT_LENGTH {
+        return value;
     }
 
+    format!("{} …", value.chars().take(EXCERPT_LENGTH).collect::<String>())
+}
+
+fn object_text(entry: &AuditEntry) -> Option<String> {
+    let label = present(&entry.label);
+    let extra = present(&entry.label_extra);
+
+    match entry.relation.as_str() {
+        "redirections" => joined(label, extra, " ⇒ "),
+        "tag_synonyms" => joined(label, extra, ": "),
+        "advent_calendar_days" => joined(extra, label, ": "),
+        "cites" => joined(label, extra.map(excerpt), ": "),
+        "scores" => label.map(|value| format!("{value} Punkte")),
+        "settings" => Some(settings_text(entry, label, extra)),
+        _ => label,
+    }
+}
+
+fn settings_text(entry: &AuditEntry, forum: Option<String>, user: Option<String>) -> String {
+    if let Some(forum) = forum {
+        return format!("Forum „{forum}“");
+    }
+
+    if let Some(forum_id) = entry.target_id {
+        return format!("Forum #{forum_id}");
+    }
+
+    if let Some(user) = user.or_else(|| present(&entry.target_key)) {
+        return format!("Benutzer {user}");
+    }
+
+    "globale Einstellungen".to_owned()
+}
+
+fn object_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
+    match entry.relation.as_str() {
+        "messages" | "threads" | "message_versions" | "scores" | "close_votes" | "close_votes_voters" => {
+            message_url(ctx, entry)
+        }
+        "moderation_queue" => entry
+            .link_thread_slug
+            .as_ref()
+            .map(|_| domain_paths::moderation_entry_url(&ctx.config, entry.relid)),
+        _ if matches!(entry.act.as_str(), "destroy" | "autodestroy" | "archive-del") => None,
+        _ => target_url(ctx, entry),
+    }
+}
+
+fn message_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
+    let thread_slug = entry.link_thread_slug.as_deref()?;
     let message_id = entry.link_message_id?;
     let forum_id = entry.link_forum_id?;
     let forum = ctx.visible_forums.iter().find(|forum| forum.forum_id == forum_id)?;
@@ -137,6 +217,27 @@ fn object_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
         Some(paths::with_params(&url, &ctx.url_flags, &[("view_all", Some("yes"))]))
     } else {
         Some(url)
+    }
+}
+
+fn target_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
+    let config = &ctx.config;
+    let id = entry.target_id;
+    let key = entry.target_key.as_deref().filter(|key| !key.is_empty());
+
+    match entry.relation.as_str() {
+        "users" => id.map(|id| paths::user_url(ctx, id)),
+        "forums" => id.map(|id| domain_paths::admin_edit_forum_url(config, id)),
+        "groups" => id.map(|id| domain_paths::admin_edit_group_url(config, id)),
+        "badges" | "badges_users" => id.map(|id| domain_paths::admin_edit_badge_url(config, id)),
+        "search_sections" => id.map(|id| domain_paths::admin_edit_search_section_url(config, id)),
+        "redirections" => id.map(|id| domain_paths::admin_edit_redirection_url(config, id)),
+        "events" | "attendees" => id.map(|id| domain_paths::admin_edit_event_url(config, id)),
+        "advent_calendar_days" => Some(domain_paths::admin_edit_advent_day_url(config, key?, id?)),
+        "cites" => id.map(|id| domain_paths::cite_url(config, id)),
+        "media" => key.map(|key| domain_paths::image_url(config, key)),
+        "tags" => key.map(|key| domain_paths::tag_slug_path(config, key)),
+        _ => None,
     }
 }
 
@@ -167,8 +268,6 @@ fn actor(ctx: &Ctx, entry: &AuditEntry) -> Actor {
 }
 
 fn contents_name(entry: &AuditEntry) -> Option<String> {
-    let present = |value: &Option<String>| value.as_ref().filter(|value| !value.is_empty()).cloned();
-
     match (entry.relation.as_str(), entry.act.as_str()) {
         ("messages", "update" | "retag") => present(&entry.edit_author).or_else(|| present(&entry.author)),
         ("messages" | "message_versions", _) => present(&entry.author),

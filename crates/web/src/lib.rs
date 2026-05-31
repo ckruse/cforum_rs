@@ -212,7 +212,8 @@ where
             "/admin",
             Router::new()
                 .route("/", get(controllers::admin::show))
-                .route("/page-cache", post(controllers::admin::reset_page_cache)),
+                .route("/page-cache", post(controllers::admin::reset_page_cache))
+                .route("/audit", get(controllers::admin::audit::index)),
         )
         .nest(
             "/all",

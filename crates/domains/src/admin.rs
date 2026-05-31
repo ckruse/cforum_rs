@@ -18,25 +18,6 @@ pub struct Overview {
     pub jobs_failed: i64,
 }
 
-#[derive(Debug, Clone)]
-pub struct AuditEntry {
-    pub auditing_id: i64,
-    pub relation: String,
-    pub relid: i64,
-    pub act: String,
-    pub user_id: Option<i64>,
-    pub username: Option<String>,
-    pub author: Option<String>,
-    pub edit_author: Option<String>,
-    pub contents_username: Option<String>,
-    pub subject: Option<String>,
-    pub link_message_id: Option<i64>,
-    pub link_thread_slug: Option<String>,
-    pub link_forum_id: Option<i64>,
-    pub link_deleted: Option<bool>,
-    pub created_at: DateTime,
-}
-
 pub async fn overview(today: DateTime, db: impl PgExecutor<'_>) -> Result<Overview, CoreError> {
     let overview = sqlx::query_as!(
         Overview,
@@ -60,56 +41,4 @@ pub async fn overview(today: DateTime, db: impl PgExecutor<'_>) -> Result<Overvi
     .await?;
 
     Ok(overview)
-}
-
-pub async fn recent_audit_entries(limit: i64, db: impl PgExecutor<'_>) -> Result<Vec<AuditEntry>, CoreError> {
-    let entries = sqlx::query_as!(
-        AuditEntry,
-        r#"
-        SELECT a.auditing_id,
-               a.relation,
-               a.relid,
-               a.act,
-               a.user_id::bigint AS user_id,
-               u.username AS "username?",
-               a.contents->>'author' AS author,
-               a.contents->>'edit_author' AS edit_author,
-               a.contents->>'username' AS contents_username,
-               CASE a.relation
-                 WHEN 'messages' THEN a.contents->>'subject'
-                 WHEN 'message_versions' THEN a.contents->>'subject'
-                 WHEN 'threads' THEN (
-                   SELECT m->>'subject'
-                   FROM json_array_elements(a.contents->'messages') m
-                   WHERE m->>'message_id' = a.contents->>'message_id'
-                   LIMIT 1
-                 )
-                 WHEN 'moderation_queue' THEN msg.subject
-               END AS subject,
-               l.link_message_id,
-               t.slug AS "link_thread_slug?",
-               t.forum_id AS "link_forum_id?",
-               msg.deleted AS "link_deleted?",
-               a.created_at
-        FROM auditing a
-        CROSS JOIN LATERAL (
-          SELECT CASE a.relation
-                   WHEN 'messages' THEN a.relid
-                   WHEN 'threads' THEN (a.contents->>'message_id')::bigint
-                   WHEN 'message_versions' THEN (a.contents->>'message_id')::bigint
-                   WHEN 'moderation_queue' THEN (a.contents->>'message_id')::bigint
-                 END AS link_message_id
-        ) l
-        LEFT JOIN users u ON u.user_id = a.user_id
-        LEFT JOIN messages msg ON msg.message_id = l.link_message_id
-        LEFT JOIN threads t ON t.thread_id = msg.thread_id
-        ORDER BY a.created_at DESC, a.auditing_id DESC
-        LIMIT $1
-        "#,
-        limit
-    )
-    .fetch_all(db)
-    .await?;
-
-    Ok(entries)
 }

@@ -5,6 +5,7 @@ use axum::extract::State;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::time;
+use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::effects::Effects;
 use cf_domains::{AppState, admin, paths as domain_paths};
 use serde::Deserialize;
@@ -15,6 +16,8 @@ use crate::helpers;
 use crate::middlewares::auth::Admin;
 use crate::middlewares::context::Ctx;
 use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
+
+pub mod audit;
 
 const RECENT_AUDIT_ENTRIES: i64 = 10;
 
@@ -51,7 +54,7 @@ pub struct ConfirmInput {
 pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<impl IntoResponse, WebError> {
     let mut conn = state.pool.acquire().await?;
     let overview = admin::overview(time::utc_midnight(time::today()), &mut *conn).await?;
-    let entries = admin::recent_audit_entries(RECENT_AUDIT_ENTRIES, &mut *conn).await?;
+    let entries = auditing::list_audit_entries(&AuditFilter::default(), RECENT_AUDIT_ENTRIES, 0, &mut *conn).await?;
     let config = &ctx.config;
 
     let people = vec![

@@ -98,7 +98,6 @@ impl Auditable for User {
         Ok(json!({
             "user_id": self.user_id,
             "username": self.username,
-            "email": self.email,
             "admin": self.admin,
             "active": self.active,
             "in_deletion": self.in_deletion,

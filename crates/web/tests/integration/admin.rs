@@ -1,8 +1,11 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
+use cf_core::time::today;
 use cf_domains::accounts::User;
 use cf_domains::groups::PermissionType;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use jiff::ToSpan;
+use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -82,14 +85,19 @@ async fn audit_without_user(pool: &PgPool, relation: &str, act: &str, contents: 
 }
 
 async fn audit_entry(pool: &PgPool, relation: &str, relid: i64, act: &str, contents: serde_json::Value) {
+    audit_entry_on(pool, relation, relid, act, contents, today()).await;
+}
+
+async fn audit_entry_on(pool: &PgPool, relation: &str, relid: i64, act: &str, contents: serde_json::Value, date: Date) {
     sqlx::query(
         "INSERT INTO auditing (relation, relid, act, contents, user_id, created_at) VALUES ($1, $2, $3, $4, NULL, \
-         NOW() AT TIME ZONE 'utc')",
+         $5::timestamp)",
     )
     .bind(relation)
     .bind(relid)
     .bind(act)
     .bind(sqlx::types::Json(contents))
+    .bind(format!("{date} 12:00:00"))
     .execute(pool)
     .await
     .unwrap();
@@ -247,4 +255,94 @@ async fn reset_page_cache_is_forbidden_for_normal_users(pool: PgPool) {
     let response = post(&app, Some(&user), "/admin/page-cache", &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_log_is_forbidden_for_normal_users(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&user), "/admin/audit").await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_log_shows_last_seven_days_by_default(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let first_day = today().checked_sub(6.days()).unwrap();
+    let too_old = today().checked_sub(7.days()).unwrap();
+
+    audit_entry(&pool, "tags", 1, "create", serde_json::json!({ "tag_name": "heute" })).await;
+    audit_entry_on(&pool, "tags", 2, "create", serde_json::json!({ "tag_name": "erster-tag" }), first_day).await;
+    audit_entry_on(&pool, "tags", 3, "create", serde_json::json!({ "tag_name": "zu-alt" }), too_old).await;
+
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&admin), "/admin/audit").await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("2 Einträge"));
+    assert!(body.contains("heute"));
+    assert!(body.contains("erster-tag"));
+    assert!(!body.contains("zu-alt"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_log_filters_by_date_and_object_and_paginates(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let day = today().checked_sub(3.days()).unwrap();
+
+    for relid in 1..=51 {
+        audit_entry_on(&pool, "tags", relid, "create", serde_json::json!({ "tag_name": format!("tag-{relid}") }), day)
+            .await;
+    }
+
+    audit_entry_on(&pool, "forums", 1, "update", serde_json::json!({ "name": "Forum" }), day).await;
+
+    let app = App::new(pool).await;
+    let query = format!("search%5Bfrom%5D={day}&search%5Bto%5D={day}&search%5Bobjects%5D%5B%5D=tags");
+    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/audit?{query}")).await).await;
+
+    assert!(body.contains("51 Einträge"));
+    assert!(!body.contains("Forum geändert"));
+    assert!(body.contains(&format!("{}&#38;p=2", query.replace('&', "&#38;"))));
+
+    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/audit?{query}&p=2")).await).await;
+
+    assert_eq!(1, body.matches("Tag erstellt").count());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_log_rejects_invalid_dates(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&admin), "/admin/audit?search%5Bfrom%5D=gestern").await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert!(super::body_text(response).await.contains("ist kein gültiges Datum"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_entries_name_and_link_other_objects(pool: PgPool) {
+    let admin = admin(&pool).await;
+
+    audit_entry(
+        &pool,
+        "redirections",
+        5,
+        "create",
+        serde_json::json!({ "path": "/alt", "destination": "/neu", "http_status": 301 }),
+    )
+    .await;
+    audit_entry(&pool, "forums", 7, "destroy", serde_json::json!({ "name": "Weg" })).await;
+
+    let app = App::new(pool).await;
+    let body = super::body_text(get(&app, Some(&admin), "/admin/audit").await).await;
+
+    assert!(
+        body.contains(&object_cell(r#"<a href="http://localhost:4001/admin/redirections/5/edit">/alt ⇒ /neu</a>"#))
+    );
+    assert!(body.contains(&object_cell("Weg")));
 }

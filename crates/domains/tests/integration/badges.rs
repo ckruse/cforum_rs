@@ -32,11 +32,13 @@ async fn badge_notifications(user_id: i64, db: &PgPool) -> i64 {
         .unwrap()
 }
 
-async fn badge_audits(db: &PgPool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'badges_users' AND act = 'badge-gained'")
-        .fetch_one(db)
-        .await
-        .unwrap()
+async fn badge_audits(db: &PgPool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT contents->>'slug' FROM auditing WHERE relation = 'badges_users' AND act = 'badge-gained' ORDER BY 1",
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
 }
 
 async fn upvote(message: &Message, user_id: i64, db: &PgPool) -> i64 {
@@ -77,7 +79,7 @@ async fn first_upvote_rewards_voter_and_author_once(db: PgPool) {
     assert_eq!(vec!["donee".to_owned()], badges_of(author.user_id, &db).await);
     assert_eq!(1, badge_notifications(voter.user_id, &db).await);
     assert_eq!(1, badge_notifications(author.user_id, &db).await);
-    assert_eq!(2, badge_audits(&db).await);
+    assert_eq!(vec!["donee".to_owned(), "enthusiast".to_owned()], badge_audits(&db).await);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

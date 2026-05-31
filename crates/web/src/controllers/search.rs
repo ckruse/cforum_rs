@@ -17,15 +17,12 @@ use jiff::ToSpan;
 use serde::Deserialize;
 
 use crate::error::WebError;
+use crate::helpers::date_params::{date_param, parse_date};
 use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
 use crate::search_filter::{TERM, visible_sections};
 use crate::view_options::ViewOptions;
 use crate::views::search::{HitView, hit_view};
-
-mod utils;
-
-use utils::{date_param, parse_date};
 
 const SEARCH_PER_PAGE: i64 = 50;
 
