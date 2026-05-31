@@ -258,7 +258,12 @@ pub fn message_action_url(
 }
 
 pub fn message_url(config: &Config, forum: Option<&Forum>, thread: &Thread, message_id: i64) -> String {
-    let mut url = thread_url(config, forum, thread);
+    message_url_for_slug(config, forum, &thread.slug, message_id)
+}
+
+pub fn message_url_for_slug(config: &Config, forum: Option<&Forum>, thread_slug: &str, message_id: i64) -> String {
+    let mut url = forum_url(config, forum);
+    url.push_str(thread_slug);
     url.push_str(&format!("/{message_id}#m{message_id}"));
 
     url
@@ -685,4 +690,64 @@ fn tag_action_path(config: &Config, tag: &Tag, action: &str) -> String {
     url.push_str(action);
 
     url
+}
+
+fn admin_section_url(config: &Config, section: &str) -> String {
+    let mut url = root_url_internal(config, 6 + section.len());
+    url.push_str("admin/");
+    url.push_str(section);
+
+    url
+}
+
+pub fn admin_users_url(config: &Config) -> String {
+    admin_section_url(config, "users")
+}
+
+pub fn admin_new_profiles_url(config: &Config) -> String {
+    admin_section_url(config, "new-profiles")
+}
+
+pub fn admin_settings_url(config: &Config) -> String {
+    admin_section_url(config, "settings")
+}
+
+pub fn admin_forums_url(config: &Config) -> String {
+    admin_section_url(config, "forums")
+}
+
+pub fn admin_groups_url(config: &Config) -> String {
+    admin_section_url(config, "groups")
+}
+
+pub fn admin_badges_url(config: &Config) -> String {
+    admin_section_url(config, "badges")
+}
+
+pub fn admin_search_sections_url(config: &Config) -> String {
+    admin_section_url(config, "search-sections")
+}
+
+pub fn admin_images_url(config: &Config) -> String {
+    admin_section_url(config, "images")
+}
+
+pub fn admin_audit_url(config: &Config) -> String {
+    admin_section_url(config, "audit")
+}
+
+pub fn admin_redirections_url(config: &Config) -> String {
+    admin_section_url(config, "redirections")
+}
+
+pub fn admin_advent_url(config: &Config) -> String {
+    admin_section_url(config, "advent-calendars")
+}
+
+pub fn admin_events_url(config: &Config) -> String {
+    admin_section_url(config, "events")
+}
+
+pub fn admin_page_cache_url(config: &Config) -> String {
+    admin_section_url(config, "page-cache")
 }

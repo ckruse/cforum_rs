@@ -209,6 +209,12 @@ where
                 .route("/{id}", get(controllers::moderation_queue::show).post(controllers::moderation_queue::update)),
         )
         .nest(
+            "/admin",
+            Router::new()
+                .route("/", get(controllers::admin::show))
+                .route("/page-cache", post(controllers::admin::reset_page_cache)),
+        )
+        .nest(
             "/all",
             Router::new()
                 .route("/", get(controllers::threads::index))

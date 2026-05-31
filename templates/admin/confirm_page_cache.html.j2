@@ -1,0 +1,20 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_page_cache_url(ctx.config) }}" aria-labelledby="confirm-title" aria-describedby="confirm-hint">
+    <input type="hidden" name="confirmed" value="1">
+
+    <p id="confirm-hint">Alle zwischengespeicherten Seiten werden verworfen und bei den nächsten Aufrufen neu erzeugt. Bis dahin können Seiten langsamer laden.</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Seiten-Cache leeren</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_url(ctx.config) }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

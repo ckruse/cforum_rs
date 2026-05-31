@@ -1,0 +1,136 @@
+.cf-admin-system {
+  color: var(--muted);
+}
+
+.cf-admin-warning {
+  color: var(--error);
+}
+
+.cf-admin-cards {
+  display: grid;
+  gap: 0.75em;
+  padding-inline-start: 0;
+  margin-block: 0.5em 1.5em;
+  list-style-type: none;
+
+  @media (min-width: 35em) {
+    grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+  }
+
+  a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15em;
+    block-size: 100%;
+    padding: 0.75em 1em;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+
+  a:hover,
+  a:focus-visible {
+    background: var(--grey-background);
+  }
+
+  .label {
+    font-weight: bold;
+  }
+
+  .figure {
+    font-size: 1.75em;
+    line-height: 1.2;
+  }
+
+  .note {
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+}
+
+.cf-admin-audit-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: block;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  td {
+    display: block;
+    padding: 0;
+    text-align: start;
+  }
+
+  .act {
+    font-weight: bold;
+  }
+
+  .object {
+    overflow-wrap: anywhere;
+  }
+
+  .cell-label {
+    color: var(--muted);
+  }
+}
+
+@media (min-width: 60em) {
+  .cf-admin-audit-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .act {
+      font-weight: normal;
+    }
+
+    .cell-label {
+      display: none;
+    }
+  }
+}
+
+.cf-admin-deleted {
+  font-style: italic;
+}

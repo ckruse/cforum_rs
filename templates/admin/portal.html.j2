@@ -1,0 +1,54 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/_cards.html.j2" as admin_cards -%}
+{%- import "admin/_audit_table.html.j2" as audit -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <section aria-labelledby="admin-people-title">
+    <h2 id="admin-people-title">Benutzer und Inhalte</h2>
+    {{ admin_cards::cards(people) }}
+  </section>
+
+  <section aria-labelledby="admin-structure-title">
+    <h2 id="admin-structure-title">Struktur</h2>
+    {{ admin_cards::cards(structure) }}
+  </section>
+
+  <section aria-labelledby="admin-system-title">
+    <h2 id="admin-system-title">System</h2>
+    <p><a href="{{ cf_domains::paths::admin_settings_url(ctx.config) }}">Einstellungen bearbeiten</a></p>
+    {{ admin_cards::cards(system) }}
+
+    <h3>Hintergrund-Jobs</h3>
+    <p>
+      {{ jobs_waiting }} wartend oder laufend, {{ jobs_failed }} fehlgeschlagen.
+      {%- if has_failed_jobs %} <strong class="cf-admin-warning">Fehlgeschlagene Jobs prüfen.</strong>{% endif %}
+    </p>
+
+    <h3 id="page-cache-title">Seiten-Cache</h3>
+    <p>
+      Seiten für nicht angemeldete Besucher werden zwischengespeichert. Änderungen an Beiträgen,
+      Foren und Einstellungen leeren den Cache automatisch.
+    </p>
+    <form class="cf-form" action="{{ cf_domains::paths::admin_page_cache_url(ctx.config) }}" method="post" aria-labelledby="page-cache-title">
+      <p class="form-actions">
+        <button type="submit" class="cf-destructive-btn" data-confirm="Seiten-Cache wirklich leeren?">Seiten-Cache leeren</button>
+      </p>
+    </form>
+  </section>
+
+  <section aria-labelledby="admin-recent-title">
+    <h2 id="admin-recent-title">Zuletzt geändert</h2>
+    {%- if audit_rows.is_empty() %}
+    <p class="cf-no-data">Noch keine Einträge.</p>
+    {%- else %}
+    {{ audit::audit_table(audit_rows, "admin-recent-title") }}
+    <p><a href="{{ cf_domains::paths::admin_audit_url(ctx.config) }}">Ganzes Audit-Log ansehen</a></p>
+    {%- endif %}
+  </section>
+{% endblock %}

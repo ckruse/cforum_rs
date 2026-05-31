@@ -21,6 +21,7 @@ use crate::settings::{Options, PreloadedSettings};
 
 pub mod abilities;
 pub mod accounts;
+pub mod admin;
 pub mod auditing;
 pub mod badges;
 pub mod cites;

@@ -1,0 +1,33 @@
+{% macro audit_table(rows, labelledby) %}
+<table class="cf-admin-audit-table" role="table" aria-labelledby="{{ labelledby }}">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">Aktion</th>
+      <th scope="col" role="columnheader">Benutzer</th>
+      <th scope="col" role="columnheader">Objekt</th>
+      <th scope="col" role="columnheader">Zeitpunkt</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {%- for row in rows %}
+    <tr role="row">
+      <td role="cell" class="act">{{ row.act }}</td>
+      <td role="cell" class="user"><span class="cell-label" aria-hidden="true">Benutzer: </span>
+        {%- match row.actor %}
+        {%- when crate::views::admin::Actor::User with { name, url } %}<a href="{{ url }}">{{ name }}</a>
+        {%- when crate::views::admin::Actor::Named with (name) %}{{ name }}
+        {%- when crate::views::admin::Actor::System %}<span class="cf-admin-system">System</span>
+        {%- when crate::views::admin::Actor::Unknown %}<span class="cf-admin-system">unbekannt</span>
+        {%- endmatch -%}
+      </td>
+      <td role="cell" class="object"><span class="cell-label" aria-hidden="true">Objekt: </span>
+        {%- if let Some(url) = row.object.url %}<a href="{{ url }}">{{ row.object.text }}{% if row.object.deleted %} <span class="cf-admin-deleted">(gelöscht)</span>{% endif %}</a>
+        {%- else %}{{ row.object.text }}
+        {%- endif -%}
+      </td>
+      <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Zeitpunkt: </span><time datetime="{{ row.datetime }}">{{ row.date }}</time></td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+{% endmacro %}

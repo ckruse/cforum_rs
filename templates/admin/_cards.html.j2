@@ -1,0 +1,15 @@
+{% macro cards(cards) %}
+<ul class="cf-admin-cards" role="list">
+  {%- for card in cards %}
+  <li>
+    <a href="{{ card.url }}">
+      <span class="label">{{ card.label }}<span class="visually-hidden">:</span></span>
+      <span class="figure">{{ card.figure }}</span>
+      {%- if !card.note.is_empty() %}
+      <span class="note"><span class="visually-hidden">, </span>{{ card.note }}</span>
+      {%- endif %}
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+{% endmacro %}
