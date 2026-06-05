@@ -1,0 +1,342 @@
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
+use cf_query_builder::{self as sql, SelectStatement};
+use jiff_sqlx::DateTime;
+use serde::Deserialize;
+use sqlx::{Connection, PgConnection, PgExecutor};
+
+use super::{HasAvatar, User, authentication, delete_all_tokens, validate_email, validate_password, validate_username};
+use crate::auditing::{self, Act};
+use crate::effects::Effects;
+use crate::live::Affected;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AdminColumn {
+    #[default]
+    Username,
+    Email,
+    Score,
+    Activity,
+    CreatedAt,
+    ConfirmedAt,
+    Active,
+    LastVisit,
+}
+
+impl AdminColumn {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Username => "username",
+            Self::Email => "email",
+            Self::Score => "score",
+            Self::Activity => "activity",
+            Self::CreatedAt => "created_at",
+            Self::ConfirmedAt => "confirmed_at",
+            Self::Active => "active",
+            Self::LastVisit => "last_visit",
+        }
+    }
+
+    fn order_expr(&self) -> &'static str {
+        match self {
+            Self::Username => "LOWER(username)",
+            Self::Email => "LOWER(email)",
+            other => other.as_str(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AdminListedUser {
+    pub user_id: i64,
+    pub username: String,
+    pub email: Option<String>,
+    pub admin: bool,
+    pub active: bool,
+    pub score: i32,
+    pub activity: i32,
+    pub created_at: DateTime,
+    pub confirmed_at: Option<DateTime>,
+    pub last_visit: Option<DateTime>,
+    pub avatar_file_name: Option<String>,
+    pub avatar_updated_at: Option<DateTime>,
+}
+
+impl HasAvatar for AdminListedUser {
+    fn user_id(&self) -> i64 {
+        self.user_id
+    }
+
+    fn avatar_file_name(&self) -> Option<&str> {
+        self.avatar_file_name.as_deref()
+    }
+
+    fn avatar_updated_at(&self) -> Option<&DateTime> {
+        self.avatar_updated_at.as_ref()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AdminUserPage {
+    pub users: Vec<AdminListedUser>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+fn admin_users_query(term: Option<&str>) -> Result<SelectStatement, CoreError> {
+    let query = sql::select().from("users").and_where("NOT in_deletion");
+
+    let Some(term) = term else {
+        return Ok(query);
+    };
+
+    let pattern = format!("%{}%", sql::escape_like(term));
+
+    Ok(query.and_where_with_args(
+        "LOWER(username) LIKE LOWER($n) ESCAPE '\\' OR LOWER(email) LIKE LOWER($n) ESCAPE '\\'",
+        vec![pattern.clone(), pattern],
+    )?)
+}
+
+pub async fn list_admin_users(
+    term: Option<&str>,
+    column: AdminColumn,
+    descending: bool,
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<AdminUserPage>, CoreError> {
+    let total: i64 = admin_users_query(term)?
+        .select("COUNT(*)")
+        .into_query_scalar()
+        .fetch_one(&mut *db)
+        .await?;
+
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let direction = if descending {
+        "DESC NULLS LAST"
+    } else {
+        "ASC NULLS FIRST"
+    };
+
+    let users = admin_users_query(term)?
+        .select(
+            "user_id, username, email, admin, active, score, activity, created_at, confirmed_at, last_visit, \
+             avatar_file_name, avatar_updated_at",
+        )
+        .order_by(sql::assert_sql_safe(format!("{} {direction}", column.order_expr())))
+        .order_by("user_id DESC")
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    Ok(Some(AdminUserPage { users, total, pages }))
+}
+
+pub async fn get_admin_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {
+    sqlx::query_as!(User, "SELECT * FROM users WHERE user_id = $1 AND NOT in_deletion", user_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+#[derive(Debug, Clone)]
+pub struct AdminUserData {
+    pub username: String,
+    pub email: String,
+    pub admin: bool,
+    pub active: bool,
+    pub password: String,
+    pub password_confirmation: String,
+}
+
+impl AdminUserData {
+    fn changes_password(&self) -> bool {
+        !self.password.is_empty() || !self.password_confirmation.is_empty()
+    }
+}
+
+async fn email_taken(email: &str, except: Option<i64>, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT EXISTS(
+          SELECT user_id
+          FROM users
+          WHERE LOWER(email) = LOWER($1) AND user_id IS DISTINCT FROM $2
+        ) AS "result!"
+        "#,
+        email,
+        except
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn validate_admin_user(
+    data: &AdminUserData,
+    except: Option<i64>,
+    nick_denylist: &[String],
+    db: &mut PgConnection,
+) -> Result<FieldErrors, CoreError> {
+    let mut errors = FieldErrors::new();
+
+    validate_username(&mut errors, data.username.trim(), nick_denylist, except, &mut *db).await?;
+    validate_email(&mut errors, "email", data.email.trim());
+
+    if email_taken(data.email.trim(), except, &mut *db).await? {
+        errors.add("email", "Die Email-Adresse ist bereits vergeben!");
+    }
+
+    if except.is_none() || data.changes_password() {
+        validate_password(&mut errors, &data.password, &data.password_confirmation);
+    }
+
+    Ok(errors)
+}
+
+fn unique_violation(err: &sqlx::Error) -> Option<CoreError> {
+    let sqlx::Error::Database(db_err) = err else {
+        return None;
+    };
+
+    let (field, message) = match db_err.constraint() {
+        Some("users_username_idx") => ("username", "Der Benutzername ist bereits vergeben!"),
+        Some("users_email_idx") => ("email", "Die Email-Adresse ist bereits vergeben!"),
+        _ => return None,
+    };
+
+    let mut errors = FieldErrors::new();
+    errors.add(field, message);
+
+    Some(CoreError::Validation(errors))
+}
+
+pub async fn create_admin_user(
+    data: &AdminUserData,
+    nick_denylist: &[String],
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<User, CoreError> {
+    let mut tx = db.begin().await?;
+
+    validate_admin_user(data, None, nick_denylist, &mut tx)
+        .await?
+        .into_result()?;
+
+    let password = authentication::hash_password(&data.password).await?;
+
+    let result = sqlx::query_as!(
+        User,
+        r#"
+        INSERT INTO users (username, email, encrypted_password, admin, active, confirmed_at, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING *
+        "#,
+        data.username.trim(),
+        data.email.trim(),
+        password,
+        data.admin,
+        data.active
+    )
+    .fetch_one(&mut *tx)
+    .await;
+
+    let user = match result {
+        Ok(user) => user,
+        Err(err) => return Err(unique_violation(&err).unwrap_or_else(|| err.into())),
+    };
+
+    auditing::audit(&user, Act::Create, Some(actor_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(user)
+}
+
+pub async fn update_admin_user(
+    user: &User,
+    data: &AdminUserData,
+    own: bool,
+    nick_denylist: &[String],
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<(User, Effects), CoreError> {
+    let mut tx = db.begin().await?;
+
+    validate_admin_user(data, Some(user.user_id), nick_denylist, &mut tx)
+        .await?
+        .into_result()?;
+
+    let (admin, active) = if own {
+        (user.admin, user.active)
+    } else {
+        (data.admin, data.active)
+    };
+
+    let password = if data.changes_password() {
+        Some(authentication::hash_password(&data.password).await?)
+    } else {
+        None
+    };
+
+    let lost_access = password.is_some() || (user.admin && !admin) || (user.active && !active);
+
+    let result = sqlx::query_as!(
+        User,
+        r#"
+        UPDATE users
+        SET
+            username = $1,
+            email = $2,
+            unconfirmed_email = NULL,
+            admin = $3,
+            active = $4,
+            encrypted_password = COALESCE($5, encrypted_password),
+            reset_password_token = CASE WHEN $5::text IS NULL THEN reset_password_token ELSE NULL END,
+            reset_password_sent_at = CASE WHEN $5::text IS NULL THEN reset_password_sent_at ELSE NULL END,
+            session_version = CASE WHEN $6 THEN session_version + 1 ELSE session_version END,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE user_id = $7
+        RETURNING *
+        "#,
+        data.username.trim(),
+        data.email.trim(),
+        admin,
+        active,
+        password,
+        lost_access,
+        user.user_id
+    )
+    .fetch_one(&mut *tx)
+    .await;
+
+    let updated = match result {
+        Ok(updated) => updated,
+        Err(err) => return Err(unique_violation(&err).unwrap_or_else(|| err.into())),
+    };
+
+    if lost_access {
+        delete_all_tokens(user.user_id, &mut *tx).await?;
+    }
+
+    auditing::audit(&updated, Act::Update, Some(actor_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    let mut effects = Effects::new().access_changed(Affected::Users(vec![user.user_id]));
+
+    if updated.username != user.username {
+        effects = effects.all_pages();
+    }
+
+    Ok((updated, effects))
+}

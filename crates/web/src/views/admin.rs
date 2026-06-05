@@ -1,9 +1,11 @@
 use askama::Template;
 use cf_core::config::Config;
+use cf_domains::accounts::AdminColumn;
 use cf_domains::auditing::AuditEntry;
 use cf_domains::paths as domain_paths;
 
 use crate::middlewares::context::Ctx;
+use crate::views::users::SortHeader;
 use crate::{helpers, paths};
 
 #[derive(Debug)]
@@ -17,6 +19,7 @@ pub struct AdminNavItem {
 #[template(path = "admin/_subnav.html.j2")]
 pub struct AdminSubnav {
     items: Vec<AdminNavItem>,
+    actions: Vec<AdminNavItem>,
 }
 
 impl AdminSubnav {
@@ -30,7 +33,20 @@ impl AdminSubnav {
             })
             .collect();
 
-        Self { items }
+        Self {
+            items,
+            actions: Vec::new(),
+        }
+    }
+
+    pub fn with_action(mut self, label: &'static str, url: String) -> Self {
+        self.actions.push(AdminNavItem {
+            label,
+            url,
+            current: false,
+        });
+
+        self
     }
 }
 
@@ -401,4 +417,47 @@ pub fn act_label(relation: &str, act: &str) -> String {
     };
 
     label.to_owned()
+}
+
+const USER_COLUMNS: [(AdminColumn, &str, bool); 8] = [
+    (AdminColumn::Username, "Benutzername", false),
+    (AdminColumn::Email, "Email-Adresse", false),
+    (AdminColumn::Score, "Punkte", true),
+    (AdminColumn::Activity, "Aktivität (30 Tage)", true),
+    (AdminColumn::CreatedAt, "Registriert", false),
+    (AdminColumn::ConfirmedAt, "Bestätigt", false),
+    (AdminColumn::Active, "Aktiv", false),
+    (AdminColumn::LastVisit, "Letzter Besuch", false),
+];
+
+pub fn user_sort_headers(ctx: &Ctx, term: &str, current: AdminColumn, descending: bool) -> Vec<SortHeader> {
+    let base_url = domain_paths::admin_users_url(&ctx.config);
+    let term = if term.is_empty() { None } else { Some(term) };
+
+    USER_COLUMNS
+        .iter()
+        .map(|&(column, label, numeric)| {
+            let active = column == current;
+            let next = if active && !descending { "desc" } else { "asc" };
+            let url = paths::with_params(
+                &base_url,
+                &ctx.url_flags,
+                &[("s", term), ("sort", Some(column.as_str())), ("dir", Some(next))],
+            );
+
+            let (aria_sort, state) = match (active, descending) {
+                (false, _) => (None, None),
+                (true, false) => (Some("ascending"), Some("aufsteigend sortiert")),
+                (true, true) => (Some("descending"), Some("absteigend sortiert")),
+            };
+
+            SortHeader {
+                label,
+                url,
+                numeric,
+                aria_sort,
+                state,
+            }
+        })
+        .collect()
 }

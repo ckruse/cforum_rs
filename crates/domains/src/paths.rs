@@ -736,6 +736,18 @@ pub fn admin_users_url(config: &Config) -> String {
     admin_section_url(config, "users")
 }
 
+pub fn admin_new_user_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "users"))
+}
+
+pub fn admin_edit_user_url(config: &Config, user_id: i64) -> String {
+    admin_edit_url(config, "users", user_id)
+}
+
+pub fn admin_delete_user_url(config: &Config, user_id: i64) -> String {
+    format!("{}/{user_id}/delete", admin_section_url(config, "users"))
+}
+
 pub fn admin_new_profiles_url(config: &Config) -> String {
     admin_section_url(config, "new-profiles")
 }

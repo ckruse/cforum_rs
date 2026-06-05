@@ -1,0 +1,81 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="users-title">{{ title }}</h1>
+
+  <search class="cf-users-search">
+    <form class="cf-form cf-search-form" method="get" action="{{ cf_domains::paths::admin_users_url(ctx.config) }}" aria-label="Benutzer suchen">
+      <div class="cf-cgroup">
+        <label for="user-search">Benutzername oder Email-Adresse</label>
+        <input type="search" id="user-search" name="s" value="{{ term }}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      </div>
+
+      <button type="submit" class="cf-primary-btn">suchen</button>
+    </form>
+  </search>
+
+  {% if users.is_empty() %}
+    <p class="cf-no-data">Keine Benutzer gefunden</p>
+  {% else %}
+    <p id="users-count">{{ helpers::number(total) }} Benutzer</p>
+
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-admin-users-table" role="table" aria-labelledby="users-title" aria-describedby="users-count">
+      <thead role="rowgroup">
+        <tr role="row">
+          {% for header in headers %}
+            <th scope="col" role="columnheader"{% if header.numeric %} class="numeric"{% endif %}{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+              <a href="{{ header.url }}">{{ header.label }}</a>
+              {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+            </th>
+          {% endfor %}
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for user in users %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="username"><a href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, user.user_id.clone()) }}">
+              {%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*user)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy"> {% endif -%}
+              {{ user.username -}}
+            </a>
+            {%- if user.admin %} <span class="cf-admin-tag">Admin</span>{% endif -%}
+            </th>
+            <td role="cell" class="email"><span class="cell-label" aria-hidden="true">Email-Adresse: </span>
+              {%- if let Some(email) = user.email %}<a href="mailto:{{ email }}">{{ email }}</a>{% else %}<span class="cf-admin-system">keine</span>{% endif -%}
+            </td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Punkte: </span>{{ helpers::number(user.score) }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Aktivität (30 Tage): </span>{{ helpers::number(user.activity) }}</td>
+            <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Registriert: </span><time datetime="{{ helpers::iso_datetime(user.created_at) }}">{{ helpers::format_date(user.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+            <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Bestätigt: </span>
+              {%- if let Some(confirmed_at) = user.confirmed_at %}<time datetime="{{ helpers::iso_datetime(confirmed_at) }}">{{ helpers::format_date(confirmed_at, ctx.settings.date_format_index.as_deref()) }}</time>
+              {%- else %}<span class="cf-admin-warning">nein</span>{% endif -%}
+            </td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Aktiv: </span>{% if user.active %}ja{% else %}<span class="cf-admin-warning">nein</span>{% endif %}</td>
+            <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Letzter Besuch: </span>
+              {%- if let Some(last_visit) = user.last_visit %}<time datetime="{{ helpers::iso_datetime(last_visit) }}">{{ helpers::format_date(last_visit, ctx.settings.date_format_index.as_deref()) }}</time>
+              {%- else %}<span class="cf-admin-system">nie</span>{% endif -%}
+            </td>
+            <td role="cell" class="actions">
+              <ul class="cf-admin-actions">
+                <li><a href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, user.user_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ user.username }})</span></a></li>
+                <li><a href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ user.username }}</span></a></li>
+                {%- if !own(user) %}
+                <li><a href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">löschen<span class="visually-hidden"> ({{ user.username }})</span></a></li>
+                {%- endif %}
+              </ul>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

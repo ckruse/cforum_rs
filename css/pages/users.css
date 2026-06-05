@@ -288,9 +288,16 @@
 }
 
 @media (min-width: 35em) {
-  .cf-users-search form {
-    flex-direction: row;
-    align-items: flex-end;
+  .cf-users-search {
+    form {
+      flex-direction: row;
+      align-items: flex-end;
+    }
+
+    button {
+      align-self: auto;
+      min-block-size: 2.25em;
+    }
   }
 
   .cf-users-table,

@@ -1,0 +1,59 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="user-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="user-form-title">
+    <fieldset>
+      <legend>Benutzerdaten</legend>
+
+      {{ form_fields::text_field("username", "Benutzername", username, "text", 60, "", true, "", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+      {{ form_fields::text_field("email", "Email-Adresse", email, "email", 255, "", true, "", "autocomplete=\"off\"") }}
+    </fieldset>
+
+    <fieldset>
+      <legend>Rechte und Status</legend>
+
+      {%- if own %}
+      <p>Dies ist Ihr eigenes Benutzerkonto: Administrator-Recht und Aktivierung lassen sich hier nicht ändern.</p>
+      {%- else %}
+      {{ form_fields::checkbox("admin", "Benutzer ist Administrator", admin, "true", "false") }}
+      {{ form_fields::checkbox("active", "Benutzer ist aktiv", active, "true", "false") }}
+      {%- endif %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Passwort</legend>
+
+      {%- if user.is_some() %}
+      {{ form_fields::text_field("password", "Neues Passwort", "", "password", 0, "", false, "Leer lassen, um es nicht zu ändern. Ein neues Passwort meldet den Benutzer überall ab.", "autocomplete=\"new-password\"") }}
+      {{ form_fields::text_field("password_confirmation", "Neues Passwort bestätigen", "", "password", 0, "", false, "", "autocomplete=\"new-password\"") }}
+      {%- else %}
+      {{ form_fields::text_field("password", "Passwort", "", "password", 0, "", true, "Mindestens 12 Zeichen.", "autocomplete=\"new-password\"") }}
+      {{ form_fields::text_field("password_confirmation", "Passwort bestätigen", "", "password", 0, "", true, "", "autocomplete=\"new-password\"") }}
+      {%- endif %}
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_users_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(user) = user %}
+      <a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil ansehen</a>
+      {%- if !own %}
+      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">Benutzer löschen</a>
+      {%- endif %}
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

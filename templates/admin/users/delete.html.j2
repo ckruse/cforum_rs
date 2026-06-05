@@ -1,0 +1,18 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}" aria-labelledby="delete-title">
+    <p><strong>Achtung!</strong> Das Löschen dieses Benutzerkontos kann nicht rückgängig gemacht werden. Geschriebene Beiträge bleiben erhalten, aber ohne Verbindung zum Benutzerkonto. Sind Sie sicher, dass Sie das Benutzerkonto „{{ user.username }}“ löschen wollen?</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Benutzerkonto löschen</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_users_url(ctx.config) }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

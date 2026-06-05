@@ -213,7 +213,21 @@ where
             Router::new()
                 .route("/", get(controllers::admin::show))
                 .route("/page-cache", post(controllers::admin::reset_page_cache))
-                .route("/audit", get(controllers::admin::audit::index)),
+                .route("/audit", get(controllers::admin::audit::index))
+                .nest(
+                    "/users",
+                    Router::new()
+                        .route("/", get(controllers::admin::users::index).post(controllers::admin::users::create))
+                        .route("/new", get(controllers::admin::users::new))
+                        .route(
+                            "/{id}/edit",
+                            get(controllers::admin::users::edit).post(controllers::admin::users::update),
+                        )
+                        .route(
+                            "/{id}/delete",
+                            get(controllers::admin::users::delete_confirm).post(controllers::admin::users::delete),
+                        ),
+                ),
         )
         .nest(
             "/all",

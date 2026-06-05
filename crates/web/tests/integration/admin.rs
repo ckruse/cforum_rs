@@ -346,3 +346,355 @@ async fn audit_entries_name_and_link_other_objects(pool: PgPool) {
     );
     assert!(body.contains(&object_cell("Weg")));
 }
+
+async fn load_user(pool: &PgPool, user_id: i64) -> User {
+    sqlx::query_as("SELECT * FROM users WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_users_are_forbidden_for_normal_users(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let other = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    for path in [
+        "/admin/users".to_owned(),
+        "/admin/users/new".to_owned(),
+        format!("/admin/users/{}/edit", other.user_id),
+        format!("/admin/users/{}/delete", other.user_id),
+    ] {
+        assert_eq!(StatusCode::FORBIDDEN, get(&app, Some(&user), &path).await.status(), "GET {path}");
+    }
+
+    let response = post(&app, Some(&user), &format!("/admin/users/{}/delete", other.user_id), &[]).await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_users_list_shows_all_but_deleted_users_with_email(pool: PgPool) {
+    let admin = admin(&pool).await;
+    UserBuilder::new()
+        .username("Unbestaetigt")
+        .email("unconfirmed@example.org")
+        .unconfirmed()
+        .create(&pool)
+        .await;
+    UserBuilder::new().username("Inaktiv").active(false).create(&pool).await;
+    UserBuilder::new()
+        .username("Geloescht")
+        .in_deletion(true)
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&admin), "/admin/users").await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("Unbestaetigt"));
+    assert!(body.contains(r#"<a href="mailto:unconfirmed@example.org">unconfirmed@example.org</a>"#));
+    assert!(body.contains("Inaktiv"));
+    assert!(!body.contains("Geloescht"));
+    assert!(body.contains(r#"<span class="cf-admin-tag">Admin</span>"#));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_users_list_searches_by_email_and_hides_own_delete_link(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let found = UserBuilder::new()
+        .username("Gefunden")
+        .email("treffer@example.org")
+        .create(&pool)
+        .await;
+    UserBuilder::new()
+        .username("Anderer")
+        .email("other@example.org")
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&admin), "/admin/users?s=TREFFER&sort=email&dir=desc").await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("Gefunden"));
+    assert!(!body.contains("Anderer"));
+    assert!(body.contains(&format!("/admin/users/{}/delete", found.user_id)));
+
+    let response = get(&app, Some(&admin), "/admin/users?s=Chefin").await;
+    let body = super::body_text(response).await;
+
+    assert!(body.contains(&format!("/admin/users/{}/edit", admin.user_id)));
+    assert!(!body.contains(&format!("/admin/users/{}/delete", admin.user_id)));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_creates_confirmed_user(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(
+        &app,
+        Some(&admin),
+        "/admin/users",
+        &[
+            ("username", "Neuling"),
+            ("email", "neuling@example.org"),
+            ("admin", "false"),
+            ("active", "false"),
+            ("active", "true"),
+            ("password", "ein sehr langes passwort"),
+            ("password_confirmation", "ein sehr langes passwort"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/admin/users"), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Der Benutzer „Neuling“ wurde angelegt.")),
+        super::flash(&app.store, &response).await
+    );
+
+    let user: User = sqlx::query_as("SELECT * FROM users WHERE username = 'Neuling'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(Some("neuling@example.org"), user.email.as_deref());
+    assert!(user.active);
+    assert!(!user.admin);
+    assert!(user.confirmed_at.is_some());
+    assert!(user.has_password());
+
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM auditing WHERE relation = 'users' AND act = 'create' AND relid = $1 AND user_id = $2",
+    )
+    .bind(user.user_id)
+    .bind(admin.user_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    assert_eq!(1, audited);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_create_rejects_invalid_data(pool: PgPool) {
+    let admin = admin(&pool).await;
+    UserBuilder::new()
+        .username("Vergeben")
+        .email("taken@example.org")
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let response = post(
+        &app,
+        Some(&admin),
+        "/admin/users",
+        &[
+            ("username", "vergeben"),
+            ("email", "TAKEN@example.org"),
+            ("password", "kurz"),
+            ("password_confirmation", "kurz"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("<title>Fehler: Neuer Benutzer"));
+    assert!(body.contains("Der Benutzername ist bereits vergeben!"));
+    assert!(body.contains("Die Email-Adresse ist bereits vergeben!"));
+    assert!(body.contains("Das Passwort muss mindestens 12 Zeichen lang sein!"));
+    assert!(body.contains(r##"<a href="#user_username">Benutzername</a>"##));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_update_keeps_password_when_empty(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new()
+        .username("Alt")
+        .email("alt@example.org")
+        .password("altes passwort 123")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(
+        &app,
+        Some(&admin),
+        &format!("/admin/users/{}/edit", user.user_id),
+        &[
+            ("username", "Neu"),
+            ("email", "neu@example.org"),
+            ("admin", "false"),
+            ("admin", "true"),
+            ("active", "false"),
+            ("active", "true"),
+            ("password", ""),
+            ("password_confirmation", ""),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let updated = load_user(&pool, user.user_id).await;
+
+    assert_eq!("Neu", updated.username);
+    assert_eq!(Some("neu@example.org"), updated.email.as_deref());
+    assert!(updated.admin);
+    assert_eq!(user.encrypted_password, updated.encrypted_password);
+    assert_eq!(user.session_version, updated.session_version);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_update_with_password_logs_user_out(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new()
+        .email("user@example.org")
+        .password("altes passwort 123")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(
+        &app,
+        Some(&admin),
+        &format!("/admin/users/{}/edit", user.user_id),
+        &[
+            ("username", user.username.as_str()),
+            ("email", "user@example.org"),
+            ("admin", "false"),
+            ("active", "false"),
+            ("active", "true"),
+            ("password", "neues passwort 456"),
+            ("password_confirmation", "neues passwort 456"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let updated = load_user(&pool, user.user_id).await;
+
+    assert_ne!(user.encrypted_password, updated.encrypted_password);
+    assert_eq!(user.session_version + 1, updated.session_version);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_cannot_change_own_flags(pool: PgPool) {
+    let admin = UserBuilder::new()
+        .username("Chefin")
+        .email("chefin@example.org")
+        .admin(true)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = get(&app, Some(&admin), &format!("/admin/users/{}/edit", admin.user_id)).await;
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("Dies ist Ihr eigenes Benutzerkonto"));
+    assert!(!body.contains(r#"name="admin""#));
+
+    let response = post(
+        &app,
+        Some(&admin),
+        &format!("/admin/users/{}/edit", admin.user_id),
+        &[
+            ("username", "Chefin"),
+            ("email", "chefin@example.org"),
+            ("admin", "false"),
+            ("active", "false"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let updated = load_user(&pool, admin.user_id).await;
+
+    assert!(updated.admin);
+    assert!(updated.active);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_deletes_user_after_confirmation(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().username("Weg").create(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let path = format!("/admin/users/{}/delete", user.user_id);
+
+    let response = get(&app, Some(&admin), &path).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert!(super::body_text(response).await.contains("Ja, Benutzerkonto löschen"));
+
+    let response = post(&app, Some(&admin), &path, &[]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/admin/users"), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Das Benutzerkonto „Weg“ wird gelöscht.")),
+        super::flash(&app.store, &response).await
+    );
+
+    let updated = load_user(&pool, user.user_id).await;
+
+    assert!(updated.in_deletion);
+
+    let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE job_name = 'DeleteUserJob'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(1, jobs);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_cannot_delete_own_account(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let app = App::new(pool).await;
+    let path = format!("/admin/users/{}/delete", admin.user_id);
+
+    assert_eq!(StatusCode::FORBIDDEN, get(&app, Some(&admin), &path).await.status());
+    assert_eq!(StatusCode::FORBIDDEN, post(&app, Some(&admin), &path, &[]).await.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_user_pages_offer_new_user_and_delete_actions(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    let body = super::body_text(get(&app, Some(&admin), "/admin/users").await).await;
+
+    assert!(body.contains(r#"<nav class="cf-button-nav-list cf-admin-actions-nav" aria-label="Aktionen">"#));
+    assert!(body.contains(r#"<li><a href="http://localhost:4001/admin/users/new">Neuer Benutzer</a></li>"#));
+
+    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/users/{}/edit", user.user_id)).await).await;
+
+    assert!(body.contains(r#"<li><a href="http://localhost:4001/admin/users/new">Neuer Benutzer</a></li>"#));
+
+    assert!(body.contains(&format!(
+        r#"href="http://localhost:4001/admin/users/{}/delete">Benutzer löschen</a>"#,
+        user.user_id
+    )));
+
+    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/users/{}/edit", admin.user_id)).await).await;
+
+    assert!(!body.contains("Benutzer löschen"));
+}

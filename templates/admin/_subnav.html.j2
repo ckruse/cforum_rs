@@ -1,7 +1,18 @@
-<nav class="subnav cf-button-nav-list" aria-label="Unternavigation">
-  <ul>
-    {%- for item in items %}
-    <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
-    {%- endfor %}
-  </ul>
-</nav>
+<div class="subnav cf-admin-subnav">
+  <nav class="cf-button-nav-list" aria-label="Unternavigation">
+    <ul>
+      {%- for item in items %}
+      <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  {%- if !actions.is_empty() %}
+  <nav class="cf-button-nav-list cf-admin-actions-nav" aria-label="Aktionen">
+    <ul>
+      {%- for action in actions %}
+      <li><a href="{{ action.url }}">{{ action.label }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
+</div>

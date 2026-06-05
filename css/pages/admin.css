@@ -143,3 +143,133 @@
     grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
   }
 }
+
+.cf-admin-users-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    padding: 0;
+    text-align: start;
+    font-weight: normal;
+  }
+
+  .username {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .email {
+    overflow-wrap: anywhere;
+  }
+
+  .avatar {
+    inline-size: 1.25em;
+    block-size: 1.25em;
+    object-fit: cover;
+    vertical-align: -0.25em;
+    border-radius: var(--radius-small);
+  }
+
+  .numeric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-label {
+    color: var(--muted);
+  }
+}
+
+.cf-admin-tag {
+  display: inline-block;
+  padding-inline: 0.4em;
+  margin-inline-start: 0.25em;
+  font-size: 0.75em;
+  font-weight: normal;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+
+.cf-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1em;
+  padding-inline-start: 0;
+  margin: 0;
+  list-style-type: none;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-compact);
+  }
+}
+
+@media (min-width: 70em) {
+  .cf-admin-users-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td,
+    tbody th,
+    tbody td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      vertical-align: middle;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .numeric {
+      text-align: end;
+    }
+
+    .cell-label {
+      display: none;
+    }
+  }
+}
+
+.cf-admin-subnav .cf-admin-actions-nav ul {
+  margin-block: 0.5rem 0;
+}

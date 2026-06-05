@@ -1,0 +1,376 @@
+use askama::Template;
+use askama_web::WebTemplate;
+use axum::debug_handler;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum_extra::extract::Form as HtmlForm;
+use cf_core::CoreError;
+use cf_core::validations::FieldErrors;
+use cf_domains::accounts::{self, AdminColumn, AdminListedUser, AdminUserData, User};
+use cf_domains::auditing::Act;
+use cf_domains::{AppState, paths as domain_paths};
+use serde::Deserialize;
+use tower_sessions::Session;
+
+use crate::error::WebError;
+use crate::helpers::{self, PageLink};
+use crate::middlewares::auth::Admin;
+use crate::middlewares::context::Ctx;
+use crate::paths;
+use crate::view_options::ViewOptions;
+use crate::views::admin::{AdminSubnav, user_sort_headers};
+use crate::views::users::SortHeader;
+
+const USERS_PER_PAGE: i64 = 50;
+const ON: &str = "true";
+const OFF: &str = "false";
+
+fn users_subnav(ctx: &Ctx) -> AdminSubnav {
+    AdminSubnav::new(ctx).with_action("Neuer Benutzer", domain_paths::admin_new_user_url(&ctx.config))
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct IndexParams {
+    #[serde(default)]
+    s: String,
+    #[serde(default)]
+    sort: AdminColumn,
+    #[serde(default)]
+    dir: String,
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "admin/users/index.html.j2")]
+struct IndexTpl {
+    ctx: Ctx,
+    title: &'static str,
+    subnav: AdminSubnav,
+    term: String,
+    total: i64,
+    headers: Vec<SortHeader>,
+    users: Vec<AdminListedUser>,
+    page_links: Vec<PageLink>,
+}
+
+impl IndexTpl {
+    fn own(&self, user: &AdminListedUser) -> bool {
+        self.ctx.user_id() == Some(user.user_id)
+    }
+}
+
+#[debug_handler]
+pub async fn index(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    vopts: ViewOptions,
+    _: Admin,
+    Query(params): Query<IndexParams>,
+) -> Result<impl IntoResponse, WebError> {
+    let Ok(page) = vopts.page() else {
+        return Err(WebError::NotFound);
+    };
+
+    let page = page.unwrap_or(1);
+    let term = params.s.trim().to_owned();
+    let descending = params.dir == "desc";
+    let search = if term.is_empty() { None } else { Some(term.as_str()) };
+
+    let mut conn = state.pool.acquire().await?;
+    let users = accounts::list_admin_users(search, params.sort, descending, page, USERS_PER_PAGE, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let dir = if descending { "desc" } else { "asc" };
+    let page_links = helpers::pagination(
+        page,
+        users.pages,
+        &domain_paths::admin_users_url(&ctx.config),
+        &ctx.url_flags,
+        &[("s", search), ("sort", Some(params.sort.as_str())), ("dir", Some(dir))],
+    );
+
+    Ok(IndexTpl {
+        title: "Benutzer verwalten",
+        subnav: users_subnav(&ctx),
+        headers: user_sort_headers(&ctx, &term, params.sort, descending),
+        total: users.total,
+        users: users.users,
+        page_links,
+        term,
+        ctx,
+    })
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct UserForm {
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    admin: Vec<String>,
+    #[serde(default)]
+    active: Vec<String>,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    password_confirmation: String,
+}
+
+fn checked(values: &[String]) -> bool {
+    values.iter().any(|value| value == ON)
+}
+
+impl From<UserForm> for AdminUserData {
+    fn from(form: UserForm) -> Self {
+        Self {
+            admin: checked(&form.admin),
+            active: checked(&form.active),
+            username: form.username,
+            email: form.email,
+            password: form.password,
+            password_confirmation: form.password_confirmation,
+        }
+    }
+}
+
+const FIELDS: [(&str, &str); 4] = [
+    ("username", "Benutzername"),
+    ("email", "Email-Adresse"),
+    ("password", "Passwort"),
+    ("password_confirmation", "Passwort-Bestätigung"),
+];
+
+#[derive(Template, WebTemplate)]
+#[template(path = "admin/users/form.html.j2")]
+struct FormTpl {
+    ctx: Ctx,
+    title: String,
+    subnav: AdminSubnav,
+    user: Option<User>,
+    own: bool,
+    action: String,
+    username: String,
+    email: String,
+    admin: &'static str,
+    active: &'static str,
+    errors: FieldErrors,
+}
+
+impl FormTpl {
+    fn new(ctx: Ctx, user: Option<User>, own: bool, data: &AdminUserData, errors: FieldErrors) -> Self {
+        let (title, action) = match &user {
+            Some(user) => (
+                format!("Benutzer „{}“ bearbeiten", user.username),
+                domain_paths::admin_edit_user_url(&ctx.config, user.user_id),
+            ),
+            None => ("Neuer Benutzer".to_owned(), domain_paths::admin_users_url(&ctx.config)),
+        };
+
+        Self {
+            title,
+            subnav: users_subnav(&ctx),
+            action,
+            own,
+            username: data.username.clone(),
+            email: data.email.clone(),
+            admin: if data.admin { ON } else { OFF },
+            active: if data.active { ON } else { OFF },
+            user,
+            errors,
+            ctx,
+        }
+    }
+
+    fn error_list(&self, name: &str) -> Vec<&str> {
+        self.errors.get(name)
+    }
+
+    fn field_id(&self, name: &str) -> String {
+        format!("user_{name}")
+    }
+
+    fn error_fields(&self) -> Vec<(&'static str, &'static str)> {
+        FIELDS
+            .into_iter()
+            .filter(|(name, _)| !self.errors.get(name).is_empty())
+            .collect()
+    }
+}
+
+fn user_data(user: &User) -> AdminUserData {
+    AdminUserData {
+        username: user.username.clone(),
+        email: user.email.clone().unwrap_or_default(),
+        admin: user.admin,
+        active: user.active,
+        password: String::new(),
+        password_confirmation: String::new(),
+    }
+}
+
+fn nick_denylist(ctx: &Ctx) -> &[String] {
+    ctx.settings.nick_black_list.as_deref().unwrap_or_default()
+}
+
+async fn load_user(state: &AppState, user_id: i64) -> Result<User, WebError> {
+    accounts::get_admin_user(user_id, &state.pool)
+        .await?
+        .ok_or(WebError::NotFound)
+}
+
+#[debug_handler]
+pub async fn new(ctx: Ctx, _: Admin) -> Result<Response, WebError> {
+    let data = AdminUserData {
+        username: String::new(),
+        email: String::new(),
+        admin: false,
+        active: true,
+        password: String::new(),
+        password_confirmation: String::new(),
+    };
+
+    Ok(FormTpl::new(ctx, None, false, &data, FieldErrors::new()).into_response())
+}
+
+#[debug_handler]
+pub async fn create(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    HtmlForm(form): HtmlForm<UserForm>,
+) -> Result<Response, WebError> {
+    let data = AdminUserData::from(form);
+    let mut conn = state.pool.acquire().await?;
+
+    let user = match accounts::create_admin_user(&data, nick_denylist(&ctx), admin.user_id, &mut conn).await {
+        Ok(user) => user,
+
+        Err(CoreError::Validation(errors)) => {
+            let page = FormTpl::new(ctx, None, false, &data, errors);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
+
+    session
+        .insert("flash", format!("Der Benutzer „{}“ wurde angelegt.", user.username))
+        .await?;
+
+    Ok(Redirect::to(&domain_paths::admin_users_url(&ctx.config)).into_response())
+}
+
+#[debug_handler]
+pub async fn edit(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    Path(user_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let user = load_user(&state, user_id).await?;
+    let data = user_data(&user);
+    let own = admin.user_id == user.user_id;
+
+    Ok(FormTpl::new(ctx, Some(user), own, &data, FieldErrors::new()).into_response())
+}
+
+#[debug_handler]
+pub async fn update(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    Path(user_id): Path<i64>,
+    HtmlForm(form): HtmlForm<UserForm>,
+) -> Result<Response, WebError> {
+    let user = load_user(&state, user_id).await?;
+    let own = admin.user_id == user.user_id;
+    let data = AdminUserData::from(form);
+    let mut conn = state.pool.acquire().await?;
+
+    let result = accounts::update_admin_user(&user, &data, own, nick_denylist(&ctx), admin.user_id, &mut conn).await;
+
+    let (updated, effects) = match result {
+        Ok(updated) => updated,
+
+        Err(CoreError::Validation(errors)) => {
+            let page = FormTpl::new(ctx, Some(user), own, &data, errors);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
+        }
+
+        Err(err) => return Err(err.into()),
+    };
+
+    effects.apply(&state).await;
+
+    if own && updated.session_version != user.session_version {
+        session.insert("session_version", updated.session_version).await?;
+    }
+
+    session
+        .insert("flash", format!("Der Benutzer „{}“ wurde gespeichert.", updated.username))
+        .await?;
+
+    Ok(Redirect::to(&domain_paths::admin_users_url(&ctx.config)).into_response())
+}
+
+#[derive(Template, WebTemplate)]
+#[template(path = "admin/users/delete.html.j2")]
+struct DeleteTpl {
+    ctx: Ctx,
+    title: String,
+    subnav: AdminSubnav,
+    user: User,
+}
+
+async fn deletable_user(state: &AppState, admin_id: i64, user_id: i64) -> Result<User, WebError> {
+    if admin_id == user_id {
+        return Err(WebError::Forbidden);
+    }
+
+    load_user(state, user_id).await
+}
+
+#[debug_handler]
+pub async fn delete_confirm(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    Path(user_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let user = deletable_user(&state, admin.user_id, user_id).await?;
+
+    Ok(DeleteTpl {
+        title: format!("Benutzerkonto „{}“ löschen", user.username),
+        subnav: users_subnav(&ctx),
+        user,
+        ctx,
+    }
+    .into_response())
+}
+
+#[debug_handler]
+pub async fn delete(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    Path(user_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let user = deletable_user(&state, admin.user_id, user_id).await?;
+
+    let mut conn = state.pool.acquire().await?;
+    accounts::delete_user(user.user_id, Act::Destroy, Some(admin.user_id), &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session
+        .insert("flash", format!("Das Benutzerkonto „{}“ wird gelöscht.", user.username))
+        .await?;
+
+    Ok(Redirect::to(&domain_paths::admin_users_url(&ctx.config)).into_response())
+}
