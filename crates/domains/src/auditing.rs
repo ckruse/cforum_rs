@@ -29,6 +29,9 @@ pub enum Act {
     AcceptedScore,
     AcceptedNoUnscore,
     BadgeGained,
+    BadgeRemoved,
+    BadgeActivated,
+    BadgeDeactivated,
 }
 
 impl Act {
@@ -55,6 +58,9 @@ impl Act {
             Act::AcceptedScore => "accepted-score",
             Act::AcceptedNoUnscore => "accepted-no-unscore",
             Act::BadgeGained => "badge-gained",
+            Act::BadgeRemoved => "badge-removed",
+            Act::BadgeActivated => "badge-activated",
+            Act::BadgeDeactivated => "badge-deactivated",
         }
     }
 }

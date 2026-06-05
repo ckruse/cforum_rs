@@ -748,6 +748,14 @@ pub fn admin_delete_user_url(config: &Config, user_id: i64) -> String {
     format!("{}/{user_id}/delete", admin_section_url(config, "users"))
 }
 
+pub fn admin_user_badges_url(config: &Config, user_id: i64) -> String {
+    format!("{}/{user_id}/badges", admin_section_url(config, "users"))
+}
+
+pub fn admin_user_badge_url(config: &Config, user_id: i64, badge_user_id: i64, action: &str) -> String {
+    format!("{}/{badge_user_id}/{action}", admin_user_badges_url(config, user_id))
+}
+
 pub fn admin_new_profiles_url(config: &Config) -> String {
     admin_section_url(config, "new-profiles")
 }

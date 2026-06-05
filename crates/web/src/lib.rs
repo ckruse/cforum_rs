@@ -226,7 +226,10 @@ where
                         .route(
                             "/{id}/delete",
                             get(controllers::admin::users::delete_confirm).post(controllers::admin::users::delete),
-                        ),
+                        )
+                        .route("/{id}/badges", post(controllers::admin::users::grant_badge))
+                        .route("/{id}/badges/{badge_user_id}/active", post(controllers::admin::users::set_badge_active))
+                        .route("/{id}/badges/{badge_user_id}/delete", post(controllers::admin::users::revoke_badge)),
                 ),
         )
         .nest(

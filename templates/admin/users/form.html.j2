@@ -1,5 +1,6 @@
 {% extends "layout/app.html.j2" %}
 {%- import "_form.html.j2" as form_fields -%}
+{%- import "badges/_medal.html.j2" as medal -%}
 
 {% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
@@ -56,4 +57,61 @@
       {%- endif %}
     </p>
   </form>
+
+  {%- if let Some(user) = user %}
+  {%- if let Some(section) = badges %}
+  <section id="user-badges" class="cf-admin-user-badges" tabindex="-1" aria-labelledby="user-badges-title">
+    <h2 id="user-badges-title">Medaillen</h2>
+
+    {%- if section.grants.is_empty() %}
+    <p class="cf-no-data">bisher keine Medaillen</p>
+    {%- else %}
+    <table class="cf-admin-badges-table" role="table" aria-labelledby="user-badges-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Medaille</th>
+          <th scope="col" role="columnheader">Vergeben am</th>
+          <th scope="col" role="columnheader">Status</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for grant in section.grants %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="badge">
+            {%- call medal::image(grant.badge_medal_type) %}{% endcall %} <a href="{{ cf_domains::paths::badge_url(ctx.config, grant.slug) }}">{{ grant.name }}</a>
+          </th>
+          <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Vergeben am: </span><time datetime="{{ helpers::iso_datetime(grant.created_at) }}">{{ helpers::format_date(grant.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+          <td role="cell" class="status"><span class="cell-label" aria-hidden="true">Status: </span>{% if grant.active %}aktiv{% else %}<span class="cf-admin-warning">deaktiviert</span>{% endif %}</td>
+          <td role="cell" class="actions">
+            <form method="post" action="{{ cf_domains::paths::admin_user_badge_url(ctx.config, user.user_id.clone(), grant.badge_user_id.clone(), "active") }}">
+              <input type="hidden" name="active" value="{% if grant.active %}false{% else %}true{% endif %}">
+              <button type="submit" class="cf-btn">{% if grant.active %}deaktivieren{% else %}aktivieren{% endif %}<span class="visually-hidden">: {{ grant.name }}</span></button>
+            </form>
+            <form method="post" action="{{ cf_domains::paths::admin_user_badge_url(ctx.config, user.user_id.clone(), grant.badge_user_id.clone(), "delete") }}">
+              <button type="submit" class="cf-destructive-btn" data-confirm="Medaille wirklich entfernen?"><span data-confirm-label>entfernen</span><span class="visually-hidden">: {{ grant.name }}</span></button>
+            </form>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- endif %}
+
+    <h3 id="grant-badge-title">Medaille vergeben</h3>
+    <form class="cf-form cf-admin-grant-badge" method="post" action="{{ cf_domains::paths::admin_user_badges_url(ctx.config, user.user_id.clone()) }}" aria-labelledby="grant-badge-title">
+      <div class="cf-cgroup">
+        <label for="grant_badge_id">Medaille</label>
+        <select id="grant_badge_id" name="badge_id" required>
+          {%- for badge in section.badges %}
+          <option value="{{ badge.badge_id }}">{{ badge.name }} ({{ badge.badge_medal_type.title() }})</option>
+          {%- endfor %}
+        </select>
+      </div>
+
+      <button type="submit" class="cf-btn">vergeben</button>
+    </form>
+  </section>
+  {%- endif %}
+  {%- endif %}
 {% endblock %}

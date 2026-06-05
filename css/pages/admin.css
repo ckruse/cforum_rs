@@ -273,3 +273,142 @@
 .cf-admin-subnav .cf-admin-actions-nav ul {
   margin-block: 0.5rem 0;
 }
+
+.cf-admin-user-badges {
+  margin-block-start: 2em;
+}
+
+.cf-admin-badges-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25em;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    padding: 0;
+    text-align: start;
+    font-weight: normal;
+  }
+
+  .badge {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .cf-badge-image {
+    inline-size: 1.5em;
+    block-size: 1.5em;
+    vertical-align: middle;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+  }
+
+  .actions form {
+    margin: 0;
+  }
+
+  .cell-label {
+    color: var(--muted);
+  }
+}
+
+.cf-admin-grant-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+
+  .cf-cgroup {
+    margin-block-end: 0;
+  }
+
+  button {
+    align-self: flex-start;
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-admin-badges-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td,
+    tbody th,
+    tbody td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      vertical-align: middle;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .badge {
+      font-weight: normal;
+    }
+
+    .actions {
+      display: table-cell;
+    }
+
+    .actions form {
+      display: inline-block;
+      margin-inline-end: 0.5em;
+    }
+
+    .cell-label {
+      display: none;
+    }
+  }
+
+  .cf-admin-grant-badge {
+    flex-direction: row;
+    align-items: flex-end;
+
+    button {
+      align-self: auto;
+      min-block-size: 2.25em;
+    }
+  }
+}

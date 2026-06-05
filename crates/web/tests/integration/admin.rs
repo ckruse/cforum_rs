@@ -3,7 +3,7 @@ use axum::http::{Response, StatusCode};
 use cf_core::time::today;
 use cf_domains::accounts::User;
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use pretty_assertions::assert_eq;
@@ -697,4 +697,207 @@ async fn admin_user_pages_offer_new_user_and_delete_actions(pool: PgPool) {
     let body = super::body_text(get(&app, Some(&admin), &format!("/admin/users/{}/edit", admin.user_id)).await).await;
 
     assert!(!body.contains("Benutzer löschen"));
+}
+
+async fn audit_contents(pool: &PgPool, act: &str) -> Vec<(Option<i64>, serde_json::Value)> {
+    sqlx::query_as("SELECT user_id, contents FROM auditing WHERE relation = 'badges_users' AND act = $1")
+        .bind(act)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let granted = BadgeBuilder::new()
+        .name("Ehrenmitglied")
+        .slug("ehrenmitglied")
+        .create(&pool)
+        .await;
+    BadgeBuilder::new()
+        .name("Teamplayer")
+        .slug("teamplayer")
+        .create(&pool)
+        .await;
+    BadgeUserBuilder::new()
+        .user(&user)
+        .badge(&granted)
+        .active(false)
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let response = get(&app, Some(&admin), &format!("/admin/users/{}/edit", user.user_id)).await;
+    let body = super::body_text(response).await;
+
+    assert!(body.contains(r#"<h2 id="user-badges-title">Medaillen</h2>"#));
+    assert!(body.contains(r#"<a href="http://localhost:4001/badges/ehrenmitglied">Ehrenmitglied</a>"#));
+    assert!(body.contains(r#"<span class="cf-admin-warning">deaktiviert</span>"#));
+    assert!(body.contains(r#"aktivieren<span class="visually-hidden">: Ehrenmitglied</span>"#));
+    assert!(body.contains("Teamplayer ("));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_grants_badge_with_notification(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let badge = BadgeBuilder::new()
+        .name("Ehrenmitglied")
+        .slug("ehrenmitglied")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let badge_id = badge.badge_id.to_string();
+    let response =
+        post(&app, Some(&admin), &format!("/admin/users/{}/badges", user.user_id), &[("badge_id", badge_id.as_str())])
+            .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(format!("http://localhost:4001/admin/users/{}/edit#user-badges", user.user_id).as_str()),
+        super::location(&response)
+    );
+    assert_eq!(
+        Some(serde_json::json!("Die Medaille „Ehrenmitglied“ wurde vergeben.")),
+        super::flash(&app.store, &response).await
+    );
+
+    let grants: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM badges_users WHERE user_id = $1 AND badge_id = $2")
+        .bind(user.user_id)
+        .bind(badge.badge_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(1, grants);
+
+    let audits = audit_contents(&pool, "badge-gained").await;
+
+    assert_eq!(1, audits.len());
+    assert_eq!(Some(admin.user_id), audits[0].0);
+    assert_eq!(Some(user.user_id), audits[0].1["user_id"].as_i64());
+
+    let notifications: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notifications WHERE recipient_id = $1")
+        .bind(user.user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(1, notifications);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_deactivates_and_activates_badge(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let badge = BadgeBuilder::new().name("Ehrenmitglied").create(&pool).await;
+    let grant = BadgeUserBuilder::new().user(&user).badge(&badge).create(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let path = format!("/admin/users/{}/badges/{}/active", user.user_id, grant.badge_user_id);
+
+    let response = post(&app, Some(&admin), &path, &[("active", "false")]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(serde_json::json!("Die Medaille „Ehrenmitglied“ wurde deaktiviert.")),
+        super::flash(&app.store, &response).await
+    );
+
+    let active: bool = sqlx::query_scalar("SELECT active FROM badges_users WHERE badge_user_id = $1")
+        .bind(grant.badge_user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert!(!active);
+    assert_eq!(1, audit_contents(&pool, "badge-deactivated").await.len());
+
+    post(&app, Some(&admin), &path, &[("active", "true")]).await;
+
+    let active: bool = sqlx::query_scalar("SELECT active FROM badges_users WHERE badge_user_id = $1")
+        .bind(grant.badge_user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert!(active);
+    assert_eq!(1, audit_contents(&pool, "badge-activated").await.len());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_revokes_badge(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let badge = BadgeBuilder::new().name("Ehrenmitglied").create(&pool).await;
+    let grant = BadgeUserBuilder::new().user(&user).badge(&badge).create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response =
+        post(&app, Some(&admin), &format!("/admin/users/{}/badges/{}/delete", user.user_id, grant.badge_user_id), &[])
+            .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        Some(serde_json::json!("Die Medaille „Ehrenmitglied“ wurde entfernt.")),
+        super::flash(&app.store, &response).await
+    );
+
+    let grants: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM badges_users WHERE badge_user_id = $1")
+        .bind(grant.badge_user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(0, grants);
+
+    let audits = audit_contents(&pool, "badge-removed").await;
+
+    assert_eq!(1, audits.len());
+    assert_eq!(Some(user.user_id), audits[0].1["user_id"].as_i64());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn badge_actions_reject_foreign_grants_and_normal_users(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let other = UserBuilder::new().create(&pool).await;
+    let badge = BadgeBuilder::new().create(&pool).await;
+    let foreign = BadgeUserBuilder::new().user(&other).badge(&badge).create(&pool).await;
+    let app = App::new(pool).await;
+
+    let active_path = format!("/admin/users/{}/badges/{}/active", user.user_id, foreign.badge_user_id);
+    let delete_path = format!("/admin/users/{}/badges/{}/delete", user.user_id, foreign.badge_user_id);
+    let grant_path = format!("/admin/users/{}/badges", user.user_id);
+    let badge_id = badge.badge_id.to_string();
+
+    assert_eq!(
+        StatusCode::NOT_FOUND,
+        post(&app, Some(&admin), &active_path, &[("active", "false")])
+            .await
+            .status()
+    );
+    assert_eq!(StatusCode::NOT_FOUND, post(&app, Some(&admin), &delete_path, &[]).await.status());
+    assert_eq!(
+        StatusCode::NOT_FOUND,
+        post(&app, Some(&admin), &grant_path, &[("badge_id", "999999")])
+            .await
+            .status()
+    );
+
+    assert_eq!(
+        StatusCode::FORBIDDEN,
+        post(&app, Some(&user), &active_path, &[("active", "false")])
+            .await
+            .status()
+    );
+    assert_eq!(StatusCode::FORBIDDEN, post(&app, Some(&user), &delete_path, &[]).await.status());
+    assert_eq!(
+        StatusCode::FORBIDDEN,
+        post(&app, Some(&user), &grant_path, &[("badge_id", badge_id.as_str())])
+            .await
+            .status()
+    );
 }

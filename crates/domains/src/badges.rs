@@ -6,6 +6,8 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::accounts::HasAvatar;
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
+use crate::live::Affected;
 use crate::notifications::{self, ObjectType};
 use crate::paths;
 
@@ -173,7 +175,23 @@ async fn lock_users(user_ids: &[i64], db: &mut PgConnection) -> Result<(), CoreE
 
 pub async fn grant_badge(badge: &Badge, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
+    insert_grant(badge, user_id, Some(user_id), config, &mut tx).await?;
+    tx.commit().await?;
 
+    Ok(())
+}
+
+fn granted_subject(badge: &Badge) -> String {
+    format!("Sie haben die {} „{}“ gewonnen!", badge.badge_medal_type.title(), badge.name)
+}
+
+async fn insert_grant(
+    badge: &Badge,
+    user_id: i64,
+    actor_id: Option<i64>,
+    config: &Config,
+    db: &mut PgConnection,
+) -> Result<i64, CoreError> {
     let badge_user = sqlx::query_as!(
         BadgeUser,
         r#"
@@ -184,25 +202,153 @@ pub async fn grant_badge(badge: &Badge, user_id: i64, config: &Config, db: &mut 
         user_id,
         badge.badge_id
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *db)
     .await?;
 
-    auditing::audit(&badge_user, Act::BadgeGained, Some(user_id), &mut tx).await?;
+    auditing::audit(&badge_user, Act::BadgeGained, actor_id, &mut *db).await?;
 
-    let subject = format!("Sie haben die {} „{}“ gewonnen!", badge.badge_medal_type.title(), badge.name);
     notifications::create(
         user_id,
-        &subject,
+        &granted_subject(badge),
         &paths::badge_url(config, &badge.slug),
         badge.badge_id,
         ObjectType::Badge,
-        &mut *tx,
+        &mut *db,
     )
+    .await
+}
+
+pub async fn get_badge(badge_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Badge>, CoreError> {
+    sqlx::query_as!(Badge, "SELECT * FROM badges WHERE badge_id = $1", badge_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+#[derive(Debug, Clone)]
+pub struct UserGrant {
+    pub badge_user_id: i64,
+    pub badge_id: i64,
+    pub name: String,
+    pub slug: String,
+    pub badge_medal_type: BadgeMedalType,
+    pub active: bool,
+    pub created_at: DateTime,
+}
+
+pub async fn list_user_grants(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<UserGrant>, CoreError> {
+    sqlx::query_as!(
+        UserGrant,
+        r#"
+        SELECT
+            bu.badge_user_id, bu.badge_id, b.name, b.slug,
+            b.badge_medal_type AS "badge_medal_type: BadgeMedalType",
+            bu.active, bu.created_at
+        FROM badges_users bu
+        JOIN badges b USING (badge_id)
+        WHERE bu.user_id = $1
+        ORDER BY bu.created_at, bu.badge_user_id
+        "#,
+        user_id
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+fn grant_changed(user_id: i64) -> Effects {
+    Effects::new().access_changed(Affected::Users(vec![user_id]))
+}
+
+pub async fn admin_grant_badge(
+    badge: &Badge,
+    user_id: i64,
+    actor_id: i64,
+    config: &Config,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
+    let mut tx = db.begin().await?;
+    let notification_id = insert_grant(badge, user_id, Some(actor_id), config, &mut tx).await?;
+    tx.commit().await?;
+
+    Ok(grant_changed(user_id).notification(
+        user_id,
+        granted_subject(badge),
+        paths::notification_url(config, notification_id),
+    ))
+}
+
+pub async fn set_grant_active(
+    badge_user_id: i64,
+    user_id: i64,
+    active: bool,
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<Option<(BadgeUser, Effects)>, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let badge_user = sqlx::query_as!(
+        BadgeUser,
+        r#"
+        UPDATE badges_users
+        SET active = $1, updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE badge_user_id = $2 AND user_id = $3
+        RETURNING *
+        "#,
+        active,
+        badge_user_id,
+        user_id
+    )
+    .fetch_optional(&mut *tx)
     .await?;
+
+    let Some(badge_user) = badge_user else {
+        return Ok(None);
+    };
+
+    let act = if active {
+        Act::BadgeActivated
+    } else {
+        Act::BadgeDeactivated
+    };
+
+    auditing::audit(&badge_user, act, Some(actor_id), &mut tx).await?;
 
     tx.commit().await?;
 
-    Ok(())
+    Ok(Some((badge_user, grant_changed(user_id))))
+}
+
+pub async fn revoke_grant(
+    badge_user_id: i64,
+    user_id: i64,
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<Option<(BadgeUser, Effects)>, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let badge_user = sqlx::query_as!(
+        BadgeUser,
+        "SELECT * FROM badges_users WHERE badge_user_id = $1 AND user_id = $2 FOR UPDATE",
+        badge_user_id,
+        user_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(badge_user) = badge_user else {
+        return Ok(None);
+    };
+
+    auditing::audit(&badge_user, Act::BadgeRemoved, Some(actor_id), &mut tx).await?;
+
+    sqlx::query!("DELETE FROM badges_users WHERE badge_user_id = $1", badge_user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    tx.commit().await?;
+
+    Ok(Some((badge_user, grant_changed(user_id))))
 }
 
 async fn grant_once(slug: &str, user_id: i64, config: &Config, db: &mut PgConnection) -> Result<bool, CoreError> {
@@ -303,6 +449,12 @@ impl Auditable for BadgeUser {
             .fetch_one(&mut *db)
             .await?;
 
-        auditing::to_json(&badge)
+        let mut contents = auditing::to_json(&badge)?;
+
+        if let Some(map) = contents.as_object_mut() {
+            map.insert("user_id".to_owned(), serde_json::json!(self.user_id));
+        }
+
+        Ok(contents)
     }
 }

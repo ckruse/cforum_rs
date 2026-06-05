@@ -9,6 +9,7 @@ use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, AdminColumn, AdminListedUser, AdminUserData, User};
 use cf_domains::auditing::Act;
+use cf_domains::badges::{self, ListedBadge, UserGrant};
 use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -156,10 +157,23 @@ struct FormTpl {
     admin: &'static str,
     active: &'static str,
     errors: FieldErrors,
+    badges: Option<BadgeSection>,
+}
+
+struct BadgeSection {
+    grants: Vec<UserGrant>,
+    badges: Vec<ListedBadge>,
 }
 
 impl FormTpl {
-    fn new(ctx: Ctx, user: Option<User>, own: bool, data: &AdminUserData, errors: FieldErrors) -> Self {
+    fn new(
+        ctx: Ctx,
+        user: Option<User>,
+        own: bool,
+        data: &AdminUserData,
+        errors: FieldErrors,
+        badges: Option<BadgeSection>,
+    ) -> Self {
         let (title, action) = match &user {
             Some(user) => (
                 format!("Benutzer „{}“ bearbeiten", user.username),
@@ -179,6 +193,7 @@ impl FormTpl {
             active: if data.active { ON } else { OFF },
             user,
             errors,
+            badges,
             ctx,
         }
     }
@@ -220,6 +235,13 @@ async fn load_user(state: &AppState, user_id: i64) -> Result<User, WebError> {
         .ok_or(WebError::NotFound)
 }
 
+async fn badge_section(state: &AppState, user_id: i64) -> Result<BadgeSection, WebError> {
+    let (grants, badges) =
+        tokio::try_join!(badges::list_user_grants(user_id, &state.pool), badges::list_badges(&state.pool),)?;
+
+    Ok(BadgeSection { grants, badges })
+}
+
 #[debug_handler]
 pub async fn new(ctx: Ctx, _: Admin) -> Result<Response, WebError> {
     let data = AdminUserData {
@@ -231,7 +253,7 @@ pub async fn new(ctx: Ctx, _: Admin) -> Result<Response, WebError> {
         password_confirmation: String::new(),
     };
 
-    Ok(FormTpl::new(ctx, None, false, &data, FieldErrors::new()).into_response())
+    Ok(FormTpl::new(ctx, None, false, &data, FieldErrors::new(), None).into_response())
 }
 
 #[debug_handler]
@@ -249,7 +271,7 @@ pub async fn create(
         Ok(user) => user,
 
         Err(CoreError::Validation(errors)) => {
-            let page = FormTpl::new(ctx, None, false, &data, errors);
+            let page = FormTpl::new(ctx, None, false, &data, errors, None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
         }
 
@@ -273,8 +295,9 @@ pub async fn edit(
     let user = load_user(&state, user_id).await?;
     let data = user_data(&user);
     let own = admin.user_id == user.user_id;
+    let badges = badge_section(&state, user.user_id).await?;
 
-    Ok(FormTpl::new(ctx, Some(user), own, &data, FieldErrors::new()).into_response())
+    Ok(FormTpl::new(ctx, Some(user), own, &data, FieldErrors::new(), Some(badges)).into_response())
 }
 
 #[debug_handler]
@@ -297,7 +320,8 @@ pub async fn update(
         Ok(updated) => updated,
 
         Err(CoreError::Validation(errors)) => {
-            let page = FormTpl::new(ctx, Some(user), own, &data, errors);
+            let badges = badge_section(&state, user.user_id).await?;
+            let page = FormTpl::new(ctx, Some(user), own, &data, errors, Some(badges));
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
         }
 
@@ -373,4 +397,108 @@ pub async fn delete(
         .await?;
 
     Ok(Redirect::to(&domain_paths::admin_users_url(&ctx.config)).into_response())
+}
+
+fn badges_redirect(ctx: &Ctx, user_id: i64) -> Response {
+    Redirect::to(&format!("{}#user-badges", domain_paths::admin_edit_user_url(&ctx.config, user_id))).into_response()
+}
+
+async fn badge_name(state: &AppState, badge_id: i64) -> Result<String, WebError> {
+    Ok(badges::get_badge(badge_id, &state.pool)
+        .await?
+        .map(|badge| badge.name)
+        .unwrap_or_default())
+}
+
+#[derive(Debug, Deserialize)]
+pub struct GrantForm {
+    badge_id: i64,
+}
+
+#[debug_handler]
+pub async fn grant_badge(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    Path(user_id): Path<i64>,
+    HtmlForm(form): HtmlForm<GrantForm>,
+) -> Result<Response, WebError> {
+    let user = load_user(&state, user_id).await?;
+    let badge = badges::get_badge(form.badge_id, &state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let mut conn = state.pool.acquire().await?;
+    badges::admin_grant_badge(&badge, user.user_id, admin.user_id, &ctx.config, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session
+        .insert("flash", format!("Die Medaille „{}“ wurde vergeben.", badge.name))
+        .await?;
+
+    Ok(badges_redirect(&ctx, user.user_id))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ActiveForm {
+    active: bool,
+}
+
+#[debug_handler]
+pub async fn set_badge_active(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    Path((user_id, badge_user_id)): Path<(i64, i64)>,
+    HtmlForm(form): HtmlForm<ActiveForm>,
+) -> Result<Response, WebError> {
+    let user = load_user(&state, user_id).await?;
+    let mut conn = state.pool.acquire().await?;
+
+    let (badge_user, effects) =
+        badges::set_grant_active(badge_user_id, user.user_id, form.active, admin.user_id, &mut conn)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+    effects.apply(&state).await;
+
+    let name = badge_name(&state, badge_user.badge_id).await?;
+    let flash = if form.active {
+        format!("Die Medaille „{name}“ wurde aktiviert.")
+    } else {
+        format!("Die Medaille „{name}“ wurde deaktiviert.")
+    };
+
+    session.insert("flash", flash).await?;
+
+    Ok(badges_redirect(&ctx, user.user_id))
+}
+
+#[debug_handler]
+pub async fn revoke_badge(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Admin(admin): Admin,
+    session: Session,
+    Path((user_id, badge_user_id)): Path<(i64, i64)>,
+) -> Result<Response, WebError> {
+    let user = load_user(&state, user_id).await?;
+    let mut conn = state.pool.acquire().await?;
+
+    let (badge_user, effects) = badges::revoke_grant(badge_user_id, user.user_id, admin.user_id, &mut conn)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    effects.apply(&state).await;
+
+    let name = badge_name(&state, badge_user.badge_id).await?;
+    session
+        .insert("flash", format!("Die Medaille „{name}“ wurde entfernt."))
+        .await?;
+
+    Ok(badges_redirect(&ctx, user.user_id))
 }
