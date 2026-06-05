@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}" aria-labelledby="delete-title">
+    <p id="delete-warning"><strong>Achtung!</strong> Das Löschen dieses Forums kann nicht rückgängig gemacht werden. Mit dem Forum werden {{ helpers::number(threads) }} Threads und {{ helpers::number(messages) }} Beiträge, die Gruppenrechte, Einstellungen und Statistiken des Forums gelöscht. Das Forum verschwindet sofort, das Löschen der Inhalte läuft im Hintergrund.</p>
+
+    {{ form_fields::text_field("confirmation", "Zur Bestätigung den Slug „" ~ forum.slug ~ "“ eingeben", confirmation, "text", 0, "", true, "", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Forum löschen</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_forums_url(ctx.config) }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

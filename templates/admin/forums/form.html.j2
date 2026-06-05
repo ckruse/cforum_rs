@@ -1,0 +1,69 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="forum-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="forum-form-title">
+    <fieldset>
+      <legend>Allgemein</legend>
+
+      {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "") }}
+      {{ form_fields::text_field("short_name", "Kurzname", data.short_name, "text", 255, "", true, "Wird in der Navigation verwendet.", "") }}
+      {%- if slug_locked %}
+      {{ form_fields::text_field("slug", "Slug", data.slug, "text", 50, "", true, "Der Slug kann nicht geändert werden, solange das Forum Threads enthält.", "readonly autocapitalize=\"none\" spellcheck=\"false\"") }}
+      {%- else %}
+      {{ form_fields::text_field("slug", "Slug", data.slug, "text", 50, "", true, "Teil der Adresse: Kleinbuchstaben, Ziffern und Bindestriche, 2 bis 50 Zeichen.", "pattern=\"[a-z0-9]+(-[a-z0-9]+)*\" minlength=\"2\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+      {%- endif %}
+      {{ form_fields::textarea("description", "Beschreibung", data.description, "", "", "required rows=\"3\"") }}
+      {{ form_fields::text_field("keywords", "Schlüsselwörter", data.keywords, "text", 255, "", false, "Optional, durch Kommas getrennt.", "") }}
+    </fieldset>
+
+    <fieldset>
+      <legend>Rechte und Status</legend>
+
+      <div class="cf-cgroup{% if !error_list("standard_permission").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("standard_permission") }}">Standard-Recht{{ form_fields::field_errors("standard_permission") }}</label>
+        <select id="{{ field_id("standard_permission") }}" name="standard_permission" required{{ form_fields::described("standard_permission", "permission") }}>
+          {%- for choice in permissions %}
+          <option value="{{ choice.value }}"{% if data.standard_permission == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+        <span class="help" id="standard_permission-help">Gilt für alle Besucher; Gruppenrechte können zusätzlich Rechte vergeben. „angemeldete Benutzer“ heißt: Nicht angemeldete Besucher sehen das Forum nicht.</span>
+      </div>
+
+      {{ form_fields::checkbox("active", "Forum ist aktiv (neue Beiträge möglich)", active, "true", "false") }}
+      {{ form_fields::checkbox("visible", "Forum ist in der Navigation sichtbar", visible, "true", "false") }}
+
+      <div class="cf-cgroup{% if !error_list("forum_type").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("forum_type") }}">Art{{ form_fields::field_errors("forum_type") }}</label>
+        <select id="{{ field_id("forum_type") }}" name="forum_type" required{{ form_fields::described("forum_type", "") }}>
+          {%- for choice in kinds %}
+          <option value="{{ choice.value }}"{% if data.forum_type == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+
+      {{ form_fields::text_field("position", "Position", data.position, "number", 0, "", true, "Foren werden aufsteigend nach Position sortiert.", "step=\"1\" inputmode=\"numeric\"") }}
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_forums_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(forum) = forum %}
+      <a class="cf-btn" href="{{ paths::forum_url(ctx, Some(forum)) }}">Forum ansehen</a>
+      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">Forum löschen</a>
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

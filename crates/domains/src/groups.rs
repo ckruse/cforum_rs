@@ -17,8 +17,9 @@ pub struct GroupUser {
     pub user_id: i64,
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type, serde::Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
+#[serde(rename_all = "kebab-case")]
 pub enum PermissionType {
     Moderate,
     Write,
@@ -27,6 +28,35 @@ pub enum PermissionType {
     Private,
     KnownRead,
     KnownWrite,
+}
+
+impl PermissionType {
+    pub const STANDARD: [PermissionType; 6] = [
+        PermissionType::Private,
+        PermissionType::Read,
+        PermissionType::Answer,
+        PermissionType::Write,
+        PermissionType::KnownRead,
+        PermissionType::KnownWrite,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Moderate => "moderate",
+            Self::Write => "write",
+            Self::Read => "read",
+            Self::Answer => "answer",
+            Self::Private => "private",
+            Self::KnownRead => "known-read",
+            Self::KnownWrite => "known-write",
+        }
+    }
+
+    pub fn standard_from_str(value: &str) -> Option<Self> {
+        Self::STANDARD
+            .into_iter()
+            .find(|permission| permission.as_str() == value)
+    }
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

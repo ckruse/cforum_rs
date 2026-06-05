@@ -35,6 +35,7 @@ fn forum() -> Forum {
         r#type: ForumType::Forum,
         created_at: ts,
         updated_at: ts,
+        in_deletion: false,
     }
 }
 

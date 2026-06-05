@@ -1,0 +1,69 @@
+use cf_jobs::{Job, WorkerError, WorkerJob};
+use jiff::SignedDuration;
+use serde::{Deserialize, Serialize};
+
+use crate::AppState;
+use crate::effects::Effects;
+
+const THREADS_PER_STEP: i64 = 100;
+
+#[derive(Serialize, Deserialize)]
+pub struct DeleteForumJob {
+    pub forum_id: i64,
+}
+
+impl Job for DeleteForumJob {
+    const NAME: &'static str = "DeleteForumJob";
+    const QUEUE: &'static str = "default";
+    const TIMEOUT: Option<SignedDuration> = None;
+}
+
+impl WorkerJob<AppState> for DeleteForumJob {
+    async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), WorkerError> {
+        let in_deletion = sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM forums WHERE forum_id = $1 AND in_deletion) AS "exists!""#,
+            self.forum_id
+        )
+        .fetch_one(&state.pool)
+        .await?;
+
+        if !in_deletion {
+            return Ok(());
+        }
+
+        loop {
+            let deleted = sqlx::query!(
+                r#"
+                DELETE FROM threads
+                WHERE thread_id IN (SELECT thread_id FROM threads WHERE forum_id = $1 LIMIT $2)
+                "#,
+                self.forum_id,
+                THREADS_PER_STEP
+            )
+            .execute(&state.pool)
+            .await?;
+
+            if deleted.rows_affected() == 0 {
+                break;
+            }
+        }
+
+        sqlx::query!("DELETE FROM forums WHERE forum_id = $1 AND in_deletion", self.forum_id)
+            .execute(&state.pool)
+            .await?;
+
+        state
+            .reload_search_sections()
+            .await
+            .map_err(|error| WorkerError::Retry(error.to_string()))?;
+
+        state
+            .reload_settings()
+            .await
+            .map_err(|error| WorkerError::Retry(error.to_string()))?;
+
+        Effects::new().all_pages().apply(&state).await;
+
+        Ok(())
+    }
+}

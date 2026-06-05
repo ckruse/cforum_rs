@@ -230,6 +230,20 @@ where
                         .route("/{id}/badges", post(controllers::admin::users::grant_badge))
                         .route("/{id}/badges/{badge_user_id}/active", post(controllers::admin::users::set_badge_active))
                         .route("/{id}/badges/{badge_user_id}/delete", post(controllers::admin::users::revoke_badge)),
+                )
+                .nest(
+                    "/forums",
+                    Router::new()
+                        .route("/", get(controllers::admin::forums::index).post(controllers::admin::forums::create))
+                        .route("/new", get(controllers::admin::forums::new))
+                        .route(
+                            "/{id}/edit",
+                            get(controllers::admin::forums::edit).post(controllers::admin::forums::update),
+                        )
+                        .route(
+                            "/{id}/delete",
+                            get(controllers::admin::forums::delete_confirm).post(controllers::admin::forums::delete),
+                        ),
                 ),
         )
         .nest(

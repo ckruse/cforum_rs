@@ -60,6 +60,7 @@ async fn main() -> anyhow::Result<()> {
         .register::<cf_domains::cites::CiteNotificationMailerJob>()
         // System jobs
         .register::<cf_domains::accounts::DeleteUserJob>()
+        .register::<cf_domains::forums::DeleteForumJob>()
         .register_cron::<cf_domains::accounts::CleanupUnconfirmedUsersJob>()
         .register_cron::<cf_domains::accounts::CleanTokensJob>()
         .register_cron::<cf_domains::accounts::UserCleanupJob>()

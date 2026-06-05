@@ -10,6 +10,8 @@ pub struct ForumBuilder {
     standard_permission: Option<PermissionType>,
     forum_type: Option<ForumType>,
     visible: Option<bool>,
+    active: Option<bool>,
+    position: Option<i32>,
 }
 
 impl ForumBuilder {
@@ -47,6 +49,16 @@ impl ForumBuilder {
         self
     }
 
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = Some(active);
+        self
+    }
+
+    pub fn position(mut self, position: i32) -> Self {
+        self.position = Some(position);
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Forum
     where
         A: Acquire<'a, Database = Postgres>,
@@ -65,6 +77,8 @@ impl ForumBuilder {
             .and_then(|q| q.set("standard_permission", self.standard_permission.unwrap_or(PermissionType::Private)))
             .and_then(|q| q.set("type", self.forum_type.unwrap_or(ForumType::Forum)))
             .and_then(|q| q.set("visible", self.visible.unwrap_or(true)))
+            .and_then(|q| q.set("active", self.active.unwrap_or(true)))
+            .and_then(|q| q.set("position", self.position.unwrap_or(0)))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build forum fixture")

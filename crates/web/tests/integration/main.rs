@@ -15,6 +15,7 @@ use tower_sessions::SessionStore;
 use tower_sessions::session::{Id, Record};
 
 mod admin;
+mod admin_forums;
 mod api;
 mod archive;
 mod badges;

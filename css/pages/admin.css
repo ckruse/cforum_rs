@@ -144,7 +144,8 @@
   }
 }
 
-.cf-admin-users-table {
+.cf-admin-users-table,
+.cf-admin-forums-table {
   display: block;
   inline-size: 100%;
   border-collapse: collapse;
@@ -177,8 +178,13 @@
     font-weight: normal;
   }
 
-  .username {
+  .username,
+  .forum-name {
     font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .slug {
     overflow-wrap: anywhere;
   }
 
@@ -229,7 +235,8 @@
 }
 
 @media (min-width: 70em) {
-  .cf-admin-users-table {
+  .cf-admin-users-table,
+  .cf-admin-forums-table {
     display: table;
 
     thead {

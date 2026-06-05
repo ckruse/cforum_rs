@@ -32,6 +32,7 @@ fn forum(slug: &str) -> Forum {
         r#type: ForumType::Forum,
         created_at: now,
         updated_at: now,
+        in_deletion: false,
     }
 }
 

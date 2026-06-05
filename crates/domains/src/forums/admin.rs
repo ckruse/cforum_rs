@@ -1,0 +1,440 @@
+use cf_core::CoreError;
+use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
+use sqlx::{Connection, PgConnection, PgExecutor};
+
+use super::{DeleteForumJob, Forum, ForumType};
+use crate::auditing::{self, Act};
+use crate::groups::PermissionType;
+use crate::slug;
+
+pub const RESERVED_SLUGS: &[&str] = &[
+    "admin",
+    "all",
+    "api",
+    "archiv",
+    "archive",
+    "assets",
+    "badges",
+    "blog",
+    "cites",
+    "feeds",
+    "help",
+    "images",
+    "interesting",
+    "invisible",
+    "login",
+    "logout",
+    "m",
+    "mails",
+    "moderation",
+    "my",
+    "notifications",
+    "passwords",
+    "register",
+    "search",
+    "stats",
+    "subscriptions",
+    "tags",
+    "threads",
+    "uploads",
+    "users",
+    "ws",
+];
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AdminListedForum {
+    pub forum_id: i64,
+    pub slug: String,
+    pub short_name: String,
+    pub name: String,
+    pub standard_permission: PermissionType,
+    pub position: i32,
+    pub active: bool,
+    pub visible: bool,
+    pub r#type: ForumType,
+    pub in_deletion: bool,
+    pub threads: i64,
+    pub messages: i64,
+}
+
+pub async fn list_admin_forums(db: impl PgExecutor<'_>) -> Result<Vec<AdminListedForum>, CoreError> {
+    sqlx::query_as!(
+        AdminListedForum,
+        r#"
+        SELECT
+            f.forum_id,
+            f.slug,
+            f.short_name,
+            f.name,
+            f.standard_permission AS "standard_permission: PermissionType",
+            f.position,
+            f.active,
+            f.visible,
+            f.type AS "type: ForumType",
+            f.in_deletion,
+            (SELECT COUNT(*) FROM threads t WHERE t.forum_id = f.forum_id) AS "threads!",
+            (SELECT COUNT(*) FROM messages m WHERE m.forum_id = f.forum_id) AS "messages!"
+        FROM forums f
+        ORDER BY f.position, f.forum_id
+        "#
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn get_admin_forum(forum_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Forum>, CoreError> {
+    sqlx::query_as!(Forum, "SELECT * FROM forums WHERE forum_id = $1", forum_id)
+        .fetch_optional(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+pub async fn forum_counts(forum_id: i64, db: impl PgExecutor<'_>) -> Result<(i64, i64), CoreError> {
+    let row = sqlx::query!(
+        r#"
+        SELECT
+            (SELECT COUNT(*) FROM threads WHERE forum_id = $1) AS "threads!",
+            (SELECT COUNT(*) FROM messages WHERE forum_id = $1) AS "messages!"
+        "#,
+        forum_id
+    )
+    .fetch_one(db)
+    .await?;
+
+    Ok((row.threads, row.messages))
+}
+
+pub async fn next_position(db: impl PgExecutor<'_>) -> Result<i32, CoreError> {
+    sqlx::query_scalar!(r#"SELECT COALESCE(MAX(position), 0) + 1 AS "position!" FROM forums"#)
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ForumData {
+    pub slug: String,
+    pub short_name: String,
+    pub name: String,
+    pub description: String,
+    pub keywords: String,
+    pub standard_permission: String,
+    pub forum_type: String,
+    pub position: String,
+    pub active: bool,
+    pub visible: bool,
+}
+
+impl ForumData {
+    pub fn from_forum(forum: &Forum) -> Self {
+        Self {
+            slug: forum.slug.clone(),
+            short_name: forum.short_name.clone(),
+            name: forum.name.clone(),
+            description: forum.description.clone().unwrap_or_default(),
+            keywords: forum.keywords.clone().unwrap_or_default(),
+            standard_permission: forum.standard_permission.as_str().to_owned(),
+            forum_type: forum.r#type.as_str().to_owned(),
+            position: forum.position.to_string(),
+            active: forum.active,
+            visible: forum.visible,
+        }
+    }
+}
+
+struct ValidForum<'a> {
+    slug: &'a str,
+    short_name: &'a str,
+    name: &'a str,
+    description: &'a str,
+    keywords: Option<&'a str>,
+    standard_permission: PermissionType,
+    forum_type: ForumType,
+    position: i32,
+}
+
+fn valid_slug_format(slug: &str) -> bool {
+    slug::slugify(slug).as_deref() == Some(slug)
+}
+
+fn short_link(slug: &str) -> bool {
+    slug.strip_prefix('m')
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
+}
+
+pub fn reserved_slug(slug: &str) -> bool {
+    RESERVED_SLUGS.contains(&slug) || short_link(slug)
+}
+
+async fn slug_taken(slug: &str, except: Option<i64>, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM forums WHERE slug = $1 AND forum_id IS DISTINCT FROM $2) AS "taken!""#,
+        slug,
+        except
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+async fn has_threads(forum_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM threads WHERE forum_id = $1) AS "exists!""#, forum_id)
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+fn validate_slug(errors: &mut FieldErrors, slug: &str) {
+    validations::required(errors, "slug", Some(slug), "Bitte geben Sie einen Slug an!");
+
+    if slug.is_empty() {
+        return;
+    }
+
+    if !valid_slug_format(slug) {
+        errors.add("slug", "Der Slug darf nur aus Kleinbuchstaben, Ziffern und einzelnen Bindestrichen bestehen!");
+    }
+
+    validations::min_length(errors, "slug", Some(slug), 2, "Der Slug muss mindestens 2 Zeichen lang sein!");
+    validations::max_length(errors, "slug", Some(slug), 50, "Der Slug darf höchstens 50 Zeichen lang sein!");
+
+    if reserved_slug(slug) {
+        errors.add("slug", "Dieser Slug ist reserviert!");
+    }
+}
+
+async fn validate<'a>(
+    data: &'a ForumData,
+    existing: Option<&Forum>,
+    db: &mut PgConnection,
+) -> Result<ValidForum<'a>, CoreError> {
+    let mut errors = FieldErrors::new();
+
+    let slug = data.slug.trim();
+    let short_name = data.short_name.trim();
+    let name = data.name.trim();
+    let description = data.description.trim();
+    let keywords = data.keywords.trim();
+
+    validations::required(&mut errors, "name", Some(name), "Bitte geben Sie einen Namen an!");
+    validations::max_length(&mut errors, "name", Some(name), 255, "Der Name darf höchstens 255 Zeichen lang sein!");
+
+    validations::required(&mut errors, "short_name", Some(short_name), "Bitte geben Sie einen Kurznamen an!");
+    validations::max_length(
+        &mut errors,
+        "short_name",
+        Some(short_name),
+        255,
+        "Der Kurzname darf höchstens 255 Zeichen lang sein!",
+    );
+
+    validations::required(&mut errors, "description", Some(description), "Bitte geben Sie eine Beschreibung an!");
+    validations::max_length(
+        &mut errors,
+        "keywords",
+        Some(keywords),
+        255,
+        "Die Schlüsselwörter dürfen höchstens 255 Zeichen lang sein!",
+    );
+
+    let changed = existing.is_none_or(|forum| forum.slug != slug);
+
+    if changed {
+        match existing {
+            Some(forum) if has_threads(forum.forum_id, &mut *db).await? => {
+                errors.add("slug", "Der Slug kann nicht geändert werden, solange das Forum Threads enthält!");
+            }
+
+            _ => {
+                validate_slug(&mut errors, slug);
+
+                if !slug.is_empty() && slug_taken(slug, existing.map(|forum| forum.forum_id), &mut *db).await? {
+                    errors.add("slug", "Der Slug ist bereits vergeben!");
+                }
+            }
+        }
+    }
+
+    let standard_permission = PermissionType::standard_from_str(data.standard_permission.trim());
+
+    if standard_permission.is_none() {
+        errors.add("standard_permission", "Bitte wählen Sie ein gültiges Standard-Recht aus!");
+    }
+
+    let forum_type = ForumType::parse(data.forum_type.trim());
+
+    if forum_type.is_none() {
+        errors.add("forum_type", "Bitte wählen Sie eine gültige Art aus!");
+    }
+
+    let position = data.position.trim().parse::<i32>().ok();
+
+    if position.is_none() {
+        errors.add("position", "Bitte geben Sie eine ganze Zahl als Position an!");
+    }
+
+    if !errors.is_empty() {
+        return Err(CoreError::Validation(errors));
+    }
+
+    let (Some(standard_permission), Some(forum_type), Some(position)) = (standard_permission, forum_type, position)
+    else {
+        return Err(CoreError::Validation(errors));
+    };
+
+    Ok(ValidForum {
+        slug,
+        short_name,
+        name,
+        description,
+        keywords: if keywords.is_empty() { None } else { Some(keywords) },
+        standard_permission,
+        forum_type,
+        position,
+    })
+}
+
+fn unique_violation(err: sqlx::Error) -> CoreError {
+    let slug_conflict = err
+        .as_database_error()
+        .is_some_and(|db_err| db_err.constraint() == Some("forums_slug_idx"));
+
+    if !slug_conflict {
+        return CoreError::from(err);
+    }
+
+    let mut errors = FieldErrors::new();
+    errors.add("slug", "Der Slug ist bereits vergeben!");
+
+    CoreError::Validation(errors)
+}
+
+pub async fn create_forum(data: &ForumData, actor_id: i64, db: &mut PgConnection) -> Result<Forum, CoreError> {
+    let mut tx = db.begin().await?;
+    let valid = validate(data, None, &mut tx).await?;
+
+    let forum = sqlx::query_as!(
+        Forum,
+        r#"
+        INSERT INTO forums
+            (slug, short_name, name, description, keywords, standard_permission, type, position, active, visible,
+             created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING *
+        "#,
+        valid.slug,
+        valid.short_name,
+        valid.name,
+        valid.description,
+        valid.keywords,
+        valid.standard_permission as PermissionType,
+        valid.forum_type as ForumType,
+        valid.position,
+        data.active,
+        data.visible
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(unique_violation)?;
+
+    auditing::audit(&forum, Act::Create, Some(actor_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(forum)
+}
+
+pub async fn update_forum(
+    forum_id: i64,
+    data: &ForumData,
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<Option<Forum>, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let existing =
+        sqlx::query_as!(Forum, "SELECT * FROM forums WHERE forum_id = $1 AND NOT in_deletion FOR UPDATE", forum_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    let Some(existing) = existing else {
+        return Ok(None);
+    };
+
+    let valid = validate(data, Some(&existing), &mut tx).await?;
+
+    let forum = sqlx::query_as!(
+        Forum,
+        r#"
+        UPDATE forums
+        SET
+            slug = $1,
+            short_name = $2,
+            name = $3,
+            description = $4,
+            keywords = $5,
+            standard_permission = $6,
+            type = $7,
+            position = $8,
+            active = $9,
+            visible = $10,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE forum_id = $11
+        RETURNING *
+        "#,
+        valid.slug,
+        valid.short_name,
+        valid.name,
+        valid.description,
+        valid.keywords,
+        valid.standard_permission as PermissionType,
+        valid.forum_type as ForumType,
+        valid.position,
+        data.active,
+        data.visible,
+        forum_id
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(unique_violation)?;
+
+    auditing::audit(&forum, Act::Update, Some(actor_id), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(Some(forum))
+}
+
+pub async fn start_forum_deletion(
+    forum_id: i64,
+    actor_id: i64,
+    db: &mut PgConnection,
+) -> Result<Option<Forum>, CoreError> {
+    let mut tx = db.begin().await?;
+
+    let forum = sqlx::query_as!(
+        Forum,
+        r#"
+        UPDATE forums
+        SET in_deletion = true, active = false, visible = false, updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE forum_id = $1 AND NOT in_deletion
+        RETURNING *
+        "#,
+        forum_id
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some(forum) = forum else {
+        return Ok(None);
+    };
+
+    auditing::audit(&forum, Act::Destroy, Some(actor_id), &mut tx).await?;
+    cf_jobs::enqueue(DeleteForumJob { forum_id }, EnqueueOpts::default(), &mut tx).await?;
+
+    tx.commit().await?;
+
+    Ok(Some(forum))
+}

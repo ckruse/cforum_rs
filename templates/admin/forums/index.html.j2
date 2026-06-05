@@ -1,0 +1,59 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="forums-title">{{ title }}</h1>
+
+  {% if forums.is_empty() %}
+    <p class="cf-no-data">Keine Foren vorhanden</p>
+  {% else %}
+    <table class="cf-admin-forums-table" role="table" aria-labelledby="forums-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader">Slug</th>
+          <th scope="col" role="columnheader">Standard-Recht</th>
+          <th scope="col" role="columnheader">Zustand</th>
+          <th scope="col" role="columnheader" class="numeric">Position</th>
+          <th scope="col" role="columnheader" class="numeric">Threads</th>
+          <th scope="col" role="columnheader" class="numeric">Beiträge</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for forum in forums %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="forum-name">
+            {%- if forum.in_deletion %}{{ forum.name }}{% else %}<a href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">{{ forum.name }}</a>{% endif %}
+            {%- if forum.short_name != forum.name %} <span class="cf-admin-system">({{ forum.short_name }})</span>{% endif %}
+            {%- if is_blog(forum) %} <span class="cf-admin-tag">{{ kind(forum) }}</span>{% endif -%}
+          </th>
+          <td role="cell" class="slug"><span class="cell-label" aria-hidden="true">Slug: </span><code>{{ forum.slug }}</code></td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Standard-Recht: </span>{{ permission(forum) }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Zustand: </span>
+            {%- if forum.in_deletion %}<span class="cf-admin-warning">wird gelöscht</span>
+            {%- else %}
+            {%- if forum.active %}aktiv{% else %}<span class="cf-admin-warning">inaktiv</span>{% endif %}, {% if forum.visible %}sichtbar{% else %}<span class="cf-admin-warning">ausgeblendet</span>{% endif %}
+            {%- endif -%}
+          </td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Position: </span>{{ forum.position }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Threads: </span>{{ helpers::number(forum.threads) }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Beiträge: </span>{{ helpers::number(forum.messages) }}</td>
+          <td role="cell" class="actions">
+            {%- if !forum.in_deletion %}
+            <ul class="cf-admin-actions">
+              <li><a href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a href="{{ view_url(forum) }}">ansehen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">löschen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+            </ul>
+            {%- endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

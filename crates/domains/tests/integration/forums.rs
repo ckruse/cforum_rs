@@ -1,4 +1,4 @@
-use cf_domains::forums::{self, ForumStatsJob};
+use cf_domains::forums::{self, DeleteForumJob, ForumStatsJob};
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
@@ -95,4 +95,80 @@ async fn period_skips_deleted_messages_and_drafts(db: PgPool) {
             .map(|u| (u.username, u.count))
             .collect::<Vec<_>>()
     );
+}
+
+async fn forum_exists(forum_id: i64, db: &PgPool) -> bool {
+    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM forums WHERE forum_id = $1)")
+        .bind(forum_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn count(table: &'static str, forum_id: i64, db: &PgPool) -> i64 {
+    let sql = match table {
+        "threads" => "SELECT COUNT(*) FROM threads WHERE forum_id = $1",
+        _ => "SELECT COUNT(*) FROM messages WHERE forum_id = $1",
+    };
+
+    sqlx::query_scalar(sql).bind(forum_id).fetch_one(db).await.unwrap()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let other = ForumBuilder::new().create(&db).await;
+    let admin = UserBuilder::new().admin(true).create(&db).await;
+
+    for _ in 0..3 {
+        let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+        MessageBuilder::new().thread(&thread).create(&db).await;
+    }
+
+    let kept = ThreadBuilder::new().forum(&other).create(&db).await;
+    MessageBuilder::new().thread(&kept).create(&db).await;
+
+    let kept_messages = count("messages", other.forum_id, &db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let marked = forums::start_forum_deletion(forum.forum_id, admin.user_id, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(marked.in_deletion);
+    assert!(!marked.active);
+    assert!(!marked.visible);
+
+    let state = cf_fixtures::app_state(db.clone()).await;
+    assert!(state.forums().iter().all(|f| f.forum_id != forum.forum_id));
+
+    DeleteForumJob {
+        forum_id: forum.forum_id,
+    }
+    .execute(state, &cf_fixtures::job_model::<DeleteForumJob>())
+    .await
+    .expect("job should succeed");
+
+    assert!(!forum_exists(forum.forum_id, &db).await);
+    assert_eq!(0, count("threads", forum.forum_id, &db).await);
+    assert_eq!(0, count("messages", forum.forum_id, &db).await);
+    assert_eq!(1, count("threads", other.forum_id, &db).await);
+    assert_eq!(kept_messages, count("messages", other.forum_id, &db).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn delete_forum_job_keeps_unmarked_forum(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    ThreadBuilder::new().forum(&forum).create(&db).await;
+
+    DeleteForumJob {
+        forum_id: forum.forum_id,
+    }
+    .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<DeleteForumJob>())
+    .await
+    .expect("job should succeed");
+
+    assert!(forum_exists(forum.forum_id, &db).await);
+    assert_eq!(1, count("threads", forum.forum_id, &db).await);
 }

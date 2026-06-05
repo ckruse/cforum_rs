@@ -708,6 +708,14 @@ pub fn admin_edit_forum_url(config: &Config, forum_id: i64) -> String {
     admin_edit_url(config, "forums", forum_id)
 }
 
+pub fn admin_new_forum_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "forums"))
+}
+
+pub fn admin_delete_forum_url(config: &Config, forum_id: i64) -> String {
+    format!("{}/{forum_id}/delete", admin_section_url(config, "forums"))
+}
+
 pub fn admin_edit_group_url(config: &Config, group_id: i64) -> String {
     admin_edit_url(config, "groups", group_id)
 }

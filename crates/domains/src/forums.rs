@@ -1,23 +1,48 @@
 use cf_core::CoreError;
 use jiff_sqlx::DateTime;
-use sqlx::PgExecutor;
+use serde::Serialize;
+use sqlx::{PgConnection, PgExecutor};
 
+use crate::auditing::{self, Auditable};
 use crate::groups::PermissionType;
 
+mod admin;
+mod delete_forum_job;
 mod stats;
 mod stats_job;
 
+pub use admin::{
+    AdminListedForum, ForumData, RESERVED_SLUGS, create_forum, forum_counts, get_admin_forum, list_admin_forums,
+    next_position, reserved_slug, start_forum_deletion, update_forum,
+};
+pub use delete_forum_job::DeleteForumJob;
 pub use stats::{MonthTotals, Period, UserCount, monthly_authors, monthly_totals, oldest_forum_created, period};
 pub use stats_job::ForumStatsJob;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type, Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum ForumType {
     Blog,
     Forum,
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+impl ForumType {
+    pub const ALL: [ForumType; 2] = [ForumType::Forum, ForumType::Blog];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Blog => "blog",
+            Self::Forum => "forum",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == value)
+    }
+}
+
+#[derive(Clone, Debug, sqlx::FromRow, Serialize)]
 pub struct Forum {
     pub forum_id: i64,
     pub slug: String,
@@ -32,10 +57,23 @@ pub struct Forum {
     pub r#type: ForumType,
     pub created_at: DateTime,
     pub updated_at: DateTime,
+    pub in_deletion: bool,
+}
+
+impl Auditable for Forum {
+    const RELATION: &'static str = "forums";
+
+    fn audit_id(&self) -> i64 {
+        self.forum_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }
 
 pub async fn list_forums(db: impl PgExecutor<'_>) -> Result<Vec<Forum>, CoreError> {
-    sqlx::query_as!(Forum, "SELECT * FROM forums")
+    sqlx::query_as!(Forum, "SELECT * FROM forums WHERE NOT in_deletion ORDER BY position, forum_id")
         .fetch_all(db)
         .await
         .map_err(CoreError::from)

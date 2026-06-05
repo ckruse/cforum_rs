@@ -26,7 +26,7 @@ pub async fn overview(today: DateTime, db: impl PgExecutor<'_>) -> Result<Overvi
                (SELECT COUNT(*) FROM users WHERE confirmed_at IS NULL) AS "unconfirmed_users!",
                (SELECT COUNT(*) FROM badges) AS "badges!",
                (SELECT COUNT(*) FROM media) AS "images!",
-               (SELECT COUNT(*) FROM forums) AS "forums!",
+               (SELECT COUNT(*) FROM forums WHERE NOT in_deletion) AS "forums!",
                (SELECT COUNT(*) FROM groups) AS "groups!",
                (SELECT COUNT(*) FROM search_sections) AS "search_sections!",
                (SELECT COUNT(*) FROM redirections) AS "redirections!",

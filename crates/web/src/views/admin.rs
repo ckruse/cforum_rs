@@ -2,6 +2,8 @@ use askama::Template;
 use cf_core::config::Config;
 use cf_domains::accounts::AdminColumn;
 use cf_domains::auditing::AuditEntry;
+use cf_domains::forums::ForumType;
+use cf_domains::groups::PermissionType;
 use cf_domains::paths as domain_paths;
 
 use crate::middlewares::context::Ctx;
@@ -120,6 +122,25 @@ pub fn audit_rows(ctx: &Ctx, entries: &[AuditEntry]) -> Vec<AuditRow> {
             datetime: helpers::iso_datetime(&entry.created_at),
         })
         .collect()
+}
+
+pub fn permission_label(permission: PermissionType) -> &'static str {
+    match permission {
+        PermissionType::Private => "privat",
+        PermissionType::Read => "lesen",
+        PermissionType::Answer => "antworten",
+        PermissionType::Write => "schreiben",
+        PermissionType::KnownRead => "angemeldete Benutzer: lesen",
+        PermissionType::KnownWrite => "angemeldete Benutzer: schreiben",
+        PermissionType::Moderate => "moderieren",
+    }
+}
+
+pub fn forum_type_label(kind: ForumType) -> &'static str {
+    match kind {
+        ForumType::Forum => "Forum",
+        ForumType::Blog => "Blog",
+    }
 }
 
 pub const AUDIT_OBJECTS: [(&str, &str); 21] = [

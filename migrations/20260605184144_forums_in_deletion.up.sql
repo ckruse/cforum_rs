@@ -1,0 +1,1 @@
+ALTER TABLE forums ADD COLUMN in_deletion BOOLEAN NOT NULL DEFAULT false;
