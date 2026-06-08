@@ -7,7 +7,7 @@ use axum_extra::extract::Form as HtmlForm;
 use cf_core::time;
 use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::effects::Effects;
-use cf_domains::{AppState, admin, paths as domain_paths};
+use cf_domains::{AppState, accounts, admin, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -19,6 +19,7 @@ use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
 
 pub mod audit;
 pub mod forums;
+pub mod new_profiles;
 pub mod settings;
 pub mod users;
 
@@ -57,6 +58,7 @@ pub struct ConfirmInput {
 pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<impl IntoResponse, WebError> {
     let mut conn = state.pool.acquire().await?;
     let overview = admin::overview(time::utc_midnight(time::today()), &mut *conn).await?;
+    let new_profiles = accounts::count_new_profiles(&mut *conn).await?;
     let entries = auditing::list_audit_entries(&AuditFilter::default(), RECENT_AUDIT_ENTRIES, 0, &mut *conn).await?;
     let config = &ctx.config;
 
@@ -67,6 +69,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<i
             overview.users,
             format!("{} unbestätigt", helpers::number(&overview.unconfirmed_users)),
         ),
+        Card::new(domain_paths::admin_new_profiles_url(config), "Neue Profile", new_profiles, "noch nicht öffentlich"),
         Card::new(domain_paths::admin_badges_url(config), "Medaillen", overview.badges, ""),
         Card::new(domain_paths::admin_images_url(config), "Bilder", overview.images, ""),
     ];

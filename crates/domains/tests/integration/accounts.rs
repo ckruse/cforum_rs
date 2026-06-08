@@ -11,6 +11,7 @@ mod clean_tokens_job;
 mod cleanup_unconfirmed_users_job;
 mod delete_user_job;
 mod inactivity;
+mod new_profiles;
 mod registrations;
 mod remember;
 mod reset_token;

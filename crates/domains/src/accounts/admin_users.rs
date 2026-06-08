@@ -9,6 +9,7 @@ use super::{HasAvatar, User, authentication, delete_all_tokens, validate_email, 
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::live::Affected;
+use crate::profiles::PUBLIC_AFTER_DAYS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -139,6 +140,99 @@ pub async fn list_admin_users(
         .await?;
 
     Ok(Some(AdminUserPage { users, total, pages }))
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct NewProfile {
+    pub user_id: i64,
+    pub username: String,
+    pub created_at: DateTime,
+    pub url: Option<String>,
+    pub description: Option<String>,
+    pub jabber_id: Option<String>,
+    pub twitter_handle: Option<String>,
+    pub mastodon: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewProfilePage {
+    pub profiles: Vec<NewProfile>,
+    pub total: i64,
+    pub pages: i64,
+}
+
+fn new_profiles_query() -> Result<SelectStatement, CoreError> {
+    Ok(sql::select()
+        .from("users u")
+        .inner_join("settings s", "s.user_id = u.user_id AND s.forum_id IS NULL")
+        .and_where("u.active AND NOT u.in_deletion")
+        .and_where(
+            r#"
+            COALESCE(s.options->>'url', '') <> ''
+            OR COALESCE(s.options->>'description', '') <> ''
+            OR COALESCE(s.options->>'jabber_id', '') <> ''
+            OR COALESCE(s.options->>'twitter_handle', '') <> ''
+            OR COALESCE(s.options->>'mastodon', '') <> ''
+            "#,
+        )
+        .and_where_with_args(
+            r#"
+            NOT EXISTS (
+                SELECT 1
+                FROM messages m
+                WHERE
+                    m.user_id = u.user_id
+                    AND NOT m.deleted
+                    AND NOT m.draft
+                    AND m.created_at <= (now() AT TIME ZONE 'UTC') - ($n::bigint * interval '1 day')
+            )
+            "#,
+            vec![PUBLIC_AFTER_DAYS],
+        )?)
+}
+
+pub async fn count_new_profiles(db: impl PgExecutor<'_>) -> Result<i64, CoreError> {
+    Ok(new_profiles_query()?
+        .select("COUNT(*)")
+        .into_query_scalar()
+        .fetch_one(db)
+        .await?)
+}
+
+pub async fn list_new_profiles(
+    page: i64,
+    per_page: i64,
+    db: &mut PgConnection,
+) -> Result<Option<NewProfilePage>, CoreError> {
+    let total = count_new_profiles(&mut *db).await?;
+    let pages = ((total + per_page - 1) / per_page).max(1);
+
+    if page < 1 || page > pages {
+        return Ok(None);
+    }
+
+    let profiles = new_profiles_query()?
+        .select(
+            r#"
+            u.user_id,
+            u.username,
+            u.created_at,
+            s.options->>'url' AS url,
+            s.options->>'description' AS description,
+            s.options->>'jabber_id' AS jabber_id,
+            s.options->>'twitter_handle' AS twitter_handle,
+            s.options->>'mastodon' AS mastodon
+            "#,
+        )
+        .order_by("u.created_at DESC")
+        .order_by("u.user_id DESC")
+        .limit(per_page)
+        .offset((page - 1) * per_page)
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await?;
+
+    Ok(Some(NewProfilePage { profiles, total, pages }))
 }
 
 pub async fn get_admin_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Option<User>, CoreError> {

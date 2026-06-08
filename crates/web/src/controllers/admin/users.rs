@@ -348,6 +348,21 @@ struct DeleteTpl {
     title: String,
     subnav: AdminSubnav,
     user: User,
+    from_new_profiles: bool,
+}
+
+const FROM_NEW_PROFILES: &str = "new-profiles";
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FromParams {
+    #[serde(default)]
+    from: Option<String>,
+}
+
+impl FromParams {
+    fn new_profiles(&self) -> bool {
+        self.from.as_deref() == Some(FROM_NEW_PROFILES)
+    }
 }
 
 async fn deletable_user(state: &AppState, admin_id: i64, user_id: i64) -> Result<User, WebError> {
@@ -364,12 +379,14 @@ pub async fn delete_confirm(
     ctx: Ctx,
     Admin(admin): Admin,
     Path(user_id): Path<i64>,
+    Query(params): Query<FromParams>,
 ) -> Result<Response, WebError> {
     let user = deletable_user(&state, admin.user_id, user_id).await?;
 
     Ok(DeleteTpl {
         title: format!("Benutzerkonto „{}“ löschen", user.username),
         subnav: users_subnav(&ctx),
+        from_new_profiles: params.new_profiles(),
         user,
         ctx,
     }
@@ -383,6 +400,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(user_id): Path<i64>,
+    HtmlForm(params): HtmlForm<FromParams>,
 ) -> Result<Response, WebError> {
     let user = deletable_user(&state, admin.user_id, user_id).await?;
 
@@ -396,7 +414,13 @@ pub async fn delete(
         .insert("flash", format!("Das Benutzerkonto „{}“ wird gelöscht.", user.username))
         .await?;
 
-    Ok(Redirect::to(&domain_paths::admin_users_url(&ctx.config)).into_response())
+    let back = if params.new_profiles() {
+        domain_paths::admin_new_profiles_url(&ctx.config)
+    } else {
+        domain_paths::admin_users_url(&ctx.config)
+    };
+
+    Ok(Redirect::to(&back).into_response())
 }
 
 fn badges_redirect(ctx: &Ctx, user_id: i64) -> Response {

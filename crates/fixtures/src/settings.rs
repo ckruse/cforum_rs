@@ -76,6 +76,21 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn description(mut self, description: Option<String>) -> Self {
+        self.options.description = description;
+        self
+    }
+
+    pub fn jabber_id(mut self, jabber_id: Option<String>) -> Self {
+        self.options.jabber_id = jabber_id;
+        self
+    }
+
+    pub fn twitter_handle(mut self, twitter_handle: Option<String>) -> Self {
+        self.options.twitter_handle = twitter_handle;
+        self
+    }
+
     pub fn standard_view(mut self, standard_view: Option<StandardView>) -> Self {
         self.options.standard_view = standard_view;
         self

@@ -214,10 +214,8 @@ where
                 .route("/", get(controllers::admin::show))
                 .route("/page-cache", post(controllers::admin::reset_page_cache))
                 .route("/audit", get(controllers::admin::audit::index))
-                .route(
-                    "/settings",
-                    get(controllers::admin::settings::edit).post(controllers::admin::settings::update),
-                )
+                .route("/settings", get(controllers::admin::settings::edit).post(controllers::admin::settings::update))
+                .route("/new-profiles", get(controllers::admin::new_profiles::index))
                 .nest(
                     "/users",
                     Router::new()

@@ -3,7 +3,10 @@ use axum::http::{Response, StatusCode};
 use cf_core::time::today;
 use cf_domains::accounts::User;
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder,
+    UserBuilder,
+};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use pretty_assertions::assert_eq;
@@ -900,4 +903,100 @@ async fn badge_actions_reject_foreign_grants_and_normal_users(pool: PgPool) {
             .await
             .status()
     );
+}
+
+async fn spam_profile(pool: &PgPool) -> User {
+    let user = UserBuilder::new().username("Spam").create(pool).await;
+    let options = OptionsBuilder::new()
+        .url(Some("https://spam.example/".to_owned()))
+        .description(Some("<b>Kauft</b>".to_owned()))
+        .twitter_handle(Some("spam".to_owned()))
+        .mastodon(Some("https://mastodon.example/@spam".to_owned()))
+        .build();
+
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(options)
+        .create(pool)
+        .await;
+
+    user
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_profiles_are_forbidden_for_normal_users(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, get(&app, Some(&user), "/admin/new-profiles").await.status());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let spam = spam_profile(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = get(&app, Some(&admin), "/admin/new-profiles").await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("https://spam.example/"));
+    assert!(body.contains("spam, https://mastodon.example/@spam"));
+    assert!(!body.contains(r#"href="https://mastodon.example/@spam""#));
+    assert!(!body.contains(r#"href="https://spam.example/""#));
+    assert!(body.contains("&#60;b&#62;Kauft") || body.contains("&lt;b&gt;Kauft"));
+    assert!(!body.contains("<b>Kauft</b>"));
+    assert!(
+        body.contains(&format!(
+            r#"href="http://localhost:4001/admin/users/{}/delete?from=new-profiles""#,
+            spam.user_id
+        ))
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn new_profiles_without_entries_say_so(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let app = App::new(pool).await;
+
+    let body = super::body_text(get(&app, Some(&admin), "/admin/new-profiles").await).await;
+
+    assert!(body.contains("Keine neuen Profile."));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let spam = spam_profile(&pool).await;
+    let app = App::new(pool).await;
+    let path = format!("/admin/users/{}/delete", spam.user_id);
+
+    let body = super::body_text(get(&app, Some(&admin), &format!("{path}?from=new-profiles")).await).await;
+
+    assert!(body.contains(r#"<input type="hidden" name="from" value="new-profiles">"#));
+    assert!(body.contains(r#"<a class="cf-btn" href="http://localhost:4001/admin/new-profiles">Nein, abbrechen</a>"#));
+
+    let body = super::body_text(get(&app, Some(&admin), &path).await).await;
+
+    assert!(!body.contains(r#"name="from""#));
+
+    let response = post(&app, Some(&admin), &path, &[("from", "new-profiles")]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(Some("http://localhost:4001/admin/new-profiles"), super::location(&response));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn portal_shows_new_profiles_count(pool: PgPool) {
+    let admin = admin(&pool).await;
+    spam_profile(&pool).await;
+    let app = App::new(pool).await;
+
+    let body = super::body_text(get(&app, Some(&admin), "/admin").await).await;
+
+    assert!(body.contains(r#"<a href="http://localhost:4001/admin/new-profiles">"#));
+    assert!(body.contains("noch nicht öffentlich"));
 }

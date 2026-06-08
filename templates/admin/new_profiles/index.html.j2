@@ -1,0 +1,55 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="new-profiles-title">{{ title }}</h1>
+
+  <p id="new-profiles-description">
+    Benutzerkonten mit persönlichen Angaben, die noch nicht öffentlich sind: Die Angaben werden sichtbar, sobald ein
+    Beitrag des Kontos {{ public_after_days }} Tage alt ist. Hier werden sie nur als Text gezeigt.
+  </p>
+
+  {% if rows.is_empty() %}
+    <p class="cf-no-data">Keine neuen Profile.</p>
+  {% else %}
+    <p id="new-profiles-count">{{ helpers::number(total) }} Profile</p>
+
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-admin-new-profiles-table" role="table" aria-labelledby="new-profiles-title" aria-describedby="new-profiles-count">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Benutzername</th>
+          <th scope="col" role="columnheader">Registriert</th>
+          <th scope="col" role="columnheader">Homepage</th>
+          <th scope="col" role="columnheader">Kontakt</th>
+          <th scope="col" role="columnheader">Beschreibung</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for row in rows %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="username"><a href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, row.user_id.clone()) }}">{{ row.username }}</a></th>
+            <td role="cell" class="date"><span class="cell-label" aria-hidden="true">Registriert: </span><time datetime="{{ helpers::iso_datetime(row.created_at) }}">{{ helpers::format_date(row.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
+            <td role="cell" class="profile-data"><span class="cell-label" aria-hidden="true">Homepage: </span>{% if let Some(url) = row.url %}{{ url }}{% endif %}</td>
+            <td role="cell" class="profile-data"><span class="cell-label" aria-hidden="true">Kontakt: </span>{% if let Some(contacts) = row.contacts %}{{ contacts }}{% endif %}</td>
+            <td role="cell" class="profile-data"><span class="cell-label" aria-hidden="true">Beschreibung: </span>{% if let Some(description) = row.description %}{{ description }}{% endif %}</td>
+            <td role="cell" class="actions">
+              <ul class="cf-admin-actions">
+                <li><a href="{{ paths::user_url(ctx, row.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ row.username }}</span></a></li>
+                <li><a href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, row.user_id.clone()) }}?from=new-profiles">löschen<span class="visually-hidden"> ({{ row.username }})</span></a></li>
+              </ul>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

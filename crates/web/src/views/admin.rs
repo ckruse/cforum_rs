@@ -1,10 +1,11 @@
 use askama::Template;
 use cf_core::config::Config;
-use cf_domains::accounts::AdminColumn;
+use cf_domains::accounts::{AdminColumn, NewProfile};
 use cf_domains::auditing::AuditEntry;
 use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
 use cf_domains::paths as domain_paths;
+use jiff_sqlx::DateTime;
 
 use crate::middlewares::context::Ctx;
 use crate::views::users::SortHeader;
@@ -170,6 +171,7 @@ pub const AUDIT_OBJECTS: [(&str, &str); 21] = [
 ];
 
 const EXCERPT_LENGTH: usize = 80;
+const DESCRIPTION_EXCERPT_LENGTH: usize = 300;
 
 fn audit_object(ctx: &Ctx, entry: &AuditEntry) -> AuditObject {
     let text = object_text(entry).unwrap_or_else(|| format!("{} #{}", relation_label(&entry.relation), entry.relid));
@@ -192,12 +194,12 @@ fn joined(first: Option<String>, second: Option<String>, separator: &str) -> Opt
     }
 }
 
-fn excerpt(value: String) -> String {
-    if value.chars().count() <= EXCERPT_LENGTH {
+fn excerpt(value: String, length: usize) -> String {
+    if value.chars().count() <= length {
         return value;
     }
 
-    format!("{} …", value.chars().take(EXCERPT_LENGTH).collect::<String>())
+    format!("{} …", value.chars().take(length).collect::<String>())
 }
 
 fn object_text(entry: &AuditEntry) -> Option<String> {
@@ -208,7 +210,7 @@ fn object_text(entry: &AuditEntry) -> Option<String> {
         "redirections" => joined(label, extra, " ⇒ "),
         "tag_synonyms" => joined(label, extra, ": "),
         "advent_calendar_days" => joined(extra, label, ": "),
-        "cites" => joined(label, extra.map(excerpt), ": "),
+        "cites" => joined(label, extra.map(|extra| excerpt(extra, EXCERPT_LENGTH)), ": "),
         "scores" => label.map(|value| format!("{value} Punkte")),
         "settings" => Some(settings_text(entry, label, extra)),
         _ => label,
@@ -481,6 +483,43 @@ pub fn user_sort_headers(ctx: &Ctx, term: &str, current: AdminColumn, descending
                 aria_sort,
                 state,
             }
+        })
+        .collect()
+}
+
+#[derive(Debug)]
+pub struct NewProfileRow {
+    pub user_id: i64,
+    pub username: String,
+    pub created_at: DateTime,
+    pub url: Option<String>,
+    pub contacts: Option<String>,
+    pub description: Option<String>,
+}
+
+fn contacts(profile: &NewProfile) -> Option<String> {
+    let contacts = [&profile.jabber_id, &profile.twitter_handle, &profile.mastodon]
+        .into_iter()
+        .filter_map(present)
+        .collect::<Vec<_>>();
+
+    if contacts.is_empty() {
+        return None;
+    }
+
+    Some(contacts.join(", "))
+}
+
+pub fn new_profile_rows(profiles: Vec<NewProfile>) -> Vec<NewProfileRow> {
+    profiles
+        .into_iter()
+        .map(|profile| NewProfileRow {
+            url: present(&profile.url),
+            contacts: contacts(&profile),
+            description: present(&profile.description).map(|text| excerpt(text, DESCRIPTION_EXCERPT_LENGTH)),
+            user_id: profile.user_id,
+            username: profile.username,
+            created_at: profile.created_at,
         })
         .collect()
 }

@@ -12,8 +12,8 @@ use crate::auditing::{self, Auditable};
 mod admin;
 
 pub use admin::{
-    ADMIN_KEYS, AdminInput, EMPTY_ALLOWED_KEYS, EmptyMode, GLOBAL_ONLY_KEYS, ParsedOptions, admin_keys, parse_admin_options,
-    save_admin_options,
+    ADMIN_KEYS, AdminInput, EMPTY_ALLOWED_KEYS, EmptyMode, GLOBAL_ONLY_KEYS, ParsedOptions, admin_keys,
+    parse_admin_options, save_admin_options,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
