@@ -202,7 +202,7 @@ impl FormTpl {
     }
 }
 
-async fn load_forum(state: &AppState, forum_id: i64) -> Result<Forum, WebError> {
+pub(super) async fn load_forum(state: &AppState, forum_id: i64) -> Result<Forum, WebError> {
     forums::get_admin_forum(forum_id, &state.pool)
         .await?
         .ok_or(WebError::NotFound)
@@ -214,7 +214,7 @@ async fn has_threads(state: &AppState, forum_id: i64) -> Result<bool, WebError> 
     Ok(threads > 0)
 }
 
-async fn in_deletion_redirect(ctx: &Ctx, session: &Session) -> Result<Response, WebError> {
+pub(super) async fn in_deletion_redirect(ctx: &Ctx, session: &Session) -> Result<Response, WebError> {
     session.insert("flash", IN_DELETION).await?;
 
     Ok(Redirect::to(&domain_paths::admin_forums_url(&ctx.config)).into_response())

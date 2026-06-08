@@ -2,6 +2,36 @@
   color: var(--muted);
 }
 
+.cf-admin-settings-form {
+  .cf-admin-setting-note {
+    color: var(--muted);
+  }
+
+  .cf-admin-setting-remove {
+    display: block;
+    margin-block-start: 0.25em;
+  }
+
+  .cf-admin-setting-add-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    align-items: stretch;
+    max-width: var(--content-width);
+
+    select {
+      flex: 1 1 15em;
+      min-inline-size: 0;
+      margin: 0;
+    }
+
+    button {
+      flex: none;
+      margin: 0;
+    }
+  }
+}
+
 .cf-admin-warning {
   color: var(--error);
 }

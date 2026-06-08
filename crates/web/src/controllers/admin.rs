@@ -19,6 +19,7 @@ use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
 
 pub mod audit;
 pub mod forums;
+pub mod settings;
 pub mod users;
 
 const RECENT_AUDIT_ENTRIES: i64 = 10;

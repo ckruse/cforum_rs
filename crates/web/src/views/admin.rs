@@ -10,6 +10,8 @@ use crate::middlewares::context::Ctx;
 use crate::views::users::SortHeader;
 use crate::{helpers, paths};
 
+pub mod settings;
+
 #[derive(Debug)]
 pub struct AdminNavItem {
     pub label: &'static str,

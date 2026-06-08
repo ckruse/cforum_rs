@@ -214,6 +214,10 @@ where
                 .route("/", get(controllers::admin::show))
                 .route("/page-cache", post(controllers::admin::reset_page_cache))
                 .route("/audit", get(controllers::admin::audit::index))
+                .route(
+                    "/settings",
+                    get(controllers::admin::settings::edit).post(controllers::admin::settings::update),
+                )
                 .nest(
                     "/users",
                     Router::new()
@@ -243,6 +247,11 @@ where
                         .route(
                             "/{id}/delete",
                             get(controllers::admin::forums::delete_confirm).post(controllers::admin::forums::delete),
+                        )
+                        .route(
+                            "/{id}/settings",
+                            get(controllers::admin::settings::edit_forum)
+                                .post(controllers::admin::settings::update_forum),
                         ),
                 ),
         )

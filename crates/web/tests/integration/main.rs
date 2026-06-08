@@ -16,6 +16,7 @@ use tower_sessions::session::{Id, Record};
 
 mod admin;
 mod admin_forums;
+mod admin_settings;
 mod api;
 mod archive;
 mod badges;

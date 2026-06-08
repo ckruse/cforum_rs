@@ -61,6 +61,7 @@
       <button type="submit" class="cf-primary-btn">Speichern</button>
       <a class="cf-btn" href="{{ cf_domains::paths::admin_forums_url(ctx.config) }}">abbrechen</a>
       {%- if let Some(forum) = forum %}
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_forum_settings_url(ctx.config, forum.forum_id.clone()) }}">Einstellungen</a>
       <a class="cf-btn" href="{{ paths::forum_url(ctx, Some(forum)) }}">Forum ansehen</a>
       <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">Forum löschen</a>
       {%- endif %}

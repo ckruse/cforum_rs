@@ -1,0 +1,97 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="settings-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (key, label) in error_fields() %}<a href="#{{ field_id(key) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <p>{{ intro }}</p>
+
+  {%- if sections.len() > 1 %}
+  <nav class="cf-button-nav-list" aria-label="Abschnitte">
+    <ul>
+      {%- for section in sections %}
+      <li><a href="#settings-{{ section.id }}">{{ section.legend }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
+
+  <form class="cf-form cf-settings-form cf-admin-settings-form" method="post" action="{{ action }}" aria-labelledby="settings-title">
+    {%- if !sections.is_empty() %}
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Speichern</button>
+    {%- endif %}
+
+    {%- if sections.is_empty() %}
+    <p class="cf-no-data">Dieses Forum verwendet überall die globalen Einstellungen.</p>
+    {%- endif %}
+
+    {%- for section in sections %}
+    <fieldset id="settings-{{ section.id }}">
+      <legend>{{ section.legend }}</legend>
+
+      {%- for field in section.fields %}
+      <div class="cf-cgroup cf-admin-setting{% if !error_list(field.key).is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id(field.key) }}">{{ field.label }}{{ form_fields::field_errors(field.key) }}</label>
+        {%- if field.control == "select" %}
+        <select id="{{ field_id(field.key) }}" name="{{ field.key }}"{{ form_fields::described(field.key, field.note) }}>
+          <option value=""{% if field.value.is_empty() %} selected{% endif %}>{{ field.placeholder }}</option>
+          {%- for choice in field.choices %}
+          <option value="{{ choice.value }}"{% if field.value == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+        {%- else if field.control == "textarea" %}
+        <textarea id="{{ field_id(field.key) }}" name="{{ field.key }}" {{ field.attributes|safe }}{{ form_fields::described(field.key, field.note) }}>
+{{ field.value }}</textarea>
+        {%- else %}
+        <input id="{{ field_id(field.key) }}" name="{{ field.key }}" type="{{ field.input_type }}" value="{{ field.value }}" {{ field.attributes|safe }}{{ form_fields::described(field.key, field.note) }}>
+        {%- endif %}
+        <span class="help" id="{{ field.key }}-help">{% if !field.help.is_empty() %}{{ field.help }} {% endif %}<span class="cf-admin-setting-note">{{ field.note }}</span></span>
+        {%- if field.removable %}
+        <button type="submit" class="cf-btn cf-admin-setting-remove" name="remove" value="{{ field.key }}">entfernen<span class="visually-hidden"> („{{ field.label }}“, danach gilt der globale Wert)</span></button>
+        {%- endif %}
+      </div>
+      {%- endfor %}
+    </fieldset>
+    {%- endfor %}
+
+    <p class="form-actions">
+      {%- if !sections.is_empty() || forum.is_none() %}
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      {%- endif %}
+      <a class="cf-btn" href="{{ cancel }}">abbrechen</a>
+      {%- if let Some(forum) = forum %}
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">Forum bearbeiten</a>
+      {%- endif %}
+    </p>
+
+    {%- if !addable.is_empty() %}
+    <fieldset class="cf-admin-setting-add">
+      <legend>Weitere Einstellung überschreiben</legend>
+
+      <label for="setting_new_key">Einstellung</label>
+      <div class="cf-admin-setting-add-row">
+        <select id="setting_new_key" name="new_key">
+          {%- for group in addable %}
+          <optgroup label="{{ group.legend }}">
+            {%- for choice in group.choices %}
+            <option value="{{ choice.key }}">{{ choice.label }}</option>
+            {%- endfor %}
+          </optgroup>
+          {%- endfor %}
+        </select>
+        <button type="submit" class="cf-btn" name="add" value="1">hinzufügen</button>
+      </div>
+    </fieldset>
+    {%- endif %}
+  </form>
+{% endblock %}
