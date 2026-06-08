@@ -76,6 +76,7 @@
       {%- endif %}
       {{ form::text_field("jabber_id", "Jabber-ID", value("jabber_id"), "text", 0, "", false, "", "") }}
       {{ form::text_field("twitter_handle", "Twitter-Name", value("twitter_handle"), "text", 0, "", false, "", "") }}
+      {{ form::text_field("mastodon", "Mastodon", value("mastodon"), "text", 0, "@name@mastodon.social", false, "", "") }}
       {{ form::textarea("description", "Beschreibung", value("description"), "", "", "") }}
     </section>
     {%- endif %}

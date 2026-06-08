@@ -46,6 +46,10 @@
         <dt>Twitter-Handle</dt>
         <dd><a class="u-url" href="https://twitter.com/{{ handle }}" rel="nofollow">{{ handle }}</a></dd>
         {%- endif %}
+        {%- if let Some(mastodon) = personal.mastodon %}
+        <dt>Mastodon</dt>
+        <dd><a class="u-url" href="{{ mastodon.url }}" rel="me nofollow">{{ mastodon.handle }}</a></dd>
+        {%- endif %}
         {%- if let Some(url) = personal.url %}
         <dt>Homepage</dt>
         <dd>{% if personal.url_linkable %}<a class="u-url" href="{{ url }}" rel="nofollow">{{ url }}</a>{% else %}{{ url }}{% endif %}</dd>

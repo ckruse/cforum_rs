@@ -21,12 +21,13 @@ use crate::paths;
 use crate::thread_queries::visibility;
 use crate::views::users as views;
 
-const PERSONAL_KEYS: [&str; 6] = [
+const PERSONAL_KEYS: [&str; 7] = [
     "email",
     "url",
     "norelnofollow",
     "jabber_id",
     "twitter_handle",
+    "mastodon",
     "description",
 ];
 

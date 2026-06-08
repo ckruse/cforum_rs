@@ -3,7 +3,7 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
-use cf_domains::accounts::User;
+use cf_domains::accounts::{self, MastodonAccount, User};
 use cf_domains::messages::MessageWithThread;
 use cf_domains::profiles::{self, Column, ListedUser, ScorePage, TagCount, UserBadge};
 use cf_domains::{AppState, paths as domain_paths, settings, tags};
@@ -97,6 +97,7 @@ pub async fn index(
 struct Personal {
     jabber_id: Option<String>,
     twitter_handle: Option<String>,
+    mastodon: Option<MastodonAccount>,
     url: Option<String>,
     url_linkable: bool,
     description: Option<String>,
@@ -168,6 +169,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
         Some(Personal {
             jabber_id: present(options.jabber_id),
             twitter_handle: present(options.twitter_handle),
+            mastodon: options.mastodon.as_deref().and_then(accounts::parse_mastodon),
             url_linkable: url.as_deref().is_some_and(views::linkable_url),
             url,
             description: options

@@ -96,6 +96,8 @@ pub struct Options {
     pub jabber_id: Option<String>,
     #[serde(default, with = "cf_core::serde_tools::option_string")]
     pub twitter_handle: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    pub mastodon: Option<String>,
 
     /*
      * user settings: writing messages
@@ -300,6 +302,7 @@ impl Default for Options {
             description: None,
             jabber_id: None,
             twitter_handle: None,
+            mastodon: None,
 
             greeting: None,
             farewell: None,
@@ -408,6 +411,7 @@ impl Options {
                 .as_ref()
                 .or(fallback.twitter_handle.as_ref())
                 .cloned(),
+            mastodon: self.mastodon.as_ref().or(fallback.mastodon.as_ref()).cloned(),
 
             greeting: self.greeting.as_ref().or(fallback.greeting.as_ref()).cloned(),
             farewell: self.farewell.as_ref().or(fallback.farewell.as_ref()).cloned(),
@@ -562,6 +566,7 @@ impl Options {
             description: self.description,
             jabber_id: self.jabber_id,
             twitter_handle: self.twitter_handle,
+            mastodon: self.mastodon,
 
             greeting: self.greeting,
             farewell: self.farewell,
@@ -760,6 +765,7 @@ pub const USER_KEYS: &[&str] = &[
     "description",
     "jabber_id",
     "twitter_handle",
+    "mastodon",
     "greeting",
     "farewell",
     "signature",

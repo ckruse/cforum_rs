@@ -71,6 +71,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn mastodon(mut self, mastodon: Option<String>) -> Self {
+        self.options.mastodon = mastodon;
+        self
+    }
+
     pub fn standard_view(mut self, standard_view: Option<StandardView>) -> Self {
         self.options.standard_view = standard_view;
         self

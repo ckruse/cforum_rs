@@ -1,7 +1,8 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::{self, EmailChangeMailerJob, User};
-use cf_fixtures::UserBuilder;
+use cf_domains::groups::PermissionType;
+use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -101,6 +102,54 @@ async fn invalid_values_are_shown_again(pool: PgPool) {
     let body = super::body_text(response).await;
     assert!(body.contains("Die Adresse muss mit https:// beginnen!"), "{body}");
     assert!(body.contains(r#"value="http://example.org/my.css""#), "{body}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mastodon_accounts_are_validated(pool: PgPool) {
+    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    let forum = ForumBuilder::new()
+        .standard_permission(PermissionType::Read)
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = update(
+        &app,
+        &user,
+        &user,
+        &[
+            ("username", &user.username),
+            ("user_email", "han@example.org"),
+            ("mastodon", "rudi"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+
+    let body = super::body_text(response).await;
+    assert!(body.contains("Bitte geben Sie den Account als @name@instanz oder als Profil-Adresse an!"), "{body}");
+
+    let response = update(
+        &app,
+        &user,
+        &user,
+        &[
+            ("username", &user.username),
+            ("user_email", "han@example.org"),
+            ("mastodon", "@rudi@chaos.social"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(stored_options(&pool, &user).await, json!({ "mastodon": "@rudi@chaos.social" }));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

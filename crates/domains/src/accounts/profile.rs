@@ -5,7 +5,9 @@ use cf_core::validations::{self, FieldErrors};
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::{EmailChangeMailerJob, User, generate_token, hash_token, validate_email, validate_username};
+use super::{
+    EmailChangeMailerJob, User, generate_token, hash_token, parse_mastodon, validate_email, validate_username,
+};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::live::Affected;
@@ -70,6 +72,14 @@ fn validate_options(errors: &mut FieldErrors, options: &Options, conf: &Options)
         conf.url_black_list.as_deref().unwrap_or_default(),
         "Die Adresse sieht nach Spam aus!",
     );
+
+    if options
+        .mastodon
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty() && parse_mastodon(value).is_none())
+    {
+        errors.add("mastodon", "Bitte geben Sie den Account als @name@instanz oder als Profil-Adresse an!");
+    }
 
     for (field, value) in [
         ("own_css_file", options.own_css_file.as_deref()),

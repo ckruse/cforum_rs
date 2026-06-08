@@ -167,6 +167,41 @@ async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
+    let forum = public_forum(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let user = UserBuilder::new().create(&pool).await;
+
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(
+            OptionsBuilder::new()
+                .mastodon(Some("https://Chaos.Social/@rudi/".to_owned()))
+                .build(),
+        )
+        .create(&pool)
+        .await;
+
+    MessageBuilder::new()
+        .thread(&thread)
+        .user_id(user.user_id)
+        .created_at(date(2024, 3, 10).at(12, 0, 0, 0))
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get(&format!("/users/{}", user.user_id))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(
+        body.contains(r#"<a class="u-url" href="https://chaos.social/@rudi" rel="me nofollow">@rudi@chaos.social</a>"#),
+        "{body}"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn show_lists_negative_scores_and_badges(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
