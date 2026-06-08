@@ -252,7 +252,7 @@ pub fn description_html(ctx: &Ctx, user_id: i64, text: &str) -> Option<String> {
 }
 
 pub fn profile_values(user: &User, options: &Options) -> HashMap<String, String> {
-    let mut values = settings::option_values(options);
+    let mut values = settings::option_values(options, settings::USER_KEYS);
     values.insert("username".to_owned(), user.username.clone());
     values.insert("user_email".to_owned(), user.email.clone().unwrap_or_default());
 

@@ -75,7 +75,7 @@ fn validate_options(errors: &mut FieldErrors, options: &Options, conf: &Options)
         ("own_css_file", options.own_css_file.as_deref()),
         ("own_js_file", options.own_js_file.as_deref()),
     ] {
-        https_url(errors, field, value);
+        settings::https_url(errors, field, value);
     }
 
     for (field, value) in [
@@ -83,35 +83,11 @@ fn validate_options(errors: &mut FieldErrors, options: &Options, conf: &Options)
         ("date_format_index", options.date_format_index.as_deref()),
         ("date_format_post", options.date_format_post.as_deref()),
     ] {
-        date_format(errors, field, value);
+        settings::date_format(errors, field, value);
     }
 
     if options.autorefresh.is_some_and(|minutes| minutes < 0) {
         errors.add("autorefresh", "Der Wert darf nicht negativ sein!");
-    }
-}
-
-fn https_url(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
-    let Some(value) = value else {
-        return;
-    };
-
-    let valid = url::Url::parse(value.trim()).is_ok_and(|url| url.scheme() == "https" && url.host().is_some());
-
-    if !valid {
-        errors.add(field, "Die Adresse muss mit https:// beginnen!");
-    }
-}
-
-fn date_format(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
-    let Some(value) = value else {
-        return;
-    };
-
-    let now = jiff::Zoned::now();
-
-    if jiff::fmt::strtime::format(value, &now).is_err() {
-        errors.add(field, "Das Datumsformat ist ungültig!");
     }
 }
 

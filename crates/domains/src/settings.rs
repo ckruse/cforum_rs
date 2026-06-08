@@ -7,6 +7,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sqlx::{PgConnection, PgExecutor};
 
+use crate::auditing::{self, Auditable};
+
+mod admin;
+
+pub use admin::{
+    ADMIN_KEYS, AdminInput, EMPTY_ALLOWED_KEYS, EmptyMode, GLOBAL_ONLY_KEYS, ParsedOptions, admin_keys, parse_admin_options,
+    save_admin_options,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ArchiveBy {
@@ -193,13 +202,13 @@ pub struct Options {
      */
     #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
     pub locked: Option<bool>,
-    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    #[serde(default, with = "cf_core::serde_tools::option_string_keep_empty")]
     pub css_ressource: Option<String>,
-    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    #[serde(default, with = "cf_core::serde_tools::option_string_keep_empty")]
     pub js_ressource: Option<String>,
     #[serde(default, with = "cf_core::serde_tools::option_string_number")]
     pub pagination: Option<i64>,
-    #[serde(default, with = "cf_core::serde_tools::option_string")]
+    #[serde(default, with = "cf_core::serde_tools::option_string_keep_empty")]
     pub motd: Option<String>,
 
     /*
@@ -699,6 +708,23 @@ pub struct Settings {
     pub options: sqlx::types::Json<Options>,
 }
 
+impl Auditable for Settings {
+    const RELATION: &'static str = "settings";
+
+    fn audit_id(&self) -> i64 {
+        self.setting_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<Value, CoreError> {
+        Ok(serde_json::json!({
+            "setting_id": self.setting_id,
+            "forum_id": self.forum_id,
+            "user_id": self.user_id,
+            "options": auditing::to_json(&self.options.0)?,
+        }))
+    }
+}
+
 pub async fn load_forum_settings(forum_id: i64, db: impl PgExecutor<'_>) -> Result<Option<Settings>, CoreError> {
     sqlx::query_as!(Settings, "SELECT * FROM settings WHERE forum_id = $1", forum_id)
         .fetch_optional(db)
@@ -798,23 +824,108 @@ pub fn parse_user_options(values: &HashMap<String, String>, errors: &mut FieldEr
     serde_json::from_value(Value::Object(valid)).unwrap_or_default()
 }
 
-pub fn option_values(options: &Options) -> HashMap<String, String> {
+pub fn option_values(options: &Options, keys: &[&str]) -> HashMap<String, String> {
     let Ok(Value::Object(map)) = serde_json::to_value(options) else {
         return HashMap::new();
     };
 
     map.into_iter()
-        .filter(|(key, _)| USER_KEYS.contains(&key.as_str()))
-        .map(|(key, value)| {
+        .filter(|(key, _)| keys.contains(&key.as_str()))
+        .filter_map(|(key, value)| {
             let value = match value {
-                Value::Null => String::new(),
+                Value::Null => return None,
                 Value::String(value) => value,
                 value => value.to_string(),
             };
 
-            (key, value)
+            Some((key, value))
         })
         .collect()
+}
+
+pub(crate) fn https_url(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
+    let Some(value) = value else {
+        return;
+    };
+
+    let valid = url::Url::parse(value.trim()).is_ok_and(|url| url.scheme() == "https" && url.host().is_some());
+
+    if !valid {
+        errors.add(field, "Die Adresse muss mit https:// beginnen!");
+    }
+}
+
+pub(crate) fn date_format(errors: &mut FieldErrors, field: &str, value: Option<&str>) {
+    let Some(value) = value else {
+        return;
+    };
+
+    let now = jiff::Zoned::now();
+
+    if jiff::fmt::strtime::format(value, &now).is_err() {
+        errors.add(field, "Das Datumsformat ist ungültig!");
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Owner {
+    Global,
+    Forum(i64),
+    User(i64),
+}
+
+impl Owner {
+    fn ids(self) -> (Option<i64>, Option<i64>) {
+        match self {
+            Owner::Global => (None, None),
+            Owner::Forum(forum_id) => (Some(forum_id), None),
+            Owner::User(user_id) => (None, Some(user_id)),
+        }
+    }
+}
+
+async fn upsert_options(
+    owner: Owner,
+    removed: &[String],
+    set: Value,
+    db: &mut PgConnection,
+) -> Result<(Settings, bool), CoreError> {
+    let (forum_id, user_id) = owner.ids();
+
+    let updated = sqlx::query_as!(
+        Settings,
+        r#"
+        UPDATE settings
+        SET options = (COALESCE(options, '{}'::jsonb) - $3::text[]) || $4::jsonb
+        WHERE forum_id IS NOT DISTINCT FROM $1 AND user_id IS NOT DISTINCT FROM $2
+        RETURNING *
+        "#,
+        forum_id,
+        user_id,
+        removed,
+        set
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+
+    if let Some(updated) = updated {
+        return Ok((updated, false));
+    }
+
+    let created = sqlx::query_as!(
+        Settings,
+        r#"
+        INSERT INTO settings (forum_id, user_id, options) VALUES ($1, $2, $3)
+        RETURNING *
+        "#,
+        forum_id,
+        user_id,
+        set
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    Ok((created, true))
 }
 
 pub async fn save_user_options(
@@ -843,26 +954,7 @@ pub async fn save_user_options(
         }
     }
 
-    let set = Value::Object(set);
-
-    let updated = sqlx::query!(
-        r#"
-        UPDATE settings
-        SET options = (COALESCE(options, '{}'::jsonb) - $2::text[]) || $3::jsonb
-        WHERE user_id = $1 AND forum_id IS NULL
-        "#,
-        user_id,
-        &removed,
-        set
-    )
-    .execute(&mut *db)
-    .await?;
-
-    if updated.rows_affected() == 0 {
-        sqlx::query!("INSERT INTO settings (user_id, options) VALUES ($1, $2)", user_id, set)
-            .execute(&mut *db)
-            .await?;
-    }
+    upsert_options(Owner::User(user_id), &removed, Value::Object(set), db).await?;
 
     Ok(())
 }
