@@ -108,15 +108,6 @@ impl Subnav {
             items.push(SubnavItem::link("RSS-Feed", domain_paths::thread_rss_url(config, thread_forum, thread)));
         }
 
-        if ctx.is_admin() {
-            items.push(SubnavItem::Link {
-                label: "Verwaltung".to_owned(),
-                url: domain_paths::admin_url(config),
-                current: ctx.original_path == "/admin",
-                nofollow: false,
-            });
-        }
-
         if ctx.can_moderate
             && let Some(base) = page.view_all_base.as_deref()
         {

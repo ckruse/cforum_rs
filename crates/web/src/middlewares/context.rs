@@ -9,7 +9,7 @@ use cf_core::config::Config;
 use cf_domains::abilities::visible_forum;
 use cf_domains::accounts::{ContextCount, SessionUser};
 use cf_domains::forums::Forum;
-use cf_domains::policies::{Actor, ModerateForum, Policy};
+use cf_domains::policies::{Actor, CreateThread, ModerateForum, Policy};
 use cf_domains::search::sections;
 use cf_domains::settings::Options;
 use cf_domains::visibility::{Deleted, Visibility};
@@ -103,6 +103,16 @@ impl Ctx {
 
     pub fn is_admin(&self) -> bool {
         self.current_user.as_ref().is_some_and(|u| u.admin)
+    }
+
+    pub fn may_create_thread(&self) -> bool {
+        match self.current_forum.as_deref() {
+            Some(forum) => CreateThread::new(self.actor(), forum).allowed(),
+            None => self
+                .visible_forums
+                .iter()
+                .any(|forum| CreateThread::new(self.actor(), forum).allowed()),
+        }
     }
 
     pub fn user_id(&self) -> Option<i64> {

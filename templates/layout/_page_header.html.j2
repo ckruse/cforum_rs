@@ -20,6 +20,9 @@
 
 <nav class="quicklinks" aria-label="Hauptnavigation">
   <ul>
+    {% if ctx.may_create_thread() %}
+    <li><a href="{{ crate::paths::new_thread_url(ctx) }}">neuer Beitrag</a></li>
+    {% endif %}
     <li><a href="/"{% if ctx.original_path == "/" %} aria-current="page"{% endif %}>Übersicht</a></li>
 
     <li class="cf-dropdown">
