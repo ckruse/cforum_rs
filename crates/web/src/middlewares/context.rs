@@ -16,6 +16,7 @@ use cf_domains::visibility::{Deleted, Visibility};
 use cf_domains::{AppState, accounts, messages, moderation_queue, paths};
 use tower_sessions::Session;
 
+use crate::csp::OwnAssets;
 use crate::error::WebError;
 use crate::middlewares::url_rewrite::OriginalPath;
 use crate::url_flags::{UrlFlags, url_flags};
@@ -249,6 +250,8 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         lock,
     }));
 
+    let own_assets = OwnAssets::from_settings(&ctx.settings);
+
     let mut response = if hidden_forum {
         WebError::NotFound.response(ctx)
     } else if blocked {
@@ -265,6 +268,8 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
 
     if anonymous {
         response.extensions_mut().insert(Anonymous);
+    } else if let Some(own) = own_assets {
+        response.extensions_mut().insert(own);
     }
 
     response

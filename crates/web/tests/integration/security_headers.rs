@@ -1,11 +1,13 @@
-use axum::http::{StatusCode, header};
+use axum::body::Body;
+use axum::http::{Response, StatusCode, header};
+use cf_fixtures::{ForumBuilder, OptionsBuilder, SettingsBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn every_response_has_referrer_policy(pool: PgPool) {
+async fn every_response_has_security_headers(pool: PgPool) {
     let app = App::new(pool).await;
 
     let cases = [
@@ -26,5 +28,79 @@ async fn every_response_has_referrer_policy(pool: PgPool) {
                 .and_then(|value| value.to_str().ok()),
             "{status}"
         );
+        assert!(csp(&response).contains("object-src 'none'"), "{status}");
     }
+}
+
+fn csp(response: &Response<Body>) -> String {
+    response
+        .headers()
+        .get(header::CONTENT_SECURITY_POLICY)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn policy_allows_admin_resources_of_all_forums(pool: PgPool) {
+    let forum = ForumBuilder::new().slug("technik").create(&pool).await;
+
+    SettingsBuilder::new()
+        .options(
+            OptionsBuilder::new()
+                .js_ressource(Some("https://global.example.org/a.js".to_owned()))
+                .build(),
+        )
+        .create(&pool)
+        .await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(
+            OptionsBuilder::new()
+                .css_ressource(Some("https://forum.example.org/a.css".to_owned()))
+                .build(),
+        )
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let policy = csp(&cf_fixtures::get("/all").send(&app.router).await);
+
+    assert!(policy.contains("script-src 'self' http://localhost:4001 https://global.example.org;"), "{policy}");
+    assert!(policy.contains("style-src 'self' http://localhost:4001 https://forum.example.org;"), "{policy}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn policy_allows_own_inline_js_by_hash(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(OptionsBuilder::new().own_js(Some("alert(1);".to_owned())).build())
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::get("/all")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    let policy = csp(&response);
+    let body = super::body_text(response).await;
+
+    assert!(policy.contains("'sha256-5jFwrAK0UV47oFbVg/iCCBbxD8X1w+QvoOUepu4C2YA='"), "{policy}");
+    assert!(body.contains("<script>alert(1);</script>"), "{body}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn cached_pages_get_the_same_policy(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let first = cf_fixtures::get("/all").send(&app.router).await;
+    let second = cf_fixtures::get("/all").send(&app.router).await;
+
+    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+    assert_eq!(csp(&first), csp(&second));
 }

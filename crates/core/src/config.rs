@@ -54,6 +54,8 @@ pub struct Config {
     pub trusted_proxies: Vec<IpAddr>,
 
     pub page_cache_dir: PathBuf,
+
+    pub csp_img_sources: Vec<String>,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -158,6 +160,11 @@ pub fn from_env() -> Result<Config, ConfigError> {
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| "./cache/pages".into()),
+        csp_img_sources: env::var("CSP_IMG_SOURCES")
+            .unwrap_or_else(|_| "https://*.selfhtml.org".to_owned())
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect(),
         mail,
         trusted_proxies,
     })

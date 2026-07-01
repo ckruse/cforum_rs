@@ -211,6 +211,36 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn motd(mut self, motd: Option<String>) -> Self {
+        self.options.motd = motd;
+        self
+    }
+
+    pub fn own_css(mut self, own_css: Option<String>) -> Self {
+        self.options.own_css = own_css;
+        self
+    }
+
+    pub fn own_js(mut self, own_js: Option<String>) -> Self {
+        self.options.own_js = own_js;
+        self
+    }
+
+    pub fn own_js_file(mut self, own_js_file: Option<String>) -> Self {
+        self.options.own_js_file = own_js_file;
+        self
+    }
+
+    pub fn css_ressource(mut self, css_ressource: Option<String>) -> Self {
+        self.options.css_ressource = css_ressource;
+        self
+    }
+
+    pub fn js_ressource(mut self, js_ressource: Option<String>) -> Self {
+        self.options.js_ressource = js_ressource;
+        self
+    }
+
     pub fn build(self) -> Options {
         self.options
     }

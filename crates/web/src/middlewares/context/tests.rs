@@ -6,7 +6,7 @@ use axum::{Json, Router};
 use cf_domains::accounts::User;
 use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, OptionsBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -167,8 +167,8 @@ async fn context_describes_request(pool: PgPool) {
 
 #[test]
 fn motds_lists_global_and_forum_once() {
-    let global: Options = serde_json::from_value(json!({"motd": "global"})).unwrap();
-    let forum: Options = serde_json::from_value(json!({"motd": "forum"})).unwrap();
+    let global = OptionsBuilder::new().motd(Some("global".to_owned())).build();
+    let forum = OptionsBuilder::new().motd(Some("forum".to_owned())).build();
 
     assert_eq!(motds(&global, &forum), vec!["global".to_owned(), "forum".to_owned()]);
     assert_eq!(motds(&global, &global.clone()), vec!["global".to_owned()]);

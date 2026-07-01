@@ -19,6 +19,7 @@ use tower_sessions::{CachingSessionStore, SessionManagerLayer, SessionStore};
 
 pub mod assets;
 mod controllers;
+mod csp;
 mod error;
 mod helpers;
 mod identity;
@@ -356,7 +357,7 @@ where
         .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
-        .layer(from_fn(middlewares::security_headers::set_headers))
+        .layer(from_fn_with_state(state.clone(), middlewares::security_headers::set_headers))
 }
 
 pub fn setup_session_stores(

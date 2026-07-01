@@ -2,7 +2,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::{self, EmailChangeMailerJob, User};
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -233,12 +233,15 @@ async fn avatars_are_converted_and_removed(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn own_css_is_disabled_on_the_edit_page(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
-    sqlx::query("INSERT INTO settings (user_id, options) VALUES ($1, $2)")
-        .bind(user.user_id)
-        .bind(json!({ "own_css": "body { color: hotpink }" }))
-        .execute(&pool)
-        .await
-        .unwrap();
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(
+            OptionsBuilder::new()
+                .own_css(Some("body { color: hotpink }".to_owned()))
+                .build(),
+        )
+        .create(&pool)
+        .await;
     let app = App::new(pool).await;
 
     let elsewhere = super::body_text(get(&app, &format!("/users/{}", user.user_id), &user).await).await;
