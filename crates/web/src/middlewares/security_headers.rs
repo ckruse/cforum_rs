@@ -14,6 +14,7 @@ pub async fn set_headers(State(state): State<AppState>, request: Request, next: 
 
     // needed for CSRF; do not change to `no-referrer`!
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("same-origin"));
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
 
     match HeaderValue::from_str(&policy) {
         Ok(value) => {

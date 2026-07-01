@@ -28,6 +28,14 @@ async fn every_response_has_security_headers(pool: PgPool) {
                 .and_then(|value| value.to_str().ok()),
             "{status}"
         );
+        assert_eq!(
+            Some("nosniff"),
+            response
+                .headers()
+                .get(header::X_CONTENT_TYPE_OPTIONS)
+                .and_then(|value| value.to_str().ok()),
+            "{status}"
+        );
         assert!(csp(&response).contains("object-src 'none'"), "{status}");
     }
 }
