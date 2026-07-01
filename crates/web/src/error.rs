@@ -23,6 +23,8 @@ pub enum WebError {
     Internal(String),
     #[error("too many requests")]
     TooManyRequests(Duration),
+    #[error("Das Forum ist zurzeit gesperrt. Bitte versuche es später noch einmal.")]
+    Locked,
 }
 
 impl From<tower_sessions::session::Error> for WebError {
@@ -45,6 +47,7 @@ impl WebError {
                 StatusCode::FORBIDDEN
             }
             Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
+            Self::Locked => StatusCode::SERVICE_UNAVAILABLE,
             Self::Internal(_)
             | Self::Core(CoreError::Config(_))
             | Self::Core(CoreError::Sqlx(_))
@@ -61,6 +64,7 @@ impl WebError {
             Self::Forbidden | Self::Core(CoreError::Forbidden) => "Zugriff verboten",
             Self::Internal(_) => "Allgemeiner Fehler",
             Self::TooManyRequests(_) => "Zu viele Anfragen",
+            Self::Locked => "Das Forum ist gesperrt",
             Self::Core(CoreError::AuthenticationFailed) => "Autentifizierung ist fehlgeschlagen",
             Self::Core(CoreError::Config(_)) => "Konfigurationsfehler",
             Self::Core(CoreError::Sqlx(_)) => "Datenbank-Fehler",

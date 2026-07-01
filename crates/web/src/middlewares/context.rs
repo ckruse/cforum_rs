@@ -13,7 +13,7 @@ use cf_domains::policies::{Actor, CreateThread, ModerateForum, Policy};
 use cf_domains::search::sections;
 use cf_domains::settings::Options;
 use cf_domains::visibility::{Deleted, Visibility};
-use cf_domains::{AppState, accounts, messages, moderation_queue};
+use cf_domains::{AppState, accounts, messages, moderation_queue, paths};
 use tower_sessions::Session;
 
 use crate::error::WebError;
@@ -48,6 +48,18 @@ pub struct Inner {
     pub motds: Vec<String>,
     pub own_assets: bool,
     pub access_generation: u64,
+    pub lock: Option<Lock>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lock {
+    Global,
+    Forum,
+}
+
+pub struct LockNotice {
+    pub text: &'static str,
+    pub settings_url: String,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +117,23 @@ impl Ctx {
         self.current_user.as_ref().is_some_and(|u| u.admin)
     }
 
+    pub fn admin_lock_notice(&self) -> Option<LockNotice> {
+        if !self.is_admin() {
+            return None;
+        }
+
+        match (self.lock?, self.current_forum.as_deref()) {
+            (Lock::Forum, Some(forum)) => Some(LockNotice {
+                text: "Dieses Forum ist gesperrt. Nur Admins haben Zugriff.",
+                settings_url: paths::admin_forum_settings_url(&self.config, forum.forum_id),
+            }),
+            _ => Some(LockNotice {
+                text: "Das Foren-System ist gesperrt. Nur Admins haben Zugriff.",
+                settings_url: paths::admin_settings_url(&self.config),
+            }),
+        }
+    }
+
     pub fn may_create_thread(&self) -> bool {
         match self.current_forum.as_deref() {
             Some(forum) => CreateThread::new(self.actor(), forum).allowed(),
@@ -154,6 +183,7 @@ impl Ctx {
 pub async fn load(State(state): State<AppState>, session: Session, mut request: Request, next: Next) -> Response {
     let access_generation = state.live.access_generation();
     let current_user = session_user(&state, &session).await;
+    let is_admin = current_user.as_ref().is_some_and(|u| u.admin);
     let visible_forums = visible_forums(&state, current_user.as_deref());
 
     let requested_forum = request.extensions().get::<Arc<Forum>>().cloned();
@@ -161,6 +191,22 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         .as_ref()
         .is_some_and(|forum| !visible_forums.iter().any(|f| f.forum_id == forum.forum_id));
     let current_forum = if hidden_forum { None } else { requested_forum };
+
+    let lock = lock(&state, current_forum.as_deref());
+    let blocked = !is_admin
+        && match lock {
+            Some(Lock::Global) => !lock_exempt(request.uri().path()),
+            Some(Lock::Forum) => true,
+            None => false,
+        };
+    let visible_forums = if is_admin {
+        visible_forums
+    } else {
+        visible_forums
+            .into_iter()
+            .filter(|forum| !locked(&state, Some(forum.forum_id)))
+            .collect()
+    };
 
     let anonymous = current_user.is_none();
     let original_path = original_path(&request);
@@ -192,10 +238,13 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         current_forum,
         visible_forums,
         moderated_forums,
+        lock,
     }));
 
     let mut response = if hidden_forum {
         WebError::NotFound.response(ctx)
+    } else if blocked {
+        WebError::Locked.response(ctx)
     } else {
         request.extensions_mut().insert(ctx.clone());
         let response = next.run(request).await;
@@ -211,6 +260,24 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     }
 
     response
+}
+
+fn locked(state: &AppState, forum_id: Option<i64>) -> bool {
+    state.settings(forum_id).locked == Some(true)
+}
+
+fn lock(state: &AppState, forum: Option<&Forum>) -> Option<Lock> {
+    if locked(state, None) {
+        Some(Lock::Global)
+    } else if forum.is_some_and(|forum| locked(state, Some(forum.forum_id))) {
+        Some(Lock::Forum)
+    } else {
+        None
+    }
+}
+
+fn lock_exempt(path: &str) -> bool {
+    matches!(path, "/login" | "/logout")
 }
 
 async fn session_user(state: &AppState, session: &Session) -> Option<Arc<SessionUser>> {

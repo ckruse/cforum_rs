@@ -206,6 +206,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn locked(mut self, locked: Option<bool>) -> Self {
+        self.options.locked = locked;
+        self
+    }
+
     pub fn build(self) -> Options {
         self.options
     }

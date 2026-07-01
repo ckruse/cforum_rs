@@ -31,6 +31,7 @@ mod images;
 mod interesting;
 mod invisible_threads;
 mod live;
+mod locked;
 mod mails;
 mod mark_all_read;
 mod message_versions;

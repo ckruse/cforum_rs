@@ -1,0 +1,6 @@
+{% if let Some(notice) = ctx.admin_lock_notice() %}
+  <aside class="cf-lock-notice" aria-labelledby="cf-lock-notice-title">
+    <h2 id="cf-lock-notice-title" class="cf-lock-notice-title">Gesperrt</h2>
+    <p>{{ notice.text }} <a href="{{ notice.settings_url }}">Sperre aufheben</a></p>
+  </aside>
+{% endif %}

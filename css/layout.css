@@ -271,6 +271,34 @@ main h1 {
   padding-block-start: 0.7em;
 }
 
+.cf-lock-notice {
+  max-width: var(--content-width);
+  margin: 0.5em;
+  padding: 0.6em 0.5em 0.6em 0.7em;
+  border: 1px solid var(--warning);
+  border-inline-start-width: 0.4em;
+  border-radius: var(--radius-box);
+  background: var(--warning-background);
+  color: var(--warning);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+.cf-lock-notice-title {
+  margin: 0 0 0.3em;
+  font-size: 1.1em;
+  font-weight: bold;
+}
+
 .cf-motd-list {
   display: grid;
   gap: var(--space);
@@ -413,6 +441,7 @@ main h1 {
   }
 
   .cf-page-header,
+  .cf-lock-notice,
   .cf-motd-list,
   main {
     margin: 0.5em 2em;
