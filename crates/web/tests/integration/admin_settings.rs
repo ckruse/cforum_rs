@@ -1,6 +1,7 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
+use cf_domains::groups::PermissionType;
 use cf_fixtures::{ForumBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -260,4 +261,37 @@ async fn forum_settings_for_unknown_or_deleted_forums(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/forums"), super::location(&response));
     assert_eq!(None, stored_options(&pool, Some(forum.forum_id)).await);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn resources_are_loaded_and_can_be_overridden_per_forum(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let forum = ForumBuilder::new()
+        .slug("technik")
+        .standard_permission(PermissionType::Read)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    post(
+        &app,
+        &admin,
+        "/admin/settings",
+        &[
+            ("css_ressource", "https://example.com/a.css"),
+            ("js_ressource", "https://example.com/a.js"),
+        ],
+    )
+    .await;
+    post(&app, &admin, &format!("/admin/forums/{}/settings", forum.forum_id), &[("css_ressource", "")]).await;
+
+    let body = super::body_text(cf_fixtures::get("/all").send(&app.router).await).await;
+
+    assert!(body.contains(r#"<link rel="stylesheet" href="https://example.com/a.css">"#), "{body}");
+    assert!(body.contains(r#"<script src="https://example.com/a.js"></script>"#), "{body}");
+
+    let body = super::body_text(cf_fixtures::get("/technik").send(&app.router).await).await;
+
+    assert!(!body.contains("https://example.com/a.css"), "{body}");
+    assert!(body.contains(r#"<script src="https://example.com/a.js"></script>"#), "{body}");
 }

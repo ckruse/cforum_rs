@@ -113,6 +113,14 @@ impl Ctx {
         self.moderated_forums.iter().map(|f| f.forum_id).collect()
     }
 
+    pub fn css_resource(&self) -> Option<&str> {
+        self.settings.css_ressource.as_deref().filter(|s| !s.trim().is_empty())
+    }
+
+    pub fn js_resource(&self) -> Option<&str> {
+        self.settings.js_ressource.as_deref().filter(|s| !s.trim().is_empty())
+    }
+
     pub fn is_admin(&self) -> bool {
         self.current_user.as_ref().is_some_and(|u| u.admin)
     }

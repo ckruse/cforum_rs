@@ -9,6 +9,12 @@
 
     <link rel="stylesheet" href="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
     <script type="module" src="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>
+    {%- if let Some(href) = ctx.css_resource() %}
+    <link rel="stylesheet" href="{{ href }}">
+    {%- endif %}
+    {%- if let Some(src) = ctx.js_resource() %}
+    <script src="{{ src }}"></script>
+    {%- endif %}
 
     <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon.svg") }}" data-new-href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon-new.svg") }}">
     <link rel="apple-touch-icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
