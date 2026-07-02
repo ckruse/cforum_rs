@@ -19,6 +19,7 @@ use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
 
 pub mod audit;
 pub mod forums;
+pub mod groups;
 pub mod new_profiles;
 pub mod settings;
 pub mod users;

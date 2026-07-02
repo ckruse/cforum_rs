@@ -176,6 +176,7 @@
 
 .cf-admin-users-table,
 .cf-admin-forums-table,
+.cf-admin-groups-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -210,7 +211,8 @@
   }
 
   .username,
-  .forum-name {
+  .forum-name,
+  .group-name {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
@@ -269,6 +271,7 @@
 @media (min-width: 70em) {
   .cf-admin-users-table,
   .cf-admin-forums-table,
+  .cf-admin-groups-table,
   .cf-admin-new-profiles-table {
     display: table;
 
@@ -450,5 +453,59 @@
       align-self: auto;
       min-block-size: 2.25em;
     }
+  }
+}
+
+.cf-admin-group-memberlist,
+.cf-admin-group-rows {
+  margin: 0 0 1em;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-admin-group-memberlist {
+  max-width: var(--content-width);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    padding-block: 0.25em;
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .cf-admin-group-member-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cf-btn {
+    margin-inline-start: auto;
+  }
+}
+
+.cf-admin-group-permission {
+  display: grid;
+  gap: 0 1em;
+  max-width: var(--content-width);
+
+  .cf-cgroup,
+  .cf-admin-group-permission-actions {
+    margin-block-end: 0.75em;
+  }
+}
+
+.cf-admin-group-permissions > [data-group-add-row] {
+  margin-block-end: 1em;
+}
+
+@media (min-width: 35em) {
+  .cf-admin-group-permission {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
   }
 }

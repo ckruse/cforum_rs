@@ -24,6 +24,8 @@ pub struct UsersParams {
     s: String,
     #[serde(default, rename = "match")]
     matching: profiles::NameMatch,
+    #[serde(default, rename = "self")]
+    include_self: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -44,7 +46,7 @@ pub async fn users(
     let users = if term.is_empty() {
         Vec::new()
     } else {
-        let except = ctx.user_id();
+        let except = if params.include_self { None } else { ctx.user_id() };
         profiles::suggest_users(term, params.matching, except, MAX_SUGGESTIONS, &state.pool).await?
     };
 

@@ -15,9 +15,15 @@ const NOTHING_FOUND = "Keine Benutzer gefunden.";
 
 let selectors = 0;
 
-export const findUsers: FindUsers = async (term, signal) => {
+export const findUsers = async (
+  term: string,
+  signal: AbortSignal,
+  includeSelf = false,
+): Promise<FoundUser[] | undefined> => {
+  const self = includeSelf ? "&self=true" : "";
+
   try {
-    const response = await fetch(`/api/users?s=${encodeURIComponent(term)}`, {
+    const response = await fetch(`/api/users?s=${encodeURIComponent(term)}${self}`, {
       signal,
       credentials: "same-origin",
       headers: { accept: "application/json" },
@@ -189,7 +195,7 @@ export class UserSelector {
   }
 }
 
-export const setupUserSelectors = (root: Document = document): UserSelector[] =>
+export const setupUserSelectors = (root: ParentNode = document): UserSelector[] =>
   [...root.querySelectorAll<HTMLInputElement>(userSelectorInputSelector)].map(
     (input) => new UserSelector(input),
   );

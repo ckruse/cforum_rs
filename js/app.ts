@@ -7,6 +7,8 @@ import {
   confirmButtonSelector,
   editorSelector,
   flagFormSelector,
+  groupMemberSearchSelector,
+  groupRowsSelector,
   messageVotingSelector,
   highlightSelector,
   liveSelector,
@@ -33,6 +35,14 @@ if (document.querySelector(tagsCloudSelector)) {
 
 if (document.querySelector(userSelectorInputSelector)) {
   void import("./user-selector").then(({ setupUserSelectors }) => setupUserSelectors());
+}
+
+if (document.querySelector(groupRowsSelector)) {
+  void import("./group-rows").then(({ setupGroupRows }) => setupGroupRows());
+}
+
+if (document.querySelector(groupMemberSearchSelector)) {
+  void import("./group-members").then(({ setupGroupMembers }) => setupGroupMembers());
 }
 
 if (document.querySelector(editorSelector)) {

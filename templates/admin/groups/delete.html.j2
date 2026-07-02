@@ -1,0 +1,18 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_group_url(ctx.config, group.group_id.clone()) }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
+    <p id="delete-warning"><strong>Achtung!</strong> Das Löschen dieser Gruppe kann nicht rückgängig gemacht werden. Ihre {{ helpers::number(members) }} Mitglieder verlieren die {{ helpers::number(permissions) }} Forenrechte der Gruppe sofort; die Benutzerkonten selbst bleiben erhalten.</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Gruppe löschen</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_edit_group_url(ctx.config, group.group_id.clone()) }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

@@ -6,6 +6,7 @@ mod badges;
 mod cites;
 mod effects;
 mod forums;
+mod groups;
 mod jobs;
 mod media;
 mod messages;

@@ -38,12 +38,15 @@ async fn user_suggestions_match_active_users_by_substring(pool: PgPool) {
     let anonymous = get_json(&app, "/api/users?s=al", None).await;
     let session = super::logged_in_session(&app.store, &me).await;
     let signed_in = get_json(&app, "/api/users?s=al", Some(super::session_cookie(session))).await;
+    let session = super::logged_in_session(&app.store, &me).await;
+    let with_self = get_json(&app, "/api/users?s=al&self=true", Some(super::session_cookie(session))).await;
     let prefix = get_json(&app, "/api/users?s=al&match=prefix", None).await;
     let wildcard = get_json(&app, "/api/users?s=al_", None).await;
     let empty = get_json(&app, "/api/users?s=%20", None).await;
 
     assert_eq!(vec!["Alma", "Alice", "Albert", "Natalie", "al_x"], names(&anonymous));
     assert_eq!(vec!["Alice", "Albert", "Natalie", "al_x"], names(&signed_in));
+    assert_eq!(vec!["Alma", "Alice", "Albert", "Natalie", "al_x"], names(&with_self));
     assert_eq!(vec!["Alma", "Alice", "Albert", "al_x"], names(&prefix));
     assert_eq!(vec!["al_x"], names(&wildcard));
     assert_eq!(Vec::<&str>::new(), names(&empty));

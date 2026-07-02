@@ -1,5 +1,9 @@
 export const tagsCloudSelector = "[data-tags-cloud]";
 export const userSelectorInputSelector = 'input[data-user-selector="single"]';
+export const groupAddRowSelector = "button[data-group-add-row]";
+export const groupRemoveRowSelector = "button[data-group-remove-row]";
+export const groupRowsSelector = "[data-group-rows]";
+export const groupMemberSearchSelector = "input[data-group-member-search]";
 export const inlineAnswerSelector = "a[data-inline-answer]";
 export const editorSelector = `cf-editor, cf-posting-form, cf-tag-input, ${inlineAnswerSelector}`;
 export const validatedFormSelector = "form[data-validate]";

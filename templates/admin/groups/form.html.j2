@@ -1,0 +1,64 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+{%- import "admin/groups/_rows.html.j2" as rows_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="group-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form cf-admin-group-form" method="post" action="{{ action }}" aria-labelledby="group-form-title">
+    <fieldset>
+      <legend>Allgemein</legend>
+
+      {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "autocomplete=\"off\"") }}
+    </fieldset>
+
+    <fieldset id="{{ field_id("members") }}" class="cf-admin-group-members{% if !error_list("members").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("members", "") }}>
+      <legend>Mitglieder{{ form_fields::legend_errors("members") }}</legend>
+
+      <ul class="cf-admin-group-memberlist" data-group-rows="members">
+        {%- for member in members %}
+        {{ rows_fields::member_row(member.user_id.to_string(), member.username, avatar(member).unwrap_or_default()) }}
+        {%- endfor %}
+      </ul>
+      <p class="cf-no-data" data-group-rows-empty{% if !members.is_empty() %} hidden{% endif %}>Die Gruppe hat noch keine Mitglieder.</p>
+      <template data-group-row-template="members">{{ rows_fields::member_row("", "", "") }}</template>
+
+      <div class="cf-cgroup">
+        <label for="group_member_search">Benutzer hinzufügen</label>
+        <input id="group_member_search" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-group-member-search aria-describedby="group_member_search-help">
+        <p class="help" id="group_member_search-help">Benutzernamen eingeben und einen Treffer auswählen.</p>
+      </div>
+    </fieldset>
+
+    <fieldset id="{{ field_id("permissions") }}" class="cf-admin-group-permissions{% if !error_list("permissions").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("permissions", "permissions") }}>
+      <legend>Forenrechte{{ form_fields::legend_errors("permissions") }}</legend>
+
+      <p class="help" id="permissions-help">Gruppenrechte ergänzen das Standard-Recht des Forums.</p>
+      <ul class="cf-admin-group-rows" data-group-rows="permissions">
+        {%- for row in data.permissions %}
+        {{ rows_fields::permission_row(loop.index.to_string(), row) }}
+        {%- endfor %}
+      </ul>
+      <template data-group-row-template="permissions">{{ rows_fields::permission_row("__index__", blank_row) }}</template>
+      <button type="button" class="cf-btn" data-group-add-row="permissions">Forenrecht hinzufügen</button>
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_groups_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(group) = group %}
+      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_group_url(ctx.config, group.group_id.clone()) }}">Gruppe löschen</a>
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

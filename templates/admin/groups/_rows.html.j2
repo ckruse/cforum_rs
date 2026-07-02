@@ -1,0 +1,35 @@
+{%- macro member_row(user_id, username, avatar) -%}
+  <li data-username="{{ username }}">
+    <img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">
+    <span class="cf-admin-group-member-name">{{ username }}</span>
+    <input type="hidden" name="user_ids" value="{{ user_id }}">
+    <button type="button" class="cf-btn" data-group-remove-row="members">Benutzer<span class="visually-hidden"> „<span data-group-member-label>{{ username }}</span>“</span> löschen</button>
+  </li>
+{%- endmacro -%}
+
+{%- macro permission_row(index, row) -%}
+  <li>
+    <fieldset class="cf-admin-group-permission">
+      <legend class="visually-hidden">Recht {{ index }}</legend>
+      <div class="cf-cgroup">
+        <label for="group_permission_forum_{{ index }}">Forum</label>
+        <select id="group_permission_forum_{{ index }}" name="permission_forum">
+          {%- for forum in forums.iter() %}
+          <option value="{{ forum.forum_id }}"{% if forum_selected(row, forum) %} selected{% endif %}>{{ forum.name }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+      <div class="cf-cgroup">
+        <label for="group_permission_{{ index }}">Recht</label>
+        <select id="group_permission_{{ index }}" name="permission">
+          {%- for choice in permissions %}
+          <option value="{{ choice.value }}"{% if row.permission == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+      <div class="cf-admin-group-permission-actions">
+        <button type="button" class="cf-btn" data-group-remove-row="permissions">Recht<span class="visually-hidden"> {{ index }}</span> löschen</button>
+      </div>
+    </fieldset>
+  </li>
+{%- endmacro -%}

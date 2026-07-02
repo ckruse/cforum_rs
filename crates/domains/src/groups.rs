@@ -1,8 +1,18 @@
 use cf_core::CoreError;
 use jiff_sqlx::DateTime;
-use sqlx::PgExecutor;
+use serde::Serialize;
+use sqlx::{PgConnection, PgExecutor};
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+use crate::auditing::{self, Auditable};
+
+mod admin;
+
+pub use admin::{
+    AdminListedGroup, GroupData, GroupMember, PermissionRow, create_group, delete_group, get_group, group_counts,
+    list_admin_groups, list_group_members, list_group_permissions, list_members_by_ids, update_group,
+};
+
+#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
 pub struct Group {
     pub group_id: i64,
     pub name: String,
@@ -40,6 +50,13 @@ impl PermissionType {
         PermissionType::KnownWrite,
     ];
 
+    pub const GROUP: [PermissionType; 4] = [
+        PermissionType::Read,
+        PermissionType::Answer,
+        PermissionType::Write,
+        PermissionType::Moderate,
+    ];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Moderate => "moderate",
@@ -56,6 +73,58 @@ impl PermissionType {
         Self::STANDARD
             .into_iter()
             .find(|permission| permission.as_str() == value)
+    }
+
+    pub fn group_from_str(value: &str) -> Option<Self> {
+        Self::GROUP.into_iter().find(|permission| permission.as_str() == value)
+    }
+}
+
+#[derive(Serialize)]
+struct AuditedPermission {
+    forum_id: i64,
+    permission: PermissionType,
+}
+
+#[derive(Serialize)]
+struct AuditedGroup<'a> {
+    #[serde(flatten)]
+    group: &'a Group,
+    user_ids: Vec<i64>,
+    permissions: Vec<AuditedPermission>,
+}
+
+impl Auditable for Group {
+    const RELATION: &'static str = "groups";
+
+    fn audit_id(&self) -> i64 {
+        self.group_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let user_ids =
+            sqlx::query_scalar!("SELECT user_id FROM groups_users WHERE group_id = $1 ORDER BY user_id", self.group_id)
+                .fetch_all(&mut *db)
+                .await?;
+
+        let permissions = sqlx::query_as!(
+            AuditedPermission,
+            r#"
+            SELECT forum_id, permission AS "permission: PermissionType"
+            FROM forums_groups_permissions
+            WHERE group_id = $1
+            ORDER BY forum_id, permission
+            "#,
+            self.group_id
+        )
+        .fetch_all(&mut *db)
+        .await?;
+
+        auditing::to_json(&AuditedGroup {
+            group: self,
+            user_ids,
+            permissions,
+        })
     }
 }
 

@@ -724,6 +724,14 @@ pub fn admin_edit_group_url(config: &Config, group_id: i64) -> String {
     admin_edit_url(config, "groups", group_id)
 }
 
+pub fn admin_new_group_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "groups"))
+}
+
+pub fn admin_delete_group_url(config: &Config, group_id: i64) -> String {
+    format!("{}/{group_id}/delete", admin_section_url(config, "groups"))
+}
+
 pub fn admin_edit_badge_url(config: &Config, badge_id: i64) -> String {
     admin_edit_url(config, "badges", badge_id)
 }

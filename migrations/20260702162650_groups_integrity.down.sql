@@ -1,0 +1,6 @@
+ALTER TABLE forums_groups_permissions DROP CONSTRAINT forums_groups_permissions_permission_check;
+
+DROP INDEX forums_groups_permissions_forum_id_idx;
+DROP INDEX forums_groups_permissions_group_forum_permission_idx;
+DROP INDEX groups_users_user_id_idx;
+DROP INDEX groups_users_group_id_user_id_idx;

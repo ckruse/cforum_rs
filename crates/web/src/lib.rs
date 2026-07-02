@@ -252,6 +252,20 @@ where
                             get(controllers::admin::settings::edit_forum)
                                 .post(controllers::admin::settings::update_forum),
                         ),
+                )
+                .nest(
+                    "/groups",
+                    Router::new()
+                        .route("/", get(controllers::admin::groups::index).post(controllers::admin::groups::create))
+                        .route("/new", get(controllers::admin::groups::new))
+                        .route(
+                            "/{id}/edit",
+                            get(controllers::admin::groups::edit).post(controllers::admin::groups::update),
+                        )
+                        .route(
+                            "/{id}/delete",
+                            get(controllers::admin::groups::delete_confirm).post(controllers::admin::groups::delete),
+                        ),
                 ),
         )
         .nest(
