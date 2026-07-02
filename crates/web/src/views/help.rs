@@ -9,7 +9,7 @@ use crate::views::badges::description_html;
 use crate::views::users::{Month, months_between};
 
 pub struct HelpBadgeGroup {
-    pub badge_group_id: i32,
+    pub badge_group_id: i64,
     pub name: String,
     pub badges: Vec<HelpBadge>,
 }

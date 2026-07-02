@@ -1,0 +1,62 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="badge-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="badge-form-title">
+    <fieldset>
+      <legend>Allgemein</legend>
+
+      {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "autocomplete=\"off\"") }}
+      {{ form_fields::text_field("slug", "Slug", data.slug, "text", 255, "", true, slug_help, slug_attributes) }}
+      {{ form_fields::textarea("description", "Beschreibung", data.description, "", "", "rows=\"6\"") }}
+    </fieldset>
+
+    <fieldset>
+      <legend>Vergabe</legend>
+
+      <div class="cf-cgroup{% if !error_list("badge_medal_type").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("badge_medal_type") }}">Stufe{{ form_fields::field_errors("badge_medal_type") }}</label>
+        <select id="{{ field_id("badge_medal_type") }}" name="badge_medal_type" required{{ form_fields::described("badge_medal_type", "") }}>
+          {%- for choice in medals %}
+          <option value="{{ choice.value }}"{% if choice.value == data.badge_medal_type %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+
+      <div class="cf-cgroup{% if !error_list("badge_type").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("badge_type") }}">Art{{ form_fields::field_errors("badge_type") }}</label>
+        <select id="{{ field_id("badge_type") }}" name="badge_type" required{{ form_fields::described("badge_type", type_help) }}>
+          {%- for choice in types %}
+          <option value="{{ choice.value }}"{% if choice.value == data.badge_type %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+        {{- form_fields::help_text("badge_type", type_help) }}
+      </div>
+
+      {{ form_fields::text_field("score_needed", "Benötigte Punkte", data.score_needed, "number", 0, "", false, "Leer lassen, wenn die Medaille nicht automatisch über Punkte vergeben wird.", "min=\"0\" step=\"1\" inputmode=\"numeric\"") }}
+      {{ form_fields::text_field("order", "Reihenfolge", data.order, "number", 0, "", true, "Medaillen werden aufsteigend nach diesem Wert sortiert.", "min=\"0\" step=\"1\" inputmode=\"numeric\"") }}
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_badges_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(badge) = badge %}
+      {%- if !system %}
+      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}">Medaille löschen</a>
+      {%- endif %}
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

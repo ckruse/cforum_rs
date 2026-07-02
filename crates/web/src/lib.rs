@@ -266,6 +266,20 @@ where
                             "/{id}/delete",
                             get(controllers::admin::groups::delete_confirm).post(controllers::admin::groups::delete),
                         ),
+                )
+                .nest(
+                    "/badges",
+                    Router::new()
+                        .route("/", get(controllers::admin::badges::index).post(controllers::admin::badges::create))
+                        .route("/new", get(controllers::admin::badges::new))
+                        .route(
+                            "/{id}/edit",
+                            get(controllers::admin::badges::edit).post(controllers::admin::badges::update),
+                        )
+                        .route(
+                            "/{id}/delete",
+                            get(controllers::admin::badges::delete_confirm).post(controllers::admin::badges::delete),
+                        ),
                 ),
         )
         .nest(

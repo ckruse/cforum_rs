@@ -3,6 +3,7 @@ mod accounts;
 mod auditing;
 mod authentication;
 mod badges;
+mod badges_admin;
 mod cites;
 mod effects;
 mod forums;

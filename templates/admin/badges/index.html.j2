@@ -1,0 +1,46 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="badges-title">{{ title }}</h1>
+
+  {% if badges.is_empty() %}
+    <p class="cf-no-data">Keine Medaillen vorhanden</p>
+  {% else %}
+    <table class="cf-admin-badges-table" role="table" aria-labelledby="badges-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader">Art</th>
+          <th scope="col" role="columnheader">Stufe</th>
+          <th scope="col" role="columnheader" class="numeric">Benötigte Punkte</th>
+          <th scope="col" role="columnheader" class="numeric">Inhaber</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for badge in badges %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="badge-name"><a href="{{ cf_domains::paths::admin_edit_badge_url(ctx.config, badge.badge_id.clone()) }}">{{ badge.name }}</a>{% if badge.is_system() %} <span class="cf-admin-tag">System</span>{% endif %}</th>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Art: </span>{{ badge.badge_type.title() }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Stufe: </span>{{ badge.badge_medal_type.title() }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Benötigte Punkte: </span>{% if let Some(score) = badge.score_needed %}{{ helpers::number(&score.clone()) }}{% else %}<span aria-hidden="true">–</span><span class="visually-hidden">keine</span>{% endif %}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Inhaber: </span>{{ helpers::number(badge.holders) }}</td>
+          <td role="cell" class="actions">
+            <ul class="cf-admin-actions">
+              <li><a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">anzeigen<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              <li><a href="{{ cf_domains::paths::admin_edit_badge_url(ctx.config, badge.badge_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              {%- if !badge.is_system() %}
+              <li><a href="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}">löschen<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              {%- endif %}
+            </ul>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

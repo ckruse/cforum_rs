@@ -177,6 +177,7 @@
 .cf-admin-users-table,
 .cf-admin-forums-table,
 .cf-admin-groups-table,
+.cf-admin-badges-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -212,7 +213,8 @@
 
   .username,
   .forum-name,
-  .group-name {
+  .group-name,
+  .badge-name {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
@@ -272,6 +274,7 @@
   .cf-admin-users-table,
   .cf-admin-forums-table,
   .cf-admin-groups-table,
+  .cf-admin-badges-table,
   .cf-admin-new-profiles-table {
     display: table;
 

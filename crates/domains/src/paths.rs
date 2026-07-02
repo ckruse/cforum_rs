@@ -736,6 +736,14 @@ pub fn admin_edit_badge_url(config: &Config, badge_id: i64) -> String {
     admin_edit_url(config, "badges", badge_id)
 }
 
+pub fn admin_new_badge_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "badges"))
+}
+
+pub fn admin_delete_badge_url(config: &Config, badge_id: i64) -> String {
+    format!("{}/{badge_id}/delete", admin_section_url(config, "badges"))
+}
+
 pub fn admin_edit_search_section_url(config: &Config, section_id: i64) -> String {
     admin_edit_url(config, "search-sections", section_id)
 }

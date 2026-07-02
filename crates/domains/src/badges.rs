@@ -11,11 +11,16 @@ use crate::live::Affected;
 use crate::notifications::{self, ObjectType};
 use crate::paths;
 
+mod admin;
 mod new_message_badge_distributor_job;
 mod score_badge_distributor_job;
 mod vote_badge_distributor_job;
 mod yearling_badge_distributor_job;
 
+pub use admin::{
+    AdminListedBadge, BadgeData, DeletedBadge, badge_holder_count, create_badge, delete_badge, list_admin_badges,
+    update_badge,
+};
 pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
 pub use score_badge_distributor_job::ScoreBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
@@ -31,6 +36,12 @@ pub enum BadgeMedalType {
 }
 
 impl BadgeMedalType {
+    pub const ALL: [BadgeMedalType; 3] = [Self::Bronze, Self::Silver, Self::Gold];
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|medal| medal.as_str() == value)
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Bronze => "bronze",
@@ -74,6 +85,93 @@ pub enum BadgeType {
     Custom,
 }
 
+impl BadgeType {
+    pub const ALL: [BadgeType; 10] = [
+        Self::Upvote,
+        Self::Downvote,
+        Self::Retag,
+        Self::CreateTag,
+        Self::CreateTagSynonym,
+        Self::EditQuestion,
+        Self::EditAnswer,
+        Self::ModeratorTools,
+        Self::SeoProfi,
+        Self::Custom,
+    ];
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|badge_type| badge_type.as_str() == value)
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Upvote => "upvote",
+            Self::Downvote => "downvote",
+            Self::Retag => "retag",
+            Self::CreateTag => "create_tag",
+            Self::CreateTagSynonym => "create_tag_synonym",
+            Self::EditQuestion => "edit_question",
+            Self::EditAnswer => "edit_answer",
+            Self::ModeratorTools => "moderator_tools",
+            Self::SeoProfi => "seo_profi",
+            Self::Custom => "custom",
+        }
+    }
+
+    pub fn title(&self) -> &'static str {
+        match self {
+            Self::Upvote => "Upvote",
+            Self::Downvote => "Downvote",
+            Self::Retag => "Recht neu zu taggen",
+            Self::CreateTag => "Recht Tags zu erstellen",
+            Self::CreateTagSynonym => "Recht Tag-Synonyme zu erstellen",
+            Self::EditQuestion => "Recht Fragen zu editieren",
+            Self::EditAnswer => "Recht Antworten zu editieren",
+            Self::ModeratorTools => "Zugriff auf Moderationstools",
+            Self::SeoProfi => "SEO-Profi",
+            Self::Custom => "benutzerdefiniert",
+        }
+    }
+}
+
+const SYSTEM_SLUGS: [&str; 31] = [
+    "upvote",
+    "downvote",
+    "retag",
+    "seo_profi",
+    "create_tag",
+    "create_tag_synonym",
+    "edit_question",
+    "edit_answer",
+    "moderator_tools",
+    "yearling",
+    "autobiographer",
+    "chisel",
+    "brush",
+    "quill",
+    "pen",
+    "printing_press",
+    "typewriter",
+    "matrix_printer",
+    "inkjet_printer",
+    "laser_printer",
+    "1000_monkeys",
+    "voter",
+    "donee",
+    "nice_answer",
+    "good_answer",
+    "great_answer",
+    "superb_answer",
+    "controverse",
+    "enthusiast",
+    "critic",
+    "teacher",
+];
+
+pub fn is_system_slug(slug: &str) -> bool {
+    SYSTEM_SLUGS.contains(&slug)
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Badge {
     pub badge_id: i64,
@@ -86,6 +184,12 @@ pub struct Badge {
     pub order: i32,
     pub created_at: DateTime,
     pub updated_at: DateTime,
+}
+
+impl Badge {
+    pub fn is_system(&self) -> bool {
+        is_system_slug(&self.slug)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -385,7 +489,7 @@ pub async fn list_holders(badge_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<
 
 #[derive(Debug, Clone)]
 pub struct BadgeGroup {
-    pub badge_group_id: i32,
+    pub badge_group_id: i64,
     pub name: String,
     pub badges: Vec<Badge>,
 }
@@ -435,6 +539,18 @@ pub async fn list_badge_groups(db: impl PgExecutor<'_>) -> Result<Vec<BadgeGroup
     }
 
     Ok(groups)
+}
+
+impl Auditable for Badge {
+    const RELATION: &'static str = "badges";
+
+    fn audit_id(&self) -> i64 {
+        self.badge_id
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }
 
 impl Auditable for BadgeUser {

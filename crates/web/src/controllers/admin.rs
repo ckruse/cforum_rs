@@ -18,6 +18,7 @@ use crate::middlewares::context::Ctx;
 use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
 
 pub mod audit;
+pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod new_profiles;
