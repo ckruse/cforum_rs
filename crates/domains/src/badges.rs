@@ -12,6 +12,7 @@ use crate::notifications::{self, ObjectType};
 use crate::paths;
 
 mod admin;
+mod group_admin;
 mod new_message_badge_distributor_job;
 mod score_badge_distributor_job;
 mod vote_badge_distributor_job;
@@ -20,6 +21,10 @@ mod yearling_badge_distributor_job;
 pub use admin::{
     AdminListedBadge, BadgeData, DeletedBadge, badge_holder_count, create_badge, delete_badge, list_admin_badges,
     update_badge,
+};
+pub use group_admin::{
+    AdminListedBadgeGroup, BadgeGroupData, badge_group_badge_count, create_badge_group, delete_badge_group,
+    get_badge_group, list_admin_badge_groups, list_group_badge_ids, update_badge_group,
 };
 pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
 pub use score_badge_distributor_job::ScoreBadgeDistributorJob;
@@ -539,6 +544,35 @@ pub async fn list_badge_groups(db: impl PgExecutor<'_>) -> Result<Vec<BadgeGroup
     }
 
     Ok(groups)
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct BadgeGroupRecord {
+    pub badge_group_id: i64,
+    pub name: String,
+    pub created_at: DateTime,
+    pub updated_at: DateTime,
+}
+
+#[derive(Serialize)]
+struct AuditedBadgeGroup<'a> {
+    #[serde(flatten)]
+    group: &'a BadgeGroupRecord,
+    badge_ids: Vec<i64>,
+}
+
+impl Auditable for BadgeGroupRecord {
+    const RELATION: &'static str = "badge_groups";
+
+    fn audit_id(&self) -> i64 {
+        self.badge_group_id
+    }
+
+    async fn serialize(&self, db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        let badge_ids = list_group_badge_ids(self.badge_group_id, &mut *db).await?;
+
+        auditing::to_json(&AuditedBadgeGroup { group: self, badge_ids })
+    }
 }
 
 impl Auditable for Badge {

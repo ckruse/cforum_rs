@@ -1,5 +1,5 @@
 use cf_domains::accounts::User;
-use cf_domains::badges::{Badge, BadgeMedalType, BadgeType, BadgeUser};
+use cf_domains::badges::{Badge, BadgeGroupRecord, BadgeMedalType, BadgeType, BadgeUser};
 use sqlx::{Acquire, Postgres};
 
 use crate::UserBuilder;
@@ -136,5 +136,61 @@ impl BadgeUserBuilder {
             .fetch_one(&mut *conn)
             .await
             .expect("failed to insert badge user fixture")
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct BadgeGroupBuilder {
+    name: Option<String>,
+    badge_ids: Vec<i64>,
+}
+
+impl BadgeGroupBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    pub fn badge(mut self, badge: &Badge) -> Self {
+        self.badge_ids.push(badge.badge_id);
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> BadgeGroupRecord
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let now = super::now();
+
+        let group = cf_query_builder::insert()
+            .table("badge_groups")
+            .set("name", self.name.unwrap_or_else(|| format!("badge-group-{}", super::next_id())))
+            .and_then(|q| q.set("created_at", now))
+            .and_then(|q| q.set("updated_at", now))
+            .expect("failed to build badge group fixture")
+            .returning("*")
+            .into_query_as::<BadgeGroupRecord>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert badge group fixture");
+
+        for badge_id in self.badge_ids {
+            cf_query_builder::insert()
+                .table("badges_badge_groups")
+                .set("badge_group_id", group.badge_group_id)
+                .and_then(|q| q.set("badge_id", badge_id))
+                .expect("failed to build badge group badge fixture")
+                .into_query()
+                .execute(&mut *conn)
+                .await
+                .expect("failed to insert badge group badge fixture");
+        }
+
+        group
     }
 }

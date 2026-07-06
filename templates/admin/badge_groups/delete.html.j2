@@ -1,0 +1,18 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
+    <p id="delete-warning"><strong>Achtung!</strong> Das Löschen dieser Medaillen-Gruppe kann nicht rückgängig gemacht werden. {% if badges == 0 %}Die Gruppe enthält keine Medaillen.{% else if badges == 1 %}Die Gruppe enthält eine Medaille; die Medaille selbst und ihre Vergaben bleiben erhalten.{% else %}Die Gruppe enthält {{ helpers::number(badges) }} Medaillen; die Medaillen selbst und ihre Vergaben bleiben erhalten.{% endif %}</p>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Medaillen-Gruppe löschen</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_edit_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

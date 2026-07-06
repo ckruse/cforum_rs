@@ -1,0 +1,39 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="badge-groups-title">{{ title }}</h1>
+
+  {% if groups.is_empty() %}
+    <p class="cf-no-data">Keine Medaillen-Gruppen vorhanden</p>
+  {% else %}
+    <table class="cf-admin-badge-groups-table" role="table" aria-labelledby="badge-groups-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader" class="numeric">Medaillen</th>
+          <th scope="col" role="columnheader">Geändert</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for group in groups %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="badge-group-name"><a href="{{ cf_domains::paths::admin_edit_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">{{ group.name }}</a></th>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Medaillen: </span>{{ helpers::number(group.badges) }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Geändert: </span><time datetime="{{ updated_iso(group) }}">{{ updated(group) }}</time></td>
+          <td role="cell" class="actions">
+            <ul class="cf-admin-actions">
+              <li><a href="{{ cf_domains::paths::admin_edit_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ group.name }})</span></a></li>
+              <li><a href="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">löschen<span class="visually-hidden"> ({{ group.name }})</span></a></li>
+            </ul>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

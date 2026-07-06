@@ -1,7 +1,9 @@
 use axum::http::StatusCode;
 use cf_domains::badges::BadgeType;
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -58,15 +60,11 @@ async fn lists_badge_groups(pool: PgPool) {
         .create(&pool)
         .await;
 
-    sqlx::query(
-        "WITH g AS (INSERT INTO badge_groups (name, created_at, updated_at) VALUES ('Schreibrechte', now(), now()) \
-         RETURNING badge_group_id)
-         INSERT INTO badges_badge_groups (badge_group_id, badge_id) SELECT badge_group_id, $1 FROM g",
-    )
-    .bind(badge.badge_id)
-    .execute(&pool)
-    .await
-    .unwrap();
+    BadgeGroupBuilder::new()
+        .name("Schreibrechte")
+        .badge(&badge)
+        .create(&pool)
+        .await;
 
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/help").send(&app.router).await;

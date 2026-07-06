@@ -2,6 +2,7 @@ mod abilities;
 mod accounts;
 mod auditing;
 mod authentication;
+mod badge_groups_admin;
 mod badges;
 mod badges_admin;
 mod cites;

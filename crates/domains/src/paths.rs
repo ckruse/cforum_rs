@@ -744,6 +744,18 @@ pub fn admin_delete_badge_url(config: &Config, badge_id: i64) -> String {
     format!("{}/{badge_id}/delete", admin_section_url(config, "badges"))
 }
 
+pub fn admin_edit_badge_group_url(config: &Config, badge_group_id: i64) -> String {
+    admin_edit_url(config, "badge-groups", badge_group_id)
+}
+
+pub fn admin_new_badge_group_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "badge-groups"))
+}
+
+pub fn admin_delete_badge_group_url(config: &Config, badge_group_id: i64) -> String {
+    format!("{}/{badge_group_id}/delete", admin_section_url(config, "badge-groups"))
+}
+
 pub fn admin_edit_search_section_url(config: &Config, section_id: i64) -> String {
     admin_edit_url(config, "search-sections", section_id)
 }
@@ -802,6 +814,10 @@ pub fn admin_groups_url(config: &Config) -> String {
 
 pub fn admin_badges_url(config: &Config) -> String {
     admin_section_url(config, "badges")
+}
+
+pub fn admin_badge_groups_url(config: &Config) -> String {
+    admin_section_url(config, "badge-groups")
 }
 
 pub fn admin_search_sections_url(config: &Config) -> String {

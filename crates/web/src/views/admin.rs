@@ -55,7 +55,7 @@ impl AdminSubnav {
     }
 }
 
-fn nav_entries(config: &Config) -> [(&'static str, String); 13] {
+fn nav_entries(config: &Config) -> [(&'static str, String); 14] {
     [
         ("Administration", domain_paths::admin_url(config)),
         ("Benutzer", domain_paths::admin_users_url(config)),
@@ -64,6 +64,7 @@ fn nav_entries(config: &Config) -> [(&'static str, String); 13] {
         ("Foren", domain_paths::admin_forums_url(config)),
         ("Gruppen", domain_paths::admin_groups_url(config)),
         ("Medaillen", domain_paths::admin_badges_url(config)),
+        ("Medaillen-Gruppen", domain_paths::admin_badge_groups_url(config)),
         ("Suchbereiche", domain_paths::admin_search_sections_url(config)),
         ("Bilder", domain_paths::admin_images_url(config)),
         ("Audit", domain_paths::admin_audit_url(config)),
@@ -146,7 +147,7 @@ pub fn forum_type_label(kind: ForumType) -> &'static str {
     }
 }
 
-pub const AUDIT_OBJECTS: [(&str, &str); 21] = [
+pub const AUDIT_OBJECTS: [(&str, &str); 22] = [
     ("threads", "Threads"),
     ("messages", "Beiträge"),
     ("message_versions", "Beitragsversionen"),
@@ -164,6 +165,7 @@ pub const AUDIT_OBJECTS: [(&str, &str); 21] = [
     ("forums", "Foren"),
     ("groups", "Gruppen"),
     ("badges", "Medaillen"),
+    ("badge_groups", "Medaillen-Gruppen"),
     ("badges_users", "Medaillen-Vergaben"),
     ("search_sections", "Suchbereiche"),
     ("redirections", "Weiterleitungen"),
@@ -271,6 +273,7 @@ fn target_url(ctx: &Ctx, entry: &AuditEntry) -> Option<String> {
         "forums" => id.map(|id| domain_paths::admin_edit_forum_url(config, id)),
         "groups" => id.map(|id| domain_paths::admin_edit_group_url(config, id)),
         "badges" | "badges_users" => id.map(|id| domain_paths::admin_edit_badge_url(config, id)),
+        "badge_groups" => id.map(|id| domain_paths::admin_edit_badge_group_url(config, id)),
         "search_sections" => id.map(|id| domain_paths::admin_edit_search_section_url(config, id)),
         "redirections" => id.map(|id| domain_paths::admin_edit_redirection_url(config, id)),
         "events" | "attendees" => id.map(|id| domain_paths::admin_edit_event_url(config, id)),
@@ -336,6 +339,7 @@ pub fn relation_label(relation: &str) -> &str {
         "forums" => "Forum",
         "groups" => "Gruppe",
         "badges" => "Medaille",
+        "badge_groups" => "Medaillen-Gruppe",
         "badges_users" => "Medaillen-Vergabe",
         "search_sections" => "Suchbereich",
         "redirections" => "Weiterleitung",
@@ -391,6 +395,9 @@ pub fn act_label(relation: &str, act: &str) -> String {
         ("badges", "create") => "Medaille erstellt",
         ("badges", "update") => "Medaille geändert",
         ("badges", "destroy") => "Medaille gelöscht",
+        ("badge_groups", "create") => "Medaillen-Gruppe erstellt",
+        ("badge_groups", "update") => "Medaillen-Gruppe geändert",
+        ("badge_groups", "destroy") => "Medaillen-Gruppe gelöscht",
         ("badges", "yearlings-recalculated") => "Jahres-Medaillen neu berechnet",
         ("badges_users", "badge-gained") => "Medaille gewonnen",
         ("badges_users", "badge-removed") => "Medaille entfernt",

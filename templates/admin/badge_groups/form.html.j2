@@ -1,0 +1,54 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="badge-group-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="badge-group-form-title">
+    <fieldset>
+      <legend>Allgemein</legend>
+
+      {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "autocomplete=\"off\"") }}
+    </fieldset>
+
+    <fieldset id="{{ field_id("badges") }}" class="cf-admin-badge-group-badges{% if !error_list("badges").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("badges", "badges") }}>
+      <legend>Medaillen{{ form_fields::legend_errors("badges") }}</legend>
+
+      <p class="help" id="badges-help">Die Gruppe fasst Medaillen auf der Hilfe-Seite zusammen; eine Medaille kann in mehreren Gruppen sein.</p>
+
+      {% if badges.is_empty() %}
+        <p class="cf-no-data">Es gibt noch keine Medaillen. <a href="{{ cf_domains::paths::admin_new_badge_url(ctx.config) }}">Neue Medaille anlegen</a></p>
+      {% else %}
+        <ul class="cf-admin-badge-group-badgelist">
+          {%- for badge in badges %}
+          <li>
+            <label class="checkbox" for="badge_group_badge_{{ badge.badge_id }}">
+              <input id="badge_group_badge_{{ badge.badge_id }}" type="checkbox" name="badge_ids" value="{{ badge.badge_id }}"{% if badge_checked(badge) %} checked{% endif %}>
+              <span class="cf-admin-badge-group-badge-name">{{ badge.name }}</span>
+              <span class="cf-admin-badge-group-badge-medal">({{ badge.badge_medal_type.title() }})</span>
+            </label>
+          </li>
+          {%- endfor %}
+        </ul>
+      {% endif %}
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_badge_groups_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(group) = group %}
+      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">Medaillen-Gruppe löschen</a>
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

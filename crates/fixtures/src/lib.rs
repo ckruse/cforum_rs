@@ -24,7 +24,7 @@ mod tags;
 mod threads;
 
 pub use accounts::UserBuilder;
-pub use badges::{BadgeBuilder, BadgeUserBuilder};
+pub use badges::{BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};

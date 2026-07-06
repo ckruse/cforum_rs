@@ -178,6 +178,7 @@
 .cf-admin-forums-table,
 .cf-admin-groups-table,
 .cf-admin-badges-table,
+.cf-admin-badge-groups-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -214,7 +215,8 @@
   .username,
   .forum-name,
   .group-name,
-  .badge-name {
+  .badge-name,
+  .badge-group-name {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
@@ -275,6 +277,7 @@
   .cf-admin-forums-table,
   .cf-admin-groups-table,
   .cf-admin-badges-table,
+  .cf-admin-badge-groups-table,
   .cf-admin-new-profiles-table {
     display: table;
 
@@ -510,5 +513,52 @@
   .cf-admin-group-permission {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
     align-items: end;
+  }
+}
+
+.cf-admin-badge-group-badgelist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--content-width);
+  margin: 0 0 1em;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-block-start: 1px solid var(--border);
+  }
+
+  label.checkbox {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 0.25em;
+    min-block-size: var(--target-touch);
+    padding-block: 0.25em;
+  }
+
+  .cf-admin-badge-group-badge-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cf-admin-badge-group-badge-medal {
+    color: var(--muted);
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-admin-badge-group-badgelist {
+    grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+    gap: 0 1em;
+    max-width: none;
+
+    li + li {
+      border-block-start: 0;
+    }
+
+    li {
+      border-block-end: 1px solid var(--border);
+    }
   }
 }
