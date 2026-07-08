@@ -1,5 +1,5 @@
 use axum::http::{StatusCode, header};
-use cf_fixtures::{CiteBuilder, TagBuilder, UserBuilder};
+use cf_fixtures::{CiteBuilder, TagBuilder, TagSynonymBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -81,10 +81,7 @@ async fn preview_refuses_oversized_content(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn tags_come_with_their_synonyms(pool: PgPool) {
     let tag = TagBuilder::new().tag_name("javascript").create(&pool).await;
-    sqlx::query!("INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, 'js')", tag.tag_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    TagSynonymBuilder::new().tag(&tag).synonym("js").create(&pool).await;
     let app = App::new(pool).await;
 
     let body = get_json(&app, "/api/tags", None).await;

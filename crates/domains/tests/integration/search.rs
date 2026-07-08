@@ -2,7 +2,7 @@ use cf_domains::groups::PermissionType;
 use cf_domains::paths;
 use cf_domains::search::finder::{self, Filter, Order};
 use cf_domains::search::{self, Document, IndexMessageJob, ReindexMessagesJob, query, sections};
-use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, SearchSectionBuilder, TagBuilder, ThreadBuilder};
 use cf_jobs::{EnqueueOpts, WorkerJob};
 use jiff::ToSpan;
 use jiff::civil::date;
@@ -139,15 +139,11 @@ async fn uses_sections_created_after_startup(db: PgPool) {
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
     let state = cf_fixtures::app_state(db.clone()).await;
 
-    let section_id: i32 = sqlx::query_scalar(
-        "INSERT INTO search_sections (name, position, forum_id, section_type) VALUES ($1, -1, $2, 'forum') RETURNING \
-         search_section_id",
-    )
-    .bind(&forum.name)
-    .bind(forum.forum_id)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    let section_id = SearchSectionBuilder::new()
+        .forum(&forum)
+        .create(&db)
+        .await
+        .search_section_id;
 
     IndexMessageJob {
         message_id: thread.message_id,
@@ -272,15 +268,11 @@ async fn reindexes_only_given_sections(db: PgPool) {
     let indexed_thread = ThreadBuilder::new().forum(&selfhtml).create(&db).await;
     ThreadBuilder::new().forum(&other).create(&db).await;
 
-    let section_id: i32 = sqlx::query_scalar(
-        "INSERT INTO search_sections (name, position, forum_id, section_type) VALUES ($1, -1, $2, 'forum') RETURNING \
-         search_section_id",
-    )
-    .bind(&selfhtml.name)
-    .bind(selfhtml.forum_id)
-    .fetch_one(&db)
-    .await
-    .unwrap();
+    let section_id = SearchSectionBuilder::new()
+        .forum(&selfhtml)
+        .create(&db)
+        .await
+        .search_section_id;
     let state = cf_fixtures::app_state(db.clone()).await;
 
     ReindexMessagesJob {

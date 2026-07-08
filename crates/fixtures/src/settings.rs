@@ -8,6 +8,7 @@ pub struct SettingsBuilder {
     forum_id: Option<i64>,
     user_id: Option<i64>,
     options: Option<Options>,
+    raw_options: Option<serde_json::Value>,
 }
 
 impl SettingsBuilder {
@@ -30,6 +31,11 @@ impl SettingsBuilder {
         self
     }
 
+    pub fn raw_options(mut self, options: serde_json::Value) -> Self {
+        self.raw_options = Some(options);
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Settings
     where
         A: Acquire<'a, Database = Postgres>,
@@ -45,11 +51,16 @@ impl SettingsBuilder {
     }
 
     fn into_query(self) -> Result<InsertStatement, BoxDynError> {
+        let options = match self.raw_options {
+            Some(raw) => raw,
+            None => serde_json::to_value(self.options.unwrap_or_default())?,
+        };
+
         let q = cf_query_builder::insert()
             .table("settings")
             .set("forum_id", self.forum_id)?
             .set("user_id", self.user_id)?
-            .set("options", sqlx::types::Json(self.options.unwrap_or_default()))?
+            .set("options", sqlx::types::Json(options))?
             .returning("*");
 
         Ok(q)

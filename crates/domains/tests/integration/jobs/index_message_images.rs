@@ -1,5 +1,5 @@
 use cf_domains::messages::jobs::IndexMessageImagesJob;
-use cf_fixtures::{ForumBuilder, MediumBuilder, MessageBuilder, ThreadBuilder};
+use cf_fixtures::{ForumBuilder, MediumBuilder, MessageBuilder, MessageMediumBuilder, ThreadBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -19,12 +19,11 @@ async fn replaces_references_with_embedded_images(pool: PgPool) {
         .create(&pool)
         .await;
 
-    sqlx::query("INSERT INTO messages_media (message_id, medium_id) VALUES ($1, $2)")
-        .bind(message.message_id)
-        .bind(stale)
-        .execute(&pool)
-        .await
-        .unwrap();
+    MessageMediumBuilder::new()
+        .message(&message)
+        .medium_id(stale)
+        .create(&pool)
+        .await;
 
     let state = cf_fixtures::app_state(pool.clone()).await;
 

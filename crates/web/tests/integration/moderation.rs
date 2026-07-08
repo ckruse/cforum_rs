@@ -5,7 +5,8 @@ use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
 use cf_fixtures::{
-    ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, PermissionBuilder, ThreadBuilder, UserBuilder,
+    ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, ModerationQueueEntryBuilder, PermissionBuilder,
+    ThreadBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -46,16 +47,15 @@ async fn flagged_root(pool: &PgPool, forum: &Forum, subject: &str) -> (i64, i64)
 }
 
 async fn queue_entry(pool: &PgPool, message_id: i64, cleared: bool) -> i64 {
-    sqlx::query_scalar(
-        "INSERT INTO moderation_queue (message_id, reported, reason, cleared, resolution_action, closer_name, \
-         created_at, updated_at) VALUES ($1, 1, 'spam', $2, CASE WHEN $2 THEN 'manual' END, CASE WHEN $2 THEN \
-         'Closer' END, NOW(), NOW()) RETURNING moderation_queue_entry_id",
-    )
-    .bind(message_id)
-    .bind(cleared)
-    .fetch_one(pool)
-    .await
-    .unwrap()
+    let entry = ModerationQueueEntryBuilder::new().message_id(message_id);
+
+    let entry = if cleared {
+        entry.cleared(true).resolution_action("manual").closer_name("Closer")
+    } else {
+        entry
+    };
+
+    entry.create(pool).await
 }
 
 async fn thread_no_archive(pool: &PgPool, thread_id: i64) -> Option<String> {
@@ -217,14 +217,7 @@ async fn index_shows_content_of_deleted_messages(pool: PgPool) {
         .create(&pool)
         .await;
 
-    sqlx::query(
-        "INSERT INTO moderation_queue (message_id, reported, reason, created_at, updated_at) VALUES ($1, 1, 'spam', \
-         NOW(), NOW())",
-    )
-    .bind(message.message_id)
-    .execute(&pool)
-    .await
-    .unwrap();
+    ModerationQueueEntryBuilder::new().message(&message).create(&pool).await;
 
     let app = App::new(pool).await;
     let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;

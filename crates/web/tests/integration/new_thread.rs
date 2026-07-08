@@ -8,7 +8,7 @@ use cf_domains::threads::Thread;
 use cf_domains::threads::slug::thread_slug;
 use cf_fixtures::{
     BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, OptionsBuilder, PermissionBuilder,
-    SettingsBuilder, TagBuilder, UserBuilder,
+    SettingsBuilder, TagBuilder, TagSynonymBuilder, UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -319,13 +319,16 @@ async fn tag_creators_may_use_unknown_tags(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn tag_synonyms_resolve_to_their_tag(pool: PgPool) {
     writable_forum(&pool, "self").await;
-    tag(&pool, "javascript").await;
-    sqlx::query(
-        "INSERT INTO tag_synonyms (tag_id, synonym) SELECT tag_id, 'js' FROM tags WHERE tag_name = 'javascript'",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
+    let javascript = TagBuilder::new()
+        .tag_name("javascript")
+        .slug("javascript")
+        .create(&pool)
+        .await;
+    TagSynonymBuilder::new()
+        .tag(&javascript)
+        .synonym("js")
+        .create(&pool)
+        .await;
     let app = App::new(pool.clone()).await;
 
     let response = post_thread(&app, "/self/new", None, &thread_form(&["JS"])).await;

@@ -5,7 +5,7 @@ use cf_domains::messages::update::{Editor, UpdateOptions};
 use cf_domains::messages::{self, Message, deletion};
 use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::moderation::{self, SplitRequest};
-use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, RedirectionBuilder, ThreadBuilder, UserBuilder};
 use jiff::civil::date;
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
@@ -94,11 +94,11 @@ async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
         .await;
     let answer = MessageBuilder::new().thread(&thread).create(&db).await;
 
-    sqlx::query("INSERT INTO redirections (path, destination, http_status) VALUES ($1, '/self', 301)")
-        .bind("/html/2024/nov/24/umzug")
-        .execute(&db)
-        .await
-        .unwrap();
+    RedirectionBuilder::new()
+        .path("/html/2024/nov/24/umzug")
+        .destination("/self")
+        .create(&db)
+        .await;
 
     let mut conn = db.acquire().await.unwrap();
     let effects = moderation::move_thread(&thread, &from, &to, moderator.user_id, &mut conn)

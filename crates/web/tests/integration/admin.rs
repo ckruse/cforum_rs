@@ -4,8 +4,8 @@ use cf_core::time::today;
 use cf_domains::accounts::User;
 use cf_domains::groups::PermissionType;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder,
-    UserBuilder,
+    AuditEntryBuilder, BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder,
+    ThreadBuilder, UserBuilder,
 };
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -60,14 +60,13 @@ async fn portal_shows_figures_subnav_and_recent_audit_entries(pool: PgPool) {
     let admin = admin(&pool).await;
     UserBuilder::new().create(&pool).await;
 
-    sqlx::query(
-        "INSERT INTO auditing (relation, relid, act, contents, user_id, created_at) VALUES ('tags', 42, 'merge', \
-         '{}', $1, NOW() AT TIME ZONE 'utc')",
-    )
-    .bind(admin.user_id)
-    .execute(&pool)
-    .await
-    .unwrap();
+    AuditEntryBuilder::new()
+        .relation("tags")
+        .relid(42)
+        .act("merge")
+        .user(&admin)
+        .create(&pool)
+        .await;
 
     let app = App::new(pool).await;
     let response = get(&app, Some(&admin), "/admin").await;
@@ -92,18 +91,14 @@ async fn audit_entry(pool: &PgPool, relation: &str, relid: i64, act: &str, conte
 }
 
 async fn audit_entry_on(pool: &PgPool, relation: &str, relid: i64, act: &str, contents: serde_json::Value, date: Date) {
-    sqlx::query(
-        "INSERT INTO auditing (relation, relid, act, contents, user_id, created_at) VALUES ($1, $2, $3, $4, NULL, \
-         $5::timestamp)",
-    )
-    .bind(relation)
-    .bind(relid)
-    .bind(act)
-    .bind(sqlx::types::Json(contents))
-    .bind(format!("{date} 12:00:00"))
-    .execute(pool)
-    .await
-    .unwrap();
+    AuditEntryBuilder::new()
+        .relation(relation)
+        .relid(relid)
+        .act(act)
+        .contents(contents)
+        .created_at(date.at(12, 0, 0, 0))
+        .create(pool)
+        .await;
 }
 
 fn object_cell(content: &str) -> String {

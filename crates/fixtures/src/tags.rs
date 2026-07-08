@@ -1,5 +1,6 @@
 use cf_domains::messages::Message;
 use cf_domains::tags::Tag;
+use cf_domains::tags::synonyms::Synonym;
 use sqlx::{Acquire, Postgres};
 
 use crate::MessageBuilder;
@@ -104,5 +105,52 @@ impl MessageTagBuilder {
             .execute(&mut *conn)
             .await
             .expect("failed to insert message tag fixture");
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct TagSynonymBuilder {
+    tag_id: Option<i64>,
+    synonym: Option<String>,
+}
+
+impl TagSynonymBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn tag(mut self, tag: &Tag) -> Self {
+        self.tag_id = Some(tag.tag_id);
+        self
+    }
+
+    pub fn synonym(mut self, synonym: impl Into<String>) -> Self {
+        self.synonym = Some(synonym.into());
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> Synonym
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut conn = db.acquire().await.expect("failed to acquire connection");
+
+        let tag_id = match self.tag_id {
+            Some(tid) => tid,
+            None => TagBuilder::new().create(&mut *conn).await.tag_id,
+        };
+
+        let synonym = self.synonym.unwrap_or_else(|| format!("synonym-{}", super::next_id()));
+
+        cf_query_builder::insert()
+            .table("tag_synonyms")
+            .set("tag_id", tag_id)
+            .and_then(|q| q.set("synonym", synonym))
+            .expect("failed to build tag synonym fixture")
+            .returning("*")
+            .into_query_as::<Synonym>()
+            .fetch_one(&mut *conn)
+            .await
+            .expect("failed to insert tag synonym fixture")
     }
 }

@@ -10,34 +10,44 @@ use sqlx::PgPool;
 use tower_cookies::cookie;
 
 mod accounts;
+mod auditing;
 mod badges;
 mod cites;
 mod forums;
 mod groups;
 mod media;
 mod messages;
+mod moderation_queue;
 mod notifications;
 mod priv_messages;
+mod redirections;
 mod requests;
+mod search;
 mod settings;
 mod tags;
 mod threads;
+mod votes;
 
 pub use accounts::UserBuilder;
+pub use auditing::AuditEntryBuilder;
 pub use badges::{BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
-pub use media::MediumBuilder;
+pub use media::{MediumBuilder, MessageMediumBuilder};
 pub use messages::{
     InterestingMessageBuilder, MessageBuilder, MessageVersionBuilder, ReadMessageBuilder, SubscriptionBuilder,
 };
+pub use moderation_queue::ModerationQueueEntryBuilder;
 pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
+pub use redirections::RedirectionBuilder;
 pub use requests::{TestRequest, get, head, options, post};
+pub use search::SearchSectionBuilder;
 pub use settings::{OptionsBuilder, SettingsBuilder};
-pub use tags::{MessageTagBuilder, TagBuilder};
+pub use tags::{MessageTagBuilder, TagBuilder, TagSynonymBuilder};
 pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};
+pub use votes::{ScoreBuilder, VoteBuilder};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 

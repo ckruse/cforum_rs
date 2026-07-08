@@ -2,8 +2,8 @@ use axum::http::StatusCode;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder,
-    UserBuilder,
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, ScoreBuilder, SettingsBuilder,
+    ThreadBuilder, UserBuilder, VoteBuilder,
 };
 use jiff::civil::date;
 use pretty_assertions::assert_eq;
@@ -20,25 +20,27 @@ async fn public_forum(pool: &PgPool) -> Forum {
 }
 
 async fn upvote(pool: &PgPool, voter_id: i64, message_id: i64, author_id: i64) {
-    sqlx::query(
-        "WITH vote AS (INSERT INTO votes (user_id, message_id, vtype) VALUES ($1, $2, 'upvote') RETURNING vote_id)
-         INSERT INTO scores (user_id, vote_id, value, created_at) SELECT $3, vote_id, 10, NOW() FROM vote",
-    )
-    .bind(voter_id)
-    .bind(message_id)
-    .bind(author_id)
-    .execute(pool)
-    .await
-    .unwrap();
+    let vote_id = VoteBuilder::new()
+        .user_id(voter_id)
+        .message_id(message_id)
+        .create(pool)
+        .await;
+
+    ScoreBuilder::new()
+        .user_id(author_id)
+        .vote_id(vote_id)
+        .value(10)
+        .create(pool)
+        .await;
 }
 
 async fn penalty(pool: &PgPool, user_id: i64, message_id: i64) {
-    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, -1, NOW())")
-        .bind(user_id)
-        .bind(message_id)
-        .execute(pool)
-        .await
-        .unwrap();
+    ScoreBuilder::new()
+        .user_id(user_id)
+        .message_id(message_id)
+        .value(-1)
+        .create(pool)
+        .await;
 }
 
 #[sqlx::test(migrations = "../../migrations")]

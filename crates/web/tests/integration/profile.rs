@@ -53,12 +53,11 @@ async fn only_the_user_and_admins_may_edit(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
-    sqlx::query("INSERT INTO settings (user_id, options) VALUES ($1, $2)")
-        .bind(user.user_id)
-        .bind(json!({ "hide_repeating_date": "yes", "fold_quotes": "yes" }))
-        .execute(&pool)
-        .await
-        .unwrap();
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .raw_options(json!({ "hide_repeating_date": "yes", "fold_quotes": "yes" }))
+        .create(&pool)
+        .await;
     let app = App::new(pool.clone()).await;
 
     let response = update(

@@ -1,21 +1,22 @@
 use cf_domains::accounts::{self, RegistrationData};
 use cf_domains::auditing::AuditingCleanupJob;
+use cf_fixtures::AuditEntryBuilder;
 use cf_jobs::WorkerJob;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn insert_entry(relid: i64, age: &str, db: &PgPool) {
-    sqlx::query(
-        r#"
-        INSERT INTO auditing (relation, relid, act, contents, created_at)
-        VALUES ('tags', $1, 'create', '{}', NOW() AT TIME ZONE 'utc' - $2::interval)
-        "#,
-    )
-    .bind(relid)
-    .bind(age)
-    .execute(db)
-    .await
-    .unwrap();
+async fn insert_entry(relid: i64, months_ago: i64, db: &PgPool) {
+    let created_at = Timestamp::now().to_zoned(TimeZone::UTC).datetime() - months_ago.months();
+
+    AuditEntryBuilder::new()
+        .relation("tags")
+        .relid(relid)
+        .act("create")
+        .created_at(created_at)
+        .create(db)
+        .await;
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -48,8 +49,8 @@ async fn user_snapshot_omits_secrets(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn cleanup_removes_entries_older_than_a_year(db: PgPool) {
-    insert_entry(1, "13 months", &db).await;
-    insert_entry(2, "11 months", &db).await;
+    insert_entry(1, 13, &db).await;
+    insert_entry(2, 11, &db).await;
 
     AuditingCleanupJob
         .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<AuditingCleanupJob>())

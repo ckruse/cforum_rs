@@ -4,7 +4,7 @@ use cf_domains::badges::{
 use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, UserBuilder};
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, ScoreBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -120,12 +120,12 @@ async fn score_job_grants_reached_score_badges(db: PgPool) {
         .await;
     let author = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
-    sqlx::query("INSERT INTO scores (user_id, message_id, value, created_at) VALUES ($1, $2, 15, NOW())")
-        .bind(author.user_id)
-        .bind(message.message_id)
-        .execute(&db)
-        .await
-        .unwrap();
+    ScoreBuilder::new()
+        .user(&author)
+        .message(&message)
+        .value(15)
+        .create(&db)
+        .await;
 
     distribute_by_score(author.user_id, &db).await;
 
