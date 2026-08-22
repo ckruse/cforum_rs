@@ -611,7 +611,6 @@ dependencies = [
  "axum",
  "cf_core",
  "cf_domains",
- "cf_jobs",
  "cf_web",
  "dotenvy",
  "jiff",

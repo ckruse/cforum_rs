@@ -28,6 +28,7 @@ pub mod cites;
 pub mod effects;
 pub mod forums;
 pub mod groups;
+pub mod job_registry;
 pub mod live;
 pub mod mail;
 pub mod maintenance;

@@ -83,7 +83,6 @@ features = ["fs", "trace", "compression-gzip", "request-id", "set-header"]
 [dependencies]
 cf_core.workspace = true
 cf_domains.workspace = true
-cf_jobs.workspace = true
 cf_web.workspace = true
 
 anyhow.workspace = true
