@@ -37,7 +37,7 @@ use crate::view_options::{ViewOptions, readmode_str};
 use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::posting_form::PostingFormFields;
 use crate::views::subnav::{self, PageNav, Subnav};
-use crate::views::threads::{ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
+use crate::views::threads::{Params, ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{identity, page_cache, paths};
 
 mod utils;
@@ -49,12 +49,6 @@ use utils::{
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
-
-#[derive(Debug, Deserialize)]
-pub struct Params {
-    #[serde(default, with = "cf_core::serde_tools::yes_no")]
-    pub unread: bool,
-}
 
 struct NavLink {
     label: &'static str,

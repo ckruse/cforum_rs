@@ -11,8 +11,8 @@ use cf_domains::settings::{SortOrder, SortThreads, StandardView};
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::{self, Node};
+use serde::Deserialize;
 
-use crate::controllers::threads::Params;
 use crate::middlewares::context::Ctx;
 use crate::url_flags::UrlFlags;
 use crate::view_options::{order_str, readmode_str};
@@ -21,6 +21,12 @@ use crate::{helpers, paths};
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Debug, Deserialize)]
+pub struct Params {
+    #[serde(default, with = "cf_core::serde_tools::yes_no")]
+    pub unread: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
