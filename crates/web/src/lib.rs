@@ -15,7 +15,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeader;
 use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::SameSite;
-use tower_sessions::{CachingSessionStore, SessionManagerLayer, SessionStore};
+use tower_sessions::{CachingSessionStore, SessionManagerLayer};
 
 pub mod assets;
 mod controllers;
@@ -39,17 +39,14 @@ mod view_options;
 mod views;
 
 pub use moka_store::MokaStore;
-pub use session_store::PostgresStore;
+pub use session_store::{DynSessionStore, PostgresStore};
 
 use crate::error::WebError;
 
 const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
 pub(crate) const SESSION_COOKIE: &str = "cforum_session";
 
-pub fn routes<S>(state: AppState, store: S) -> Router
-where
-    S: SessionStore + Clone,
-{
+pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut sessions = SessionManagerLayer::new(store)
         .with_name(SESSION_COOKIE)
         .with_secure(state.config.secure_cookies)

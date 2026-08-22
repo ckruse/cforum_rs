@@ -7,7 +7,7 @@ use axum::http::{Response, header};
 use axum::{Extension, Router};
 use cf_core::config::Config;
 use cf_domains::AppState;
-use cf_web::MokaStore;
+use cf_web::{DynSessionStore, MokaStore};
 use sqlx::PgPool;
 use tower_cookies::cookie::time::{Duration, OffsetDateTime};
 use tower_cookies::cookie::{Cookie, CookieJar};
@@ -88,7 +88,7 @@ impl App {
     pub async fn with_config(pool: PgPool, config: Config) -> Self {
         let state = AppState::from_parts(pool, config).await.unwrap();
         let store = MokaStore::new(100);
-        let router = cf_web::routes(state.clone(), store.clone())
+        let router = cf_web::routes(state.clone(), DynSessionStore::new(store.clone()))
             .layer(Extension(ConnectInfo(SocketAddr::from(([192, 168, 0, 1], 4711)))));
 
         Self { state, store, router }

@@ -34,7 +34,7 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(state.config.bind).await?;
     tracing::info!("🚀 cforum listening on http://{}", listener.local_addr()?);
 
-    let app = cf_web::routes(state, caching_store);
+    let app = cf_web::routes(state, cf_web::DynSessionStore::new(caching_store));
 
     let rslt = axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .with_graceful_shutdown(shutdown())

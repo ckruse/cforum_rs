@@ -1,8 +1,38 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use sqlx::{PgConnection, PgPool};
 use tower_sessions::cookie::time::OffsetDateTime;
 use tower_sessions_core::session::{Id, Record};
 use tower_sessions_core::{ExpiredDeletion, SessionStore, session_store};
+
+#[derive(Clone, Debug)]
+pub struct DynSessionStore(Arc<dyn SessionStore>);
+
+impl DynSessionStore {
+    pub fn new(store: impl SessionStore) -> Self {
+        Self(Arc::new(store))
+    }
+}
+
+#[async_trait]
+impl SessionStore for DynSessionStore {
+    async fn create(&self, session_record: &mut Record) -> session_store::Result<()> {
+        self.0.create(session_record).await
+    }
+
+    async fn save(&self, session_record: &Record) -> session_store::Result<()> {
+        self.0.save(session_record).await
+    }
+
+    async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>> {
+        self.0.load(session_id).await
+    }
+
+    async fn delete(&self, session_id: &Id) -> session_store::Result<()> {
+        self.0.delete(session_id).await
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct PostgresStore {
