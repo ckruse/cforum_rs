@@ -1,0 +1,53 @@
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::handler::Handler;
+use axum::middleware::from_fn_with_state;
+use axum::routing::{get, post};
+use cf_domains::AppState;
+
+use crate::controllers::{sessions, users};
+use crate::middlewares::rate_limit;
+
+pub fn router(state: &AppState) -> Router<AppState> {
+    let login_limit = from_fn_with_state(state.limits.login_ip.clone(), rate_limit::by_ip);
+    let register_limit = from_fn_with_state(state.limits.register_ip.clone(), rate_limit::by_ip);
+    let confirm_limit = from_fn_with_state(state.limits.register_confirm_ip.clone(), rate_limit::by_ip);
+    let resend_limit = from_fn_with_state(state.limits.register_resend_ip.clone(), rate_limit::by_ip);
+    let reset_limit = from_fn_with_state(state.limits.password_reset_ip.clone(), rate_limit::by_ip);
+    let reset_confirm_limit = from_fn_with_state(state.limits.password_confirm_ip.clone(), rate_limit::by_ip);
+
+    Router::new()
+        .route("/login", get(sessions::new).post(sessions::create.layer(login_limit)))
+        .route("/logout", post(sessions::logout))
+        .route("/register/new", get(users::register::new).post(users::register::create.layer(register_limit)))
+        .route("/register/success", get(users::register::created))
+        .route(
+            "/register/confirm",
+            get(users::register::show_confirm).post(users::register::confirm.layer(confirm_limit)),
+        )
+        .route("/register/resend", get(users::register::new_resend).post(users::register::resend.layer(resend_limit)))
+        .route("/passwords/change", get(users::passwords::show_change).post(users::passwords::change))
+        .route("/passwords/reset", get(users::passwords::new).post(users::passwords::create.layer(reset_limit)))
+        .route(
+            "/passwords/confirm",
+            get(users::passwords::edit).post(users::passwords::update.layer(reset_confirm_limit)),
+        )
+        .nest(
+            "/users",
+            Router::new()
+                .route("/", get(users::index))
+                .route("/deletion-started", get(users::deletion::started))
+                .route("/confirm-email", get(users::profile::confirm_email))
+                .route("/{id}", get(users::show))
+                .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete))
+                .route("/{id}/edit", get(users::profile::edit).post(users::profile::update))
+                .route(
+                    "/{id}/avatar",
+                    post(users::avatar::upload).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),
+                )
+                .route("/{id}/avatar/delete", post(users::avatar::delete))
+                .route("/{id}/messages", get(users::messages))
+                .route("/{id}/scores", get(users::scores))
+                .route("/{id}/votes", get(users::votes)),
+        )
+}

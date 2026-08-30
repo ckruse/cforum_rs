@@ -1,0 +1,61 @@
+use axum::Router;
+use axum::routing::{get, post};
+use cf_domains::AppState;
+
+use crate::controllers::admin;
+
+pub fn router() -> Router<AppState> {
+    Router::new().nest(
+        "/admin",
+        Router::new()
+            .route("/", get(admin::show))
+            .route("/page-cache", post(admin::reset_page_cache))
+            .route("/audit", get(admin::audit::index))
+            .route("/settings", get(admin::settings::edit).post(admin::settings::update))
+            .route("/new-profiles", get(admin::new_profiles::index))
+            .nest(
+                "/users",
+                Router::new()
+                    .route("/", get(admin::users::index).post(admin::users::create))
+                    .route("/new", get(admin::users::new))
+                    .route("/{id}/edit", get(admin::users::edit).post(admin::users::update))
+                    .route("/{id}/delete", get(admin::users::delete_confirm).post(admin::users::delete))
+                    .route("/{id}/badges", post(admin::users::grant_badge))
+                    .route("/{id}/badges/{badge_user_id}/active", post(admin::users::set_badge_active))
+                    .route("/{id}/badges/{badge_user_id}/delete", post(admin::users::revoke_badge)),
+            )
+            .nest(
+                "/forums",
+                Router::new()
+                    .route("/", get(admin::forums::index).post(admin::forums::create))
+                    .route("/new", get(admin::forums::new))
+                    .route("/{id}/edit", get(admin::forums::edit).post(admin::forums::update))
+                    .route("/{id}/delete", get(admin::forums::delete_confirm).post(admin::forums::delete))
+                    .route("/{id}/settings", get(admin::settings::edit_forum).post(admin::settings::update_forum)),
+            )
+            .nest(
+                "/groups",
+                Router::new()
+                    .route("/", get(admin::groups::index).post(admin::groups::create))
+                    .route("/new", get(admin::groups::new))
+                    .route("/{id}/edit", get(admin::groups::edit).post(admin::groups::update))
+                    .route("/{id}/delete", get(admin::groups::delete_confirm).post(admin::groups::delete)),
+            )
+            .nest(
+                "/badges",
+                Router::new()
+                    .route("/", get(admin::badges::index).post(admin::badges::create))
+                    .route("/new", get(admin::badges::new))
+                    .route("/{id}/edit", get(admin::badges::edit).post(admin::badges::update))
+                    .route("/{id}/delete", get(admin::badges::delete_confirm).post(admin::badges::delete)),
+            )
+            .nest(
+                "/badge-groups",
+                Router::new()
+                    .route("/", get(admin::badge_groups::index).post(admin::badge_groups::create))
+                    .route("/new", get(admin::badge_groups::new))
+                    .route("/{id}/edit", get(admin::badge_groups::edit).post(admin::badge_groups::update))
+                    .route("/{id}/delete", get(admin::badge_groups::delete_confirm).post(admin::badge_groups::delete)),
+            ),
+    )
+}

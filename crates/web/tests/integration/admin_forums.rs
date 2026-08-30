@@ -314,12 +314,31 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
     }
 }
 
+const ROUTER_SOURCES: [&str; 5] = [
+    include_str!("../../src/lib.rs"),
+    include_str!("../../src/routers/admin.rs"),
+    include_str!("../../src/routers/community.rs"),
+    include_str!("../../src/routers/forum.rs"),
+    include_str!("../../src/routers/users.rs"),
+];
+
+fn router_body(source: &str) -> Vec<&str> {
+    source
+        .lines()
+        .skip_while(|line| !line.starts_with("pub fn route"))
+        .take_while(|line| *line != "}")
+        .collect()
+}
+
 fn top_level_segments(source: &str) -> Vec<String> {
-    let lines = source.lines().collect::<Vec<_>>();
+    let lines = router_body(source);
     let mut segments = Vec::new();
 
     for (idx, line) in lines.iter().enumerate() {
-        let Some(call) = line.strip_prefix("        .") else {
+        let Some(call) = line
+            .strip_prefix("        .")
+            .or_else(|| line.strip_prefix("    Router::new()."))
+        else {
             continue;
         };
 
@@ -345,7 +364,10 @@ fn top_level_segments(source: &str) -> Vec<String> {
 
 #[test]
 fn every_top_level_route_is_a_reserved_forum_slug() {
-    let segments = top_level_segments(include_str!("../../src/lib.rs"));
+    let segments = ROUTER_SOURCES
+        .into_iter()
+        .flat_map(top_level_segments)
+        .collect::<Vec<_>>();
 
     assert!(segments.contains(&"admin".to_owned()));
     assert!(segments.contains(&"all".to_owned()));

@@ -1,0 +1,81 @@
+use axum::Router;
+use axum::routing::{get, post};
+use cf_domains::AppState;
+
+use crate::controllers::{
+    archive, feeds, invisible_threads, marked, messages, moderation_queue, stats, threads, url_rewrite,
+};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/__rewrite/m/{id}", get(url_rewrite::message))
+        .route("/__rewrite/t/{tid}/m/{mid}", get(url_rewrite::old_message))
+        .route("/archiv", get(url_rewrite::archive))
+        .route("/archiv/{year}", get(url_rewrite::archive_year))
+        .route("/archiv/{year}/{part}", get(url_rewrite::archive_year_part))
+        .route("/archiv/{year}/{month}/{thread}", get(url_rewrite::archive_month_thread))
+        .route("/invisible", get(invisible_threads::index))
+        .route("/interesting", get(marked::interesting))
+        .route("/subscriptions", get(marked::subscriptions))
+        .nest(
+            "/moderation",
+            Router::new()
+                .route("/", get(moderation_queue::index))
+                .route("/open", get(moderation_queue::index_open))
+                .route("/{id}", get(moderation_queue::show).post(moderation_queue::update)),
+        )
+        .nest(
+            "/all",
+            Router::new()
+                .route("/", get(threads::index))
+                .route("/unanswered", get(threads::unanswered))
+                .route("/threads/{id}/entry", get(threads::entry))
+                .route("/archive", get(archive::years))
+                .route("/stats", get(stats::index))
+                .route("/feeds/atom", get(feeds::atom_index))
+                .route("/feeds/atom/{thread_id}", get(feeds::atom_show))
+                .route("/feeds/rss", get(feeds::rss_index))
+                .route("/feeds/rss/{thread_id}", get(feeds::rss_show))
+                .route("/new", get(threads::new).post(threads::create))
+                .route("/mark-all-read", post(messages::mark_all_read))
+                .route("/{year}", get(archive::months))
+                .route("/{year}/{month}", get(archive::threads))
+                .nest("/{year}/{month}/{day}/{slug}", thread_router()),
+        )
+}
+
+fn thread_router() -> Router<AppState> {
+    Router::new()
+        .route("/", get(threads::show_thread))
+        .route("/{mid}", get(threads::show))
+        .route("/{mid}/new", get(messages::new).post(messages::create))
+        .route("/{mid}/edit", get(messages::edit).post(messages::update))
+        .route("/{mid}/versions", get(messages::versions))
+        .route("/{mid}/versions/{version_id}/delete", post(messages::delete_version))
+        .route("/{mid}/subscribe", post(messages::subscribe))
+        .route("/{mid}/unsubscribe", post(messages::unsubscribe))
+        .route("/{mid}/interesting", post(messages::interesting))
+        .route("/{mid}/boring", post(messages::boring))
+        .route("/{mid}/unread", post(messages::unread))
+        .route("/{mid}/upvote", post(messages::upvote))
+        .route("/{mid}/downvote", post(messages::downvote))
+        .route("/{mid}/accept", post(messages::accept))
+        .route("/{mid}/unaccept", post(messages::unaccept))
+        .route("/{mid}/retag", get(messages::edit_tags).post(messages::retag))
+        .route("/{mid}/delete", get(messages::delete_confirm).post(messages::delete))
+        .route("/{mid}/restore", post(messages::restore))
+        .route("/{mid}/no-answer", get(messages::no_answer_confirm).post(messages::no_answer))
+        .route("/{mid}/flag", get(messages::flag_confirm).post(messages::flag))
+        .route("/{mid}/answer", post(messages::answer))
+        .route("/{mid}/split", get(messages::split_confirm).post(messages::split))
+        .route("/open", post(threads::open))
+        .route("/close", post(threads::close))
+        .route("/sticky", post(threads::sticky))
+        .route("/unsticky", post(threads::unsticky))
+        .route("/no-archive", post(threads::no_archive))
+        .route("/do-archive", post(threads::do_archive))
+        .route("/move", get(threads::move_form).post(threads::move_thread))
+        .route("/hide", post(threads::hide))
+        .route("/unhide", post(threads::unhide))
+        .route("/mark-read", post(threads::mark_read))
+}
