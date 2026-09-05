@@ -50,7 +50,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
 
     let app = Router::new()
         .route("/ws", get(live::socket))
-        .merge(routers::users::router(&state))
+        .merge(cf_web_users::router(&state))
         .merge(routers::forum::router())
         .merge(routers::community::router())
         .merge(cf_web_admin::router())

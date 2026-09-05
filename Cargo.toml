@@ -20,6 +20,7 @@ cf_query_builder = { path = "crates/query_builder" }
 cf_web = { path = "crates/web" }
 cf_web_admin = { path = "crates/web_admin" }
 cf_web_base = { path = "crates/web_base" }
+cf_web_users = { path = "crates/web_users" }
 
 anyhow = { version = "1.0.104", features = ["backtrace"] }
 arc-swap = "1.9.4"

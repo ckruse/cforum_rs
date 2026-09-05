@@ -4,9 +4,11 @@ use axum::handler::Handler;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use cf_domains::AppState;
+use cf_web_base::middlewares::rate_limit;
+use cf_web_base::{assets, error, helpers, middlewares, paths, spam, thread_queries, view_options, views};
 
-use crate::controllers::{sessions, users};
-use crate::middlewares::rate_limit;
+mod sessions;
+mod users;
 
 pub fn router(state: &AppState) -> Router<AppState> {
     let login_limit = from_fn_with_state(state.limits.login_ip.clone(), rate_limit::by_ip);
