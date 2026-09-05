@@ -2,8 +2,21 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 use cf_domains::AppState;
+use cf_web_base::{
+    assets, error, helpers, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
+    thread_queries, view_options, views,
+};
 
-use crate::controllers::{api, badges, cites, help, images, mails, notifications, portal, search, tags};
+mod api;
+mod badges;
+mod cites;
+mod help;
+mod images;
+mod mails;
+mod notifications;
+mod portal;
+mod search;
+mod tags;
 
 pub fn router() -> Router<AppState> {
     Router::new()

@@ -15,15 +15,10 @@ use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::{CachingSessionStore, SessionManagerLayer};
 
-mod controllers;
 mod live;
-mod routers;
 
 pub use cf_web_base::{DynSessionStore, MokaStore, PostgresStore, assets};
-use cf_web_base::{
-    SESSION_COOKIE, error, helpers, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
-    thread_queries, view_options, views,
-};
+use cf_web_base::{SESSION_COOKIE, error, middlewares, thread_queries, views};
 
 use crate::error::WebError;
 
@@ -52,7 +47,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .route("/ws", get(live::socket))
         .merge(cf_web_users::router(&state))
         .merge(cf_web_forum::router())
-        .merge(routers::community::router())
+        .merge(cf_web_community::router())
         .merge(cf_web_admin::router())
         .fallback(not_found)
         .with_state(state.clone())

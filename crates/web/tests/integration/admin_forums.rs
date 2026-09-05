@@ -317,7 +317,7 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
 const ROUTER_SOURCES: [&str; 5] = [
     include_str!("../../src/lib.rs"),
     include_str!("../../../web_admin/src/lib.rs"),
-    include_str!("../../src/routers/community.rs"),
+    include_str!("../../../web_community/src/lib.rs"),
     include_str!("../../../web_forum/src/lib.rs"),
     include_str!("../../../web_users/src/lib.rs"),
 ];
