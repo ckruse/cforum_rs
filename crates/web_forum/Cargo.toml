@@ -6,45 +6,22 @@ edition.workspace = true
 [dependencies]
 cf_core.workspace = true
 cf_domains.workspace = true
-cf_markdown.workspace = true
 cf_web_base.workspace = true
 
 askama.workspace = true
 askama_web.workspace = true
-async-trait.workspace = true
-atom_syndication.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
-base64.workspace = true
-chrono.workspace = true
 detrim.workspace = true
-flate2.workspace = true
 jiff-sqlx.workspace = true
 jiff.workspace = true
-moka.workspace = true
-rand.workspace = true
-rss.workspace = true
 serde.workspace = true
-serde_json.workspace = true
-serde_urlencoded.workspace = true
-sha2.workspace = true
 sqlx.workspace = true
-thiserror.workspace = true
 tokio.workspace = true
 tower-cookies.workspace = true
-tower-sessions-core.workspace = true
 tower-sessions.workspace = true
-tower.workspace = true
 tracing.workspace = true
-url.workspace = true
-uuid.workspace = true
-
-percent-encoding = "2.3.2"
 
 [dev-dependencies]
-cf_fixtures.workspace = true
-cf_jobs.workspace = true
-
-image.workspace = true
 pretty_assertions.workspace = true
 tokio.workspace = true
