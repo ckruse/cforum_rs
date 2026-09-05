@@ -43,7 +43,7 @@ fn same_origin_decides_by_fetch_metadata_then_origin() {
 async fn expected_origin_uses_blog_origin_for_blog_paths(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
-    assert_eq!(state.config.blog_origin(), expected_origin(&state, "/__blog/2024/01/post"));
+    assert_eq!(state.config.blog_origin(), expected_origin(&state, "/__blog/2026/01/post"));
     assert_eq!(state.config.origin(), expected_origin(&state, "/login"));
     assert_ne!(state.config.origin(), state.config.blog_origin());
 }

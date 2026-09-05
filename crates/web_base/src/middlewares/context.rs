@@ -307,7 +307,7 @@ async fn session_user(state: &AppState, session: &Session) -> Option<Arc<Session
     }
 }
 
-pub(crate) async fn unread_messages(
+pub async fn unread_messages(
     state: &AppState,
     user: Option<&SessionUser>,
     settings: &Options,
@@ -369,7 +369,7 @@ fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum
         .collect()
 }
 
-pub(crate) fn user_settings(state: &AppState, user: Option<&SessionUser>, forum: Option<&Forum>) -> Arc<Options> {
+pub fn user_settings(state: &AppState, user: Option<&SessionUser>, forum: Option<&Forum>) -> Arc<Options> {
     let forum_settings = state.settings(forum.map(|f| f.forum_id));
 
     match user.and_then(|user| user.settings.as_ref()) {

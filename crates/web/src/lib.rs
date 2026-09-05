@@ -15,35 +15,19 @@ use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::{CachingSessionStore, SessionManagerLayer};
 
-pub mod assets;
 mod controllers;
-mod csp;
-mod error;
-mod helpers;
-mod identity;
 mod live;
-mod message_input;
-mod middlewares;
-mod moka_store;
-mod page_cache;
-mod paths;
-mod return_url;
 mod routers;
-mod search_filter;
-mod session_store;
-mod spam;
-mod thread_queries;
-mod url_flags;
-mod view_options;
-mod views;
 
-pub use moka_store::MokaStore;
-pub use session_store::{DynSessionStore, PostgresStore};
+pub use cf_web_base::{DynSessionStore, MokaStore, PostgresStore, assets};
+use cf_web_base::{
+    SESSION_COOKIE, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, search_filter,
+    spam, thread_queries, url_flags, view_options, views,
+};
 
 use crate::error::WebError;
 
 const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
-pub(crate) const SESSION_COOKIE: &str = "cforum_session";
 
 pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut sessions = SessionManagerLayer::new(store)
@@ -114,7 +98,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
 pub fn setup_session_stores(
     pool: &PgPool,
 ) -> Result<(CachingSessionStore<MokaStore, PostgresStore>, PostgresStore), CoreError> {
-    let postgres_store = session_store::PostgresStore::new(pool.clone());
+    let postgres_store = PostgresStore::new(pool.clone());
     let caching_store = CachingSessionStore::new(MokaStore::new(10_000), postgres_store.clone());
 
     Ok((caching_store, postgres_store))

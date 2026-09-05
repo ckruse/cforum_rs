@@ -6,14 +6,14 @@ use pretty_assertions::assert_eq;
 use super::*;
 
 fn thread(sticky: bool, no_archive: bool) -> Thread {
-    let created_at = date(2025, 1, 1).at(12, 0, 0, 0).into();
+    let created_at = date(2026, 1, 1).at(12, 0, 0, 0).into();
 
     Thread {
         thread_id: 1,
         forum_id: 1,
         tid: None,
         message_id: 1,
-        slug: "/2025/jan/01/foo".to_owned(),
+        slug: "/2026/jan/01/foo".to_owned(),
         archived: false,
         deleted: false,
         sticky,
@@ -36,7 +36,7 @@ fn gets(actions: &[Action]) -> Vec<bool> {
 }
 
 fn message(user_id: Option<i64>, uuid: Option<&str>, upvotes: i32, downvotes: i32) -> Message {
-    let created_at = date(2025, 1, 1).at(12, 0, 0, 0).into();
+    let created_at = date(2026, 1, 1).at(12, 0, 0, 0).into();
 
     Message {
         message_id: 1,
@@ -123,9 +123,9 @@ fn thread_actions_for_open_and_closed_threads() {
     let open = thread_actions(&config, &UrlFlags::default(), None, &thread, Some(true));
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/close",
-            "http://localhost:4001/all/2025/jan/01/foo/hide",
-            "http://localhost:4001/all/2025/jan/01/foo/mark-read",
+            "http://localhost:4001/all/2026/jan/01/foo/close",
+            "http://localhost:4001/all/2026/jan/01/foo/hide",
+            "http://localhost:4001/all/2026/jan/01/foo/mark-read",
         ],
         urls(&open)
     );
@@ -143,8 +143,8 @@ fn thread_actions_without_toggle() {
     let actions = thread_actions(&config, &UrlFlags::default(), None, &thread, None);
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/hide",
-            "http://localhost:4001/all/2025/jan/01/foo/mark-read",
+            "http://localhost:4001/all/2026/jan/01/foo/hide",
+            "http://localhost:4001/all/2026/jan/01/foo/mark-read",
         ],
         urls(&actions)
     );
@@ -159,8 +159,8 @@ fn thread_actions_for_invisible_threads() {
     let actions = thread_actions(&config, &UrlFlags::default(), None, &thread, None);
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/unhide",
-            "http://localhost:4001/all/2025/jan/01/foo/mark-read",
+            "http://localhost:4001/all/2026/jan/01/foo/unhide",
+            "http://localhost:4001/all/2026/jan/01/foo/mark-read",
         ],
         urls(&actions)
     );
@@ -190,8 +190,8 @@ fn message_actions_toggle_state_and_respect_subscribed_parent() {
     let actions = message_actions(&config, &UrlFlags::default(), None, &thread, &msg, false);
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/1/interesting",
-            "http://localhost:4001/all/2025/jan/01/foo/1/subscribe",
+            "http://localhost:4001/all/2026/jan/01/foo/1/interesting",
+            "http://localhost:4001/all/2026/jan/01/foo/1/subscribe",
         ],
         urls(&actions)
     );
@@ -215,8 +215,8 @@ fn admin_message_actions_depend_on_message() {
     let actions = admin_message_actions(&config, &UrlFlags::default(), None, &thread, &msg);
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/1/delete",
-            "http://localhost:4001/all/2025/jan/01/foo/1/no-answer",
+            "http://localhost:4001/all/2026/jan/01/foo/1/delete",
+            "http://localhost:4001/all/2026/jan/01/foo/1/no-answer",
         ],
         urls(&actions)
     );
@@ -228,10 +228,10 @@ fn admin_message_actions_depend_on_message() {
     let actions = admin_message_actions(&config, &UrlFlags::default(), None, &thread, &msg);
     assert_eq!(
         vec![
-            "http://localhost:4001/all/2025/jan/01/foo/1/restore",
-            "http://localhost:4001/all/2025/jan/01/foo/1/delete",
-            "http://localhost:4001/all/2025/jan/01/foo/1/answer",
-            "http://localhost:4001/all/2025/jan/01/foo/1/split",
+            "http://localhost:4001/all/2026/jan/01/foo/1/restore",
+            "http://localhost:4001/all/2026/jan/01/foo/1/delete",
+            "http://localhost:4001/all/2026/jan/01/foo/1/answer",
+            "http://localhost:4001/all/2026/jan/01/foo/1/split",
         ],
         urls(&actions)
     );
@@ -248,8 +248,8 @@ fn action_urls_carry_url_flags() {
     };
 
     let actions = thread_actions(&config, &flags, None, &thread, Some(true));
-    assert_eq!("http://localhost:4001/all/2025/jan/01/foo/close?srt=yes", actions[0].url);
+    assert_eq!("http://localhost:4001/all/2026/jan/01/foo/close?srt=yes", actions[0].url);
 
     let actions = message_actions(&config, &flags, None, &thread, &message(None, None, 0, 0), false);
-    assert_eq!("http://localhost:4001/all/2025/jan/01/foo/1/interesting?srt=yes", actions[0].url);
+    assert_eq!("http://localhost:4001/all/2026/jan/01/foo/1/interesting?srt=yes", actions[0].url);
 }

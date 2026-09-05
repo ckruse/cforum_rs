@@ -61,7 +61,7 @@ fn set_path(request: &mut Request, path: &str) -> Result<(), Box<Response>> {
     }
 }
 
-pub(crate) fn is_blog_host(state: &AppState, request: &Request) -> bool {
+pub fn is_blog_host(state: &AppState, request: &Request) -> bool {
     let host = request
         .headers()
         .get(header::HOST)

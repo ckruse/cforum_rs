@@ -18,6 +18,7 @@ cf_jobs = { path = "crates/jobs" }
 cf_markdown = { path = "crates/markdown" }
 cf_query_builder = { path = "crates/query_builder" }
 cf_web = { path = "crates/web" }
+cf_web_base = { path = "crates/web_base" }
 
 anyhow = { version = "1.0.104", features = ["backtrace"] }
 arc-swap = "1.9.4"

@@ -83,15 +83,15 @@ mod tests {
 
     #[tokio::test]
     async fn keeps_params_verbatim() {
-        let (status, body) = call("/all/2023/nov/05/some-thread/mark-read").await;
+        let (status, body) = call("/all/2024/nov/05/some-thread/mark-read").await;
 
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, "/2023/nov/05/some-thread");
+        assert_eq!(body, "/2024/nov/05/some-thread");
     }
 
     #[tokio::test]
     async fn invalid_params_are_not_found() {
-        let (status, _) = call("/all/2023/nov/15/%FF/mark-read").await;
+        let (status, _) = call("/all/2024/nov/15/%FF/mark-read").await;
 
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
@@ -108,8 +108,8 @@ mod tests {
 
     #[tokio::test]
     async fn non_numeric_message_id_is_not_found() {
-        assert_eq!(call_mid("/all/2023/nov/15/some-thread/abc").await, StatusCode::NOT_FOUND);
-        assert_eq!(call_mid("/all/2023/nov/15/some-thread/+42").await, StatusCode::NOT_FOUND);
-        assert_eq!(call_mid("/all/2023/nov/15/some-thread/99999999999999999999").await, StatusCode::NOT_FOUND);
+        assert_eq!(call_mid("/all/2024/nov/15/some-thread/abc").await, StatusCode::NOT_FOUND);
+        assert_eq!(call_mid("/all/2024/nov/15/some-thread/+42").await, StatusCode::NOT_FOUND);
+        assert_eq!(call_mid("/all/2024/nov/15/some-thread/99999999999999999999").await, StatusCode::NOT_FOUND);
     }
 }

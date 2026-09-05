@@ -695,7 +695,7 @@ impl<'a> PostingBuilder<'a> {
     }
 }
 
-pub(crate) fn render_body(
+pub fn render_body(
     ctx: &Ctx,
     markdown: &cf_markdown::Config,
     message: &Message,
@@ -733,7 +733,7 @@ fn render_markdown(
     render_with_mentions(ctx, &config, text, doc_id, &message.flags.mentions)
 }
 
-pub(crate) fn preview_html(ctx: &Ctx, content: &str, mentions: &[(String, i64, bool)]) -> String {
+pub fn preview_html(ctx: &Ctx, content: &str, mentions: &[(String, i64, bool)]) -> String {
     render_with_mentions(ctx, &markdown_config(ctx), content, "preview", mentions)
 }
 
@@ -763,7 +763,7 @@ fn render_with_mentions(
     cf_markdown::render(text, config, Some(doc_id), &mentions)
 }
 
-pub(crate) fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
+pub fn markdown_config(ctx: &Ctx) -> cf_markdown::Config {
     settings_markdown_config(&ctx.config, &ctx.settings)
 }
 

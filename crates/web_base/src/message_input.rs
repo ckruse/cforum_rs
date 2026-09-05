@@ -142,7 +142,7 @@ fn markdown_content(ctx: &Ctx, message: &Message) -> String {
     }
 }
 
-pub(crate) fn normalize_content(content: &str) -> String {
+pub fn normalize_content(content: &str) -> String {
     let content = content.replace("\r\n", "\n").replace('\r', "\n");
     let content = content.trim_end();
 

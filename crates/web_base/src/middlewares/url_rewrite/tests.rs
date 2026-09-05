@@ -38,7 +38,7 @@ async fn rewrites_forum_slug_to_all(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
     let cases = [
-        ("/self/2024/thread?page=2", "/all/2024/thread?page=2", "/self/2024/thread"),
+        ("/self/2026/thread?page=2", "/all/2026/thread?page=2", "/self/2026/thread"),
         ("/self", "/all", "/self"),
     ];
 
@@ -69,8 +69,8 @@ async fn leaves_other_paths_alone(pool: PgPool) {
 async fn blog_host_maps_to_blog_forum(pool: PgPool) {
     let without_blog = cf_fixtures::app_state(pool.clone()).await;
     assert_eq!(
-        json!({ "uri": "/2024/post", "forum": null, "original_path": "/2024/post" }),
-        rewrite(&without_blog, BLOG_HOST, "/2024/post").await
+        json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post" }),
+        rewrite(&without_blog, BLOG_HOST, "/2026/post").await
     );
 
     ForumBuilder::new()
@@ -81,12 +81,12 @@ async fn blog_host_maps_to_blog_forum(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
     assert_eq!(
-        json!({ "uri": "/__blog/2024/post", "forum": "blog", "original_path": "/2024/post" }),
-        rewrite(&state, BLOG_HOST, "/2024/post").await
+        json!({ "uri": "/__blog/2026/post", "forum": "blog", "original_path": "/2026/post" }),
+        rewrite(&state, BLOG_HOST, "/2026/post").await
     );
     assert_eq!(
-        json!({ "uri": "/2024/post", "forum": null, "original_path": "/2024/post" }),
-        rewrite(&state, FORUM_HOST, "/2024/post").await
+        json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post" }),
+        rewrite(&state, FORUM_HOST, "/2026/post").await
     );
 }
 

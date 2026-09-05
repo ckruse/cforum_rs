@@ -5,7 +5,7 @@ use pretty_assertions::assert_eq;
 use super::*;
 
 fn message(deleted: bool, reason: Option<&str>) -> Message {
-    let created_at = date(2024, 1, 1).at(12, 0, 0, 0).into();
+    let created_at = date(2026, 1, 1).at(12, 0, 0, 0).into();
 
     Message {
         message_id: 1,

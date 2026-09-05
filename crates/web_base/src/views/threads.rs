@@ -350,7 +350,7 @@ impl<'a> ThreadListBuilder<'a> {
     }
 }
 
-pub(crate) fn message_classes(
+pub fn message_classes(
     ctx: &Ctx,
     message: &Message,
     first: bool,
@@ -587,13 +587,13 @@ pub fn admin_message_actions(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AuthorHighlights {
+pub struct AuthorHighlights {
     pub own: bool,
     pub highlighted: bool,
     pub suspicious: bool,
 }
 
-pub(crate) fn author_highlights(ctx: &Ctx, user_id: Option<i64>, name: &str) -> AuthorHighlights {
+pub fn author_highlights(ctx: &Ctx, user_id: Option<i64>, name: &str) -> AuthorHighlights {
     let settings = &ctx.settings;
     let normalized = name.trim().to_lowercase();
 
@@ -615,7 +615,7 @@ fn is_suspicious(author: &str) -> bool {
     author.chars().any(|c| !('\u{20}'..='\u{ff}').contains(&c))
 }
 
-pub(crate) fn is_original_poster(root: &Message, message: &Message) -> bool {
+pub fn is_original_poster(root: &Message, message: &Message) -> bool {
     match (root.user_id, message.user_id) {
         (Some(root_id), Some(id)) => root_id == id,
         (None, None) => root
@@ -626,11 +626,11 @@ pub(crate) fn is_original_poster(root: &Message, message: &Message) -> bool {
     }
 }
 
-pub(crate) fn score_title(message: &Message) -> String {
+pub fn score_title(message: &Message) -> String {
     format_score_title(message.upvotes.into(), message.downvotes.into())
 }
 
-pub(crate) fn format_score_title(upvotes: i64, downvotes: i64) -> String {
+pub fn format_score_title(upvotes: i64, downvotes: i64) -> String {
     if upvotes + downvotes == 0 {
         "Bewertung: noch keine Stimmen".to_owned()
     } else {
@@ -638,11 +638,11 @@ pub(crate) fn format_score_title(upvotes: i64, downvotes: i64) -> String {
     }
 }
 
-pub(crate) fn score_str(message: &Message) -> String {
+pub fn score_str(message: &Message) -> String {
     format_score(message.upvotes.into(), message.downvotes.into())
 }
 
-pub(crate) fn format_score(upvotes: i64, downvotes: i64) -> String {
+pub fn format_score(upvotes: i64, downvotes: i64) -> String {
     let score = upvotes - downvotes;
 
     if upvotes + downvotes == 0 {
@@ -656,7 +656,7 @@ pub(crate) fn format_score(upvotes: i64, downvotes: i64) -> String {
     }
 }
 
-pub(crate) fn list_title(ctx: &Ctx, params: &Params, unanswered: bool) -> String {
+pub fn list_title(ctx: &Ctx, params: &Params, unanswered: bool) -> String {
     match (unanswered, params.unread, ctx.current_forum.as_deref().map(|f| f.name.as_str())) {
         (true, _, Some(name)) => format!("unbeantwortete Threads – {name}"),
         (true, _, None) => "unbeantwortete Threads".to_owned(),
@@ -667,7 +667,7 @@ pub(crate) fn list_title(ctx: &Ctx, params: &Params, unanswered: bool) -> String
     }
 }
 
-pub(crate) fn read_toggle(
+pub fn read_toggle(
     user_id: Option<i64>,
     hide_read_setting: bool,
     base_url: &str,
@@ -692,7 +692,7 @@ pub(crate) fn read_toggle(
     }
 }
 
-pub(crate) fn order_links(
+pub fn order_links(
     order: Option<SortThreads>,
     user_id: Option<i64>,
     page: i64,
