@@ -1,8 +1,9 @@
 use axum::Router;
 use axum::routing::{get, post};
 use cf_domains::AppState;
+use cf_web_base::{assets, error, helpers, middlewares, paths, view_options, views};
 
-use crate::controllers::admin;
+mod admin;
 
 pub fn router() -> Router<AppState> {
     Router::new().nest(

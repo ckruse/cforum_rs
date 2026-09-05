@@ -53,7 +53,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .merge(routers::users::router(&state))
         .merge(routers::forum::router())
         .merge(routers::community::router())
-        .merge(routers::admin::router())
+        .merge(cf_web_admin::router())
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))

@@ -1,4 +1,3 @@
-pub mod admin;
 pub mod api;
 pub mod archive;
 pub mod badges;
