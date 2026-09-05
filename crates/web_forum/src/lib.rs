@@ -1,10 +1,20 @@
 use axum::Router;
 use axum::routing::{get, post};
 use cf_domains::AppState;
-
-use crate::controllers::{
-    archive, feeds, invisible_threads, marked, messages, moderation_queue, stats, threads, url_rewrite,
+use cf_web_base::{
+    assets, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
+    thread_queries, url_flags, view_options, views,
 };
+
+mod archive;
+mod feeds;
+mod invisible_threads;
+mod marked;
+mod messages;
+mod moderation_queue;
+mod stats;
+mod threads;
+mod url_rewrite;
 
 pub fn router() -> Router<AppState> {
     Router::new()

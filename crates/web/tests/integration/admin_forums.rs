@@ -318,7 +318,7 @@ const ROUTER_SOURCES: [&str; 5] = [
     include_str!("../../src/lib.rs"),
     include_str!("../../../web_admin/src/lib.rs"),
     include_str!("../../src/routers/community.rs"),
-    include_str!("../../src/routers/forum.rs"),
+    include_str!("../../../web_forum/src/lib.rs"),
     include_str!("../../../web_users/src/lib.rs"),
 ];
 

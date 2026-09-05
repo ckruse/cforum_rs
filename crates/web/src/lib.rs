@@ -21,8 +21,8 @@ mod routers;
 
 pub use cf_web_base::{DynSessionStore, MokaStore, PostgresStore, assets};
 use cf_web_base::{
-    SESSION_COOKIE, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, search_filter,
-    spam, thread_queries, url_flags, view_options, views,
+    SESSION_COOKIE, error, helpers, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
+    thread_queries, view_options, views,
 };
 
 use crate::error::WebError;
@@ -51,7 +51,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let app = Router::new()
         .route("/ws", get(live::socket))
         .merge(cf_web_users::router(&state))
-        .merge(routers::forum::router())
+        .merge(cf_web_forum::router())
         .merge(routers::community::router())
         .merge(cf_web_admin::router())
         .fallback(not_found)

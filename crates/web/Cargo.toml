@@ -9,6 +9,7 @@ cf_domains.workspace = true
 cf_markdown.workspace = true
 cf_web_admin.workspace = true
 cf_web_base.workspace = true
+cf_web_forum.workspace = true
 cf_web_users.workspace = true
 
 askama.workspace = true

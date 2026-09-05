@@ -24,9 +24,9 @@ fn parse_month_accepts_lowercase_names() {
 
 #[test]
 fn group_years_newest_year_first_months_ascending() {
-    let months = [date(2023, 3, 1), date(2023, 1, 1), date(2023, 12, 1), date(2024, 7, 1)];
+    let months = [date(2024, 3, 1), date(2024, 1, 1), date(2023, 12, 1), date(2025, 7, 1)];
 
-    assert_eq!(vec![(2024, vec![7]), (2023, vec![1, 3]), (2023, vec![12])], group_years(&months));
+    assert_eq!(vec![(2025, vec![7]), (2024, vec![1, 3]), (2023, vec![12])], group_years(&months));
 }
 
 #[test]
