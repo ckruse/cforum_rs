@@ -232,7 +232,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         settings,
         counts: counts(&state, current_user.as_deref()).await,
         unread_messages,
-        flash: session.remove("flash").await.ok().flatten(),
+        flash: take_flash(&session).await,
         can_moderate,
         open_moderation_entries,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
@@ -291,6 +291,13 @@ fn lock(state: &AppState, forum: Option<&Forum>) -> Option<Lock> {
 
 fn lock_exempt(path: &str) -> bool {
     matches!(path, "/login" | "/logout")
+}
+
+async fn take_flash(session: &Session) -> Option<String> {
+    let flash = session.get("flash").await.ok().flatten()?;
+    let _ = session.remove::<String>("flash").await;
+
+    Some(flash)
 }
 
 async fn session_user(state: &AppState, session: &Session) -> Option<Arc<SessionUser>> {
