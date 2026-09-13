@@ -4,7 +4,7 @@ use cf_fixtures::{ForumBuilder, MessageBuilder, NotificationBuilder, ThreadBuild
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_notifications_counts_read_and_unread_of_recipient(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -20,7 +20,7 @@ async fn count_notifications_counts_read_and_unread_of_recipient(db: PgPool) {
     assert_eq!(1, counts.read);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_for_objects_deletes_matching_notifications_of_recipient(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -74,7 +74,7 @@ async fn delete_for_objects_deletes_matching_notifications_of_recipient(db: PgPo
     assert_eq!(1, other_counts.unread);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_for_forums_deletes_notifications_of_readable_messages_in_forums(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -129,7 +129,7 @@ async fn delete_for_forums_deletes_notifications_of_readable_messages_in_forums(
     assert_eq!(expected, remaining);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_notifications_sorts_and_rejects_pages_out_of_range(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -167,7 +167,7 @@ async fn list_notifications_sorts_and_rejects_pages_out_of_range(db: PgPool) {
     assert!(out_of_range.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_read_and_delete_only_touch_notifications_of_recipient(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;

@@ -25,7 +25,7 @@ fn names(value: &Value) -> Vec<&str> {
         .collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn user_suggestions_match_active_users_by_substring(pool: PgPool) {
     let me = UserBuilder::new().username("Alma").activity(50).create(&pool).await;
     UserBuilder::new().username("Albert").activity(10).create(&pool).await;
@@ -53,7 +53,7 @@ async fn user_suggestions_match_active_users_by_substring(pool: PgPool) {
     assert!(anonymous[0].get("admin").is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn preview_renders_markdown(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -66,7 +66,7 @@ async fn preview_renders_markdown(pool: PgPool) {
     assert!(body["html"].as_str().unwrap().contains("<em>Welt</em>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn preview_refuses_oversized_content(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -78,7 +78,7 @@ async fn preview_refuses_oversized_content(pool: PgPool) {
     assert_eq!(StatusCode::PAYLOAD_TOO_LARGE, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tags_come_with_their_synonyms(pool: PgPool) {
     let tag = TagBuilder::new().tag_name("javascript").create(&pool).await;
     TagSynonymBuilder::new().tag(&tag).synonym("js").create(&pool).await;
@@ -98,7 +98,7 @@ fn png() -> Vec<u8> {
     out.into_inner()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn uploaded_images_are_stored_and_delivered(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -119,7 +119,7 @@ async fn uploaded_images_are_stored_and_delivered(pool: PgPool) {
     assert_eq!("image/png", image.headers()["content-type"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn uploads_must_be_images(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -131,7 +131,7 @@ async fn uploads_must_be_images(pool: PgPool) {
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn broken_uploads_are_not_reported_as_too_large(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -144,7 +144,7 @@ async fn broken_uploads_are_not_reported_as_too_large(pool: PgPool) {
     assert_eq!(StatusCode::BAD_REQUEST, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn vote_cite_returns_new_score_or_rejects_anonymous_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let cite = CiteBuilder::new().create(&pool).await;

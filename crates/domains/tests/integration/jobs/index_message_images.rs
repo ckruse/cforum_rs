@@ -4,7 +4,7 @@ use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn replaces_references_with_embedded_images(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;

@@ -39,7 +39,7 @@ fn same_origin_decides_by_fetch_metadata_then_origin() {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn expected_origin_uses_blog_origin_for_blog_paths(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 

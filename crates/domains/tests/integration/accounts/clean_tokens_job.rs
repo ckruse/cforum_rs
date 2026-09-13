@@ -14,7 +14,7 @@ async fn mark_replaced(token: &str, seconds_ago: i64, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removes_expired_and_outdated_replaced_tokens(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let expired_at = Timestamp::now() - SignedDuration::from_secs(1);

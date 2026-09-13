@@ -24,7 +24,7 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String)> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_subscribers_of_all_ancestors(pool: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Write)

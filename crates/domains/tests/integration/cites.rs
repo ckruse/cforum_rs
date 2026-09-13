@@ -30,7 +30,7 @@ async fn vote_types(cite_id: i64, db: &PgPool) -> Vec<Option<CiteVoteType>> {
     cite.votes.into_iter().map(|v| v.vote_type).collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn filters_by_archived_state_newest_first(db: PgPool) {
     let older = CiteBuilder::new().archived(true).create(&db).await;
     let newer = CiteBuilder::new().archived(true).create(&db).await;
@@ -41,7 +41,7 @@ async fn filters_by_archived_state_newest_first(db: PgPool) {
     assert_eq!(cite_ids(&cites), vec![newer.cite_id, older.cite_id]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn not_voted_by_skips_voted_cites(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let voted = CiteBuilder::new().create(&db).await;
@@ -57,7 +57,7 @@ async fn not_voted_by_skips_voted_cites(db: PgPool) {
     assert_eq!(cite_ids(&cites), vec![undecided.cite_id]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn fetch_page_paginates_and_rejects_overflow(db: PgPool) {
     let first = CiteBuilder::new().create(&db).await;
     let second = CiteBuilder::new().create(&db).await;
@@ -73,7 +73,7 @@ async fn fetch_page_paginates_and_rejects_overflow(db: PgPool) {
     assert!(CiteQuery::new().fetch_page(Some(3), 2, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn loads_relations_only_when_requested(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let creator = UserBuilder::new().create(&db).await;
@@ -121,7 +121,7 @@ async fn loads_relations_only_when_requested(db: PgPool) {
     assert!(bare.message.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn vote_sets_takes_back_and_replaces_votes(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let cite = CiteBuilder::new().create(&db).await;
@@ -143,7 +143,7 @@ async fn vote_sets_takes_back_and_replaces_votes(db: PgPool) {
     assert_eq!(vote_types(cite.cite_id, &db).await, vec![]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
     let config = cf_fixtures::config();
     let author = UserBuilder::new().create(&db).await;
@@ -192,7 +192,7 @@ async fn create_takes_author_from_quoted_message_and_upvotes(db: PgPool) {
     assert_eq!(audits, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_with_external_url_unlinks_message(db: PgPool) {
     let config = cf_fixtures::config();
     let admin = UserBuilder::new().create(&db).await;
@@ -230,7 +230,7 @@ async fn update_with_external_url_unlinks_message(db: PgPool) {
     assert_eq!(audits, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_removes_cite_with_votes_and_audits(db: PgPool) {
     let admin = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
@@ -289,7 +289,7 @@ async fn cite_documents(db: &PgPool) -> Vec<(Option<i64>, String, String)> {
     .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archiver_archives_upvoted_and_discards_unvoted_old_cites(db: PgPool) {
     let voter = UserBuilder::new().create(&db).await;
     let upvoted = CiteBuilder::new().created_at(weeks_ago(3)).create(&db).await;
@@ -336,7 +336,7 @@ async fn archiver_archives_upvoted_and_discards_unvoted_old_cites(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_cite_job_creates_section_and_document(db: PgPool) {
     let cite = CiteBuilder::new().create(&db).await;
     let state = cf_fixtures::app_state(db.clone()).await;
@@ -352,7 +352,7 @@ async fn index_cite_job_creates_section_and_document(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_cite_job_removes_documents_of_deleted_cites(db: PgPool) {
     let cite = CiteBuilder::new().create(&db).await;
     let state = cf_fixtures::app_state(db.clone()).await;
@@ -372,7 +372,7 @@ async fn index_cite_job_removes_documents_of_deleted_cites(db: PgPool) {
     assert!(cite_documents(&db).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reindex_cites_job_indexes_cites_and_removes_orphans(db: PgPool) {
     let orphan = CiteBuilder::new().create(&db).await;
     let cite = CiteBuilder::new().create(&db).await;
@@ -404,7 +404,7 @@ async fn reindex_cites_job_indexes_cites_and_removes_orphans(db: PgPool) {
     assert_eq!(ids, vec![Some(cite.cite_id)]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_rejects_invalid_input(db: PgPool) {
     let creator = UserBuilder::new().create(&db).await;
     let new_cite = NewCite {

@@ -80,7 +80,7 @@ async fn accesses<T: SessionUserTrait>(user: Option<&T>, forum: &Forum, conn: &m
     ]
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_has_full_access(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let admin = user(true, false, vec![]);
@@ -90,7 +90,7 @@ async fn admin_has_full_access(db: PgPool) {
     assert!(abilities::visible_forum(Some(&admin), &forum, &[]));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn access_by_standard_permission(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let user = user(false, false, vec![]);
@@ -125,7 +125,7 @@ async fn access_by_standard_permission(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn access_by_group_permission(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let forum = forum(1, PermissionType::Private);
@@ -149,7 +149,7 @@ async fn access_by_group_permission(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderator_badge_grants_full_access_to_readable_forums(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
@@ -192,7 +192,7 @@ impl SessionUserTrait for FailingUser {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn denies_access_when_user_data_cannot_be_loaded(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let forum = forum(1, PermissionType::Read);
@@ -215,7 +215,7 @@ fn session_accesses(user: Option<&SessionUser>, forum: &Forum) -> [bool; 4] {
     ]
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn session_access_matches_access_forum(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 

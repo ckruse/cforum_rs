@@ -25,7 +25,7 @@ async fn documents(db: &PgPool) -> Vec<StoredDocument> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn indexes_messages_once(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
@@ -72,7 +72,7 @@ async fn indexes_messages_once(db: PgPool) {
     assert_eq!(1, forum_sections);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removes_documents_of_messages_that_are_no_longer_visible(db: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Write)
@@ -129,7 +129,7 @@ async fn removes_documents_of_messages_that_are_no_longer_visible(db: PgPool) {
     assert_eq!(Vec::<StoredDocument>::new(), documents(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn uses_sections_created_after_startup(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
@@ -159,7 +159,7 @@ async fn uses_sections_created_after_startup(db: PgPool) {
     assert_eq!(vec![section_id], indexed);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
@@ -209,7 +209,7 @@ async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
     assert_eq!(vec![first.message_id, second.message_id], indexed);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn resumes_after_last_indexed_thread(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
@@ -253,7 +253,7 @@ async fn resumes_after_last_indexed_thread(db: PgPool) {
     assert_eq!(serde_json::json!({ "after_thread_id": second.thread_id, "search_section_ids": [] }), payload);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reindexes_only_given_sections(db: PgPool) {
     let selfhtml = ForumBuilder::new()
         .name("SELFHTML")
@@ -351,7 +351,7 @@ async fn titles(term: &str, sections: Vec<i32>, order: Order, db: &PgPool) -> Ve
         .collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn finds_and_excludes_documents(db: PgPool) {
     let section = search_section("SELFHTML", &db).await;
     index_document(section, 1, "Alice", "Flexbox", "Wie zentriere ich ein div?", &["css"], &db).await;
@@ -376,7 +376,7 @@ async fn finds_and_excludes_documents(db: PgPool) {
     assert_eq!(vec!["Grid"], titles("lay* -flexbox", sections, Order::Relevance, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn orders_by_relevance_or_date_within_the_sections(db: PgPool) {
     let section = search_section("SELFHTML", &db).await;
     let other_section = search_section("Anderes", &db).await;

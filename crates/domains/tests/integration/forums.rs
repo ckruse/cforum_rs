@@ -11,7 +11,7 @@ fn utc(offset: SignedDuration) -> DateTime {
     (Timestamp::now() + offset).to_zoned(TimeZone::UTC).datetime().into()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn stats_job_counts_threads_and_messages(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -33,7 +33,7 @@ async fn stats_job_counts_threads_and_messages(db: PgPool) {
     assert_eq!((1, 2), totals);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn period_skips_deleted_messages_and_drafts(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let rey = UserBuilder::new().username("Rey").create(&db).await;
@@ -114,7 +114,7 @@ async fn count(table: &'static str, forum_id: i64, db: &PgPool) -> i64 {
     sqlx::query_scalar(sql).bind(forum_id).fetch_one(db).await.unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let other = ForumBuilder::new().create(&db).await;
@@ -157,7 +157,7 @@ async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
     assert_eq!(kept_messages, count("messages", other.forum_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_forum_job_keeps_unmarked_forum(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     ThreadBuilder::new().forum(&forum).create(&db).await;

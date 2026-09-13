@@ -7,7 +7,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_forbidden_for_non_admins(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
 
@@ -21,7 +21,7 @@ async fn index_is_forbidden_for_non_admins(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_lists_images_for_admins(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     MediumBuilder::new().filename("listed.png").create(&pool).await;
@@ -37,7 +37,7 @@ async fn index_lists_images_for_admins(pool: PgPool) {
     assert!(super::body_text(response).await.contains("listed.png"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_removes_image_and_redirects_to_index(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let medium_id = MediumBuilder::new()
@@ -59,7 +59,7 @@ async fn delete_removes_image_and_redirects_to_index(pool: PgPool) {
     assert!(cf_domains::media::get_image(medium_id, &pool).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn details_lists_visible_messages_using_the_image(pool: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Read)

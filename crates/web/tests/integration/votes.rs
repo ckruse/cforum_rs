@@ -103,7 +103,7 @@ async fn accepted(pool: &PgPool, message: &Message) -> Option<String> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn upvoting_needs_the_badge_and_marks_the_button_pressed(pool: PgPool) {
     let setup = setup(&pool).await;
     let stranger = UserBuilder::new().create(&pool).await;
@@ -126,7 +126,7 @@ async fn upvoting_needs_the_badge_and_marks_the_button_pressed(pool: PgPool) {
     assert!(body.contains(r#"class="vote-button vote-up" aria-pressed="true""#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn downvotes_need_a_positive_score_but_may_always_be_withdrawn(pool: PgPool) {
     let setup = setup(&pool).await;
     let badge = badge(&pool, BadgeType::Downvote).await;
@@ -146,7 +146,7 @@ async fn downvotes_need_a_positive_score_but_may_always_be_withdrawn(pool: PgPoo
     assert_eq!((0, 0), counters(&pool, &setup.root).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_the_thread_starter_accepts_answers(pool: PgPool) {
     let setup = setup(&pool).await;
     let stranger = UserBuilder::new().create(&pool).await;
@@ -164,7 +164,7 @@ async fn only_the_thread_starter_accepts_answers(pool: PgPool) {
     assert_eq!(None, accepted(&pool, &setup.answer).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn downvoting_refreshes_the_cached_score(pool: PgPool) {
     let setup = setup(&pool).await;
     let downvoter = voter(&pool, 1, &badge(&pool, BadgeType::Downvote).await).await;
@@ -177,7 +177,7 @@ async fn downvoting_refreshes_the_cached_score(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn json_requests_get_the_new_voting_state(pool: PgPool) {
     let setup = setup(&pool).await;
     let upvoter = voter(&pool, 10, &badge(&pool, BadgeType::Upvote).await).await;

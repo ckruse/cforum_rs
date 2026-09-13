@@ -26,7 +26,7 @@ fn received(rx: &mut Receiver<Arc<LiveEvent>>) -> Vec<LiveEvent> {
         .collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let forum = ForumBuilder::new().slug("self").create(&db).await;
@@ -79,7 +79,7 @@ async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
     assert_eq!(state.live.access_generation(), 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_created_replaces_thread_changed(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let forum = ForumBuilder::new().slug("self").create(&db).await;
@@ -106,7 +106,7 @@ async fn message_created_replaces_thread_changed(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn falls_back_to_invalidating_everything_when_thread_lookup_fails(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let forum = ForumBuilder::new().slug("self").create(&db).await;
@@ -129,7 +129,7 @@ async fn falls_back_to_invalidating_everything_when_thread_lookup_fails(db: PgPo
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn large_fan_outs_publish_one_event_per_kind(db: PgPool) {
     let state = cf_fixtures::app_state(db).await;
     let mut rx = state.live.subscribe();

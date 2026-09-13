@@ -43,7 +43,7 @@ fn badge_form<'a>(name: &'a str, slug: &'a str, badge_type: &'a str) -> [(&'a st
     ]
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_badges_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let badge = BadgeBuilder::new().create(&pool).await;
@@ -60,7 +60,7 @@ async fn admin_badges_are_forbidden_for_normal_users(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_badge_and_lands_on_edit_page(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -92,7 +92,7 @@ async fn admin_creates_badge_and_lands_on_edit_page(pool: PgPool) {
     assert!(index.contains(">Ehrennadel</a>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_badge_and_keeps_input(pool: PgPool) {
     let admin = admin(&pool).await;
     BadgeBuilder::new().slug("vergeben").create(&pool).await;
@@ -110,7 +110,7 @@ async fn admin_create_rejects_invalid_badge_and_keeps_input(pool: PgPool) {
     assert!(body.contains("Für besondere Verdienste."));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_badge(pool: PgPool) {
     let admin = admin(&pool).await;
     let badge = BadgeBuilder::new().name("Alt").slug("alt").create(&pool).await;
@@ -134,7 +134,7 @@ async fn admin_updates_badge(pool: PgPool) {
     assert_eq!("neu", slug);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn system_badge_form_locks_slug_and_type_and_cannot_be_deleted(pool: PgPool) {
     let admin = admin(&pool).await;
     let badge = BadgeBuilder::new()
@@ -174,7 +174,7 @@ async fn system_badge_form_locks_slug_and_type_and_cannot_be_deleted(pool: PgPoo
     assert_eq!(1, remaining);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_badge_after_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let badge = BadgeBuilder::new().name("Alt").slug("alt").create(&pool).await;

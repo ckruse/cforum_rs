@@ -18,7 +18,7 @@ fn years_ago(years: i64) -> DateTime {
         .into()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
     let quiet = UserBuilder::new()
         .email("quiet@example.org")
@@ -52,7 +52,7 @@ async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
     assert_eq!(vec![quiet.user_id], candidates);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn considers_leap_day_registrations_on_february_28_in_common_years(db: PgPool) {
     let leap_day = UserBuilder::new()
         .email("leap@example.org")

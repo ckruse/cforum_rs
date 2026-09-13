@@ -109,7 +109,7 @@ fn item_titles(channel: &Channel) -> Vec<&str> {
     channel.items().iter().filter_map(|i| i.title()).collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn atom_index_lists_threads(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let older = thread_at(&pool, &forum, "/2024/mar/10/aelter", "Älter", utc(2024, 3, 10, 12, 0)).await;
@@ -140,7 +140,7 @@ async fn atom_index_lists_threads(pool: PgPool) {
     assert_eq!(paths::thread_url(&cf_fixtures::config(), Some(&forum), &newer), feed.entries()[0].id());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn atom_index_includes_author_email_and_homepage(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     ThreadBuilder::new()
@@ -163,7 +163,7 @@ async fn atom_index_includes_author_email_and_homepage(pool: PgPool) {
     assert_eq!(Some("https://example.org/rudi"), author.uri());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_feed_is_restricted_to_forum(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let other = public_forum(&pool, "andere").await;
@@ -183,7 +183,7 @@ async fn forum_feed_is_restricted_to_forum(pool: PgPool) {
     assert_eq!(vec!["Hier"], item_titles(&channel));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_feeds_hide_deleted_and_archived_threads(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     thread_at(&pool, &forum, "/2024/mar/10/sichtbar", "Sichtbar", utc(2024, 3, 10, 12, 0)).await;
@@ -212,7 +212,7 @@ async fn index_feeds_hide_deleted_and_archived_threads(pool: PgPool) {
     assert_eq!(vec!["Sichtbar"], item_titles(&channel));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_feeds_hide_private_forums(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let private = private_forum(&pool, "intern").await;
@@ -227,7 +227,7 @@ async fn index_feeds_hide_private_forums(pool: PgPool) {
     assert_eq!(vec!["Offen"], item_titles(&channel));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rss_index_lists_threads(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/rss", "RSS-Thread", utc(2024, 3, 10, 12, 30)).await;
@@ -252,7 +252,7 @@ async fn rss_index_lists_threads(pool: PgPool) {
     assert!(item.description().unwrap().contains("<strong>Welt</strong>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn atom_thread_feed_lists_messages(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;
@@ -289,7 +289,7 @@ async fn atom_thread_feed_lists_messages(pool: PgPool) {
     assert_eq!("2024-03-10T13:00:00+00:00", feed.entries()[1].published().unwrap().to_rfc3339());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rss_thread_feed_lists_messages(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;
@@ -314,7 +314,7 @@ async fn rss_thread_feed_lists_messages(pool: PgPool) {
     assert_eq!(Some("Sun, 10 Mar 2024 13:00:00 +0000"), item.pub_date());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_feeds_hide_deleted_answers(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;
@@ -335,7 +335,7 @@ async fn thread_feeds_hide_deleted_answers(pool: PgPool) {
     assert_eq!(vec!["Wurzel"], item_titles(&channel));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_feeds_of_unknown_or_deleted_threads_are_not_found(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let private = private_forum(&pool, "intern").await;
@@ -355,7 +355,7 @@ async fn thread_feeds_of_unknown_or_deleted_threads_are_not_found(pool: PgPool) 
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn feeds_replace_invalid_xml_characters(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/kaputt", "Kaputt\u{1}Betreff", utc(2024, 3, 10, 12, 0)).await;

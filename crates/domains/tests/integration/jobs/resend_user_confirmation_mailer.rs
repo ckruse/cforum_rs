@@ -16,7 +16,7 @@ fn resend(email: &str, rogue: bool) -> ResendUserConfirmationMailerJob {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_new_link_to_unconfirmed_user(pool: PgPool) {
     registered_user(&pool, "leia", "leia@example.org").await;
     let state = cf_fixtures::app_state(pool.clone()).await;
@@ -34,7 +34,7 @@ async fn sends_new_link_to_unconfirmed_user(pool: PgPool) {
     assert!(confirmed.is_some_and(|user| user.is_confirmed()));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn throttles_unconfirmed_user(pool: PgPool) {
     let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
 
@@ -56,7 +56,7 @@ async fn throttles_unconfirmed_user(pool: PgPool) {
     assert!(accounts::confirm_user("first-token", &pool).await.unwrap().is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmed_user_gets_reset_link_and_stays_confirmed(pool: PgPool) {
     let user = UserBuilder::new().email("luke@example.org").create(&pool).await;
     let state = cf_fixtures::app_state(pool.clone()).await;
@@ -79,7 +79,7 @@ async fn confirmed_user_gets_reset_link_and_stays_confirmed(pool: PgPool) {
     assert!(user.confirmation_token.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn throttles_confirmed_user(pool: PgPool) {
     UserBuilder::new().email("luke@example.org").create(&pool).await;
     let state = cf_fixtures::app_state(pool.clone()).await;
@@ -93,7 +93,7 @@ async fn throttles_confirmed_user(pool: PgPool) {
     assert_eq!(1, state.outbox.sent().len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn ignores_unknown_email(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
@@ -105,7 +105,7 @@ async fn ignores_unknown_email(pool: PgPool) {
     assert!(state.outbox.sent().is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn database_errors_retry_after_rate_limit_window(pool: PgPool) {
     let state = cf_fixtures::app_state(pool.clone()).await;
 

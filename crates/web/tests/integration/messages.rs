@@ -118,7 +118,7 @@ async fn user_with(pool: &PgPool, options: Options) -> User {
     user
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn renders_message_with_escaped_content(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -138,7 +138,7 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
     assert!(body.contains("Inhalt der Wurzel"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn renders_markdown_content(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -157,7 +157,7 @@ async fn renders_markdown_content(pool: PgPool) {
     assert!(body.contains(&format!("<li id=\"fn-m{id}-1\" class=\"footnote-item\">")));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn renders_highlighted_mentions_with_status(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -193,7 +193,7 @@ async fn renders_highlighted_mentions_with_status(pool: PgPool) {
     assert!(body.contains("@Gerda<span class=\"visually-hidden\"> (hervorgehobener Autor)</span></a>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn outputs_html_postings_unchanged_and_converts_legacy_postings(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -220,7 +220,7 @@ async fn outputs_html_postings_unchanged_and_converts_legacy_postings(pool: PgPo
     assert!(body.contains("<p>&lt;b&gt;*alt*&lt;/b&gt;<br>\n<code>x</code></p>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_url_redirects_to_unlisted_forum(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("unlisted")
@@ -242,7 +242,7 @@ async fn all_url_redirects_to_unlisted_forum(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unknown_or_invisible_messages_are_not_found(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let other_forum = public_forum(&pool, "other").await;
@@ -273,7 +273,7 @@ async fn unknown_or_invisible_messages_are_not_found(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn view_all_is_restricted_to_moderators(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -319,7 +319,7 @@ async fn deleted_with_reason(pool: &PgPool, thread: &Thread) -> cf_domains::mess
         .await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -332,7 +332,7 @@ async fn deleted_message_shows_label_and_reason_but_no_content(pool: PgPool) {
     assert!(!body.contains("geheimer Inhalt"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn readmode_param_switches_between_thread_and_nested_view(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -366,7 +366,7 @@ async fn readmode_param_switches_between_thread_and_nested_view(pool: PgPool) {
     assert!(!body.contains("Zum aktuellen Beitrag"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn readmode_cookie_applies_to_anonymous_users(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -380,7 +380,7 @@ async fn readmode_cookie_applies_to_anonymous_users(pool: PgPool) {
     assert!(!body.contains("Inhalt der Wurzel"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn standard_view_setting_applies_to_signed_in_users(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -401,7 +401,7 @@ async fn standard_view_setting_applies_to_signed_in_users(pool: PgPool) {
     assert!(!body.contains("Inhalt der Wurzel"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tree_links_keep_readmode_param_for_signed_in_users(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -414,7 +414,7 @@ async fn tree_links_keep_readmode_param_for_signed_in_users(pool: PgPool) {
     assert!(body.contains(&format!("{}?rm=thread#m{}", message_path(&forum, thread.message_id), thread.message_id)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn fetch_requests_do_not_mark_messages_read(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -432,7 +432,7 @@ async fn fetch_requests_do_not_mark_messages_read(pool: PgPool) {
     assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_view_marks_only_shown_message_read(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -445,7 +445,7 @@ async fn thread_view_marks_only_shown_message_read(pool: PgPool) {
     assert_eq!(vec![answer.message_id], read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn nested_view_marks_whole_thread_read(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -460,7 +460,7 @@ async fn nested_view_marks_whole_thread_read(pool: PgPool) {
     assert_eq!(expected, read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archived_threads_are_not_marked_read(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = ThreadBuilder::new()
@@ -477,7 +477,7 @@ async fn archived_threads_are_not_marked_read(pool: PgPool) {
     assert!(read_ids(&pool, &user).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn showing_deletes_notifications_of_shown_messages(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -510,7 +510,7 @@ async fn showing_deletes_notifications_of_shown_messages(pool: PgPool) {
     assert_eq!(expected, notification_oids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifications_stay_when_deleting_is_disabled(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -534,7 +534,7 @@ fn counts_changed_for(events: &mut broadcast::Receiver<Arc<LiveEvent>>, user: &U
         .count()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn showing_unread_thread_publishes_counts_changed(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -547,7 +547,7 @@ async fn showing_unread_thread_publishes_counts_changed(pool: PgPool) {
     assert_eq!(1, counts_changed_for(&mut events, &user));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn showing_read_thread_publishes_no_counts_changed(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -563,7 +563,7 @@ async fn showing_read_thread_publishes_no_counts_changed(pool: PgPool) {
     assert_eq!(0, counts_changed_for(&mut events, &user));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn showing_read_thread_with_notifications_publishes_counts_changed(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -586,7 +586,7 @@ async fn showing_read_thread_with_notifications_publishes_counts_changed(pool: P
     assert!(notification_oids(&pool, &user).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_url_redirects_to_root_message(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -603,7 +603,7 @@ async fn thread_url_redirects_to_root_message(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unknown_thread_url_is_not_found(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let app = App::new(pool).await;
@@ -613,7 +613,7 @@ async fn unknown_thread_url_is_not_found(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answer_link_depends_on_forum_permission(pool: PgPool) {
     let read_only = public_forum(&pool, "readonly").await;
     let writable = writable_forum(&pool, "writable").await;
@@ -634,7 +634,7 @@ async fn answer_link_depends_on_forum_permission(pool: PgPool) {
     assert!(body.contains("Antwort mit Zitat verfassen"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_answer_link_in_archived_threads(pool: PgPool) {
     let forum = writable_forum(&pool, "show").await;
     let archived = ThreadBuilder::new()
@@ -649,7 +649,7 @@ async fn no_answer_link_in_archived_threads(pool: PgPool) {
     assert!(!body.contains("Antwort verfassen"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn edit_link_only_for_owners(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let author = UserBuilder::new().create(&pool).await;
@@ -670,7 +670,7 @@ async fn edit_link_only_for_owners(pool: PgPool) {
     assert!(!body.contains("Beitrag bearbeiten"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_authors_edit_by_cookie_without_page_cache(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = ThreadBuilder::new()
@@ -697,7 +697,7 @@ async fn anonymous_authors_edit_by_cookie_without_page_cache(pool: PgPool) {
     assert!(!body.contains("Beitrag bearbeiten"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn user_actions_and_mail_link_for_signed_in_users(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let author = UserBuilder::new().create(&pool).await;
@@ -723,7 +723,7 @@ async fn user_actions_and_mail_link_for_signed_in_users(pool: PgPool) {
     assert!(!body.contains("Nachricht an den Autor"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn vote_buttons_need_badges(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let upvoter = user_with_badges(&pool, 10, &[&badge(&pool, BadgeType::Upvote).await]).await;
@@ -741,7 +741,7 @@ async fn vote_buttons_need_badges(pool: PgPool) {
     assert!(!body.contains(&downvote));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn retag_link_for_retag_badge(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let retagger = user_with_badges(&pool, 0, &[&badge(&pool, BadgeType::Retag).await]).await;
@@ -758,7 +758,7 @@ async fn retag_link_for_retag_badge(pool: PgPool) {
     assert!(!get_body(&app, &path, Some(&reader)).await.contains("Tags neu vergeben"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_starter_may_accept_answers(pool: PgPool) {
     let forum = writable_forum(&pool, "show").await;
     let starter = UserBuilder::new().create(&pool).await;
@@ -781,7 +781,7 @@ async fn thread_starter_may_accept_answers(pool: PgPool) {
     assert!(!body.contains(&accept));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_get_admin_view_and_admin_actions(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -810,7 +810,7 @@ fn subnav(body: &str) -> &str {
     &body[start..end]
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn messages_of_unreadable_forums_are_not_found(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("private")
@@ -864,7 +864,7 @@ async fn interesting_count(pool: &PgPool, user: &User, message_id: i64) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn subscribe_from_message_page_jumps_to_message(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -884,7 +884,7 @@ async fn subscribe_from_message_page_jumps_to_message(pool: PgPool) {
     assert_eq!(1, subscription_count(&pool, &user, thread.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn subscribe_from_index_jumps_to_thread(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -899,7 +899,7 @@ async fn subscribe_from_index_jumps_to_thread(pool: PgPool) {
     assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unsubscribe_removes_subscription(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -922,7 +922,7 @@ async fn unsubscribe_removes_subscription(pool: PgPool) {
     assert_eq!(0, subscription_count(&pool, &user, thread.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn interesting_and_boring_toggle_mark(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -951,7 +951,7 @@ async fn interesting_and_boring_toggle_mark(pool: PgPool) {
     assert_eq!(0, interesting_count(&pool, &user, thread.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unread_removes_read_mark_and_jumps_to_thread_in_index(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -977,7 +977,7 @@ async fn unread_removes_read_mark_and_jumps_to_thread_in_index(pool: PgPool) {
     assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unread_returns_to_pages_outside_the_thread(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -992,7 +992,7 @@ async fn unread_returns_to_pages_outside_the_thread(pool: PgPool) {
     assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unread_answers_json_requests_with_message(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1013,7 +1013,7 @@ async fn unread_answers_json_requests_with_message(pool: PgPool) {
     assert_eq!(serde_json::json!({ "message": "Der Beitrag wurde als ungelesen markiert." }), body);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unread_is_forbidden_in_archived_threads(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = ThreadBuilder::new()
@@ -1031,7 +1031,7 @@ async fn unread_is_forbidden_in_archived_threads(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn adding_actions_are_not_found_on_deleted_messages(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1054,7 +1054,7 @@ async fn adding_actions_are_not_found_on_deleted_messages(pool: PgPool) {
     assert_eq!(vec![deleted.message_id], read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removing_actions_still_work_on_deleted_messages(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1081,7 +1081,7 @@ async fn removing_actions_still_work_on_deleted_messages(pool: PgPool) {
     assert_eq!(0, interesting_count(&pool, &user, deleted.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_actions_reject_message_of_other_thread(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     thread(&pool, &forum).await;
@@ -1100,7 +1100,7 @@ async fn message_actions_reject_message_of_other_thread(pool: PgPool) {
     assert_eq!(0, subscription_count(&pool, &user, other.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_actions_require_login(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1128,7 +1128,7 @@ async fn fold_user(pool: &PgPool, fold: bool) -> User {
     user_with(pool, OptionsBuilder::new().fold_read_nested(Some(fold)).build()).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn fold_read_nested_folds_messages_read_before(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1148,7 +1148,7 @@ async fn fold_read_nested_folds_messages_read_before(pool: PgPool) {
     assert!(!has_class(&posting_classes(&body, thread.message_id), "folded"), "the active message stays open");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn messages_are_not_folded_without_the_option_or_in_thread_view(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -1171,7 +1171,7 @@ async fn messages_are_not_folded_without_the_option_or_in_thread_view(pool: PgPo
     assert!(!body.contains("folded"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archived_messages_are_not_folded(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = ThreadBuilder::new()
@@ -1192,7 +1192,7 @@ async fn archived_messages_are_not_folded(pool: PgPool) {
     assert!(!has_class(&posting_classes(&body, answer.message_id), "folded"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_nested_read_via_js_leaves_nested_view_unread(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;

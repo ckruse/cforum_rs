@@ -6,6 +6,8 @@ use pretty_assertions::assert_eq;
 
 use super::*;
 
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
+
 fn model(attempts: i32, max_attempts: i32) -> Model {
     let now = Timestamp::now().to_sqlx();
 

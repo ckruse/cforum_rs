@@ -41,7 +41,7 @@ async fn get(app: &App, path: &str, user: Option<&User>) -> Response<Body> {
     request.send(&app.router).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn global_lock_blocks_everyone_but_admins(pool: PgPool) {
     public_forum(&pool, "one").await;
     let admin = UserBuilder::new().username("Chefin").admin(true).create(&pool).await;
@@ -58,7 +58,7 @@ async fn global_lock_blocks_everyone_but_admins(pool: PgPool) {
     assert!(super::body_text(response).await.contains(NOTICE));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_lock_blocks_only_that_forum(pool: PgPool) {
     let locked = public_forum(&pool, "locked").await;
     let open = public_forum(&pool, "open").await;

@@ -35,7 +35,7 @@ fn deleted_with_reason() -> MessageBuilder {
     })
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hides_deleted_messages_by_default(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
@@ -46,7 +46,7 @@ async fn hides_deleted_messages_by_default(db: PgPool) {
     assert_eq!(vec![thread.message_id], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let other_thread = ThreadBuilder::new().create(&db).await;
@@ -65,7 +65,7 @@ async fn shows_deleted_messages_with_reason_when_requested(db: PgPool) {
     assert_eq!(vec![thread.message_id, with_reason.message_id], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_only_own_drafts(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -94,7 +94,7 @@ async fn shows_only_own_drafts(db: PgPool) {
     assert_eq!(vec![thread.message_id], visible_message_ids(&thread, &Visibility::new(), &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn view_all_shows_everything(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&db).await;
@@ -111,7 +111,7 @@ async fn view_all_shows_everything(db: PgPool) {
     assert_eq!(vec![thread.message_id, deleted.message_id, draft.message_id], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn view_all_is_limited_to_listed_forums(db: PgPool) {
     let moderated = ThreadBuilder::new().create(&db).await;
     let other = ThreadBuilder::new().create(&db).await;
@@ -134,7 +134,7 @@ async fn view_all_is_limited_to_listed_forums(db: PgPool) {
     assert_eq!(vec![other.message_id], visible_message_ids(&other, &vis, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn view_all_keeps_own_drafts_and_reasons_in_other_forums(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let moderated = ThreadBuilder::new().create(&db).await;

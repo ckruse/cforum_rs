@@ -43,7 +43,7 @@ fn config(failed_after: Option<SignedDuration>) -> PruneConfig {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn prunes_only_finished_jobs_past_retention(pool: PgPool) {
     let old = Some(MIN_RETENTION + SignedDuration::from_hours(1));
     let fresh = Some(MIN_RETENTION - SignedDuration::from_hours(1));
@@ -69,7 +69,7 @@ async fn prunes_only_finished_jobs_past_retention(pool: PgPool) {
     assert_eq!(vec![fresh_succeeded, fresh_failed, pending, running], remaining(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn prune_stops_after_max_batches(pool: PgPool) {
     let old = Some(MIN_RETENTION + SignedDuration::from_hours(1));
     job(JobStatus::Succeeded, old, &pool).await;

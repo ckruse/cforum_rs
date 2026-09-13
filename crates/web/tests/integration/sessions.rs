@@ -12,7 +12,7 @@ use tower_sessions::SessionStore;
 
 use super::{App, SESSION_COOKIE};
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn outdated_session_version_logs_out(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -39,7 +39,7 @@ async fn outdated_session_version_logs_out(pool: PgPool) {
     assert!(app.store.load(&session).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn login_cycles_session_id(pool: PgPool) {
     let config = Config {
         secure_cookies: true,
@@ -73,7 +73,7 @@ async fn login_cycles_session_id(pool: PgPool) {
     assert_eq!(Some(&user.user_id.into()), record.data.get("user_id"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn failed_login_does_not_log_in(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()
@@ -113,7 +113,7 @@ async fn failed_login_does_not_log_in(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn login_with_remember_me_sets_cookie(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -139,7 +139,7 @@ async fn login_with_remember_me_sets_cookie(pool: PgPool) {
     assert_eq!(user.user_id, info.user_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn logout_flushes_session_and_deletes_token(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -162,7 +162,7 @@ async fn logout_flushes_session_and_deletes_token(pool: PgPool) {
     assert!(accounts::get_info_by_auth_token(&token, &pool).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn resend_offer_only_after_correct_password(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()
@@ -188,7 +188,7 @@ async fn resend_offer_only_after_correct_password(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()
@@ -231,7 +231,7 @@ async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, other.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn successful_login_resets_attempt_counter(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()

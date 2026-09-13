@@ -31,7 +31,7 @@ async fn admin(pool: &PgPool) -> User {
     UserBuilder::new().username("Chefin").admin(true).create(pool).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_groups_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let group = GroupBuilder::new().create(&pool).await;
@@ -48,7 +48,7 @@ async fn admin_groups_are_forbidden_for_normal_users(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
     let admin = admin(&pool).await;
     let rey = UserBuilder::new().username("Rey").create(&pool).await;
@@ -93,7 +93,7 @@ async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
     assert!(index.contains(">Moderatoren</a>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_group_and_keeps_input(pool: PgPool) {
     let admin = admin(&pool).await;
     let rey = UserBuilder::new().username("Rey").create(&pool).await;
@@ -111,7 +111,7 @@ async fn admin_create_rejects_invalid_group_and_keeps_input(pool: PgPool) {
     assert!(body.contains("data-group-rows-empty hidden"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
     let admin = admin(&pool).await;
     let rey = UserBuilder::new().create(&pool).await;
@@ -155,7 +155,7 @@ async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, after.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_group_after_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let group = GroupBuilder::new().name("Alt").create(&pool).await;

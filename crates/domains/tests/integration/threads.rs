@@ -37,7 +37,7 @@ fn thread_ids(threads: &[Thread]) -> Vec<i64> {
     threads.iter().map(|t| t.thread_id).collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let other_forum = ForumBuilder::new().create(&db).await;
@@ -75,7 +75,7 @@ async fn latest_per_forum_limits_threads_per_forum(db: PgPool) {
     assert_eq!(vec![newest.thread_id, other.thread_id, older.thread_id], thread_ids(&threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -106,7 +106,7 @@ async fn latest_per_forum_respects_user_thread_states(db: PgPool) {
     assert_eq!(Some(OpenClose::Closed), threads[0].open_state);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
 
@@ -164,7 +164,7 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
     assert_eq!(vec![unanswered.thread_id, deleted_answer.thread_id], thread_ids(&threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_by_tid_includes_archived_threads(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let current = ThreadBuilder::new()
@@ -194,7 +194,7 @@ async fn list_by_tid_includes_archived_threads(db: PgPool) {
     assert_eq!(vec![current.thread_id, archived.thread_id], thread_ids(&threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -220,7 +220,7 @@ async fn find_by_message_id_finds_thread_of_visible_message(db: PgPool) {
     assert!(found.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_messages_assigns_messages_and_authors_to_threads(db: PgPool) {
     let user = UserBuilder::new().username("alice").create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -261,7 +261,7 @@ fn list_query(vis: Visibility) -> ThreadQuery {
         .with_tags(true)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_shows_sticky_threads_on_every_page(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let sticky = ThreadBuilder::new()
@@ -306,7 +306,7 @@ async fn list_threads_shows_sticky_threads_on_every_page(db: PgPool) {
     assert_eq!(vec![sticky.thread_id, normal[4]], thread_ids(&third.threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_without_paging_returns_all_threads(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
 
@@ -326,7 +326,7 @@ async fn list_threads_without_paging_returns_all_threads(db: PgPool) {
     assert_eq!((5, 1), (page.total, page.pages));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_restricts_to_forums(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let other_forum = ForumBuilder::new().create(&db).await;
@@ -342,7 +342,7 @@ async fn list_threads_restricts_to_forums(db: PgPool) {
     assert_eq!(1, page.total);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_hides_read_threads(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -399,7 +399,7 @@ async fn list_threads_hides_read_threads(db: PgPool) {
     assert_eq!(1, page.total);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_loads_tags(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -431,7 +431,7 @@ async fn list_threads_loads_tags(db: PgPool) {
     assert_eq!(vec![css.tag_id, html.tag_id], tag_ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_with_view_all_shows_everything_but_keeps_paging(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -498,7 +498,7 @@ async fn list_threads_with_view_all_shows_everything_but_keeps_paging(db: PgPool
     assert_eq!(vec![paged_out.thread_id], thread_ids(&second.threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_returns_none_for_pages_past_the_end(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
 
@@ -532,7 +532,7 @@ async fn list_threads_returns_none_for_pages_past_the_end(db: PgPool) {
     assert!(without_paging.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_threads_has_one_page_for_empty_forums(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let vis = visibility(vec![forum.forum_id], None);
@@ -557,7 +557,7 @@ fn slug_query(vis: Visibility, slug: &str) -> ThreadQuery {
         .with_tags(true)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_loads_thread_with_messages(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new()
@@ -579,7 +579,7 @@ async fn slug_query_loads_thread_with_messages(db: PgPool) {
     assert_eq!(Some(answer.message_id), found.newest_message().map(|m| m.message_id));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_restricts_to_forums(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let other_forum = ForumBuilder::new().create(&db).await;
@@ -598,7 +598,7 @@ async fn slug_query_restricts_to_forums(db: PgPool) {
     assert!(found.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_finds_invisible_threads_when_not_hidden(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -629,7 +629,7 @@ async fn slug_query_finds_invisible_threads_when_not_hidden(db: PgPool) {
     assert!(hidden.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_finds_read_threads(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -662,7 +662,7 @@ async fn slug_query_finds_read_threads(db: PgPool) {
     assert!(found.first_unread().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_respects_include_archived(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new()
@@ -688,7 +688,7 @@ async fn slug_query_respects_include_archived(db: PgPool) {
     assert!(excluded.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_query_respects_deleted_setting(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let with_reason = ThreadBuilder::new()
@@ -762,7 +762,7 @@ async fn stored_open_state(thread: &Thread, user_id: i64, db: &PgPool) -> Option
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn open_thread_deletes_state_when_auto_is_open(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -780,7 +780,7 @@ async fn open_thread_deletes_state_when_auto_is_open(db: PgPool) {
     assert_eq!(None, stored_open_state(&thread, user.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn open_thread_overwrites_existing_state(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -798,7 +798,7 @@ async fn open_thread_overwrites_existing_state(db: PgPool) {
     assert_eq!(Some(OpenClose::Open), stored_open_state(&thread, user.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn close_thread_deletes_state_when_auto_is_closed(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -816,7 +816,7 @@ async fn close_thread_deletes_state_when_auto_is_closed(db: PgPool) {
     assert_eq!(None, stored_open_state(&thread, user.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn close_thread_overwrites_existing_state(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -843,7 +843,7 @@ async fn is_hidden(thread: &Thread, user_id: i64, db: &PgPool) -> bool {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unhide_thread_only_affects_given_user(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -867,7 +867,7 @@ async fn unhide_thread_only_affects_given_user(db: PgPool) {
     assert!(is_hidden(&thread, other.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unanswered_with_view_all_counts_deleted_answers_only_in_listed_forums(db: PgPool) {
     let moderated = ForumBuilder::new().create(&db).await;
     let other = ForumBuilder::new().create(&db).await;
@@ -910,7 +910,7 @@ async fn unanswered_with_view_all_counts_deleted_answers_only_in_listed_forums(d
     assert_eq!(vec![other_thread.thread_id], thread_ids(&threads));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archive_range_with_view_all_includes_deleted_threads_only_in_listed_forums(db: PgPool) {
     let moderated = ForumBuilder::new().create(&db).await;
     let other = ForumBuilder::new().create(&db).await;

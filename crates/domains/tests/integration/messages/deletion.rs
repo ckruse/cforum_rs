@@ -28,7 +28,7 @@ async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
@@ -77,7 +77,7 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     assert_eq!(audits(deleted.message_id, "destroy", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -129,7 +129,7 @@ async fn load(message_id: i64, db: &PgPool) -> Message {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_and_restoring_the_root_syncs_the_thread(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -151,7 +151,7 @@ async fn deleting_and_restoring_the_root_syncs_the_thread(db: PgPool) {
     assert!(!thread_deleted(thread.thread_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -167,7 +167,7 @@ async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
     assert!(!thread_deleted(thread.thread_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn threads_with_deleted_root_fixture_are_deleted(db: PgPool) {
     let thread = ThreadBuilder::new()
         .message(MessageBuilder::new().deleted(true))
@@ -177,7 +177,7 @@ async fn threads_with_deleted_root_fixture_are_deleted(db: PgPool) {
     assert!(thread.deleted);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_can_forbid_archiving_for_root_only(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;

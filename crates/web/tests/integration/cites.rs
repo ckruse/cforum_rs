@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_lists_only_archived_cites(pool: PgPool) {
     let archived = CiteBuilder::new().archived(true).create(&pool).await;
     let voting = CiteBuilder::new().create(&pool).await;
@@ -22,7 +22,7 @@ async fn index_lists_only_archived_cites(pool: PgPool) {
     assert!(!body.contains(&format!("Zitat #{}", voting.cite_id)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_not_found_beyond_last_page(pool: PgPool) {
     CiteBuilder::new().archived(true).create(&pool).await;
 
@@ -32,7 +32,7 @@ async fn index_is_not_found_beyond_last_page(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn voting_lists_only_open_cites(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let archived = CiteBuilder::new().archived(true).create(&pool).await;
@@ -53,7 +53,7 @@ async fn voting_lists_only_open_cites(pool: PgPool) {
     assert!(!body.contains(&format!("Zitat #{}", archived.cite_id)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn voting_is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/cites/voting").send(&app.router).await;
@@ -61,7 +61,7 @@ async fn voting_is_forbidden_for_anonymous_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn voting_on_archived_cite_is_forbidden(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let cite = CiteBuilder::new().archived(true).create(&pool).await;
@@ -77,7 +77,7 @@ async fn voting_on_archived_cite_is_forbidden(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/cites/new").send(&app.router).await;
@@ -85,7 +85,7 @@ async fn new_is_forbidden_for_anonymous_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_suggests_cite_and_redirects_to_it(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
 
@@ -128,7 +128,7 @@ async fn create_suggests_cite_and_redirects_to_it(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_without_cite_text_is_unprocessable(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
 
@@ -143,7 +143,7 @@ async fn create_without_cite_text_is_unprocessable(pool: PgPool) {
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_renders_cite_or_not_found(pool: PgPool) {
     let cite = CiteBuilder::new().create(&pool).await;
 
@@ -166,7 +166,7 @@ async fn show_renders_cite_or_not_found(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn edit_is_forbidden_for_non_admins(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let cite = CiteBuilder::new().create(&pool).await;
@@ -181,7 +181,7 @@ async fn edit_is_forbidden_for_non_admins(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_saves_changes_and_redirects(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let cite = CiteBuilder::new().create(&pool).await;
@@ -212,7 +212,7 @@ async fn update_saves_changes_and_redirects(pool: PgPool) {
     assert_eq!((updated.cite.as_str(), updated.creator.as_deref()), ("Geändertes Zitat", Some("Einreicher")));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_is_forbidden_for_non_admins(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let cite = CiteBuilder::new().create(&pool).await;
@@ -228,7 +228,7 @@ async fn delete_is_forbidden_for_non_admins(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_removes_cite_and_redirects_to_index(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let cite = CiteBuilder::new().create(&pool).await;

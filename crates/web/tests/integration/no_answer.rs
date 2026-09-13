@@ -60,7 +60,7 @@ async fn stored(pool: &PgPool, message: &Message) -> (Option<String>, Option<Str
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_forbid_answers(pool: PgPool) {
     let setup = setup(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -72,7 +72,7 @@ async fn strangers_may_not_forbid_answers(pool: PgPool) {
     assert_eq!(stored(&pool, &setup.message).await, (None, None));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_forbid_and_allow_answers(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;

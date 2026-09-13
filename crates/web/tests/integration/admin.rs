@@ -46,7 +46,7 @@ async fn admin(pool: &PgPool) -> User {
     UserBuilder::new().username("Chefin").admin(true).create(pool).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_is_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -55,7 +55,7 @@ async fn portal_is_forbidden_for_normal_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_shows_figures_subnav_and_recent_audit_entries(pool: PgPool) {
     let admin = admin(&pool).await;
     UserBuilder::new().create(&pool).await;
@@ -105,7 +105,7 @@ fn object_cell(content: &str) -> String {
     format!(r#"<span class="cell-label" aria-hidden="true">Objekt: </span>{content}</td>"#)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_show_and_link_post_titles(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new()
@@ -182,7 +182,7 @@ fn actor_cell(name: &str) -> String {
     format!(r#"<span class="cell-label" aria-hidden="true">Benutzer: </span>{name}</td>"#)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_without_user_show_contents_name_or_system(pool: PgPool) {
     let admin = admin(&pool).await;
 
@@ -208,7 +208,7 @@ async fn audit_entries_without_user_show_contents_name_or_system(pool: PgPool) {
     assert!(body.contains(&actor_cell(r#"<span class="cf-admin-system">unbekannt</span>"#)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn header_links_administration_only_for_admins(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -221,7 +221,7 @@ async fn header_links_administration_only_for_admins(pool: PgPool) {
     assert!(!user_body.contains(r#"<li class="admin">"#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_redirects_with_flash(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -232,7 +232,7 @@ async fn reset_page_cache_redirects_with_flash(pool: PgPool) {
     assert_eq!(Some(serde_json::json!("Der Seiten-Cache wurde geleert.")), super::flash(&app.store, &response).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_without_confirmation_shows_confirm_page(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -246,7 +246,7 @@ async fn reset_page_cache_without_confirmation_shows_confirm_page(pool: PgPool) 
     assert!(body.contains(r#"<input type="hidden" name="confirmed" value="1">"#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_is_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -255,7 +255,7 @@ async fn reset_page_cache_is_forbidden_for_normal_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_is_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -264,7 +264,7 @@ async fn audit_log_is_forbidden_for_normal_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_shows_last_seven_days_by_default(pool: PgPool) {
     let admin = admin(&pool).await;
     let first_day = today().checked_sub(6.days()).unwrap();
@@ -287,7 +287,7 @@ async fn audit_log_shows_last_seven_days_by_default(pool: PgPool) {
     assert!(!body.contains("zu-alt"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_filters_by_date_and_object_and_paginates(pool: PgPool) {
     let admin = admin(&pool).await;
     let day = today().checked_sub(3.days()).unwrap();
@@ -312,7 +312,7 @@ async fn audit_log_filters_by_date_and_object_and_paginates(pool: PgPool) {
     assert_eq!(1, body.matches("Tag erstellt").count());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_rejects_invalid_dates(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -322,7 +322,7 @@ async fn audit_log_rejects_invalid_dates(pool: PgPool) {
     assert!(super::body_text(response).await.contains("ist kein gültiges Datum"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_name_and_link_other_objects(pool: PgPool) {
     let admin = admin(&pool).await;
 
@@ -353,7 +353,7 @@ async fn load_user(pool: &PgPool, user_id: i64) -> User {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_users_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
@@ -372,7 +372,7 @@ async fn admin_users_are_forbidden_for_normal_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_users_list_shows_all_but_deleted_users_with_email(pool: PgPool) {
     let admin = admin(&pool).await;
     UserBuilder::new()
@@ -402,7 +402,7 @@ async fn admin_users_list_shows_all_but_deleted_users_with_email(pool: PgPool) {
     assert!(body.contains(r#"<span class="cf-admin-tag">Admin</span>"#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_users_list_searches_by_email_and_hides_own_delete_link(pool: PgPool) {
     let admin = admin(&pool).await;
     let found = UserBuilder::new()
@@ -434,7 +434,7 @@ async fn admin_users_list_searches_by_email_and_hides_own_delete_link(pool: PgPo
     assert!(!body.contains(&format!("/admin/users/{}/delete", admin.user_id)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_confirmed_user(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -485,7 +485,7 @@ async fn admin_creates_confirmed_user(pool: PgPool) {
     assert_eq!(1, audited);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_data(pool: PgPool) {
     let admin = admin(&pool).await;
     UserBuilder::new()
@@ -519,7 +519,7 @@ async fn admin_create_rejects_invalid_data(pool: PgPool) {
     assert!(body.contains(r##"<a href="#user_username">Benutzername</a>"##));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_keeps_password_when_empty(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new()
@@ -558,7 +558,7 @@ async fn admin_update_keeps_password_when_empty(pool: PgPool) {
     assert_eq!(user.session_version, updated.session_version);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_with_password_logs_user_out(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new()
@@ -592,7 +592,7 @@ async fn admin_update_with_password_logs_user_out(pool: PgPool) {
     assert_eq!(user.session_version + 1, updated.session_version);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_cannot_change_own_flags(pool: PgPool) {
     let admin = UserBuilder::new()
         .username("Chefin")
@@ -629,7 +629,7 @@ async fn admin_cannot_change_own_flags(pool: PgPool) {
     assert!(updated.active);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_user_after_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().username("Weg").create(&pool).await;
@@ -662,7 +662,7 @@ async fn admin_deletes_user_after_confirmation(pool: PgPool) {
     assert_eq!(1, jobs);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_cannot_delete_own_account(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -672,7 +672,7 @@ async fn admin_cannot_delete_own_account(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, post(&app, Some(&admin), &path, &[]).await.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_user_pages_offer_new_user_and_delete_actions(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -705,7 +705,7 @@ async fn audit_contents(pool: &PgPool, act: &str) -> Vec<(Option<i64>, serde_jso
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -737,7 +737,7 @@ async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
     assert!(body.contains("Teamplayer ("));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_grants_badge_with_notification(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -787,7 +787,7 @@ async fn admin_grants_badge_with_notification(pool: PgPool) {
     assert_eq!(1, notifications);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deactivates_and_activates_badge(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -825,7 +825,7 @@ async fn admin_deactivates_and_activates_badge(pool: PgPool) {
     assert_eq!(1, audit_contents(&pool, "badge-activated").await.len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_revokes_badge(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -857,7 +857,7 @@ async fn admin_revokes_badge(pool: PgPool) {
     assert_eq!(Some(user.user_id), audits[0].1["user_id"].as_i64());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn badge_actions_reject_foreign_grants_and_normal_users(pool: PgPool) {
     let admin = admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -918,7 +918,7 @@ async fn spam_profile(pool: &PgPool) -> User {
     user
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -926,7 +926,7 @@ async fn new_profiles_are_forbidden_for_normal_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, get(&app, Some(&user), "/admin/new-profiles").await.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) {
     let admin = admin(&pool).await;
     let spam = spam_profile(&pool).await;
@@ -952,7 +952,7 @@ async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) 
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_without_entries_say_so(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -962,7 +962,7 @@ async fn new_profiles_without_entries_say_so(pool: PgPool) {
     assert!(body.contains("Keine neuen Profile."));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
     let admin = admin(&pool).await;
     let spam = spam_profile(&pool).await;
@@ -984,7 +984,7 @@ async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
     assert_eq!(Some("http://localhost:4001/admin/new-profiles"), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_shows_new_profiles_count(pool: PgPool) {
     let admin = admin(&pool).await;
     spam_profile(&pool).await;

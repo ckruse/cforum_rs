@@ -30,7 +30,7 @@ async fn job_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn form_pages_set_form_cookie(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -50,7 +50,7 @@ async fn form_pages_set_form_cookie(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn filled_honeypot_looks_like_success_but_creates_nothing(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 
@@ -69,7 +69,7 @@ async fn filled_honeypot_looks_like_success_but_creates_nothing(pool: PgPool) {
     assert_eq!(0, job_count(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn submissions_without_valid_form_cookie_look_like_success_but_do_nothing(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()
@@ -125,7 +125,7 @@ async fn submissions_without_valid_form_cookie_look_like_success_but_do_nothing(
     assert_eq!(0, job_count(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn expired_form_redirects_back_to_form(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 

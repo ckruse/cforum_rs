@@ -78,7 +78,7 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String)> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_mentioned_users_and_watchers_once(pool: PgPool) {
     let forum = forum(&pool, PermissionType::Write).await;
     let author = user(&pool, "author", watching(Notify::Yes)).await;
@@ -99,7 +99,7 @@ async fn notifies_mentioned_users_and_watchers_once(pool: PgPool) {
     assert_eq!(expected, notifications(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn skips_users_without_read_access(pool: PgPool) {
     let forum = forum(&pool, PermissionType::Private).await;
     let author = user(&pool, "author", Options::default()).await;
@@ -112,7 +112,7 @@ async fn skips_users_without_read_access(pool: PgPool) {
     assert!(notifications(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_mails_to_users_who_want_them(pool: PgPool) {
     let forum = forum(&pool, PermissionType::Write).await;
     let author = user(&pool, "author", Options::default()).await;

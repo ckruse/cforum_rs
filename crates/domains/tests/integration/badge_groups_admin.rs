@@ -33,7 +33,7 @@ fn help_changed() -> Effects {
     Effects::new().page(Site::Forum, "/help")
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_badge_group_stores_name_badges_and_audit(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let first = BadgeBuilder::new().create(&db).await;
@@ -63,7 +63,7 @@ async fn create_badge_group_stores_name_badges_and_audit(db: PgPool) {
     assert_eq!(serde_json::json!([first.badge_id, second.badge_id]), contents["badge_ids"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_badge_group_rejects_blank_and_duplicate_names(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -85,7 +85,7 @@ async fn create_badge_group_rejects_blank_and_duplicate_names(db: PgPool) {
     assert_eq!(vec!["Es gibt bereits eine Medaillen-Gruppe mit diesem Namen!".to_owned()], name_errors(err));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_badge_group_replaces_badges(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let first = BadgeBuilder::new().create(&db).await;
@@ -108,7 +108,7 @@ async fn update_badge_group_replaces_badges(db: PgPool) {
     assert_eq!(vec!["create".to_owned(), "update".to_owned()], audit_acts(&db, group.badge_group_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_badge_group_keeps_own_name_and_rejects_others(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -135,7 +135,7 @@ async fn update_badge_group_keeps_own_name_and_rejects_others(db: PgPool) {
     assert_eq!(vec!["Es gibt bereits eine Medaillen-Gruppe mit diesem Namen!".to_owned()], name_errors(err));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_missing_badge_group_returns_none(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -147,7 +147,7 @@ async fn update_missing_badge_group_returns_none(db: PgPool) {
     assert!(result.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_badge_group_keeps_badges(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge = BadgeBuilder::new().create(&db).await;

@@ -4,7 +4,7 @@ use jiff::{SignedDuration, Timestamp};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn auth_token_resolves_to_user_info(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -20,7 +20,7 @@ async fn auth_token_resolves_to_user_info(db: PgPool) {
     assert_eq!(user.session_version, info.session_version);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn auth_token_is_stored_hashed(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
@@ -36,7 +36,7 @@ async fn auth_token_is_stored_hashed(db: PgPool) {
     assert_eq!(accounts::hash_token(&token), stored);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn expired_auth_token_is_rejected(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_auth_token(user.user_id, Timestamp::now() - SignedDuration::from_secs(1), &db)
@@ -46,7 +46,7 @@ async fn expired_auth_token_is_rejected(db: PgPool) {
     assert!(accounts::get_info_by_auth_token(&token, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn auth_token_of_inactive_user_is_rejected(db: PgPool) {
     let user = UserBuilder::new().active(false).create(&db).await;
     let token = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
@@ -56,7 +56,7 @@ async fn auth_token_of_inactive_user_is_rejected(db: PgPool) {
     assert!(accounts::get_info_by_auth_token(&token, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rotating_returns_new_token_and_keeps_old_one_valid_for_grace_period(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let old = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
@@ -85,7 +85,7 @@ async fn rotating_returns_new_token_and_keeps_old_one_valid_for_grace_period(db:
     assert!(accounts::get_info_by_auth_token(&new, &db).await.unwrap().is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn token_can_only_be_rotated_once(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let old = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
@@ -106,7 +106,7 @@ async fn token_can_only_be_rotated_once(db: PgPool) {
     );
     assert_eq!(2, super::token_count(user.user_id, &db).await);
 }
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn expired_token_cannot_be_rotated(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let old = accounts::create_auth_token(user.user_id, Timestamp::now() - SignedDuration::from_secs(1), &db)
@@ -121,7 +121,7 @@ async fn expired_token_cannot_be_rotated(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_auth_token_deletes_only_that_token(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let a = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
@@ -137,7 +137,7 @@ async fn reset_auth_token_deletes_only_that_token(db: PgPool) {
     assert!(accounts::get_info_by_auth_token(&b, &db).await.unwrap().is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_all_tokens_only_affects_given_user(db: PgPool) {
     let luke = UserBuilder::new().username("luke").create(&db).await;
     let leia = UserBuilder::new().username("leia").create(&db).await;

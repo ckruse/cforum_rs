@@ -42,7 +42,7 @@ async fn admin(pool: &PgPool, username: &str, email: Option<&str>) -> User {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_addresses_fail_permanently(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
@@ -54,7 +54,7 @@ async fn invalid_addresses_fail_permanently(pool: PgPool) {
     assert!(state.outbox.sent().is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderation_mailer_enqueues_one_mail_per_moderator(pool: PgPool) {
     let forum = ForumBuilder::new().slug("self").create(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -96,7 +96,7 @@ async fn moderation_mailer_enqueues_one_mail_per_moderator(pool: PgPool) {
     assert!(state.outbox.sent().is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn database_maintenance_mailer_enqueues_one_mail_per_admin(pool: PgPool) {
     admin(&pool, "leia", Some("leia@example.org")).await;
     admin(&pool, "luke", Some("luke@example.org")).await;

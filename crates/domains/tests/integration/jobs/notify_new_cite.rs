@@ -22,7 +22,7 @@ async fn user(pool: &PgPool, username: &str, notify: Notify) -> User {
     user
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_watchers_except_creator_and_mails_on_request(pool: PgPool) {
     let creator = user(&pool, "creator", Notify::Yes).await;
     let watcher = user(&pool, "watcher", Notify::Yes).await;

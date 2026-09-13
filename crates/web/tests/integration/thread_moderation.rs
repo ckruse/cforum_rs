@@ -82,7 +82,7 @@ async fn stored(pool: &PgPool, thread: &Thread) -> (bool, bool) {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_sticky_threads(pool: PgPool) {
     let setup = setup(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -94,7 +94,7 @@ async fn strangers_may_not_sticky_threads(pool: PgPool) {
     assert_eq!(stored(&pool, &setup.thread).await, (false, false));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_toggle_sticky_and_archive(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;
@@ -135,7 +135,7 @@ fn location(response: &Response<Body>) -> &str {
     response.headers()[header::LOCATION].to_str().unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_move_threads(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
@@ -149,7 +149,7 @@ async fn strangers_may_not_move_threads(pool: PgPool) {
     assert_eq!(forum_id(&pool, &setup.thread).await, setup.forum.forum_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_move_threads_and_old_urls_redirect(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
@@ -202,7 +202,7 @@ async fn thread_and_subject(pool: &PgPool, message: &Message) -> (i64, String) {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_split_threads(pool: PgPool) {
     let setup = setup(&pool).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
@@ -215,7 +215,7 @@ async fn strangers_may_not_split_threads(pool: PgPool) {
     assert_eq!(thread_and_subject(&pool, &setup.answer).await.0, setup.thread.thread_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_split_threads(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
@@ -245,7 +245,7 @@ async fn moderators_split_threads(pool: PgPool) {
     assert_eq!(location(&response), format!("/html{new_slug}/{mid}"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_moderators_may_not_move_into_unmoderated_forums(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
@@ -259,7 +259,7 @@ async fn forum_moderators_may_not_move_into_unmoderated_forums(pool: PgPool) {
     assert_eq!(forum_id(&pool, &setup.thread).await, setup.forum.forum_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_moderators_move_into_moderated_forums(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
@@ -273,7 +273,7 @@ async fn forum_moderators_move_into_moderated_forums(pool: PgPool) {
     assert_eq!(forum_id(&pool, &setup.thread).await, target.forum_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_moderators_may_not_split_into_unmoderated_forums(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;

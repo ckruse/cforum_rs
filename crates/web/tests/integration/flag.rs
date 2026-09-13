@@ -53,7 +53,7 @@ async fn mail_jobs(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_flag_messages(pool: PgPool) {
     let setup = setup(&pool, false).await;
     let app = App::new(pool.clone()).await;
@@ -65,7 +65,7 @@ async fn anonymous_users_flag_messages(pool: PgPool) {
     assert_eq!(mail_jobs(&pool).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archived_messages_cannot_be_flagged(pool: PgPool) {
     let setup = setup(&pool, true).await;
     let app = App::new(pool.clone()).await;
@@ -76,7 +76,7 @@ async fn archived_messages_cannot_be_flagged(pool: PgPool) {
     assert_eq!(entries(&pool).await, 0);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn custom_reason_requires_text(pool: PgPool) {
     let setup = setup(&pool, false).await;
     let app = App::new(pool.clone()).await;

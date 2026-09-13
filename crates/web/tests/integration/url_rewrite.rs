@@ -47,7 +47,7 @@ async fn get(app: &App, path: &str, user: Option<&User>) -> Response<Body> {
     request.send(&app.router).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_shortcut_redirects_temporarily_into_the_forum(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = ThreadBuilder::new()
@@ -64,7 +64,7 @@ async fn message_shortcut_redirects_temporarily_into_the_forum(pool: PgPool) {
     assert_eq!(Some(message_url(&forum, &thread, answer.message_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_shortcut_keeps_view_all(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = ThreadBuilder::new()
@@ -85,7 +85,7 @@ async fn message_shortcut_keeps_view_all(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_shortcut_to_deleted_or_unknown_message_is_not_found(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = ThreadBuilder::new()
@@ -103,7 +103,7 @@ async fn message_shortcut_to_deleted_or_unknown_message_is_not_found(pool: PgPoo
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn message_shortcut_finds_hidden_threads(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = ThreadBuilder::new()
@@ -124,7 +124,7 @@ async fn message_shortcut_finds_hidden_threads(pool: PgPool) {
     assert_eq!(StatusCode::FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn old_message_ids_redirect_permanently(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = archived_thread(&pool, &forum, "/2004/jan/1/old", 123, 2004, 1).await;
@@ -137,7 +137,7 @@ async fn old_message_ids_redirect_permanently(pool: PgPool) {
     assert_eq!(Some(message_url(&forum, &thread, message.message_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn old_archive_thread_redirects_permanently(pool: PgPool) {
     let forum = forum(&pool).await;
     let thread = archived_thread(&pool, &forum, "/2004/jan/1/old", 123, 2004, 1).await;
@@ -149,7 +149,7 @@ async fn old_archive_thread_redirects_permanently(pool: PgPool) {
     assert_eq!(Some(message_url(&forum, &thread, thread.message_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn old_archive_thread_is_narrowed_by_month(pool: PgPool) {
     let forum = forum(&pool).await;
     archived_thread(&pool, &forum, "/2004/jan/1/january", 123, 2004, 1).await;
@@ -162,7 +162,7 @@ async fn old_archive_thread_is_narrowed_by_month(pool: PgPool) {
     assert_eq!(Some(message_url(&forum, &march, march.message_id).as_str()), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn ambiguous_old_archive_thread_shows_a_choice(pool: PgPool) {
     let forum = forum(&pool).await;
     archived_thread(&pool, &forum, "/2004/jan/1/first", 123, 2004, 1).await;
@@ -180,7 +180,7 @@ async fn ambiguous_old_archive_thread_shows_a_choice(pool: PgPool) {
     assert!(!body.contains("/2005/jan/1/other-year"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn old_archive_indexes_redirect_permanently(pool: PgPool) {
     let app = App::new(pool).await;
 

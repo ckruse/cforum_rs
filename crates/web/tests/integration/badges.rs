@@ -27,7 +27,7 @@ async fn badge_with_holders(pool: &PgPool) -> Badge {
     badge
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_counts_active_holders_once(pool: PgPool) {
     badge_with_holders(&pool).await;
 
@@ -42,7 +42,7 @@ async fn index_counts_active_holders_once(pool: PgPool) {
     assert!(body.contains("Anzahl Benutzer: </span>1</td>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_lists_active_holders(pool: PgPool) {
     badge_with_holders(&pool).await;
 
@@ -57,7 +57,7 @@ async fn show_lists_active_holders(pool: PgPool) {
     assert!(!body.contains("Inaktiv"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_is_not_found_for_unknown_slug(pool: PgPool) {
     let app = App::new(pool).await;
 

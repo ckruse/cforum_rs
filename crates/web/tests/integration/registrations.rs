@@ -43,7 +43,7 @@ async fn confirmation_token(user_id: i64, pool: &PgPool) -> String {
         .expect("user should get a confirmation token")
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn registration_creates_user_and_queues_confirmation_mail(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 
@@ -67,7 +67,7 @@ async fn registration_creates_user_and_queues_confirmation_mail(pool: PgPool) {
     assert_eq!(vec![json!({ "user_id": user.user_id })], queued(UserConfirmationMailerJob::NAME, &pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn taken_email_looks_like_success_and_queues_rogue_mail(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new().email("leia@example.org").create(&pool).await;
@@ -89,7 +89,7 @@ async fn taken_email_looks_like_success_and_queues_rogue_mail(pool: PgPool) {
     assert!(queued(UserConfirmationMailerJob::NAME, &pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_registration_rerenders_form(pool: PgPool) {
     let app = App::new(pool.clone()).await;
 
@@ -111,7 +111,7 @@ async fn invalid_registration_rerenders_form(pool: PgPool) {
     assert!(queued(UserConfirmationMailerJob::NAME, &pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn logged_in_users_are_redirected(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -133,7 +133,7 @@ async fn logged_in_users_are_redirected(pool: PgPool) {
     assert_eq!(1, user_count(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_page_shows_form_without_confirming(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().unconfirmed().create(&pool).await;
@@ -152,7 +152,7 @@ async fn confirm_page_shows_form_without_confirming(pool: PgPool) {
     assert!(!user.is_confirmed());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_with_valid_token_confirms_user(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().unconfirmed().create(&pool).await;
@@ -174,7 +174,7 @@ async fn confirm_with_valid_token_confirms_user(pool: PgPool) {
     assert!(user.is_confirmed());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_with_invalid_token_shows_error_page(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -189,7 +189,7 @@ async fn confirm_with_invalid_token_shows_error_page(pool: PgPool) {
     assert!(body.contains("konnte nicht bestätigt werden"), "{body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn resend_does_not_reveal_accounts(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     UserBuilder::new()
@@ -223,7 +223,7 @@ async fn resend_does_not_reveal_accounts(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn pages_render(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -231,7 +231,7 @@ async fn pages_render(pool: PgPool) {
     assert_eq!(StatusCode::OK, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rate_limited_route_returns_429(pool: PgPool) {
     let app = App::new(pool).await;
 

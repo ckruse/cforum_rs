@@ -60,7 +60,7 @@ async fn get(app: &App, path: &str, user: Option<&User>) -> (StatusCode, String)
     (status, super::body_text(response).await)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn years_list_the_months_with_threads(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     let private = private_forum(&pool, "intern").await;
@@ -120,7 +120,7 @@ async fn years_list_the_months_with_threads(pool: PgPool) {
     assert!(admin_body.contains(&format!(r#"href="{BASE}/arch/2021/jun?view_all=yes""#)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn a_year_lists_its_months_newest_first(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     thread_at(&pool, &forum, "januar", utc(2024, 1, 15, 12, 0)).await;
@@ -150,7 +150,7 @@ async fn a_year_lists_its_months_newest_first(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     let private = private_forum(&pool, "intern").await;
@@ -237,7 +237,7 @@ async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn an_empty_month_is_shown(pool: PgPool) {
     public_forum(&pool, "arch").await;
     let app = App::new(pool).await;
@@ -247,7 +247,7 @@ async fn an_empty_month_is_shown(pool: PgPool) {
     assert!(body.contains("Keine Threads vorhanden."));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hidden_threads_are_shown_in_the_archive(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     let user = UserBuilder::new().create(&pool).await;
@@ -264,7 +264,7 @@ async fn hidden_threads_are_shown_in_the_archive(pool: PgPool) {
     assert!(body.contains("ausgeblendet"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn foreign_drafts_are_hidden(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     let author = UserBuilder::new().create(&pool).await;
@@ -289,7 +289,7 @@ async fn foreign_drafts_are_hidden(pool: PgPool) {
     assert!(!foreign.contains("entwurf"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleted_threads_are_missing_in_the_overview(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     ThreadBuilder::new()

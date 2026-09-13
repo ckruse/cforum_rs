@@ -38,7 +38,7 @@ async fn group_badge_ids(pool: &PgPool, badge_group_id: i64) -> Vec<i64> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_badge_groups_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let badge_group_id = BadgeGroupBuilder::new().create(&pool).await.badge_group_id;
@@ -60,7 +60,7 @@ async fn admin_badge_groups_are_forbidden_for_normal_users(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_badge_group_and_lands_on_edit_page(pool: PgPool) {
     let admin = admin(&pool).await;
     let chosen = BadgeBuilder::new().name("Ehrennadel").create(&pool).await;
@@ -104,7 +104,7 @@ async fn admin_creates_badge_group_and_lands_on_edit_page(pool: PgPool) {
     assert!(index.contains(">Auszeichnungen</a>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_duplicate_name_and_keeps_selection(pool: PgPool) {
     let admin = admin(&pool).await;
     let badge = BadgeBuilder::new().create(&pool).await;
@@ -124,7 +124,7 @@ async fn admin_create_rejects_duplicate_name_and_keeps_selection(pool: PgPool) {
     assert!(body.contains(&format!(r#"value="{badge_id}" checked>"#)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_badge_group(pool: PgPool) {
     let admin = admin(&pool).await;
     let old = BadgeBuilder::new().create(&pool).await;
@@ -149,7 +149,7 @@ async fn admin_updates_badge_group(pool: PgPool) {
     assert_eq!(vec![new.badge_id], group_badge_ids(&pool, badge_group_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_badge_group_after_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let first = BadgeBuilder::new().create(&pool).await;

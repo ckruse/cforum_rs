@@ -9,7 +9,7 @@ async fn cached(cache: &PageCache, path: &str) -> bool {
     cache.get(&key).await.is_some()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_changes_invalidate_only_affected_pages(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let forum = ForumBuilder::new().slug("self").create(&db).await;

@@ -120,7 +120,7 @@ async fn moderator(pool: &PgPool) -> User {
     user
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn owners_edit_their_messages_and_keep_the_old_version(pool: PgPool) {
     let setup = setup(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -152,7 +152,7 @@ async fn owners_edit_their_messages_and_keep_the_old_version(pool: PgPool) {
     assert!(body.contains("<del><span class=\"visually-hidden\">[entfernt: </span>alter"), "diff missing in {body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_edit(pool: PgPool) {
     let setup = setup(&pool).await;
     let stranger = UserBuilder::new().create(&pool).await;
@@ -166,7 +166,7 @@ async fn strangers_may_not_edit(pool: PgPool) {
     assert_eq!("alter Text", stored(&pool, &setup.message).await.content);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_change_the_author(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;
@@ -180,7 +180,7 @@ async fn moderators_change_the_author(pool: PgPool) {
     assert_eq!(Some("Moderator".to_owned()), stored.edit_author);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_delete_previous_versions(pool: PgPool) {
     let setup = setup(&pool).await;
     let admin = UserBuilder::new().username("Admin").admin(true).create(&pool).await;
@@ -199,7 +199,7 @@ async fn admins_delete_previous_versions(pool: PgPool) {
     assert_eq!(Vec::<Version>::new(), versions(&pool, &setup.message).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn filled_honeypots_do_not_save(pool: PgPool) {
     let setup = setup(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -212,7 +212,7 @@ async fn filled_honeypots_do_not_save(pool: PgPool) {
     assert_eq!("alter Text", stored(&pool, &setup.message).await.content);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn versions_of_deleted_messages_are_not_found(pool: PgPool) {
     let setup = setup(&pool).await;
     let deleted = MessageBuilder::new()

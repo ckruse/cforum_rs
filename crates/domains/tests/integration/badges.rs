@@ -63,7 +63,7 @@ async fn distribute(vote_id: i64, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn first_upvote_rewards_voter_and_author_once(db: PgPool) {
     BadgeBuilder::new().slug("enthusiast").create(&db).await;
     BadgeBuilder::new().slug("donee").create(&db).await;
@@ -82,7 +82,7 @@ async fn first_upvote_rewards_voter_and_author_once(db: PgPool) {
     assert_eq!(vec!["donee".to_owned(), "enthusiast".to_owned()], badge_audits(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn score_badges_follow_the_authors_score(db: PgPool) {
     BadgeBuilder::new()
         .slug("ten-points")
@@ -111,7 +111,7 @@ async fn distribute_by_score(user_id: i64, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn score_job_grants_reached_score_badges(db: PgPool) {
     BadgeBuilder::new()
         .slug("fifteen-points")
@@ -132,7 +132,7 @@ async fn score_job_grants_reached_score_badges(db: PgPool) {
     assert_eq!(vec!["fifteen-points".to_owned()], badges_of(author.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn withdrawn_votes_grant_nothing(db: PgPool) {
     BadgeBuilder::new().slug("enthusiast").create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
@@ -156,7 +156,7 @@ async fn distribute_for_message(message_id: i64, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hundredth_message_earns_chisel_once(db: PgPool) {
     BadgeBuilder::new().slug("chisel").create(&db).await;
     let author = UserBuilder::new().create(&db).await;
@@ -172,7 +172,7 @@ async fn hundredth_message_earns_chisel_once(db: PgPool) {
     assert_eq!(vec!["chisel".to_owned()], badges_of(author.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answering_an_upvoted_foreign_message_earns_teacher(db: PgPool) {
     BadgeBuilder::new().slug("teacher").create(&db).await;
     let asker = UserBuilder::new().create(&db).await;
@@ -193,7 +193,7 @@ async fn answering_an_upvoted_foreign_message_earns_teacher(db: PgPool) {
     assert_eq!(vec!["teacher".to_owned()], badges_of(author.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deactivated_teacher_badge_is_not_granted_again(db: PgPool) {
     let teacher = BadgeBuilder::new().slug("teacher").create(&db).await;
     let asker = UserBuilder::new().create(&db).await;
@@ -235,7 +235,7 @@ fn in_year_after(registered: DateTime) -> DateTime {
     jiff::civil::date(registered.year() + 1, 6, 1).at(12, 0, 0, 0)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn active_user_earns_yearling_once(db: PgPool) {
     BadgeBuilder::new().slug("yearling").create(&db).await;
     let registered = registered_two_years_ago();
@@ -253,7 +253,7 @@ async fn active_user_earns_yearling_once(db: PgPool) {
     assert_eq!(1, badge_notifications(user.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn yearling_needs_activity_in_previous_calendar_year(db: PgPool) {
     BadgeBuilder::new().slug("yearling").create(&db).await;
     let registered = registered_two_years_ago();

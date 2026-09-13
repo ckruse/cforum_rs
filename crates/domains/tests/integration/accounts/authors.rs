@@ -3,7 +3,7 @@ use cf_fixtures::{CiteBuilder, CiteVoteBuilder, NotificationBuilder, PrivMessage
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_authors_returns_requested_users(db: PgPool) {
     let alice = UserBuilder::new().username("alice").create(&db).await;
     let bob = UserBuilder::new().username("bob").create(&db).await;
@@ -22,7 +22,7 @@ async fn load_authors_returns_requested_users(db: PgPool) {
     assert_eq!("bob", authors[&bob.user_id].username);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_authors_skips_users_in_deletion(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let deleted = UserBuilder::new().in_deletion(true).create(&db).await;
@@ -35,7 +35,7 @@ async fn load_authors_skips_users_in_deletion(db: PgPool) {
     assert!(!authors.contains_key(&deleted.user_id));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_infos_counts_unread_notifications_and_mails_of_user(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -54,7 +54,7 @@ async fn count_infos_counts_unread_notifications_and_mails_of_user(db: PgPool) {
     assert_eq!(1, counts.mails);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_infos_counts_undecided_cites_of_user(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 

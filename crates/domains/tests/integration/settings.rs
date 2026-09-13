@@ -3,7 +3,7 @@ use cf_fixtures::{ForumBuilder, SettingsBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_forum_settings_loads_forum_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -23,7 +23,7 @@ async fn load_forum_settings_loads_forum_settings(pool: PgPool) {
     assert_eq!(loaded.setting_id, settings.setting_id)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_user_settings_loads_user_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -43,7 +43,7 @@ async fn load_user_settings_loads_user_settings(pool: PgPool) {
     assert_eq!(loaded.setting_id, settings.setting_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_global_settings_loads_global_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -63,7 +63,7 @@ async fn load_global_settings_loads_global_settings(pool: PgPool) {
     assert_eq!(loaded.setting_id, settings.setting_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_settings_loads_all_non_user_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let forum1 = ForumBuilder::new().create(&pool).await;
@@ -128,7 +128,7 @@ async fn settings_audits(pool: &PgPool, setting_id: i64) -> Vec<(String, Option<
     .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn save_admin_options_creates_and_updates_global_settings(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
 
@@ -153,7 +153,7 @@ async fn save_admin_options_creates_and_updates_global_settings(pool: PgPool) {
     assert_eq!(serde_json::Value::Null, audits[0].2["forum_id"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn save_admin_options_stores_empty_overrides_for_forums(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -181,7 +181,7 @@ async fn save_admin_options_stores_empty_overrides_for_forums(pool: PgPool) {
     assert_eq!(serde_json::json!(forum.forum_id), audits[0].2["forum_id"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn save_admin_options_remove_falls_back_to_global(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -200,7 +200,7 @@ async fn save_admin_options_remove_falls_back_to_global(pool: PgPool) {
     assert_eq!(Some(30), state.settings(Some(forum.forum_id)).pagination);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn save_admin_options_removes_empty_global_values(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
 

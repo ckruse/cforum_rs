@@ -21,7 +21,7 @@ async fn run(db: &PgPool) {
         .expect("job should succeed");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn marks_only_old_unconfirmed_users(db: PgPool) {
     let old = UserBuilder::new()
         .unconfirmed()
@@ -50,7 +50,7 @@ async fn marks_only_old_unconfirmed_users(db: PgPool) {
     assert_eq!(vec![(old.user_id, "autodestroy".to_owned(), None)], audits);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn second_run_does_not_enqueue_again(db: PgPool) {
     let old = UserBuilder::new()
         .unconfirmed()

@@ -39,7 +39,7 @@ async fn backdate_confirmation(user_id: i64, interval: &str, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn validate_registration_reports_field_errors(db: PgPool) {
     UserBuilder::new().username("leia").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -71,7 +71,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn validate_registration_accepts_valid_data(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
@@ -82,7 +82,7 @@ async fn validate_registration_accepts_valid_data(db: PgPool) {
     assert!(errors.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_creates_unconfirmed_user(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
@@ -100,7 +100,7 @@ async fn create_user_creates_unconfirmed_user(db: PgPool) {
     assert!(user.encrypted_password.starts_with("$argon2"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
     UserBuilder::new().email("leia@example.org").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -113,7 +113,7 @@ async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
     assert_eq!(1, user_count(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_rejects_invalid_data(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
@@ -123,7 +123,7 @@ async fn create_user_rejects_invalid_data(db: PgPool) {
     assert_eq!(0, user_count(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_user_confirms_with_valid_token(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
     let token = confirmation_token(user.user_id, &db).await;
@@ -135,7 +135,7 @@ async fn confirm_user_confirms_with_valid_token(db: PgPool) {
     assert!(confirmed.confirmation_token.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_token_can_only_be_used_once(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
     let token = confirmation_token(user.user_id, &db).await;
@@ -144,7 +144,7 @@ async fn confirmation_token_can_only_be_used_once(db: PgPool) {
     assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_user_rejects_unknown_and_expired_tokens(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
     let token = confirmation_token(user.user_id, &db).await;
@@ -155,7 +155,7 @@ async fn confirm_user_rejects_unknown_and_expired_tokens(db: PgPool) {
     assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirm_user_rejects_user_in_deletion(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
     let token = confirmation_token(user.user_id, &db).await;
@@ -170,7 +170,7 @@ async fn confirm_user_rejects_user_in_deletion(db: PgPool) {
     assert!(accounts::confirm_user(&token, &db).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_confirmation_token_replaces_old_one(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
     let old = confirmation_token(user.user_id, &db).await;
@@ -180,7 +180,7 @@ async fn new_confirmation_token_replaces_old_one(db: PgPool) {
     assert!(accounts::confirm_user(&new, &db).await.unwrap().is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_confirmation_token_for_confirmed_user(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -192,7 +192,7 @@ async fn no_confirmation_token_for_confirmed_user(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_mail_is_rate_limited_for_ten_minutes(db: PgPool) {
     let user = UserBuilder::new().unconfirmed().create(&db).await;
 
@@ -203,7 +203,7 @@ async fn confirmation_mail_is_rate_limited_for_ten_minutes(db: PgPool) {
     assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_mail_rate_limit_applies_to_confirmed_users(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -211,7 +211,7 @@ async fn confirmation_mail_rate_limit_applies_to_confirmed_users(db: PgPool) {
     assert!(!accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn validate_registration_rejects_denylisted_usernames(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 

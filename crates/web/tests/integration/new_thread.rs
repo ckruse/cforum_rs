@@ -131,7 +131,7 @@ async fn assert_rejected(response: Response<Body>, expected: &str) {
     assert!(body.contains(expected), "missing {expected:?} in {body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_create_threads(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -185,7 +185,7 @@ async fn anonymous_users_create_threads(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn saving_the_identity_sets_cookies(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -208,7 +208,7 @@ async fn saving_the_identity_sets_cookies(pool: PgPool) {
     assert!(super::set_cookie(&response, "cforum_homepage").is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_reuse_their_uuid(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -225,7 +225,7 @@ async fn anonymous_users_reuse_their_uuid(pool: PgPool) {
     assert_eq!(Some("5f0c9a7e-1b2d-4c3e-8f4a-6b7c8d9e0f1a"), messages(&pool).await[0].uuid.as_deref());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn signed_in_users_post_with_their_username_and_get_subscribed(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -245,7 +245,7 @@ async fn signed_in_users_post_with_their_username_and_get_subscribed(pool: PgPoo
     assert!(super::set_cookie(&response, "cforum_author").is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_input_is_rejected(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -274,7 +274,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn denylisted_content_is_rejected(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -295,7 +295,7 @@ async fn denylisted_content_is_rejected(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tag_creators_may_use_unknown_tags(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -316,7 +316,7 @@ async fn tag_creators_may_use_unknown_tags(pool: PgPool) {
     assert_eq!(vec!["grid", "subgrid"], tag_names(&pool, messages[1].message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tag_synonyms_resolve_to_their_tag(pool: PgPool) {
     writable_forum(&pool, "self").await;
     let javascript = TagBuilder::new()
@@ -338,7 +338,7 @@ async fn tag_synonyms_resolve_to_their_tag(pool: PgPool) {
     assert_eq!(vec!["javascript"], tag_names(&pool, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn preview_renders_without_saving(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -355,7 +355,7 @@ async fn preview_renders_without_saving(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_collisions_get_numbered(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -373,7 +373,7 @@ async fn slug_collisions_get_numbered(pool: PgPool) {
     assert_eq!(thread_slug(now, SUBJECT, 1), thread(&pool, messages[1].thread_id).await.slug);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
     let writable = writable_forum(&pool, "self").await;
     let readonly = forum(&pool, "readonly", PermissionType::Read).await;
@@ -401,7 +401,7 @@ async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
     assert_eq!(writable.forum_id, messages(&pool).await[0].forum_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forums_without_write_access_are_forbidden(pool: PgPool) {
     forum(&pool, "readonly", PermissionType::Read).await;
     tag(&pool, "css").await;
@@ -415,7 +415,7 @@ async fn forums_without_write_access_are_forbidden(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_form_starts_the_form_timer(pool: PgPool) {
     writable_forum(&pool, "self").await;
     let app = App::new(pool).await;
@@ -428,7 +428,7 @@ async fn new_form_starts_the_form_timer(pool: PgPool) {
     assert_eq!(Some("/self/new"), cookie.path());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn spam_submissions_are_dropped(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -454,7 +454,7 @@ async fn spam_submissions_are_dropped(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn expired_forms_keep_the_input(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -471,7 +471,7 @@ async fn expired_forms_keep_the_input(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mentions_are_stored_in_the_flags(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -488,7 +488,7 @@ async fn mentions_are_stored_in_the_flags(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_form_prefills_the_saved_identity(pool: PgPool) {
     writable_forum(&pool, "self").await;
     let app = App::new(pool).await;
@@ -504,7 +504,7 @@ async fn new_form_prefills_the_saved_identity(pool: PgPool) {
     assert!(body.contains(r#"value="joerg@example.org""#), "{body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn ip_addresses_are_not_stored(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -520,7 +520,7 @@ async fn ip_addresses_are_not_stored(pool: PgPool) {
     assert_eq!(vec![None], ips);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_saved_threads_count_against_the_rate_limit(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -548,7 +548,7 @@ async fn only_saved_threads_count_against_the_rate_limit(pool: PgPool) {
     assert_eq!(3, messages(&pool).await.len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn empty_and_duplicate_tag_inputs_are_ignored(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -561,7 +561,7 @@ async fn empty_and_duplicate_tag_inputs_are_ignored(pool: PgPool) {
     assert_eq!(vec!["css"], tag_names(&pool, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn signed_in_users_are_limited_per_user(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -586,7 +586,7 @@ async fn signed_in_users_are_limited_per_user(pool: PgPool) {
     assert_eq!(5, messages(&pool).await.len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_and_moderators_are_not_limited(pool: PgPool) {
     writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -613,7 +613,7 @@ async fn admins_and_moderators_are_not_limited(pool: PgPool) {
     assert_eq!(10, messages(&pool).await.len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn group_moderators_are_not_limited(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     tag(&pool, "css").await;
@@ -640,7 +640,7 @@ async fn group_moderators_are_not_limited(pool: PgPool) {
     assert_eq!(5, messages(&pool).await.len());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_tags_must_not_share_a_slug(pool: PgPool) {
     writable_forum(&pool, "self").await;
     TagBuilder::new().tag_name("c++").slug("c").create(&pool).await;
@@ -653,7 +653,7 @@ async fn new_tags_must_not_share_a_slug(pool: PgPool) {
     assert!(messages(&pool).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn form_uses_the_settings_of_the_chosen_forum(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     SettingsBuilder::new()

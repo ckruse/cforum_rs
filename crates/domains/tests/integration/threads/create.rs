@@ -52,7 +52,7 @@ async fn thread_count(db: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_conflicts_are_retried(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let taken = thread_slug(Timestamp::now(), "Belegt", 0);
@@ -63,7 +63,7 @@ async fn slug_conflicts_are_retried(db: PgPool) {
     assert_eq!(thread_slug(Timestamp::now(), "Belegt", 1), thread.slug);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn primary_key_conflicts_fail_instead_of_looping(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let existing = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -82,7 +82,7 @@ async fn primary_key_conflicts_fail_instead_of_looping(db: PgPool) {
     assert_eq!(1, thread_count(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_attempts_are_limited(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let now = Timestamp::now();
@@ -101,7 +101,7 @@ async fn slug_attempts_are_limited(db: PgPool) {
     assert_eq!(100, thread_count(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn creating_an_existing_tag_returns_it(db: PgPool) {
     let existing = TagBuilder::new().tag_name("CSS").slug("css").create(&db).await;
 

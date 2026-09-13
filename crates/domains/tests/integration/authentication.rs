@@ -4,7 +4,7 @@ use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn authenticates_user_with_argon2_hash(db: PgPool) {
     let user = UserBuilder::new().username("luke").password("secret").create(&db).await;
 
@@ -17,7 +17,7 @@ async fn authenticates_user_with_argon2_hash(db: PgPool) {
     assert_eq!(user.user_id, result.user_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn authenticates_user_with_bcrypt_hash(db: PgPool) {
     let hash = bcrypt::hash("secret", 4).unwrap();
     assert!(hash.starts_with("$2b$"));
@@ -47,7 +47,7 @@ async fn authenticates_user_with_bcrypt_hash(db: PgPool) {
         .expect("authenticate_user should succeed");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_invalid_password(db: PgPool) {
     let user = UserBuilder::new().username("luke").password("secret").create(&db).await;
 
@@ -56,13 +56,13 @@ async fn returns_auth_failed_for_invalid_password(db: PgPool) {
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_unknown_user(db: PgPool) {
     let result = accounts::authenticate_user("unknown", "invalid", &db).await;
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_empty_hash(db: PgPool) {
     let user = UserBuilder::new().username("luke").create(&db).await;
 
@@ -71,7 +71,7 @@ async fn returns_auth_failed_for_empty_hash(db: PgPool) {
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_invalid_hash(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -84,7 +84,7 @@ async fn returns_auth_failed_for_invalid_hash(db: PgPool) {
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_inactive_user(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -98,7 +98,7 @@ async fn returns_auth_failed_for_inactive_user(db: PgPool) {
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn returns_auth_failed_for_user_in_deletion(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -112,7 +112,7 @@ async fn returns_auth_failed_for_user_in_deletion(db: PgPool) {
     assert!(matches!(result, Err(CoreError::AuthenticationFailed)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn authenticates_user_by_email_case_insensitively(db: PgPool) {
     let user = UserBuilder::new()
         .email("luke@example.org")
@@ -127,7 +127,7 @@ async fn authenticates_user_by_email_case_insensitively(db: PgPool) {
     assert_eq!(user.user_id, result.user_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn failed_login_takes_at_least_the_minimum_duration(db: PgPool) {
     let started = std::time::Instant::now();
 
@@ -137,7 +137,7 @@ async fn failed_login_takes_at_least_the_minimum_duration(db: PgPool) {
     assert!(started.elapsed() >= MIN_FAILED_LOGIN_DURATION);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn prefers_email_match_over_username_match(db: PgPool) {
     // created first on purpose!
     UserBuilder::new()

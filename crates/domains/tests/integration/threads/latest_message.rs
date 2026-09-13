@@ -25,7 +25,7 @@ async fn update_message(sql: &'static str, message_id: i64, db: &PgPool) {
     sqlx::query(sql).bind(message_id).execute(db).await.unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unrelated_message_updates_leave_latest_message_alone(db: PgPool) {
     let thread = ThreadBuilder::new()
         .created_at(date(2020, 1, 1).at(12, 0, 0, 0))
@@ -51,7 +51,7 @@ async fn unrelated_message_updates_leave_latest_message_alone(db: PgPool) {
     assert_eq!(sentinel, latest(thread.thread_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn relevant_message_updates_recompute_latest_message(db: PgPool) {
     let thread = ThreadBuilder::new()
         .created_at(date(2020, 1, 1).at(12, 0, 0, 0))
@@ -83,7 +83,7 @@ async fn relevant_message_updates_recompute_latest_message(db: PgPool) {
     assert_eq!(root, latest(thread.thread_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moving_a_message_recomputes_both_threads(db: PgPool) {
     let source = ThreadBuilder::new()
         .created_at(date(2020, 1, 1).at(12, 0, 0, 0))

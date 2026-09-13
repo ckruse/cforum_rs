@@ -18,7 +18,7 @@ async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn merge_moves_messages_and_synonyms(db: PgPool) {
     let html = TagBuilder::new().tag_name("html").create(&db).await;
     let html5 = TagBuilder::new().tag_name("html5").create(&db).await;
@@ -64,7 +64,7 @@ async fn merge_moves_messages_and_synonyms(db: PgPool) {
     assert_eq!(vec!["h5".to_owned(), "html5".to_owned()], names);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tag_listing_respects_visibility(db: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Read)
@@ -127,7 +127,7 @@ async fn num_messages(db: &PgPool, tag_id: i64) -> i64 {
     tags::get_tag_by_id(tag_id, db).await.unwrap().unwrap().num_messages
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn num_messages_counts_only_visible_messages(db: PgPool) {
     let css = TagBuilder::new().tag_name("css").create(&db).await;
     let visible = ThreadBuilder::new().create(&db).await;

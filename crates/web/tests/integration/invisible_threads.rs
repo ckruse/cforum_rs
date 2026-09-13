@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn lists_only_threads_hidden_by_the_user(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("hiding")
@@ -59,7 +59,7 @@ async fn lists_only_threads_hidden_by_the_user(pool: PgPool) {
     assert!(body.contains("/hiding/2024/nov/17/hidden/unhide"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -68,7 +68,7 @@ async fn is_forbidden_for_anonymous_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hiding_answers_json_requests_without_flash(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("hiding")

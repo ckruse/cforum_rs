@@ -70,7 +70,7 @@ async fn subscriptions(db: &PgPool, user: &User) -> Vec<i64> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_answer_stores_the_parent(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
@@ -87,7 +87,7 @@ async fn create_answer_stores_the_parent(db: PgPool) {
     assert!(subscriptions(&db, &user).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn autosubscribe_modes_pick_their_target(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let own = UserBuilder::new().create(&db).await;
@@ -100,7 +100,7 @@ async fn autosubscribe_modes_pick_their_target(db: PgPool) {
     assert_eq!(vec![thread.message_id], subscriptions(&db, &root).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn autosubscribe_is_skipped_when_an_ancestor_is_subscribed(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
@@ -115,7 +115,7 @@ async fn autosubscribe_is_skipped_when_an_ancestor_is_subscribed(db: PgPool) {
     assert_eq!(vec![thread.message_id], subscriptions(&db, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_answer_rejects_invalid_input(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let input = NewMessage {
@@ -157,7 +157,7 @@ async fn placement(message_id: i64, db: &PgPool) -> (i64, i64) {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answers_follow_their_parent_into_a_split_thread(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
@@ -174,7 +174,7 @@ async fn answers_follow_their_parent_into_a_split_thread(db: PgPool) {
     assert_eq!((new_thread.thread_id, forum.forum_id), placement(message_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answers_follow_their_parent_into_a_moved_thread(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;

@@ -6,7 +6,7 @@ use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_only_newly_mentioned_users(pool: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Write)

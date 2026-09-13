@@ -43,7 +43,7 @@ async fn penalty(pool: &PgPool, user_id: i64, message_id: i64) {
         .await;
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_lists_only_public_matching_users(pool: PgPool) {
     UserBuilder::new().username("Anna").score(5).create(&pool).await;
     UserBuilder::new().username("Annabell").score(50).create(&pool).await;
@@ -77,7 +77,7 @@ async fn index_lists_only_public_matching_users(pool: PgPool) {
     assert!(body.contains("aria-sort=\"descending\""));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_is_not_found_for_unknown_and_inactive_users(pool: PgPool) {
     let inactive = UserBuilder::new().username("Inaktiv").active(false).create(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;
@@ -99,7 +99,7 @@ async fn show_is_not_found_for_unknown_and_inactive_users(pool: PgPool) {
     assert_eq!(StatusCode::OK, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_reveals_email_only_to_the_owner(pool: PgPool) {
     let user = UserBuilder::new().email("owner@example.org").create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
@@ -122,7 +122,7 @@ async fn show_reveals_email_only_to_the_owner(pool: PgPool) {
     assert!(super::body_text(response).await.contains("owner@example.org"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -168,7 +168,7 @@ async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
     assert!(body.contains("<time datetime=\"2024-03\">März 2024</time>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -203,7 +203,7 @@ async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_lists_negative_scores_and_badges(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -248,7 +248,7 @@ async fn show_lists_negative_scores_and_badges(pool: PgPool) {
     assert!(body.contains("−1 Punkte"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn messages_lists_visible_messages_of_the_user(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -280,7 +280,7 @@ async fn messages_lists_visible_messages_of_the_user(pool: PgPool) {
     assert!(!body.contains("gelöschter Beitrag"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn scores_hides_negative_points_from_others(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -312,7 +312,7 @@ async fn scores_hides_negative_points_from_others(pool: PgPool) {
     assert!(body.contains("−1 Punkte"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn votes_are_only_visible_to_the_voter(pool: PgPool) {
     let forum = public_forum(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -357,7 +357,7 @@ async fn in_deletion(pool: &PgPool, user_id: i64) -> bool {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_is_forbidden_for_strangers(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let stranger = UserBuilder::new().create(&pool).await;
@@ -377,7 +377,7 @@ async fn delete_is_forbidden_for_strangers(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_own_account_needs_the_password(pool: PgPool) {
     let user = UserBuilder::new().password("ein langes Passwort").create(&pool).await;
 
@@ -404,7 +404,7 @@ async fn delete_own_account_needs_the_password(pool: PgPool) {
     assert!(in_deletion(&pool, user.user_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_other_users_without_password(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -422,7 +422,7 @@ async fn admin_deletes_other_users_without_password(pool: PgPool) {
     assert!(in_deletion(&pool, user.user_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn last_admin_cannot_be_deleted(pool: PgPool) {
     let admin = UserBuilder::new()
         .admin(true)

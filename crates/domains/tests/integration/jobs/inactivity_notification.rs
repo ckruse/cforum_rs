@@ -7,7 +7,7 @@ use pretty_assertions::assert_eq;
 use serde_json::json;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn enqueues_one_mail_with_the_highest_limit(pool: PgPool) {
     let six_years_ago = Timestamp::now()
         .to_zoned(TimeZone::UTC)
@@ -34,7 +34,7 @@ async fn enqueues_one_mail_with_the_highest_limit(pool: PgPool) {
     assert_eq!(vec![json!({ "user_id": user.user_id, "years": 5 })], payloads);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_mail_and_marks_user(pool: PgPool) {
     let user = UserBuilder::new()
         .username("rey")
@@ -65,7 +65,7 @@ async fn sends_mail_and_marks_user(pool: PgPool) {
     assert!(notified);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_address_fails_permanently_and_notifies_admins(pool: PgPool) {
     let user = UserBuilder::new().username("rey").email("kaputt").create(&pool).await;
     let state = cf_fixtures::app_state(pool.clone()).await;

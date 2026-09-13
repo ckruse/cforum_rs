@@ -60,7 +60,7 @@ async fn stored(pool: &PgPool, message: &Message) -> (bool, Option<String>) {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn strangers_may_not_delete(pool: PgPool) {
     let setup = setup(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -72,7 +72,7 @@ async fn strangers_may_not_delete(pool: PgPool) {
     assert_eq!(stored(&pool, &setup.message).await, (false, None));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_delete_with_public_reason(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;
@@ -84,7 +84,7 @@ async fn moderators_delete_with_public_reason(pool: PgPool) {
     assert_eq!(stored(&pool, &setup.message).await, (true, Some("Doppelpost".to_owned())));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_admins_delete_without_public_reason(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;
@@ -96,7 +96,7 @@ async fn only_admins_delete_without_public_reason(pool: PgPool) {
     assert_eq!(stored(&pool, &setup.message).await, (false, None));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;

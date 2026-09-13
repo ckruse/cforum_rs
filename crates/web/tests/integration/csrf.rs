@@ -7,7 +7,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rejects_cross_origin_writes(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -21,7 +21,7 @@ async fn rejects_cross_origin_writes(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, allowed.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn allows_cross_origin_reads(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -38,7 +38,7 @@ async fn allows_cross_origin_reads(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn checks_origin_against_requested_host(pool: PgPool) {
     ForumBuilder::new()
         .slug("blog")

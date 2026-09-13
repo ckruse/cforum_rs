@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::{days_ago, queued_deletions};
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deletes_users_without_messages_and_users_ignoring_the_warning(db: PgPool) {
     let without_messages = UserBuilder::new().last_visit(days_ago(31)).create(&db).await;
     let warned_long_ago = UserBuilder::new()

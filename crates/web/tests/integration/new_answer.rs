@@ -102,7 +102,7 @@ async fn answers(pool: &PgPool, parent: &Message) -> Vec<StoredMessage> {
     .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_answer_messages(pool: PgPool) {
     let setup = setup(&pool, false, Flags::default()).await;
     let app = App::new(pool.clone()).await;
@@ -143,7 +143,7 @@ async fn anonymous_users_answer_messages(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn signed_in_users_answer_with_their_username_and_subscribe_the_parent(pool: PgPool) {
     let setup = setup(&pool, false, Flags::default()).await;
     let user = UserBuilder::new().username("Gunnar").create(&pool).await;
@@ -167,7 +167,7 @@ async fn signed_in_users_answer_with_their_username_and_subscribe_the_parent(poo
     assert_eq!(vec![setup.parent.message_id], subscriptions);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn the_form_is_prefilled_from_the_parent(pool: PgPool) {
     let setup = setup(&pool, false, Flags::default()).await;
     let app = App::new(pool.clone()).await;
@@ -187,7 +187,7 @@ async fn the_form_is_prefilled_from_the_parent(pool: PgPool) {
     assert!(!body.contains("Beitrag im Thread-Baum"), "forum links shown in {body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_answers_and_previews_are_not_saved(pool: PgPool) {
     let setup = setup(&pool, false, Flags::default()).await;
     let app = App::new(pool.clone()).await;
@@ -215,7 +215,7 @@ async fn invalid_answers_and_previews_are_not_saved(pool: PgPool) {
     assert!(answers(&pool, &setup.parent).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn closed_messages_cannot_be_answered(pool: PgPool) {
     let archived = setup(&pool, true, Flags::default()).await;
     let app = App::new(pool.clone()).await;
@@ -229,7 +229,7 @@ async fn closed_messages_cannot_be_answered(pool: PgPool) {
     assert!(answers(&pool, &archived.parent).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_answer_messages_cannot_be_answered(pool: PgPool) {
     let flags = Flags {
         no_answer: true,
@@ -248,7 +248,7 @@ async fn no_answer_messages_cannot_be_answered(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answers_without_form_cookie_are_rejected(pool: PgPool) {
     let setup = setup(&pool, false, Flags::default()).await;
     let app = App::new(pool.clone()).await;

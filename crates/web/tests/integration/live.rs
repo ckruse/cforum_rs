@@ -19,7 +19,7 @@ async fn create_forum(pool: &PgPool, slug: &str, permission: PermissionType) -> 
         .await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn websocket_rejects_foreign_origins(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -32,7 +32,7 @@ async fn websocket_rejects_foreign_origins(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_renders_visible_threads(pool: PgPool) {
     let forum = create_forum(&pool, "self", PermissionType::Read).await;
     let thread = ThreadBuilder::new()
@@ -53,7 +53,7 @@ async fn entry_renders_visible_threads(pool: PgPool) {
     assert!(!body.contains("<html"), "fragment must not contain the layout: {body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_is_empty_for_threads_outside_the_list(pool: PgPool) {
     let forum = create_forum(&pool, "self", PermissionType::Read).await;
     let other = create_forum(&pool, "other", PermissionType::Read).await;
@@ -70,7 +70,7 @@ async fn entry_is_empty_for_threads_outside_the_list(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_is_not_found_in_unreadable_forums(pool: PgPool) {
     let forum = create_forum(&pool, "secret", PermissionType::KnownRead).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -83,7 +83,7 @@ async fn entry_is_not_found_in_unreadable_forums(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_threads_are_published(pool: PgPool) {
     let forum = create_forum(&pool, "self", PermissionType::Write).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
@@ -114,7 +114,7 @@ async fn new_threads_are_published(pool: PgPool) {
     assert_eq!((forum.forum_id, true), (forum_id, new_thread));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifications_are_published_to_recipients(pool: PgPool) {
     let forum = create_forum(&pool, "self", PermissionType::Write).await;
     let subscriber = UserBuilder::new().username("subscriber").create(&pool).await;
@@ -153,7 +153,7 @@ async fn notifications_are_published_to_recipients(pool: PgPool) {
     assert_eq!(vec![subscriber.user_id], user_ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn logout_closes_live_connections(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;

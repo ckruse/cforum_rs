@@ -46,7 +46,7 @@ fn mailer(user_id: i64) -> ResetPasswordMailerJob {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_reset_mail_with_link(pool: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -71,7 +71,7 @@ async fn sends_reset_mail_with_link(pool: PgPool) {
     assert!(sent[0].html.contains(&url), "{}", sent[0].html);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn classifies_errors(pool: PgPool) {
     let without_email = UserBuilder::new().create(&pool).await;
     let state = cf_fixtures::app_state(pool.clone()).await;

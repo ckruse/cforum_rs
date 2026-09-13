@@ -21,7 +21,7 @@ async fn can_log_in(password: &str, pool: &PgPool) -> bool {
     accounts::authenticate_user("luke", password, pool).await.is_ok()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_request_does_not_reveal_accounts(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().username("luke").create(&pool).await;
@@ -59,7 +59,7 @@ async fn reset_request_does_not_reveal_accounts(pool: PgPool) {
     assert_eq!(vec![user.user_id.to_string()], queued);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn logged_in_users_are_redirected(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -87,7 +87,7 @@ async fn logged_in_users_are_redirected(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn edit_requires_valid_token(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -108,7 +108,7 @@ async fn edit_requires_valid_token(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_validates_password(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -150,7 +150,7 @@ async fn update_validates_password(pool: PgPool) {
     assert!(!can_log_in("old-password", &pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_rejects_invalid_token(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -167,7 +167,7 @@ async fn update_rejects_invalid_token(pool: PgPool) {
     assert_eq!(Some(json!("Das Reset-Token ist ungültig!")), super::flash(&app.store, &response).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_logs_out_other_sessions(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -207,7 +207,7 @@ async fn is_logged_in(app: &App, session: tower_sessions::session::Id) -> bool {
     response.status() == StatusCode::TEMPORARY_REDIRECT
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_requires_login(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -236,7 +236,7 @@ async fn change_requires_login(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_rejects_wrong_old_password(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -265,7 +265,7 @@ async fn change_rejects_wrong_old_password(pool: PgPool) {
     assert!(is_logged_in(&app, session).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_keeps_current_session_and_logs_out_others(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -301,7 +301,7 @@ async fn change_keeps_current_session_and_logs_out_others(pool: PgPool) {
     assert!(!is_logged_in(&app, other).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_fails_for_user_deactivated_after_login(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -341,7 +341,7 @@ async fn change_fails_for_user_deactivated_after_login(pool: PgPool) {
     assert_eq!(user.encrypted_password, encrypted_password);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_replaces_remember_me_token(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
@@ -384,7 +384,7 @@ async fn change_replaces_remember_me_token(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_without_remember_me_sets_no_cookie(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()

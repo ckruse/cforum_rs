@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn every_response_has_security_headers(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -49,7 +49,7 @@ fn csp(response: &Response<Body>) -> String {
         .to_owned()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn policy_allows_admin_resources_of_all_forums(pool: PgPool) {
     let forum = ForumBuilder::new().slug("technik").create(&pool).await;
 
@@ -78,7 +78,7 @@ async fn policy_allows_admin_resources_of_all_forums(pool: PgPool) {
     assert!(policy.contains("style-src 'self' http://localhost:4001 https://forum.example.org;"), "{policy}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn policy_allows_own_inline_js_by_hash(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
 
@@ -102,7 +102,7 @@ async fn policy_allows_own_inline_js_by_hash(pool: PgPool) {
     assert!(body.contains("<script>alert(1);</script>"), "{body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn cached_pages_get_the_same_policy(pool: PgPool) {
     let app = App::new(pool).await;
 

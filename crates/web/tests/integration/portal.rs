@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_threads_of_visible_forums_only(pool: PgPool) {
     let public = ForumBuilder::new()
         .name("Öffentlich")
@@ -41,7 +41,7 @@ async fn shows_threads_of_visible_forums_only(pool: PgPool) {
     assert!(!body.contains("cf-portal-unread"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_unread_counts_for_logged_in_users(pool: PgPool) {
     let forum = ForumBuilder::new()
         .standard_permission(PermissionType::Read)

@@ -41,7 +41,7 @@ async fn notification(pool: &PgPool, user: &User, path: &str) -> Notification {
     NotificationBuilder::new().recipient(user).path(path).create(pool).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -50,7 +50,7 @@ async fn is_forbidden_for_anonymous_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn lists_only_own_notifications(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
@@ -75,7 +75,7 @@ async fn lists_only_own_notifications(pool: PgPool) {
     assert!(!body.contains("fremde Benachrichtigung"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_deletes_notification_and_redirects_to_its_path(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let shown = notification(&pool, &user, "http://localhost:4001/badges/foo").await;
@@ -87,7 +87,7 @@ async fn show_deletes_notification_and_redirects_to_its_path(pool: PgPool) {
     assert!(read_states(&pool, &user).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_marks_read_when_deleting_is_disabled(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()
@@ -104,7 +104,7 @@ async fn show_marks_read_when_deleting_is_disabled(pool: PgPool) {
     assert_eq!(vec![(shown.notification_id, true)], read_states(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_does_not_redirect_to_foreign_hosts(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let shown = notification(&pool, &user, "//evil.example/").await;
@@ -115,7 +115,7 @@ async fn show_does_not_redirect_to_foreign_hosts(pool: PgPool) {
     assert_eq!(Some("http://localhost:4001/notifications"), super::location(&response));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn actions_on_foreign_notifications_are_not_found(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
@@ -136,7 +136,7 @@ async fn actions_on_foreign_notifications_are_not_found(pool: PgPool) {
     assert_eq!(vec![(foreign.notification_id, true)], read_states(&pool, &other).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn batch_marks_only_selected_notifications_read(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let selected = NotificationBuilder::new().recipient(&user).create(&pool).await;
@@ -159,7 +159,7 @@ async fn batch_marks_only_selected_notifications_read(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn batch_deletes_all_only_after_confirmation(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;

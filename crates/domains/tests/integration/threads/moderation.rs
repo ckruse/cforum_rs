@@ -30,7 +30,7 @@ async fn audits(thread_id: i64, act: &str, db: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn stick_and_unstick_toggle_sticky_and_audit(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -56,7 +56,7 @@ async fn stick_and_unstick_toggle_sticky_and_audit(db: PgPool) {
     assert_eq!(audits(thread.thread_id, "unsticky", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forbid_and_allow_archive_toggle_flag_and_audit(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -82,7 +82,7 @@ async fn forbid_and_allow_archive_toggle_flag_and_audit(db: PgPool) {
     assert_eq!(audits(thread.thread_id, "no-archive-no", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let from = ForumBuilder::new().slug("self").create(&db).await;
@@ -142,7 +142,7 @@ async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
     assert_eq!(audits(thread.thread_id, "move", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let from = ForumBuilder::new().slug("self").create(&db).await;
@@ -205,7 +205,7 @@ async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
     assert_eq!(audits(new_thread.thread_id, "split", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let a = UserBuilder::new().create(&db).await;
@@ -248,7 +248,7 @@ async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -278,7 +278,7 @@ async fn split_thread_of_deleted_subtree_creates_deleted_thread(db: PgPool) {
     assert_eq!(deleted, vec![(thread.thread_id, false), (new_thread.thread_id, true)]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_thread_recomputes_latest_message_of_both_threads(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -392,7 +392,7 @@ async fn subject_and_thread(message_id: i64, db: &PgPool) -> (String, i64) {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_message_updates_and_splits_together(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -406,7 +406,7 @@ async fn split_message_updates_and_splits_together(db: PgPool) {
     assert_eq!(("Neues Thema".to_owned(), new_thread.thread_id), subject_and_thread(answer.message_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_message_leaves_everything_alone_on_invalid_input(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;

@@ -19,7 +19,7 @@ async fn user_exists(user_id: i64, db: &PgPool) -> bool {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().user_id(user.user_id).create(&db).await;
@@ -51,7 +51,7 @@ async fn deletes_marked_user_and_invalidates_cache(db: PgPool) {
     assert_eq!(vec![message.message_id], queued_message_ids(IndexMessageJob::NAME, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn keeps_user_not_marked_for_deletion(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 

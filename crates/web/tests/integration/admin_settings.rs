@@ -39,7 +39,7 @@ async fn stored_options(pool: &PgPool, forum_id: Option<i64>) -> Option<serde_js
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_settings_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -52,7 +52,7 @@ async fn admin_settings_are_forbidden_for_normal_users(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn global_settings_page_shows_all_fields_with_default_notes(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool).await;
@@ -71,7 +71,7 @@ async fn global_settings_page_shows_all_fields_with_default_notes(pool: PgPool) 
     assert!(!body.contains(r#"name="new_key""#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn global_settings_are_saved_and_emptied_fields_removed(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -110,7 +110,7 @@ async fn global_settings_are_saved_and_emptied_fields_removed(pool: PgPool) {
     assert_eq!(Some(50), app.state.settings(None).pagination);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_settings_are_rejected(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -137,7 +137,7 @@ async fn invalid_settings_are_rejected(pool: PgPool) {
     assert_eq!(None, stored_options(&pool, None).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_settings_page_shows_only_overrides(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().name("Technik").create(&pool).await;
@@ -166,7 +166,7 @@ async fn forum_settings_page_shows_only_overrides(pool: PgPool) {
     assert!(!body.contains(r#"<option value="max_threads">"#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_settings_add_renders_an_empty_field_without_saving(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -195,7 +195,7 @@ async fn forum_settings_add_renders_an_empty_field_without_saving(pool: PgPool) 
     assert_eq!(Some(20), app.state.settings(Some(forum.forum_id)).pagination);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_settings_remove_restores_the_global_value(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -215,7 +215,7 @@ async fn forum_settings_remove_restores_the_global_value(pool: PgPool) {
     assert_eq!(Some(30), app.state.settings(Some(forum.forum_id)).pagination);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_settings_store_empty_overrides_and_reject_empty_numbers(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -240,7 +240,7 @@ async fn forum_settings_store_empty_overrides_and_reject_empty_numbers(pool: PgP
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_settings_for_unknown_or_deleted_forums(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -263,7 +263,7 @@ async fn forum_settings_for_unknown_or_deleted_forums(pool: PgPool) {
     assert_eq!(None, stored_options(&pool, Some(forum.forum_id)).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn resources_are_loaded_and_can_be_overridden_per_forum(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new()

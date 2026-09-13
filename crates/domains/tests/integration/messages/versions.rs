@@ -3,7 +3,7 @@ use cf_fixtures::{MessageBuilder, MessageVersionBuilder, ThreadBuilder, UserBuil
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_version_removes_only_that_version_and_audits(db: PgPool) {
     let admin = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;

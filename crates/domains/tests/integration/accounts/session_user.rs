@@ -28,7 +28,7 @@ fn permission_ids(permissions: &[Permission]) -> Vec<i64> {
     ids
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn session_user_is_moderator_with_active_badge(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     give_moderator_badge(&user, true, &db).await;
@@ -41,7 +41,7 @@ async fn session_user_is_moderator_with_active_badge(db: PgPool) {
     assert!(user.is_global_moderator(&mut conn).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn inactive_badge_does_not_make_moderator(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     give_moderator_badge(&user, false, &db).await;
@@ -54,7 +54,7 @@ async fn inactive_badge_does_not_make_moderator(db: PgPool) {
     assert!(!user.is_global_moderator(&mut conn).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn session_user_has_active_badges_only(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let upvote = BadgeBuilder::new().badge_type(BadgeType::Upvote).create(&db).await;
@@ -75,7 +75,7 @@ async fn session_user_has_active_badges_only(db: PgPool) {
     assert!(!su.global_moderator);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn session_user_has_permissions_of_own_groups(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -111,7 +111,7 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
     assert_eq!(expected, permission_ids(&user.permissions(&mut conn).await.unwrap()));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_state(db: PgPool) {
     let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
 
@@ -133,7 +133,7 @@ async fn confirmation_state(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_session_user_for_inactive_user(db: PgPool) {
     let user = UserBuilder::new().active(false).create(&db).await;
     assert!(accounts::get_session_user(user.user_id, &db).await.unwrap().is_none());
@@ -145,7 +145,7 @@ fn minutes_ago(minutes: i64) -> jiff::civil::DateTime {
         .datetime()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_last_visit_resets_last_visit(db: PgPool) {
     let before_11_minutes = minutes_ago(11);
     let user = UserBuilder::new()
@@ -170,7 +170,7 @@ async fn reset_last_visit_resets_last_visit(db: PgPool) {
     assert!(notified.is_none(), "inactivity notification should be reset");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_last_visit_doesnt_refresh_young(db: PgPool) {
     let before_2_minutes = minutes_ago(2);
     let user = UserBuilder::new().last_visit(before_2_minutes).create(&db).await;
@@ -200,7 +200,7 @@ async fn moderates_any_forum(user: &User, db: &PgPool) -> bool {
         .moderates_any_forum()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_badge_holders_and_group_moderators_moderate_any_forum(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge_holder = UserBuilder::new().create(&db).await;
@@ -213,7 +213,7 @@ async fn admins_badge_holders_and_group_moderators_moderate_any_forum(db: PgPool
     assert!(moderates_any_forum(&group_moderator, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn writers_and_plain_users_do_not_moderate_any_forum(db: PgPool) {
     let writer = UserBuilder::new().create(&db).await;
     group_member(&writer, PermissionType::Write, &db).await;

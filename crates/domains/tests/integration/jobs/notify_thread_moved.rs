@@ -68,7 +68,7 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String, String)> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_participants_who_want_it(pool: PgPool) {
     let from = forum(&pool, "SELF", PermissionType::Write).await;
     let to = forum(&pool, "HTML", PermissionType::Write).await;
@@ -120,7 +120,7 @@ async fn notifies_participants_who_want_it(pool: PgPool) {
     assert_eq!(vec![subscriber.user_id], mail_recipients);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn skips_users_without_read_access(pool: PgPool) {
     let from = forum(&pool, "SELF", PermissionType::Write).await;
     let to = forum(&pool, "Intern", PermissionType::Private).await;

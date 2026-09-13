@@ -49,6 +49,8 @@ pub use tags::{MessageTagBuilder, TagBuilder, TagSynonymBuilder};
 pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};
 pub use votes::{ScoreBuilder, VoteBuilder};
 
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
+
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn now() -> DateTime {

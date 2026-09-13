@@ -7,7 +7,7 @@ use sqlx::PgPool;
 
 use super::{registered_user, token_from};
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_mail_with_working_confirmation_link(pool: PgPool) {
     let user = registered_user(&pool, "leia", "leia@example.org").await;
     let state = cf_fixtures::app_state(pool.clone()).await;
@@ -31,7 +31,7 @@ async fn sends_mail_with_working_confirmation_link(pool: PgPool) {
     assert!(confirmed.is_some_and(|user| user.is_confirmed()));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn retry_is_not_throttled(pool: PgPool) {
     let user = registered_user(&pool, "leia", "leia@example.org").await;
     let state = cf_fixtures::app_state(pool.clone()).await;
@@ -60,7 +60,7 @@ async fn retry_is_not_throttled(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn classifies_errors(pool: PgPool) {
     let confirmed = UserBuilder::new().email("luke@example.org").create(&pool).await;
     let without_email = UserBuilder::new().unconfirmed().create(&pool).await;

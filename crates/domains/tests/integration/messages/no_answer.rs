@@ -26,7 +26,7 @@ async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forbid_flags_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -54,7 +54,7 @@ async fn forbid_flags_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     assert_eq!(audits(closed.message_id, "flag-no-answer", &db).await, 1);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn allow_unflags_subtree_and_drops_reason(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;

@@ -56,7 +56,7 @@ async fn audit_acts(db: &PgPool) -> Vec<(i64, String)> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archives_oldest_threads_above_max_threads(db: PgPool) {
     let options = OptionsBuilder::new().max_threads(Some(2)).build();
     let forum = forum_with(options, &db).await;
@@ -106,7 +106,7 @@ async fn archives_oldest_threads_above_max_threads(db: PgPool) {
     assert_eq!(0, read);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deletes_expired_no_archive_threads(db: PgPool) {
     let options = OptionsBuilder::new().max_age_no_archive(Some(7)).build();
     let forum = forum_with(options, &db).await;
@@ -136,7 +136,7 @@ async fn deletes_expired_no_archive_threads(db: PgPool) {
     assert_eq!(vec![expired.message_id], queued_message_ids(IndexMessageJob::NAME, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_no_archive_thread_invalidates_tag_pages(db: PgPool) {
     let options = OptionsBuilder::new().max_age_no_archive(Some(7)).build();
     let forum = forum_with(options, &db).await;
@@ -182,7 +182,7 @@ async fn deleting_no_archive_thread_invalidates_tag_pages(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn inactive_archiver_leaves_threads_alone(db: PgPool) {
     let options = OptionsBuilder::new()
         .archiver_active(Some(false))
@@ -196,7 +196,7 @@ async fn inactive_archiver_leaves_threads_alone(db: PgPool) {
     assert_eq!(Vec::<i64>::new(), archived_ids(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn archives_expired_deleted_threads(db: PgPool) {
     let options = OptionsBuilder::new().max_age_deleted(Some(7)).build();
     let forum = forum_with(options, &db).await;
@@ -237,7 +237,7 @@ async fn archives_expired_deleted_threads(db: PgPool) {
     assert_eq!(vec![expired.thread_id], archived_ids(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn applies_effects_once_per_forum(db: PgPool) {
     let options = OptionsBuilder::new().max_threads(Some(1)).build();
     let forum = forum_with(options, &db).await;

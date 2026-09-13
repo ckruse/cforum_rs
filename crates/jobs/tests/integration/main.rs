@@ -10,6 +10,8 @@ mod prune;
 mod queue;
 mod worker;
 
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
+
 pub const QUEUE: &str = "test";
 
 pub type Seen = Arc<Mutex<Vec<String>>>;

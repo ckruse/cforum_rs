@@ -43,7 +43,7 @@ async fn audit_acts(db: &PgPool, badge_id: i64) -> Vec<String> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_badge_stores_fields_and_audit(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -70,7 +70,7 @@ async fn create_badge_stores_fields_and_audit(db: PgPool) {
     assert_eq!(vec!["create".to_owned()], audit_acts(&db, badge.badge_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_badge_rejects_invalid_input(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -105,7 +105,7 @@ async fn create_badge_rejects_invalid_input(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_badge_rejects_taken_slug_and_unique_type_but_allows_multiple_custom(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     BadgeBuilder::new()
@@ -139,7 +139,7 @@ async fn create_badge_rejects_taken_slug_and_unique_type_but_allows_multiple_cus
     assert_eq!(BadgeType::Custom, badge.badge_type);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_badge_changes_fields_and_invalidates_holders(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let rey = UserBuilder::new().create(&db).await;
@@ -166,7 +166,7 @@ async fn update_badge_changes_fields_and_invalidates_holders(db: PgPool) {
     assert_eq!(vec!["update".to_owned()], audit_acts(&db, badge.badge_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_badge_keeps_own_slug_and_type(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge = BadgeBuilder::new()
@@ -183,7 +183,7 @@ async fn update_badge_keeps_own_slug_and_type(db: PgPool) {
     assert!(result.is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_system_badge_keeps_slug_and_type_fixed(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge = BadgeBuilder::new()
@@ -214,7 +214,7 @@ async fn update_system_badge_keeps_slug_and_type_fixed(db: PgPool) {
     assert_eq!("Retagger", updated.name);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_missing_badge_returns_none(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
@@ -226,7 +226,7 @@ async fn update_missing_badge_returns_none(db: PgPool) {
     assert!(result.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_badge_removes_grants_and_audits(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let rey = UserBuilder::new().create(&db).await;
@@ -261,7 +261,7 @@ async fn delete_badge_removes_grants_and_audits(db: PgPool) {
     assert_eq!(vec!["destroy".to_owned()], audit_acts(&db, badge.badge_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_system_badge_is_refused(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge = BadgeBuilder::new().slug("yearling").create(&db).await;

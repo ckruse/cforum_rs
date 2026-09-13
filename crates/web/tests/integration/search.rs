@@ -48,7 +48,7 @@ async fn indexed_thread(app: &App, forum: &Forum, subject: &str) -> Thread {
     thread
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_the_form_without_a_term(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/search").send(&app.router).await;
@@ -61,7 +61,7 @@ async fn shows_the_form_without_a_term(pool: PgPool) {
     assert!(!body.contains("Suchergebnisse"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rejects_an_empty_term(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/search?search%5Bterm%5D=+").send(&app.router).await;
@@ -69,7 +69,7 @@ async fn rejects_an_empty_term(pool: PgPool) {
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn finds_messages_and_escapes_the_headlines(pool: PgPool) {
     let forum = readable_forum(&pool).await;
     let app = App::new(pool).await;
@@ -88,7 +88,7 @@ async fn finds_messages_and_escapes_the_headlines(pool: PgPool) {
     assert!(body.contains("<mark>Flexbox</mark> &#38; Co"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn header_searches_the_current_forum(pool: PgPool) {
     let forum = readable_forum(&pool).await;
     let app = App::new(pool).await;
@@ -101,7 +101,7 @@ async fn header_searches_the_current_forum(pool: PgPool) {
     assert!(body.contains(&format!("<input type=\"hidden\" name=\"search[sections][]\" value=\"{section}\">")));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn searches_interesting_messages(pool: PgPool) {
     let forum = readable_forum(&pool).await;
     let user = UserBuilder::new().create(&pool).await;

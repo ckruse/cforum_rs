@@ -97,7 +97,7 @@ async fn get(app: &App, user: Option<&User>, path: &str) -> Response<Body> {
     request.send(&app.router).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
     let response = get(&app, None, "/moderation").await;
@@ -105,7 +105,7 @@ async fn index_is_forbidden_for_anonymous_users(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_forbidden_for_non_moderators(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -114,7 +114,7 @@ async fn index_is_forbidden_for_non_moderators(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_lists_entries_of_moderated_forums_only(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let other = forum(&pool, "other").await;
@@ -143,7 +143,7 @@ async fn index_lists_entries_of_moderated_forums_only(pool: PgPool) {
     assert!(body.contains("Dieser Moderations-Fall wurde durch Closer geklärt: manueller Eingriff"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_open_lists_only_open_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -162,7 +162,7 @@ async fn index_open_lists_only_open_entries(pool: PgPool) {
     assert!(!body.contains("Gelöster Fall"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_open_is_forbidden_for_non_moderators(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -171,7 +171,7 @@ async fn index_open_is_forbidden_for_non_moderators(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn header_links_moderation_queue_with_open_count(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -193,7 +193,7 @@ async fn header_links_moderation_queue_with_open_count(pool: PgPool) {
     assert!(!body.contains("Moderations-Queue"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_not_found_beyond_last_page(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -205,7 +205,7 @@ async fn index_is_not_found_beyond_last_page(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_shows_content_of_deleted_messages(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -225,7 +225,7 @@ async fn index_shows_content_of_deleted_messages(pool: PgPool) {
     assert!(body.contains("Geheimer Spam-Text"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_links_closer_of_solved_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -269,7 +269,7 @@ async fn stored_entry(pool: &PgPool, entry_id: i64) -> (bool, Option<String>, Op
     .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_renders_form_for_open_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -288,7 +288,7 @@ async fn show_renders_form_for_open_entries(pool: PgPool) {
     assert!(!body.contains(">lösen</a>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_has_no_form_for_solved_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -301,7 +301,7 @@ async fn show_has_no_form_for_solved_entries(pool: PgPool) {
     assert!(!body.contains("name=\"resolution_action\""));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_checks_access(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let other = forum(&pool, "other").await;
@@ -321,7 +321,7 @@ async fn show_checks_access(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_requires_action_and_resolution(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -339,7 +339,7 @@ async fn update_requires_action_and_resolution(pool: PgPool) {
     assert_eq!(stored_entry(&pool, entry_id).await, (false, None, None, None));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_without_intervention_solves_entry(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -373,7 +373,7 @@ async fn update_without_intervention_solves_entry(pool: PgPool) {
     assert!(!deleted);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_delete_removes_message_and_answers(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -422,7 +422,7 @@ async fn update_delete_removes_message_and_answers(pool: PgPool) {
     assert_eq!(stored_entry(&pool, entry_id).await.1, Some("delete".to_owned()));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_close_forbids_answers(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -454,7 +454,7 @@ async fn update_close_forbids_answers(pool: PgPool) {
     assert_eq!(flags, (Some("yes".to_owned()), Some("Bitte sachlich bleiben".to_owned())));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_no_archive_flags_thread(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -480,7 +480,7 @@ async fn update_no_archive_flags_thread(pool: PgPool) {
     assert_eq!(flag, Some("yes".to_owned()));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_does_not_change_solved_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -504,7 +504,7 @@ async fn update_does_not_change_solved_entries(pool: PgPool) {
     assert_eq!(stored_entry(&pool, entry_id).await, (true, Some("manual".to_owned()), None, Some("Closer".to_owned())));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_moderators_may_not_delete_without_public_reason(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -527,7 +527,7 @@ async fn forum_moderators_may_not_delete_without_public_reason(pool: PgPool) {
     assert_eq!(stored_entry(&pool, entry_id).await.0, false);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -571,7 +571,7 @@ async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     assert_ne!(thread_no_archive(&pool, without_flag).await.as_deref(), Some("yes"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answers_do_not_offer_forbidding_archiving(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;

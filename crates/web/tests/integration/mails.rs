@@ -57,7 +57,7 @@ async fn mailer_jobs(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_are_forbidden(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -66,7 +66,7 @@ async fn anonymous_users_are_forbidden(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn foreign_threads_are_not_found(pool: PgPool) {
     let owner = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
@@ -78,7 +78,7 @@ async fn foreign_threads_are_not_found(pool: PgPool) {
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_stores_both_copies_and_mails_only_on_request(pool: PgPool) {
     let sender = UserBuilder::new().username("Alice").create(&pool).await;
     let silent = UserBuilder::new().username("Bob").create(&pool).await;
@@ -107,7 +107,7 @@ async fn create_stores_both_copies_and_mails_only_on_request(pool: PgPool) {
     assert_eq!(1, mailer_jobs(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_rejects_unknown_recipients_and_oneself(pool: PgPool) {
     let sender = UserBuilder::new().username("Alice").create(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -122,7 +122,7 @@ async fn create_rejects_unknown_recipients_and_oneself(pool: PgPool) {
     assert_eq!(Vec::<(String, String, bool)>::new(), mails_of(&pool, &sender).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_marks_the_thread_read(pool: PgPool) {
     let owner = UserBuilder::new().create(&pool).await;
     let sender = UserBuilder::new().create(&pool).await;
@@ -135,7 +135,7 @@ async fn show_marks_the_thread_read(pool: PgPool) {
     assert_eq!(vec![("Frage".to_owned(), mail.body, true)], mails_of(&pool, &owner).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn answers_quote_the_parent_unless_disabled(pool: PgPool) {
     let owner = UserBuilder::new().create(&pool).await;
     let sender = UserBuilder::new().create(&pool).await;
@@ -153,7 +153,7 @@ async fn answers_quote_the_parent_unless_disabled(pool: PgPool) {
     assert!(!unquoted.contains("&#62; Erste Zeile"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_a_thread_needs_confirmation(pool: PgPool) {
     let owner = UserBuilder::new().create(&pool).await;
     let sender = UserBuilder::new().create(&pool).await;
@@ -172,7 +172,7 @@ async fn deleting_a_thread_needs_confirmation(pool: PgPool) {
     assert_eq!(Vec::<(String, String, bool)>::new(), mails_of(&pool, &owner).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_mail_form_enhances_the_recipient_field(pool: PgPool) {
     let sender = UserBuilder::new().create(&pool).await;
     let recipient = UserBuilder::new().create(&pool).await;

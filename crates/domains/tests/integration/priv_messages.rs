@@ -9,7 +9,7 @@ use cf_fixtures::{PrivMessageBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_mails_counts_read_and_unread_of_owner(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -36,7 +36,7 @@ fn new_mail(sender: &User, recipient: &User, thread_id: Option<i64>) -> NewPrivM
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_stores_a_copy_for_sender_and_recipient(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
@@ -79,7 +79,7 @@ async fn create_stores_a_copy_for_sender_and_recipient(db: PgPool) {
     assert_eq!(created.thread_id, answer.thread_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_conversations_shows_newest_mail_per_thread_filtered_by_partner(db: PgPool) {
     let owner = UserBuilder::new().create(&db).await;
 
@@ -126,7 +126,7 @@ async fn list_conversations_shows_newest_mail_per_thread_filtered_by_partner(db:
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
@@ -158,7 +158,7 @@ async fn delete_thread_keeps_the_partners_copies(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_rejects_mails_to_oneself(db: PgPool) {
     let sender = UserBuilder::new().create(&db).await;
 

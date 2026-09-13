@@ -20,7 +20,7 @@ fn value(record: &Record) -> Option<&serde_json::Value> {
     record.data.get("value")
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn postgres_store_round_trip(pool: PgPool) {
     let store = PostgresStore::new(pool);
     let mut session = record("first", Duration::hours(1));
@@ -39,7 +39,7 @@ async fn postgres_store_round_trip(pool: PgPool) {
     assert!(store.load(&session.id).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn postgres_store_ignores_and_deletes_expired_sessions(pool: PgPool) {
     let store = PostgresStore::new(pool.clone());
     let mut expired = record("expired", Duration::hours(-1));
@@ -58,7 +58,7 @@ async fn postgres_store_ignores_and_deletes_expired_sessions(pool: PgPool) {
     assert_eq!(vec![valid.id.to_string()], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_never_overwrites_existing_session(pool: PgPool) {
     let postgres = PostgresStore::new(pool);
     let moka = MokaStore::new(10);

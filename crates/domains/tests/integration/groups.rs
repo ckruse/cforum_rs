@@ -31,7 +31,7 @@ async fn assignments(db: &PgPool, group_id: i64) -> (Vec<i64>, Vec<(i64, String)
     (members, permissions)
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_group_stores_members_permissions_and_audit(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let rey = UserBuilder::new().username("Rey").create(&db).await;
@@ -65,7 +65,7 @@ async fn create_group_stores_members_permissions_and_audit(db: PgPool) {
     assert_eq!(serde_json::json!("moderate"), contents["permissions"][0]["permission"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_group_rejects_taken_name_and_invalid_permissions(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -88,7 +88,7 @@ async fn create_group_rejects_taken_name_and_invalid_permissions(db: PgPool) {
     assert_eq!(vec!["Bitte wählen Sie für jedes Forum ein gültiges Recht aus!"], errors.get("permissions"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_group_replaces_assignments_and_affects_old_and_new_members(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let rey = UserBuilder::new().create(&db).await;
@@ -121,7 +121,7 @@ async fn update_group_replaces_assignments_and_affects_old_and_new_members(db: P
     assert_eq!(Effects::new().access_changed(Affected::Users(vec![rey.user_id, finn.user_id])), effects);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_group_removes_assignments_and_affects_members(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let rey = UserBuilder::new().create(&db).await;

@@ -10,7 +10,7 @@ async fn references(db: &PgPool) -> Vec<(i64, i64)> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn adds_references_to_known_media(pool: PgPool) {
     let thread = ThreadBuilder::new().create(&pool).await;
     let first = MediumBuilder::new().filename("a.png").create(&pool).await.medium_id;
@@ -24,7 +24,7 @@ async fn adds_references_to_known_media(pool: PgPool) {
     assert_eq!(vec![(thread.message_id, first), (thread.message_id, second)], references(&pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deletes_references_of_one_message(pool: PgPool) {
     let thread = ThreadBuilder::new().create(&pool).await;
     let other = MessageBuilder::new().thread(&thread).create(&pool).await;

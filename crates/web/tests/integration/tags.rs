@@ -73,7 +73,7 @@ async fn post(app: &App, path: &str, user: &User, fields: &[(&str, &str)]) -> Re
         .await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_lists_visible_messages_and_related_tags(pool: PgPool) {
     let forum = forum(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -108,7 +108,7 @@ async fn show_lists_visible_messages_and_related_tags(pool: PgPool) {
     assert!(body.contains("<title>Seite konnte nicht gefunden werden – SELFHTML Forum</title>"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn maintenance_needs_rights(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let tag = TagBuilder::new().tag_name("css").create(&pool).await;
@@ -135,7 +135,7 @@ async fn maintenance_needs_rights(pool: PgPool) {
     assert!(tags::get_tag_by_id(tag.tag_id, &pool).await.unwrap().is_some());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_and_update(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;
@@ -180,7 +180,7 @@ async fn create_and_update(pool: PgPool) {
     assert_eq!(expected, audits);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn merge_and_delete(pool: PgPool) {
     let forum = forum(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -216,7 +216,7 @@ async fn merge_and_delete(pool: PgPool) {
     assert_eq!(None, tags::get_tag_by_id(html.tag_id, &pool).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = user_with_badge(&pool, BadgeType::CreateTagSynonym).await;
@@ -247,7 +247,7 @@ async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
     assert!(synonyms::list_synonyms(html.tag_id, &pool).await.unwrap().is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn retag_needs_badge_and_open_thread(pool: PgPool) {
     let forum = forum(&pool).await;
     let app = App::new(pool.clone()).await;

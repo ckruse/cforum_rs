@@ -33,7 +33,7 @@ fn hours_ago(hours: i64) -> DateTime {
         .into()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_for_threads_returns_messages_of_given_threads_in_order(db: PgPool) {
     let first = ThreadBuilder::new().created_at(hours_ago(3)).create(&db).await;
     let answer = MessageBuilder::new()
@@ -53,7 +53,7 @@ async fn list_for_threads_returns_messages_of_given_threads_in_order(db: PgPool)
     assert_eq!(vec![first.message_id, answer.message_id, second.message_id], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_for_threads_loads_user_states(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().created_at(hours_ago(2)).create(&db).await;
@@ -95,7 +95,7 @@ async fn list_for_threads_loads_user_states(db: PgPool) {
     assert!(!answer.is_interesting);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_unread_by_forum_counts_only_relevant_unread_messages(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
@@ -145,7 +145,7 @@ async fn count_unread_by_forum_counts_only_relevant_unread_messages(db: PgPool) 
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn count_unread_by_forum_is_empty_for_anonymous_users(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -156,7 +156,7 @@ async fn count_unread_by_forum_is_empty_for_anonymous_users(db: PgPool) {
     assert!(counts.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_messages_read_returns_only_newly_marked_ids(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
@@ -193,7 +193,7 @@ async fn interesting_count(db: &PgPool, user_id: i64, message_id: i64) -> i64 {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn subscribe_ignores_duplicates(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().create(&db).await;
@@ -208,7 +208,7 @@ async fn subscribe_ignores_duplicates(db: PgPool) {
     assert_eq!(1, subscription_count(&db, user.user_id, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unsubscribe_removes_only_own_subscription(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -232,7 +232,7 @@ async fn unsubscribe_removes_only_own_subscription(db: PgPool) {
     assert_eq!(1, subscription_count(&db, other.user_id, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_interesting_ignores_duplicates(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().create(&db).await;
@@ -247,7 +247,7 @@ async fn mark_interesting_ignores_duplicates(db: PgPool) {
     assert_eq!(1, interesting_count(&db, user.user_id, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unmark_interesting_removes_only_own_mark(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -271,7 +271,7 @@ async fn unmark_interesting_removes_only_own_mark(db: PgPool) {
     assert_eq!(1, interesting_count(&db, other.user_id, message.message_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -322,7 +322,7 @@ async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
     assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let other = UserBuilder::new().create(&db).await;
@@ -373,7 +373,7 @@ async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: Pg
     assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_all_read_marks_only_relevant_messages_of_given_forums(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;

@@ -27,7 +27,7 @@ fn validation_errors(result: Result<Option<i32>, CoreError>) -> cf_core::validat
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn change_password_changes_password_and_invalidates_sessions(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -65,7 +65,7 @@ async fn change_password_changes_password_and_invalidates_sessions(db: PgPool) {
     assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_err());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn wrong_old_password_is_rejected_slowly(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -86,7 +86,7 @@ async fn wrong_old_password_is_rejected_slowly(db: PgPool) {
     assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_ok());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_new_password_is_rejected_before_checking_old_password(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -102,7 +102,7 @@ async fn invalid_new_password_is_rejected_before_checking_old_password(db: PgPoo
     assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_ok());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn user_without_password_cannot_change_it(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -113,7 +113,7 @@ async fn user_without_password_cannot_change_it(db: PgPool) {
     assert_eq!(vec!["Das aktuelle Passwort ist falsch!"], errors.get("old_password"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn inactive_users_cannot_change_password(db: PgPool) {
     let inactive = UserBuilder::new()
         .password("old-secret")
@@ -137,7 +137,7 @@ async fn inactive_users_cannot_change_password(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn broken_password_hash_is_treated_as_wrong_password(db: PgPool) {
     let user = UserBuilder::new().password("old-secret").create(&db).await;
 

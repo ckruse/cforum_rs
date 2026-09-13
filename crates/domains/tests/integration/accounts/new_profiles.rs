@@ -32,7 +32,7 @@ async fn listed_ids(db: &PgPool) -> Vec<i64> {
         .collect()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_list_unpublished_personal_data(db: PgPool) {
     let user = UserBuilder::new().username("Spam").create(&db).await;
     let options = OptionsBuilder::new()
@@ -66,7 +66,7 @@ async fn new_profiles_list_unpublished_personal_data(db: PgPool) {
     assert_eq!(1, accounts::count_new_profiles(&db).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_list_users_with_only_mastodon(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let options = OptionsBuilder::new()
@@ -82,7 +82,7 @@ async fn new_profiles_list_users_with_only_mastodon(db: PgPool) {
     assert_eq!(vec![user.user_id], listed_ids(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_skip_public_inactive_deleted_and_empty_profiles(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -113,7 +113,7 @@ async fn new_profiles_skip_public_inactive_deleted_and_empty_profiles(db: PgPool
     assert_eq!(Vec::<i64>::new(), listed_ids(&db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_keep_users_with_only_young_deleted_or_draft_messages(db: PgPool) {
     let forum = ForumBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -153,7 +153,7 @@ async fn new_profiles_keep_users_with_only_young_deleted_or_draft_messages(db: P
     assert_eq!(vec![young.user_id, deleted.user_id, draft.user_id], ids);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_are_sorted_newest_first_and_paginated(db: PgPool) {
     let old = with_url(&db, UserBuilder::new().created_at(days_ago(3)).create(&db).await).await;
     let new = with_url(&db, UserBuilder::new().created_at(days_ago(1)).create(&db).await).await;

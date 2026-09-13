@@ -99,7 +99,7 @@ async fn get_body(app: &App, path: &str, user: &User) -> String {
     super::body_text(response).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn group_moderator_sees_deleted_threads_only_from_moderated_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;
@@ -112,7 +112,7 @@ async fn group_moderator_sees_deleted_threads_only_from_moderated_forums(pool: P
     assert!(body.contains("Fremd sichtbar"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn group_moderator_gets_admin_actions_only_for_moderated_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;
@@ -123,7 +123,7 @@ async fn group_moderator_gets_admin_actions_only_for_moderated_forums(pool: PgPo
     assert!(!body.contains(&format!("/{}{}/sticky", s.other.slug, s.other_thread.slug)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn group_moderator_gets_view_all_toggle_on_all(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;
@@ -133,7 +133,7 @@ async fn group_moderator_gets_view_all_toggle_on_all(pool: PgPool) {
     assert!(body.contains("view_all=yes"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn posting_view_on_all_hides_deleted_messages_of_other_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;
@@ -157,7 +157,7 @@ async fn posting_view_on_all_hides_deleted_messages_of_other_forums(pool: PgPool
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn profile_messages_show_deleted_messages_only_from_moderated_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;
@@ -168,7 +168,7 @@ async fn profile_messages_show_deleted_messages_only_from_moderated_forums(pool:
     assert!(!body.contains("Fremd geloescht"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_still_sees_deleted_threads_of_all_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;

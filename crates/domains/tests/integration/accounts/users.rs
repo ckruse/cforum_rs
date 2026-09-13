@@ -3,7 +3,7 @@ use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn get_user_by_email_is_case_insensitive(db: PgPool) {
     let user = UserBuilder::new().email("leia@example.org").create(&db).await;
 
@@ -15,7 +15,7 @@ async fn get_user_by_email_is_case_insensitive(db: PgPool) {
     assert_eq!(user.user_id, found.user_id);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn get_user_by_email_ignores_inactive_users_and_users_in_deletion(db: PgPool) {
     UserBuilder::new()
         .email("luke@example.org")
@@ -33,7 +33,7 @@ async fn get_user_by_email_ignores_inactive_users_and_users_in_deletion(db: PgPo
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn get_active_user_ignores_inactive_users_and_users_in_deletion(db: PgPool) {
     let active = UserBuilder::new().create(&db).await;
     let inactive = UserBuilder::new().active(false).create(&db).await;

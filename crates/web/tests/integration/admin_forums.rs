@@ -69,7 +69,7 @@ fn forum_form<'a>(slug: &'a str, permission: &'a str) -> Vec<(&'a str, &'a str)>
     ]
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_forums_are_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let forum = ForumBuilder::new().create(&pool).await;
@@ -86,7 +86,7 @@ async fn admin_forums_are_forbidden_for_normal_users(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
     let admin = admin(&pool).await;
     let second = ForumBuilder::new().name("Zweites").position(2).create(&pool).await;
@@ -118,7 +118,7 @@ async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
     assert!(body.contains(&format!(r#"<span class="cell-label" aria-hidden="true">Beiträge: </span>{messages}</td>"#)));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_forum_form_suggests_next_position(pool: PgPool) {
     let admin = admin(&pool).await;
     ForumBuilder::new().position(4).create(&pool).await;
@@ -131,7 +131,7 @@ async fn new_forum_form_suggests_next_position(pool: PgPool) {
     assert!(!body.contains(r#"value="moderate""#));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_forum(pool: PgPool) {
     let admin = admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -166,7 +166,7 @@ async fn admin_creates_forum(pool: PgPool) {
     assert_eq!(StatusCode::OK, get(&app, None, "/selfhtml").await.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_forums(pool: PgPool) {
     let admin = admin(&pool).await;
     ForumBuilder::new().slug("vergeben").create(&pool).await;
@@ -198,7 +198,7 @@ async fn admin_create_rejects_invalid_forums(pool: PgPool) {
     assert_eq!(1, count);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_forum(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().slug("alt").create(&pool).await;
@@ -226,7 +226,7 @@ async fn admin_updates_forum(pool: PgPool) {
     assert!(app.state.forums().iter().any(|forum| forum.slug == "neu"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_is_locked_while_forum_has_threads(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new().slug("alt").create(&pool).await;
@@ -249,7 +249,7 @@ async fn slug_is_locked_while_forum_has_threads(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let forum = ForumBuilder::new()

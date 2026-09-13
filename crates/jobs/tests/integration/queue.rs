@@ -38,7 +38,7 @@ async fn enqueue(job: RecordJob, opts: EnqueueOpts, conn: &mut PgConnection) -> 
         .id
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_stores_job_with_job_settings(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -56,7 +56,7 @@ async fn enqueue_stores_job_with_job_settings(pool: PgPool) {
     assert_close_to(Timestamp::now(), job.run_at.to_jiff());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_dedups_by_key(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -80,7 +80,7 @@ async fn enqueue_dedups_by_key(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_notifies_only_immediately_due_jobs(pool: PgPool) {
     let mut listener = PgListener::connect_with(&pool).await.unwrap();
     listener.listen(&format!("jobs_{QUEUE}")).await.unwrap();
@@ -101,7 +101,7 @@ async fn enqueue_notifies_only_immediately_due_jobs(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn get_next_job_picks_earliest_due_job_of_queue(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -124,7 +124,7 @@ async fn get_next_job_picks_earliest_due_job_of_queue(pool: PgPool) {
     assert!(cf_jobs::get_next_job(QUEUE, &mut conn).await.unwrap().is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn get_next_job_skips_locked_jobs(pool: PgPool) {
     let mut conn_a = pool.acquire().await.unwrap();
     let mut conn_b = pool.acquire().await.unwrap();
@@ -160,7 +160,7 @@ impl Finish {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn finishing_requires_a_running_job(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -200,7 +200,7 @@ async fn finishing_requires_a_running_job(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn recover_interrupted_jobs_requeues_or_fails(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -234,7 +234,7 @@ async fn recover_interrupted_jobs_requeues_or_fails(pool: PgPool) {
     assert!(job.errors.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn is_queued_matches_open_jobs_by_payload_key(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
@@ -259,7 +259,7 @@ async fn is_queued_matches_open_jobs_by_payload_key(pool: PgPool) {
     assert!(!cf_jobs::is_queued(7, "Mailer", "user_id", &mut conn).await.unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_many_stores_all_jobs_in_order_and_notifies_once(pool: PgPool) {
     let mut listener = PgListener::connect_with(&pool).await.unwrap();
     listener.listen(&format!("jobs_{QUEUE}")).await.unwrap();
@@ -289,7 +289,7 @@ async fn enqueue_many_stores_all_jobs_in_order_and_notifies_once(pool: PgPool) {
     assert_eq!(expected, jobs);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_many_without_jobs_inserts_nothing(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 

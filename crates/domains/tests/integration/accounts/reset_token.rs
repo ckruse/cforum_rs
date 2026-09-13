@@ -23,7 +23,7 @@ async fn backdate_reset_token(user_id: i64, interval: &str, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn password_reset_token_is_rate_limited(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
 
@@ -50,7 +50,7 @@ async fn password_reset_token_is_rate_limited(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_password_reset_token_for_inactive_user(db: PgPool) {
     let user = UserBuilder::new().active(false).create(&db).await;
     assert!(
@@ -61,7 +61,7 @@ async fn no_password_reset_token_for_inactive_user(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn finds_user_by_valid_reset_token(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_password_reset_token(user.user_id, &db)
@@ -84,7 +84,7 @@ async fn finds_user_by_valid_reset_token(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_token_expires_after_24_hours(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_password_reset_token(user.user_id, &db)
@@ -110,7 +110,7 @@ async fn reset_token_expires_after_24_hours(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -152,7 +152,7 @@ async fn reset_password_changes_password_and_invalidates_sessions(db: PgPool) {
     assert!(accounts::authenticate_user("luke", "old-secret", &db).await.is_err());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_token_can_only_be_used_once(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_password_reset_token(user.user_id, &db)
@@ -175,7 +175,7 @@ async fn reset_token_can_only_be_used_once(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn inactive_user_cannot_use_reset_token(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let token = accounts::create_password_reset_token(user.user_id, &db)
@@ -205,7 +205,7 @@ async fn inactive_user_cannot_use_reset_token(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_password_rejects_invalid_password_and_keeps_token(db: PgPool) {
     let user = UserBuilder::new()
         .username("luke")
@@ -246,7 +246,7 @@ async fn reset_password_rejects_invalid_password_and_keeps_token(db: PgPool) {
     );
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn request_password_reset_enqueues_mailer_once_per_window(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let mut conn = db.acquire().await.unwrap();

@@ -19,7 +19,7 @@ async fn insert_entry(relid: i64, months_ago: i64, db: &PgPool) {
         .await;
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn user_snapshot_omits_secrets(db: PgPool) {
     let data = RegistrationData {
         username: "luke".to_owned(),
@@ -47,7 +47,7 @@ async fn user_snapshot_omits_secrets(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn cleanup_removes_entries_older_than_a_year(db: PgPool) {
     insert_entry(1, 13, &db).await;
     insert_entry(2, 11, &db).await;

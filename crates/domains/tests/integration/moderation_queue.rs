@@ -38,7 +38,7 @@ async fn clear(message_id: i64, db: &PgPool) {
         .unwrap();
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn same_reason_only_counts(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
@@ -58,7 +58,7 @@ async fn same_reason_only_counts(db: PgPool) {
     assert_eq!(entry(message.message_id, &db).await, (2, true, "spam".to_owned(), None, Some("none".to_owned())));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_reason_reopens_cleared_entry(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
@@ -76,7 +76,7 @@ async fn new_reason_reopens_cleared_entry(db: PgPool) {
     assert_eq!(entry(message.message_id, &db).await, (2, false, "custom".to_owned(), Some("Werbung".to_owned()), None));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_reports_are_rejected(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
@@ -88,7 +88,7 @@ async fn invalid_reports_are_rejected(db: PgPool) {
     assert_eq!(entries(&db).await, 0);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_entries_filters_forums_and_open_state(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let open = MessageBuilder::new().thread(&thread).create(&db).await;
@@ -131,7 +131,7 @@ async fn list_entries_filters_forums_and_open_state(db: PgPool) {
     assert!(beyond.is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn resolve_solves_only_once_and_audits(db: PgPool) {
     let thread = ThreadBuilder::new().create(&db).await;
     let message = MessageBuilder::new().thread(&thread).create(&db).await;

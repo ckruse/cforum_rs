@@ -34,7 +34,7 @@ fn is_finished(job: &cf_jobs::Model) -> bool {
 
 const GRACE: SignedDuration = SignedDuration::from_secs(2);
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn runs_job_with_payload_and_context(pool: PgPool) {
     let seen = Seen::default();
     let handle = start(&pool, seen.clone()).await;
@@ -53,7 +53,7 @@ async fn runs_job_with_payload_and_context(pool: PgPool) {
     assert_eq!(vec!["hello".to_owned()], *seen.lock().unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn retries_until_max_attempts_then_fails(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 
@@ -66,7 +66,7 @@ async fn retries_until_max_attempts_then_fails(pool: PgPool) {
     assert_eq!(vec!["try again".to_owned(), "try again".to_owned()], job.errors);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn start_recovers_interrupted_jobs(pool: PgPool) {
     let seen = Seen::default();
     let id = enqueue(
@@ -91,7 +91,7 @@ async fn start_recovers_interrupted_jobs(pool: PgPool) {
     assert_eq!(vec!["interrupted".to_owned()], *seen.lock().unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn job_timeout_is_enforced(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 
@@ -103,7 +103,7 @@ async fn job_timeout_is_enforced(pool: PgPool) {
     assert!(job.errors[0].starts_with("job timed out"), "{:?}", job.errors);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn invalid_payload_fails_permanently(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 
@@ -128,7 +128,7 @@ async fn invalid_payload_fails_permanently(pool: PgPool) {
     assert!(job.errors[0].contains("missing field `value`"), "{:?}", job.errors);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn worker_survives_panicking_job(pool: PgPool) {
     let seen = Seen::default();
     let handle = start(&pool, seen.clone()).await;
@@ -152,7 +152,7 @@ async fn worker_survives_panicking_job(pool: PgPool) {
     assert_eq!(vec!["after panic".to_owned()], *seen.lock().unwrap());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn unknown_job_is_retried_later(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 
@@ -178,7 +178,7 @@ async fn unknown_job_is_retried_later(pool: PgPool) {
     assert!(job.run_at.to_jiff() > Timestamp::now());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn shutdown_waits_for_running_job_within_grace(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 
@@ -193,7 +193,7 @@ async fn shutdown_waits_for_running_job_within_grace(pool: PgPool) {
     assert_eq!(JobStatus::Succeeded, job.status);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn shutdown_releases_job_after_grace(pool: PgPool) {
     let handle = start(&pool, Seen::default()).await;
 

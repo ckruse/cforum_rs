@@ -22,7 +22,7 @@ async fn remaining(db: &PgPool) -> Vec<String> {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn clean_images_deletes_old_unreferenced_images_and_their_files(pool: PgPool) {
     let state = cf_fixtures::app_state(pool.clone()).await;
     MediumBuilder::new()
@@ -43,7 +43,7 @@ async fn clean_images_deletes_old_unreferenced_images_and_their_files(pool: PgPo
     assert!(!state.config.media_dir.join("orphan.png").exists());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn clean_images_keeps_referenced_and_recent_images(pool: PgPool) {
     let thread = ThreadBuilder::new().create(&pool).await;
     MessageBuilder::new()

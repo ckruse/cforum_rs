@@ -9,7 +9,7 @@ use sqlx::PgPool;
 
 use super::App;
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn lists_moderators(pool: PgPool) {
     UserBuilder::new().username("Chefin").admin(true).create(&pool).await;
     UserBuilder::new().username("Normalo").create(&pool).await;
@@ -52,7 +52,7 @@ async fn lists_moderators(pool: PgPool) {
     assert!(!body.contains("Ehemalig"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn lists_badge_groups(pool: PgPool) {
     let badge = BadgeBuilder::new()
         .name("Schreiberling")

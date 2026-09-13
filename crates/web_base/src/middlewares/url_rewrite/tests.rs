@@ -32,7 +32,7 @@ async fn rewrite(state: &AppState, host: &str, uri: &str) -> Value {
     serde_json::from_slice(&body).unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rewrites_forum_slug_to_all(pool: PgPool) {
     ForumBuilder::new().slug("self").create(&pool).await;
     let state = cf_fixtures::app_state(pool).await;
@@ -51,7 +51,7 @@ async fn rewrites_forum_slug_to_all(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn leaves_other_paths_alone(pool: PgPool) {
     ForumBuilder::new().slug("self").create(&pool).await;
     let state = cf_fixtures::app_state(pool).await;
@@ -65,7 +65,7 @@ async fn leaves_other_paths_alone(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn blog_host_maps_to_blog_forum(pool: PgPool) {
     let without_blog = cf_fixtures::app_state(pool.clone()).await;
     assert_eq!(

@@ -75,7 +75,7 @@ async fn logged_in(store: &MokaStore, user: &User) -> Id {
     .await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn visible_forums_depend_on_user(pool: PgPool) {
     ForumBuilder::new()
         .slug("public")
@@ -121,7 +121,7 @@ async fn visible_forums_depend_on_user(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn flash_is_shown_once(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
     let store = MokaStore::new(10);
@@ -135,7 +135,7 @@ async fn flash_is_shown_once(pool: PgPool) {
     assert_eq!(Value::Null, load_ctx(&state, &store, Some(id), FORUM_HOST, "/").await["flash"]);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn context_describes_request(pool: PgPool) {
     ForumBuilder::new()
         .slug("self")

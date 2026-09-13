@@ -72,7 +72,7 @@ async fn version_exists(pool: &PgPool, version_id: i64) -> bool {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_may_not_delete_versions(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = moderator(&pool).await;
@@ -84,7 +84,7 @@ async fn moderators_may_not_delete_versions(pool: PgPool) {
     assert!(version_exists(&pool, setup.version_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_delete_versions(pool: PgPool) {
     let setup = setup(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;
@@ -102,7 +102,7 @@ async fn admins_delete_versions(pool: PgPool) {
     assert!(!version_exists(&pool, setup.version_id).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn versions_of_other_messages_are_not_found(pool: PgPool) {
     let setup = setup(&pool).await;
     let other_thread = ThreadBuilder::new().forum(&setup.forum).create(&pool).await;

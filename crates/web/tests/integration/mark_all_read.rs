@@ -56,7 +56,7 @@ async fn post(
     request.send(&app.router).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn marks_only_current_forum_and_redirects_back(pool: PgPool) {
     let html = forum(&pool, "html", true).await;
     let css = forum(&pool, "css", true).await;
@@ -73,7 +73,7 @@ async fn marks_only_current_forum_and_redirects_back(pool: PgPool) {
     assert_eq!(vec![html_thread.message_id], read_ids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_forums_skips_unlisted_forums(pool: PgPool) {
     let listed = forum(&pool, "listed", true).await;
     let unlisted = forum(&pool, "unlisted", false).await;
@@ -112,7 +112,7 @@ fn counts_changed_for(events: &mut broadcast::Receiver<Arc<LiveEvent>>, user: &U
         .count()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deletes_notifications_of_messages_marked_read(pool: PgPool) {
     let html = forum(&pool, "html", true).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -125,7 +125,7 @@ async fn deletes_notifications_of_messages_marked_read(pool: PgPool) {
     assert!(notification_oids(&pool, &user).await.is_empty());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn keeps_notifications_when_deleting_is_disabled(pool: PgPool) {
     let html = forum(&pool, "html", true).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -143,7 +143,7 @@ async fn keeps_notifications_when_deleting_is_disabled(pool: PgPool) {
     assert_eq!(vec![html_thread.message_id], notification_oids(&pool, &user).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn publishes_counts_changed_only_when_something_changed(pool: PgPool) {
     let html = forum(&pool, "html", true).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -162,7 +162,7 @@ async fn publishes_counts_changed_only_when_something_changed(pool: PgPool) {
     assert_eq!(1, counts_changed_for(&mut events, &user));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn requires_login(pool: PgPool) {
     let html = forum(&pool, "html", true).await;
     thread(&pool, &html).await;

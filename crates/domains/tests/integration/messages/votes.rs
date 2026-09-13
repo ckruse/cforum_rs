@@ -59,7 +59,7 @@ async fn with_messages(mut thread: Thread, db: &PgPool) -> Thread {
     thread
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
@@ -93,7 +93,7 @@ async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
     assert_eq!(0, score(author.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn switching_to_a_downvote_replaces_the_upvote_and_charges_the_voter(db: PgPool) {
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
@@ -115,7 +115,7 @@ async fn switching_to_a_downvote_replaces_the_upvote_and_charges_the_voter(db: P
     assert_eq!(-1, score(voter.user_id, &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn accepting_scores_the_author_and_unaccepting_takes_it_back(db: PgPool) {
     let starter = UserBuilder::new().create(&db).await;
     let author = UserBuilder::new().create(&db).await;
@@ -163,7 +163,7 @@ async fn accepting_scores_the_author_and_unaccepting_takes_it_back(db: PgPool) {
     assert_eq!(1, audits(answer.message_id, "accepted-no-unscore", &db).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn accepting_an_own_answer_uses_the_self_value(db: PgPool) {
     let starter = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new()
@@ -213,7 +213,7 @@ async fn wait_for_lock_waiters(count: i64, db: &PgPool) {
     panic!("expected {count} transactions waiting for locks");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn concurrent_first_votes_do_not_collide(db: PgPool) {
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;

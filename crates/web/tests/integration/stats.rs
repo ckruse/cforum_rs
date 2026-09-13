@@ -34,7 +34,7 @@ async fn get(app: &App, path: &str) -> String {
     super::body_text(response).await
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_stats_hide_private_forums(pool: PgPool) {
     let public = forum(&pool, "self", PermissionType::Read).await;
     let private = forum(&pool, "intern", PermissionType::Private).await;
@@ -50,7 +50,7 @@ async fn all_stats_hide_private_forums(pool: PgPool) {
     assert!(!body.contains("geheim"));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forum_stats_name_the_forum(pool: PgPool) {
     forum(&pool, "self", PermissionType::Read).await;
 

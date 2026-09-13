@@ -37,7 +37,7 @@ async fn stored_options(pool: &PgPool, user: &User) -> serde_json::Value {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_the_user_and_admins_may_edit(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let stranger = UserBuilder::new().create(&pool).await;
@@ -50,7 +50,7 @@ async fn only_the_user_and_admins_may_edit(pool: PgPool) {
     assert_eq!(StatusCode::OK, get(&app, &path, &user).await.status());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     SettingsBuilder::new()
@@ -79,7 +79,7 @@ async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
     assert_eq!(stored_options(&pool, &user).await, json!({ "hide_repeating_date": "yes", "highlight_self": "no" }));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_values_are_shown_again(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     let app = App::new(pool).await;
@@ -103,7 +103,7 @@ async fn invalid_values_are_shown_again(pool: PgPool) {
     assert!(body.contains(r#"value="http://example.org/my.css""#), "{body}");
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mastodon_accounts_are_validated(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     let forum = ForumBuilder::new()
@@ -151,7 +151,7 @@ async fn mastodon_accounts_are_validated(pool: PgPool) {
     assert_eq!(stored_options(&pool, &user).await, json!({ "mastodon": "@rudi@chaos.social" }));
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -191,7 +191,7 @@ async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
     assert_eq!(confirmed.unconfirmed_email, None);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn avatars_are_converted_and_removed(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -229,7 +229,7 @@ async fn avatars_are_converted_and_removed(pool: PgPool) {
     assert!(!dir.join("medium").join(&file_name).exists());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn own_css_is_disabled_on_the_edit_page(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     SettingsBuilder::new()

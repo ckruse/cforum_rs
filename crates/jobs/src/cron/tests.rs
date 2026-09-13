@@ -109,7 +109,7 @@ impl WorkerJob<()> for EveryMinute {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "crate::tests::MIGRATOR")]
 async fn tick_enqueues_due_job_once(pool: PgPool) {
     let mut jobs = JobRegistry::<()>::new();
     let mut registry = CronRegistry::new();

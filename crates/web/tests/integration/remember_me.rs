@@ -21,7 +21,7 @@ async fn create_token(user_id: i64, pool: &PgPool) -> String {
         .unwrap()
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn valid_token_signs_in_and_rotates(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -48,7 +48,7 @@ async fn valid_token_signs_in_and_rotates(pool: PgPool) {
     assert!(is_replaced(&token, &pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn invalid_token_removes_cookie(pool: PgPool) {
     let app = App::new(pool).await;
 
@@ -62,7 +62,7 @@ async fn invalid_token_removes_cookie(pool: PgPool) {
     assert!(super::set_cookie(&response, SESSION_COOKIE).is_none());
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unsigned_cookie_is_ignored(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
@@ -77,7 +77,7 @@ async fn unsigned_cookie_is_ignored(pool: PgPool) {
     assert!(!is_replaced(&token, &pool).await);
 }
 
-#[sqlx::test(migrations = "../../migrations")]
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn existing_session_skips_remember_me(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
