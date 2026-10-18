@@ -1,18 +1,43 @@
 use std::sync::Arc;
 
 use cf_core::CoreError;
-use sqlx::PgExecutor;
+use serde::Serialize;
+use sqlx::{PgConnection, PgExecutor};
 
+use crate::auditing::{self, Auditable};
 use crate::forums::Forum;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type)]
+mod admin;
+
+pub use admin::{
+    AdminListedSection, SectionData, create_section, delete_section, get_section, list_admin_sections, next_position,
+    section_document_count, update_section,
+};
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type, Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum SectionType {
     Forum,
     Cites,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+impl SectionType {
+    pub const ALL: [SectionType; 2] = [SectionType::Forum, SectionType::Cites];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Forum => "forum",
+            Self::Cites => "cites",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == value)
+    }
+}
+
+#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
 pub struct SearchSection {
     pub search_section_id: i32,
     pub name: String,
@@ -20,6 +45,18 @@ pub struct SearchSection {
     pub active_by_default: bool,
     pub forum_id: Option<i64>,
     pub section_type: SectionType,
+}
+
+impl Auditable for SearchSection {
+    const RELATION: &'static str = "search_sections";
+
+    fn audit_id(&self) -> i64 {
+        i64::from(self.search_section_id)
+    }
+
+    async fn serialize(&self, _db: &mut PgConnection) -> Result<serde_json::Value, CoreError> {
+        auditing::to_json(self)
+    }
 }
 
 pub async fn list_sections(db: impl PgExecutor<'_>) -> Result<Vec<SearchSection>, CoreError> {
@@ -42,7 +79,7 @@ pub async fn create_forum_section(forum: &Forum, db: impl PgExecutor<'_>) -> Res
         r#"
         INSERT INTO search_sections (name, position, forum_id, section_type)
         VALUES ($1, -1, $2, 'forum')
-        ON CONFLICT (name) DO NOTHING
+        ON CONFLICT DO NOTHING
         RETURNING *
         "#,
         forum.name,
@@ -66,7 +103,7 @@ pub async fn create_cites_section(db: impl PgExecutor<'_>) -> Result<Option<Sear
         r#"
         INSERT INTO search_sections (name, position, section_type)
         VALUES ('Zitate', -1, 'cites')
-        ON CONFLICT (name) DO NOTHING
+        ON CONFLICT DO NOTHING
         RETURNING *
         "#
     )

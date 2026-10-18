@@ -179,6 +179,7 @@
 .cf-admin-groups-table,
 .cf-admin-badges-table,
 .cf-admin-badge-groups-table,
+.cf-admin-search-sections-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -216,7 +217,8 @@
   .forum-name,
   .group-name,
   .badge-name,
-  .badge-group-name {
+  .badge-group-name,
+  .search-section-name {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
@@ -278,6 +280,7 @@
   .cf-admin-groups-table,
   .cf-admin-badges-table,
   .cf-admin-badge-groups-table,
+  .cf-admin-search-sections-table,
   .cf-admin-new-profiles-table {
     display: table;
 
@@ -316,6 +319,26 @@
     .cell-label {
       display: none;
     }
+  }
+}
+
+.cf-admin-search-section-form:has(#section_section_type option[value="cites"]:checked) .cf-admin-search-section-forum {
+  display: none;
+}
+
+.cf-admin-search-section-locked {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25em 1em;
+  margin-block: 0.5em 1em;
+
+  dt {
+    font-weight: bold;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 }
 

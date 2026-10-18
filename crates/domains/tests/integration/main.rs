@@ -17,6 +17,7 @@ mod notifications;
 mod page_cache;
 mod priv_messages;
 mod search;
+mod search_sections_admin;
 mod settings;
 mod support;
 mod tags;

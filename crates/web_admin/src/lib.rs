@@ -57,6 +57,17 @@ pub fn router() -> Router<AppState> {
                     .route("/new", get(admin::badge_groups::new))
                     .route("/{id}/edit", get(admin::badge_groups::edit).post(admin::badge_groups::update))
                     .route("/{id}/delete", get(admin::badge_groups::delete_confirm).post(admin::badge_groups::delete)),
+            )
+            .nest(
+                "/search-sections",
+                Router::new()
+                    .route("/", get(admin::search_sections::index).post(admin::search_sections::create))
+                    .route("/new", get(admin::search_sections::new))
+                    .route("/{id}/edit", get(admin::search_sections::edit).post(admin::search_sections::update))
+                    .route(
+                        "/{id}/delete",
+                        get(admin::search_sections::delete_confirm).post(admin::search_sections::delete),
+                    ),
             ),
     )
 }

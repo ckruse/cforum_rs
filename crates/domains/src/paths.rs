@@ -760,6 +760,14 @@ pub fn admin_edit_search_section_url(config: &Config, section_id: i64) -> String
     admin_edit_url(config, "search-sections", section_id)
 }
 
+pub fn admin_new_search_section_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "search-sections"))
+}
+
+pub fn admin_delete_search_section_url(config: &Config, section_id: i64) -> String {
+    format!("{}/{section_id}/delete", admin_section_url(config, "search-sections"))
+}
+
 pub fn admin_edit_redirection_url(config: &Config, redirection_id: i64) -> String {
     admin_edit_url(config, "redirections", redirection_id)
 }

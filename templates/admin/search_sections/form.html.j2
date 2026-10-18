@@ -1,0 +1,69 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="search-section-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form cf-admin-search-section-form" method="post" action="{{ action }}" aria-labelledby="search-section-form-title">
+    <fieldset>
+      <legend>Allgemein</legend>
+
+      {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "Wird auf der Suchseite als Auswahl angezeigt.", "autocomplete=\"off\"") }}
+      {{ form_fields::text_field("position", "Position", data.position, "number", 0, "", true, "Suchbereiche werden aufsteigend nach Position sortiert.", "step=\"1\" inputmode=\"numeric\"") }}
+      {{ form_fields::checkbox("active_by_default", "Standardmäßig in der Suche ausgewählt", active_by_default, "true", "false") }}
+    </fieldset>
+
+    <fieldset>
+      <legend>Zuordnung</legend>
+
+      {%- if let Some(locked) = locked %}
+      <p class="help" id="section-locked-help">Art und Forum können nicht geändert werden, solange der Suchbereich Dokumente enthält.</p>
+      <dl class="cf-admin-search-section-locked" aria-describedby="section-locked-help">
+        <dt>Art</dt>
+        <dd>{{ locked.kind }}</dd>
+        <dt>Forum</dt>
+        <dd>{{ locked.forum }}</dd>
+      </dl>
+      {%- else %}
+      <div class="cf-cgroup{% if !error_list("section_type").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("section_type") }}">Art{{ form_fields::field_errors("section_type") }}</label>
+        <select id="{{ field_id("section_type") }}" name="section_type" required{{ form_fields::described("section_type", "section_type") }}>
+          {%- for choice in kinds %}
+          <option value="{{ choice.value }}"{% if data.section_type == choice.value %} selected{% endif %}{% if choice.taken %} disabled{% endif %}>{{ choice.label }}{% if choice.taken %} (bereits vorhanden){% endif %}</option>
+          {%- endfor %}
+        </select>
+        <span class="help" id="section_type-help">Es kann nur einen Suchbereich für Zitate geben.</span>
+      </div>
+
+      <div class="cf-cgroup cf-admin-search-section-forum{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("forum_id") }}">Forum{{ form_fields::field_errors("forum_id") }}</label>
+        <select id="{{ field_id("forum_id") }}" name="forum_id"{{ form_fields::described("forum_id", "forum_id") }}>
+          <option value="">kein Forum</option>
+          {%- for choice in forums %}
+          <option value="{{ choice.value }}"{% if data.forum_id == choice.value %} selected{% endif %}{% if choice.taken %} disabled{% endif %}>{{ choice.label }}{% if choice.taken %} (hat bereits einen Suchbereich){% endif %}</option>
+          {%- endfor %}
+        </select>
+        <span class="help" id="forum_id-help">Nur für die Art „Forum“; jedes Forum kann nur einen Suchbereich haben. Bei Zitaten wird das Forum ignoriert.</span>
+      </div>
+      {%- endif %}
+    </fieldset>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_search_sections_url(ctx.config) }}">abbrechen</a>
+      {%- if let Some(section) = section %}
+      <a class="cf-destructive-btn" href="{{ delete_url(section) }}">Suchbereich löschen</a>
+      {%- endif %}
+    </p>
+  </form>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ delete_url() }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
+    <div id="delete-warning">
+      <p><strong>Achtung!</strong> Das Löschen dieses Suchbereichs kann nicht rückgängig gemacht werden. {% if documents == 0 %}Der Suchbereich enthält keine Dokumente.{% else if documents == 1 %}Ein Dokument verschwindet aus dem Suchindex und wird nicht automatisch neu aufgebaut.{% else %}{{ helpers::number(documents) }} Dokumente verschwinden aus dem Suchindex und werden nicht automatisch neu aufgebaut.{% endif %}</p>
+      {%- if is_forum() %}
+      <p>Sobald in dem Forum ein neuer Beitrag indiziert wird, wird automatisch wieder ein Suchbereich für das Forum angelegt.</p>
+      {%- endif %}
+    </div>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Suchbereich löschen</button>
+      <a class="cf-btn" href="{{ edit_url() }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

@@ -5,6 +5,7 @@ use cf_domains::auditing::AuditEntry;
 use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
 use cf_domains::paths as domain_paths;
+use cf_domains::search::sections::SectionType;
 use jiff_sqlx::DateTime;
 
 use crate::middlewares::context::Ctx;
@@ -144,6 +145,13 @@ pub fn forum_type_label(kind: ForumType) -> &'static str {
     match kind {
         ForumType::Forum => "Forum",
         ForumType::Blog => "Blog",
+    }
+}
+
+pub fn section_type_label(kind: SectionType) -> &'static str {
+    match kind {
+        SectionType::Forum => "Forum",
+        SectionType::Cites => "Zitate",
     }
 }
 

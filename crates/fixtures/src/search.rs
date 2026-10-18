@@ -2,12 +2,15 @@ use cf_domains::forums::Forum;
 use cf_domains::search::sections::{SearchSection, SectionType};
 use sqlx::{Acquire, Postgres};
 
+use crate::ForumBuilder;
+
 #[derive(Debug)]
 pub struct SearchSectionBuilder {
     name: Option<String>,
     position: i32,
     forum_id: Option<i64>,
     section_type: SectionType,
+    active_by_default: bool,
 }
 
 impl Default for SearchSectionBuilder {
@@ -17,6 +20,7 @@ impl Default for SearchSectionBuilder {
             position: -1,
             forum_id: None,
             section_type: SectionType::Forum,
+            active_by_default: false,
         }
     }
 }
@@ -43,8 +47,14 @@ impl SearchSectionBuilder {
         self
     }
 
-    pub fn section_type(mut self, section_type: SectionType) -> Self {
-        self.section_type = section_type;
+    pub fn cites(mut self) -> Self {
+        self.forum_id = None;
+        self.section_type = SectionType::Cites;
+        self
+    }
+
+    pub fn active_by_default(mut self, active_by_default: bool) -> Self {
+        self.active_by_default = active_by_default;
         self
     }
 
@@ -52,20 +62,88 @@ impl SearchSectionBuilder {
     where
         A: Acquire<'a, Database = Postgres>,
     {
-        let mut conn = db.acquire().await.expect("failed to acquire connection");
+        let mut tx = db.begin().await.expect("failed to begin transaction");
         let name = self.name.unwrap_or_else(|| format!("section-{}", super::next_id()));
 
-        cf_query_builder::insert()
+        let forum_id = match (self.section_type, self.forum_id) {
+            (SectionType::Forum, None) => Some(ForumBuilder::new().create(&mut *tx).await.forum_id),
+            (_, forum_id) => forum_id,
+        };
+
+        let section = cf_query_builder::insert()
             .table("search_sections")
             .set("name", name)
             .and_then(|q| q.set("position", self.position))
-            .and_then(|q| q.set("forum_id", self.forum_id))
+            .and_then(|q| q.set("forum_id", forum_id))
             .and_then(|q| q.set("section_type", self.section_type))
+            .and_then(|q| q.set("active_by_default", self.active_by_default))
             .expect("failed to build search section fixture")
             .returning("*")
             .into_query_as::<SearchSection>()
-            .fetch_one(&mut *conn)
+            .fetch_one(&mut *tx)
             .await
-            .expect("failed to insert search section fixture")
+            .expect("failed to insert search section fixture");
+
+        tx.commit().await.expect("failed to commit search section fixture");
+
+        section
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct SearchDocumentBuilder {
+    search_section_id: Option<i32>,
+    forum_id: Option<i64>,
+}
+
+impl SearchDocumentBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn section(mut self, section: &SearchSection) -> Self {
+        self.search_section_id = Some(section.search_section_id);
+        self.forum_id = section.forum_id;
+        self
+    }
+
+    pub async fn create<'a, A>(self, db: A) -> i64
+    where
+        A: Acquire<'a, Database = Postgres>,
+    {
+        let mut tx = db.begin().await.expect("failed to begin transaction");
+        let id = super::next_id();
+
+        let (search_section_id, forum_id) = match self.search_section_id {
+            Some(search_section_id) => (search_section_id, self.forum_id),
+
+            None => {
+                let section = SearchSectionBuilder::new().create(&mut *tx).await;
+                (section.search_section_id, section.forum_id)
+            }
+        };
+
+        let document_id = cf_query_builder::insert()
+            .table("search_documents")
+            .set("search_section_id", search_section_id)
+            .and_then(|q| q.set("forum_id", forum_id))
+            .and_then(|q| q.set("url", format!("https://example.org/documents/{id}")))
+            .and_then(|q| q.set("relevance", 1.0_f64))
+            .and_then(|q| q.set("author", "Autor"))
+            .and_then(|q| q.set("title", format!("Dokument {id}")))
+            .and_then(|q| q.set("content", "Inhalt"))
+            .and_then(|q| q.set("lang", "german"))
+            .and_then(|q| q.set("tags", Vec::<String>::new()))
+            .and_then(|q| q.set("document_created", super::now()))
+            .expect("failed to build search document fixture")
+            .returning("search_document_id")
+            .into_query_scalar::<i64>()
+            .fetch_one(&mut *tx)
+            .await
+            .expect("failed to insert search document fixture");
+
+        tx.commit().await.expect("failed to commit search document fixture");
+
+        document_id
     }
 }

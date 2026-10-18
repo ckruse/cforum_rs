@@ -19,6 +19,7 @@ mod admin_badge_groups;
 mod admin_badges;
 mod admin_forums;
 mod admin_groups;
+mod admin_search_sections;
 mod admin_settings;
 mod api;
 mod archive;

@@ -43,7 +43,7 @@ pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
 pub use redirections::RedirectionBuilder;
 pub use requests::{TestRequest, get, head, options, post};
-pub use search::SearchSectionBuilder;
+pub use search::{SearchDocumentBuilder, SearchSectionBuilder};
 pub use settings::{OptionsBuilder, SettingsBuilder};
 pub use tags::{MessageTagBuilder, TagBuilder, TagSynonymBuilder};
 pub use threads::{InvisibleThreadBuilder, OpenedClosedThreadBuilder, ThreadBuilder};

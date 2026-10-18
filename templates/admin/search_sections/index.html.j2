@@ -1,0 +1,45 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="search-sections-title">{{ title }}</h1>
+
+  {% if sections.is_empty() %}
+    <p class="cf-no-data">Keine Suchbereiche vorhanden</p>
+  {% else %}
+    <table class="cf-admin-search-sections-table" role="table" aria-labelledby="search-sections-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader">Art</th>
+          <th scope="col" role="columnheader">Forum</th>
+          <th scope="col" role="columnheader">Standardmäßig aktiv</th>
+          <th scope="col" role="columnheader" class="numeric">Position</th>
+          <th scope="col" role="columnheader" class="numeric">Dokumente</th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for section in sections %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="search-section-name"><a href="{{ edit_url(section) }}">{{ section.name }}</a></th>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Art: </span>{{ kind(section) }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Forum: </span>{% if let Some(forum_name) = section.forum_name %}{{ forum_name }}{% else %}–{% endif %}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Standardmäßig aktiv: </span>{% if section.active_by_default %}ja{% else %}nein{% endif %}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Position: </span>{{ section.position }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Dokumente: </span>{{ helpers::number(section.documents) }}</td>
+          <td role="cell" class="actions">
+            <ul class="cf-admin-actions">
+              <li><a href="{{ edit_url(section) }}">bearbeiten<span class="visually-hidden"> ({{ section.name }})</span></a></li>
+              <li><a href="{{ delete_url(section) }}">löschen<span class="visually-hidden"> ({{ section.name }})</span></a></li>
+            </ul>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}
