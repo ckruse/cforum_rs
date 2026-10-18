@@ -25,17 +25,21 @@
       <tbody role="rowgroup">
         {%- for section in sections %}
         <tr role="row">
-          <th scope="row" role="rowheader" class="search-section-name"><a href="{{ edit_url(section) }}">{{ section.name }}</a></th>
+          <th scope="row" role="rowheader" class="search-section-name">
+            {%- if section.in_deletion %}{{ section.name }} <span class="cf-admin-warning">wird gelöscht</span>{% else %}<a href="{{ edit_url(section) }}">{{ section.name }}</a>{% endif -%}
+          </th>
           <td role="cell"><span class="cell-label" aria-hidden="true">Art: </span>{{ kind(section) }}</td>
           <td role="cell"><span class="cell-label" aria-hidden="true">Forum: </span>{% if let Some(forum_name) = section.forum_name %}{{ forum_name }}{% else %}–{% endif %}</td>
           <td role="cell"><span class="cell-label" aria-hidden="true">Standardmäßig aktiv: </span>{% if section.active_by_default %}ja{% else %}nein{% endif %}</td>
           <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Position: </span>{{ section.position }}</td>
           <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Dokumente: </span>{{ helpers::number(section.documents) }}</td>
           <td role="cell" class="actions">
+            {%- if !section.in_deletion %}
             <ul class="cf-admin-actions">
               <li><a href="{{ edit_url(section) }}">bearbeiten<span class="visually-hidden"> ({{ section.name }})</span></a></li>
               <li><a href="{{ delete_url(section) }}">löschen<span class="visually-hidden"> ({{ section.name }})</span></a></li>
             </ul>
+            {%- endif %}
           </td>
         </tr>
         {%- endfor %}

@@ -10,8 +10,8 @@ use crate::forums::Forum;
 mod admin;
 
 pub use admin::{
-    AdminListedSection, SectionData, create_section, delete_section, get_section, list_admin_sections, next_position,
-    section_document_count, update_section,
+    AdminListedSection, SectionData, create_section, get_section, list_admin_sections, next_position,
+    section_document_count, start_section_deletion, update_section,
 };
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type, Serialize)]
@@ -45,6 +45,7 @@ pub struct SearchSection {
     pub active_by_default: bool,
     pub forum_id: Option<i64>,
     pub section_type: SectionType,
+    pub in_deletion: bool,
 }
 
 impl Auditable for SearchSection {
@@ -60,7 +61,11 @@ impl Auditable for SearchSection {
 }
 
 pub async fn list_sections(db: impl PgExecutor<'_>) -> Result<Vec<SearchSection>, CoreError> {
-    sqlx::query_as!(SearchSection, "SELECT * FROM search_sections ORDER BY position, search_section_id")
+    sqlx::query_as!(SearchSection, r#"
+        SELECT * FROM search_sections
+        WHERE NOT in_deletion
+        ORDER BY position, search_section_id
+        "#)
         .fetch_all(db)
         .await
         .map_err(CoreError::from)

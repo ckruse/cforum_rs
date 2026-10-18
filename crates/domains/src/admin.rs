@@ -28,7 +28,7 @@ pub async fn overview(today: DateTime, db: impl PgExecutor<'_>) -> Result<Overvi
                (SELECT COUNT(*) FROM media) AS "images!",
                (SELECT COUNT(*) FROM forums WHERE NOT in_deletion) AS "forums!",
                (SELECT COUNT(*) FROM groups) AS "groups!",
-               (SELECT COUNT(*) FROM search_sections) AS "search_sections!",
+               (SELECT COUNT(*) FROM search_sections WHERE NOT in_deletion) AS "search_sections!",
                (SELECT COUNT(*) FROM redirections) AS "redirections!",
                (SELECT COUNT(DISTINCT EXTRACT(YEAR FROM date)) FROM advent_calendar_days) AS "advent_years!",
                (SELECT COUNT(*) FROM auditing WHERE created_at >= $1) AS "audit_today!",

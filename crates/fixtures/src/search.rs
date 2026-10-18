@@ -11,6 +11,7 @@ pub struct SearchSectionBuilder {
     forum_id: Option<i64>,
     section_type: SectionType,
     active_by_default: bool,
+    in_deletion: bool,
 }
 
 impl Default for SearchSectionBuilder {
@@ -21,6 +22,7 @@ impl Default for SearchSectionBuilder {
             forum_id: None,
             section_type: SectionType::Forum,
             active_by_default: false,
+            in_deletion: false,
         }
     }
 }
@@ -58,6 +60,11 @@ impl SearchSectionBuilder {
         self
     }
 
+    pub fn in_deletion(mut self, in_deletion: bool) -> Self {
+        self.in_deletion = in_deletion;
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> SearchSection
     where
         A: Acquire<'a, Database = Postgres>,
@@ -77,6 +84,7 @@ impl SearchSectionBuilder {
             .and_then(|q| q.set("forum_id", forum_id))
             .and_then(|q| q.set("section_type", self.section_type))
             .and_then(|q| q.set("active_by_default", self.active_by_default))
+            .and_then(|q| q.set("in_deletion", self.in_deletion))
             .expect("failed to build search section fixture")
             .returning("*")
             .into_query_as::<SearchSection>()

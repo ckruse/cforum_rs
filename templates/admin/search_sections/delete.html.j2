@@ -10,6 +10,7 @@
   <form class="cf-form" method="post" action="{{ delete_url() }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
     <div id="delete-warning">
       <p><strong>Achtung!</strong> Das Löschen dieses Suchbereichs kann nicht rückgängig gemacht werden. {% if documents == 0 %}Der Suchbereich enthält keine Dokumente.{% else if documents == 1 %}Ein Dokument verschwindet aus dem Suchindex und wird nicht automatisch neu aufgebaut.{% else %}{{ helpers::number(documents) }} Dokumente verschwinden aus dem Suchindex und werden nicht automatisch neu aufgebaut.{% endif %}</p>
+      <p>Der Suchbereich verschwindet sofort aus der Suche, die Dokumente werden im Hintergrund gelöscht.</p>
       {%- if is_forum() %}
       <p>Sobald in dem Forum ein neuer Beitrag indiziert wird, wird automatisch wieder ein Suchbereich für das Forum angelegt.</p>
       {%- endif %}

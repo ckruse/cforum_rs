@@ -218,7 +218,7 @@ async fn admin_edit_locks_type_and_forum_with_documents(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_deletes_search_section_after_confirmation(pool: PgPool) {
+async fn admin_starts_search_section_deletion_after_confirmation(pool: PgPool) {
     let admin = admin(&pool).await;
     let section = SearchSectionBuilder::new().name("Alt").create(&pool).await;
     SearchDocumentBuilder::new().section(&section).create(&pool).await;
@@ -229,6 +229,7 @@ async fn admin_deletes_search_section_after_confirmation(pool: PgPool) {
     let confirm = super::body_text(get(&app, &admin, &path).await).await;
 
     assert!(confirm.contains("2 Dokumente verschwinden aus dem Suchindex"));
+    assert!(confirm.contains("die Dokumente werden im Hintergrund gelöscht"));
     assert!(confirm.contains("wird automatisch wieder ein Suchbereich für das Forum angelegt"));
 
     let response = post(&app, &admin, &path, &[]).await;
@@ -236,7 +237,7 @@ async fn admin_deletes_search_section_after_confirmation(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/search-sections"), super::location(&response));
     assert_eq!(
-        Some(serde_json::json!("Der Suchbereich „Alt“ wurde gelöscht.")),
+        Some(serde_json::json!("Der Suchbereich „Alt“ wird gelöscht.")),
         super::flash(&app.store, &response).await
     );
     assert!(
@@ -246,10 +247,44 @@ async fn admin_deletes_search_section_after_confirmation(pool: PgPool) {
             .any(|cached| cached.search_section_id == section.search_section_id)
     );
 
-    let documents: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM search_documents")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let (documents, jobs): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM search_documents), (SELECT COUNT(*) FROM jobs WHERE job_name = \
+         'DeleteSearchSectionJob')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
 
-    assert_eq!(0, documents);
+    assert_eq!((2, 1), (documents, jobs));
+
+    let index = super::body_text(get(&app, &admin, "/admin/search-sections").await).await;
+
+    assert!(index.contains(r#"Alt <span class="cf-admin-warning">wird gelöscht</span>"#));
+    assert!(!index.contains(&format!("/admin/search-sections/{}/edit", section.search_section_id)));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn admin_cannot_touch_search_section_in_deletion(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let section_id = SearchSectionBuilder::new()
+        .in_deletion(true)
+        .create(&pool)
+        .await
+        .search_section_id;
+    let app = App::new(pool).await;
+    let edit = format!("/admin/search-sections/{section_id}/edit");
+    let delete = format!("/admin/search-sections/{section_id}/delete");
+    let in_deletion = Some(serde_json::json!("Dieser Suchbereich wird gerade gelöscht."));
+
+    for path in [edit.as_str(), delete.as_str()] {
+        let response = get(&app, &admin, path).await;
+
+        assert_eq!(StatusCode::SEE_OTHER, response.status(), "GET {path}");
+        assert_eq!(in_deletion, super::flash(&app.store, &response).await, "GET {path}");
+
+        let response = post(&app, &admin, path, &[("name", "Neu"), ("position", "1")]).await;
+
+        assert_eq!(StatusCode::SEE_OTHER, response.status(), "POST {path}");
+        assert_eq!(in_deletion, super::flash(&app.store, &response).await, "POST {path}");
+    }
 }

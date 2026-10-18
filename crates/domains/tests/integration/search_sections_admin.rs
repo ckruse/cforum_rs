@@ -1,6 +1,8 @@
 use cf_core::CoreError;
+use cf_domains::search::DeleteSearchSectionJob;
 use cf_domains::search::sections::{self, SectionData, SectionType};
 use cf_fixtures::{ForumBuilder, SearchDocumentBuilder, SearchSectionBuilder, UserBuilder};
+use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -183,24 +185,114 @@ async fn update_section_keeps_type_and_forum_once_documents_exist(db: PgPool) {
     assert_eq!(Some(old.forum_id), updated.forum_id);
 }
 
+async fn section_exists(db: &PgPool, search_section_id: i32) -> bool {
+    sections::get_section(search_section_id, db).await.unwrap().is_some()
+}
+
+async fn delete_job_count(db: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE job_name = 'DeleteSearchSectionJob'")
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn run_delete_job(db: &PgPool, search_section_id: i32) {
+    DeleteSearchSectionJob { search_section_id }
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<DeleteSearchSectionJob>())
+        .await
+        .expect("job should succeed");
+}
+
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn delete_section_removes_documents_and_audits(db: PgPool) {
+async fn start_section_deletion_marks_section_audits_and_enqueues_job(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let section = SearchSectionBuilder::new().create(&db).await;
-    let other = SearchSectionBuilder::new().create(&db).await;
     SearchDocumentBuilder::new().section(&section).create(&db).await;
-    SearchDocumentBuilder::new().section(&other).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    sections::delete_section(section.search_section_id, admin.user_id, &mut conn)
+    let marked = sections::start_section_deletion(section.search_section_id, admin.user_id, &mut conn)
         .await
         .unwrap()
         .unwrap();
 
-    assert!(sections::get_section(section.search_section_id, &db).await.unwrap().is_none());
-    assert_eq!(0, sections::section_document_count(section.search_section_id, &db).await.unwrap());
-    assert_eq!(1, sections::section_document_count(other.search_section_id, &db).await.unwrap());
+    assert!(marked.in_deletion);
+    assert_eq!(1, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+    assert_eq!(1, delete_job_count(&db).await);
     assert_eq!(vec!["destroy".to_owned()], audit_acts(&db, section.search_section_id).await);
+    assert!(
+        sections::list_sections(&db)
+            .await
+            .unwrap()
+            .iter()
+            .all(|listed| listed.search_section_id != section.search_section_id)
+    );
+
+    let again = sections::start_section_deletion(section.search_section_id, admin.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert!(again.is_none());
+    assert_eq!(1, delete_job_count(&db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn delete_section_job_removes_marked_section_with_documents(db: PgPool) {
+    let section = SearchSectionBuilder::new().in_deletion(true).create(&db).await;
+    let other = SearchSectionBuilder::new().create(&db).await;
+    SearchDocumentBuilder::new().section(&section).create(&db).await;
+    SearchDocumentBuilder::new().section(&section).create(&db).await;
+    SearchDocumentBuilder::new().section(&other).create(&db).await;
+
+    run_delete_job(&db, section.search_section_id).await;
+
+    assert!(!section_exists(&db, section.search_section_id).await);
+    assert_eq!(0, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+    assert!(section_exists(&db, other.search_section_id).await);
+    assert_eq!(1, sections::section_document_count(other.search_section_id, &db).await.unwrap());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn delete_section_job_keeps_unmarked_section(db: PgPool) {
+    let section = SearchSectionBuilder::new().create(&db).await;
+    SearchDocumentBuilder::new().section(&section).create(&db).await;
+
+    run_delete_job(&db, section.search_section_id).await;
+
+    assert!(section_exists(&db, section.search_section_id).await);
+    assert_eq!(1, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn forum_and_name_of_section_in_deletion_are_free_again(db: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&db).await;
+    let forum = ForumBuilder::new().create(&db).await;
+    let old = SearchSectionBuilder::new()
+        .forum(&forum)
+        .name("SELFHTML")
+        .in_deletion(true)
+        .create(&db)
+        .await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let section = sections::create_section(&forum_data("SELFHTML", forum.forum_id), admin.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert_ne!(old.search_section_id, section.search_section_id);
+    assert_eq!(Some(forum.forum_id), section.forum_id);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn update_section_returns_none_for_section_in_deletion(db: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&db).await;
+    let section = SearchSectionBuilder::new().cites().in_deletion(true).create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = sections::update_section(section.search_section_id, &cites_data("Neu"), admin.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    assert!(result.is_none());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

@@ -20,6 +20,7 @@ use crate::views::admin::{AdminSubnav, section_type_label};
 
 const ON: &str = "true";
 const OFF: &str = "false";
+const IN_DELETION: &str = "Dieser Suchbereich wird gerade gelöscht.";
 
 fn sections_subnav(ctx: &Ctx) -> AdminSubnav {
     AdminSubnav::new(ctx).with_action("Neuer Suchbereich", domain_paths::admin_new_search_section_url(&ctx.config))
@@ -229,8 +230,8 @@ async fn load_section(state: &AppState, search_section_id: i32) -> Result<Search
         .ok_or(WebError::NotFound)
 }
 
-async fn not_found_redirect(ctx: &Ctx, session: &Session) -> Result<Response, WebError> {
-    session.insert("flash", "Dieser Suchbereich existiert nicht mehr.").await?;
+async fn in_deletion_redirect(ctx: &Ctx, session: &Session) -> Result<Response, WebError> {
+    session.insert("flash", IN_DELETION).await?;
 
     Ok(index_redirect(ctx))
 }
@@ -290,9 +291,15 @@ pub async fn edit(
     State(state): State<AppState>,
     ctx: Ctx,
     _: Admin,
+    session: Session,
     Path(search_section_id): Path<i32>,
 ) -> Result<Response, WebError> {
     let section = load_section(&state, search_section_id).await?;
+
+    if section.in_deletion {
+        return in_deletion_redirect(&ctx, &session).await;
+    }
+
     let data = SectionData::from_section(&section);
 
     Ok(FormTpl::new(&state, ctx, Some(section), data, FieldErrors::new())
@@ -310,12 +317,17 @@ pub async fn update(
     HtmlForm(form): HtmlForm<SectionForm>,
 ) -> Result<Response, WebError> {
     let section = load_section(&state, search_section_id).await?;
+
+    if section.in_deletion {
+        return in_deletion_redirect(&ctx, &session).await;
+    }
+
     let data = SectionData::from(form);
     let mut conn = state.pool.acquire().await?;
 
     let updated = match sections::update_section(section.search_section_id, &data, admin.user_id, &mut conn).await {
         Ok(Some(updated)) => updated,
-        Ok(None) => return not_found_redirect(&ctx, &session).await,
+        Ok(None) => return in_deletion_redirect(&ctx, &session).await,
 
         Err(CoreError::Validation(errors)) => {
             let page = FormTpl::new(&state, ctx, Some(section), data, errors).await?;
@@ -363,9 +375,15 @@ pub async fn delete_confirm(
     State(state): State<AppState>,
     ctx: Ctx,
     _: Admin,
+    session: Session,
     Path(search_section_id): Path<i32>,
 ) -> Result<Response, WebError> {
     let section = load_section(&state, search_section_id).await?;
+
+    if section.in_deletion {
+        return in_deletion_redirect(&ctx, &session).await;
+    }
+
     let documents = sections::section_document_count(section.search_section_id, &state.pool).await?;
 
     Ok(DeleteTpl {
@@ -386,16 +404,23 @@ pub async fn delete(
     session: Session,
     Path(search_section_id): Path<i32>,
 ) -> Result<Response, WebError> {
+    let section = load_section(&state, search_section_id).await?;
+
+    if section.in_deletion {
+        return in_deletion_redirect(&ctx, &session).await;
+    }
+
     let mut conn = state.pool.acquire().await?;
 
-    let Some(section) = sections::delete_section(search_section_id, admin.user_id, &mut conn).await? else {
-        return not_found_redirect(&ctx, &session).await;
+    let Some(section) = sections::start_section_deletion(section.search_section_id, admin.user_id, &mut conn).await?
+    else {
+        return in_deletion_redirect(&ctx, &session).await;
     };
 
     state.reload_search_sections().await?;
 
     session
-        .insert("flash", format!("Der Suchbereich „{}“ wurde gelöscht.", section.name))
+        .insert("flash", format!("Der Suchbereich „{}“ wird gelöscht.", section.name))
         .await?;
 
     Ok(index_redirect(&ctx))

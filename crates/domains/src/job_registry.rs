@@ -34,6 +34,7 @@ pub async fn start_jobs(state: &AppState) -> Result<WorkerHandle, JobError> {
         .register::<crate::cites::CiteNotificationMailerJob>()
         .register::<crate::accounts::DeleteUserJob>()
         .register::<crate::forums::DeleteForumJob>()
+        .register::<crate::search::DeleteSearchSectionJob>()
         .register_cron::<crate::accounts::CleanupUnconfirmedUsersJob>()
         .register_cron::<crate::accounts::CleanTokensJob>()
         .register_cron::<crate::accounts::UserCleanupJob>()

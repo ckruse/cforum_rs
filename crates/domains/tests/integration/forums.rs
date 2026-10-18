@@ -1,5 +1,8 @@
 use cf_domains::forums::{self, DeleteForumJob, ForumStatsJob};
-use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, MessageTagBuilder, SearchDocumentBuilder, SearchSectionBuilder, TagBuilder,
+    ThreadBuilder, UserBuilder,
+};
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -108,6 +111,8 @@ async fn forum_exists(forum_id: i64, db: &PgPool) -> bool {
 async fn count(table: &'static str, forum_id: i64, db: &PgPool) -> i64 {
     let sql = match table {
         "threads" => "SELECT COUNT(*) FROM threads WHERE forum_id = $1",
+        "search_documents" => "SELECT COUNT(*) FROM search_documents WHERE forum_id = $1",
+        "search_sections" => "SELECT COUNT(*) FROM search_sections WHERE forum_id = $1",
         _ => "SELECT COUNT(*) FROM messages WHERE forum_id = $1",
     };
 
@@ -127,6 +132,12 @@ async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
 
     let kept = ThreadBuilder::new().forum(&other).create(&db).await;
     MessageBuilder::new().thread(&kept).create(&db).await;
+
+    let section = SearchSectionBuilder::new().forum(&forum).create(&db).await;
+    let kept_section = SearchSectionBuilder::new().forum(&other).create(&db).await;
+    SearchDocumentBuilder::new().section(&section).create(&db).await;
+    SearchDocumentBuilder::new().section(&section).create(&db).await;
+    SearchDocumentBuilder::new().section(&kept_section).create(&db).await;
 
     let kept_messages = count("messages", other.forum_id, &db).await;
 
@@ -155,6 +166,10 @@ async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
     assert_eq!(0, count("messages", forum.forum_id, &db).await);
     assert_eq!(1, count("threads", other.forum_id, &db).await);
     assert_eq!(kept_messages, count("messages", other.forum_id, &db).await);
+    assert_eq!(0, count("search_documents", forum.forum_id, &db).await);
+    assert_eq!(0, count("search_sections", forum.forum_id, &db).await);
+    assert_eq!(1, count("search_documents", other.forum_id, &db).await);
+    assert_eq!(1, count("search_sections", other.forum_id, &db).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

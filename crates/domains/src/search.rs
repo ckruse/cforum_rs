@@ -4,6 +4,7 @@ use sqlx::PgExecutor;
 
 use crate::messages::Message;
 
+mod delete_section_job;
 pub mod finder;
 mod index_message_job;
 pub mod query;
@@ -13,10 +14,12 @@ pub mod sections;
 #[cfg(test)]
 mod tests;
 
+pub use delete_section_job::DeleteSearchSectionJob;
 pub use index_message_job::IndexMessageJob;
 pub use reindex_messages_job::ReindexMessagesJob;
 
 pub const SEARCH_DICT: &str = "german";
+pub const DOCUMENTS_PER_STEP: i64 = 1000;
 
 pub struct Document<'a> {
     pub section_id: i32,
@@ -56,6 +59,44 @@ pub async fn remove_message_documents(message_ids: &[i64], db: impl PgExecutor<'
     .await?;
 
     Ok(())
+}
+
+pub async fn delete_section_documents_step(
+    search_section_id: i32,
+    limit: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<u64, CoreError> {
+    let deleted = sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE search_document_id IN (
+            SELECT search_document_id FROM search_documents WHERE search_section_id = $1 LIMIT $2
+        )
+        "#,
+        search_section_id,
+        limit
+    )
+    .execute(db)
+    .await?;
+
+    Ok(deleted.rows_affected())
+}
+
+pub async fn delete_forum_documents_step(forum_id: i64, limit: i64, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let deleted = sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE search_document_id IN (
+            SELECT search_document_id FROM search_documents WHERE forum_id = $1 LIMIT $2
+        )
+        "#,
+        forum_id,
+        limit
+    )
+    .execute(db)
+    .await?;
+
+    Ok(deleted.rows_affected())
 }
 
 pub async fn remove_cite_documents(cite_ids: &[i64], db: impl PgExecutor<'_>) -> Result<(), CoreError> {

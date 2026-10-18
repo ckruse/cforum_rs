@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::effects::Effects;
+use crate::search::{self, DOCUMENTS_PER_STEP};
 
 const THREADS_PER_STEP: i64 = 100;
 
@@ -29,6 +30,16 @@ impl WorkerJob<AppState> for DeleteForumJob {
 
         if !in_deletion {
             return Ok(());
+        }
+
+        loop {
+            let deleted = search::delete_forum_documents_step(self.forum_id, DOCUMENTS_PER_STEP, &state.pool)
+                .await
+                .map_err(|error| WorkerError::Retry(error.to_string()))?;
+
+            if deleted == 0 {
+                break;
+            }
         }
 
         loop {

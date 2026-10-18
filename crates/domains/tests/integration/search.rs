@@ -160,6 +160,39 @@ async fn uses_sections_created_after_startup(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn indexes_into_new_section_while_old_one_is_deleted(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .name("SELFHTML")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+    let old = SearchSectionBuilder::new()
+        .forum(&forum)
+        .in_deletion(true)
+        .create(&db)
+        .await
+        .search_section_id;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    IndexMessageJob {
+        message_id: thread.message_id,
+    }
+    .execute(state.clone(), &cf_fixtures::job_model::<IndexMessageJob>())
+    .await
+    .expect("message should be indexed");
+
+    let new = sections::find_forum_section(&state.search_sections(), forum.forum_id).expect("section should exist");
+    let indexed: Vec<i32> = sqlx::query_scalar("SELECT search_section_id FROM search_documents")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+
+    assert_ne!(old, new);
+    assert_eq!(vec![new], indexed);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")

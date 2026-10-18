@@ -1,9 +1,11 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
+use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::{SearchSection, SectionType};
 use crate::auditing::{self, Act};
+use crate::search::DeleteSearchSectionJob;
 
 const NAME_TAKEN: &str = "Es gibt bereits einen Suchbereich mit diesem Namen!";
 const FORUM_TAKEN: &str = "Für dieses Forum gibt es bereits einen Suchbereich!";
@@ -17,6 +19,7 @@ pub struct AdminListedSection {
     pub active_by_default: bool,
     pub forum_id: Option<i64>,
     pub section_type: SectionType,
+    pub in_deletion: bool,
     pub forum_name: Option<String>,
     pub documents: i64,
 }
@@ -53,6 +56,7 @@ pub async fn list_admin_sections(db: impl PgExecutor<'_>) -> Result<Vec<AdminLis
             s.active_by_default,
             s.forum_id,
             s.section_type AS "section_type: SectionType",
+            s.in_deletion,
             f.name AS "forum_name?",
             (SELECT COUNT(*) FROM search_documents d WHERE d.search_section_id = s.search_section_id) AS "documents!"
         FROM search_sections s
@@ -101,7 +105,8 @@ async fn name_taken(name: &str, except: Option<i32>, db: impl PgExecutor<'_>) ->
     sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
-            SELECT 1 FROM search_sections WHERE LOWER(name) = LOWER($1) AND search_section_id IS DISTINCT FROM $2
+            SELECT 1 FROM search_sections
+            WHERE NOT in_deletion AND LOWER(name) = LOWER($1) AND search_section_id IS DISTINCT FROM $2
         ) AS "taken!"
         "#,
         name,
@@ -126,7 +131,8 @@ async fn forum_taken(forum_id: i64, except: Option<i32>, db: impl PgExecutor<'_>
     sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
-            SELECT 1 FROM search_sections WHERE forum_id = $1 AND search_section_id IS DISTINCT FROM $2
+            SELECT 1 FROM search_sections
+            WHERE NOT in_deletion AND forum_id = $1 AND search_section_id IS DISTINCT FROM $2
         ) AS "taken!"
         "#,
         forum_id,
@@ -141,7 +147,8 @@ async fn cites_taken(except: Option<i32>, db: impl PgExecutor<'_>) -> Result<boo
     sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
-            SELECT 1 FROM search_sections WHERE section_type = 'cites' AND search_section_id IS DISTINCT FROM $1
+            SELECT 1 FROM search_sections
+            WHERE NOT in_deletion AND section_type = 'cites' AND search_section_id IS DISTINCT FROM $1
         ) AS "taken!"
         "#,
         except
@@ -246,7 +253,7 @@ fn unique_violation(err: sqlx::Error) -> CoreError {
         .as_database_error()
         .and_then(|db_err| db_err.constraint())
         .and_then(|constraint| match constraint {
-            "search_sections_name_key" => Some(("name", NAME_TAKEN)),
+            "search_sections_name_idx" => Some(("name", NAME_TAKEN)),
             "search_sections_forum_id_idx" => Some(("forum_id", FORUM_TAKEN)),
             "search_sections_cites_idx" => Some(("section_type", CITES_TAKEN)),
             _ => None,
@@ -304,7 +311,7 @@ pub async fn update_section(
 
     let existing = sqlx::query_as!(
         SearchSection,
-        "SELECT * FROM search_sections WHERE search_section_id = $1 FOR UPDATE",
+        "SELECT * FROM search_sections WHERE search_section_id = $1 AND NOT in_deletion FOR UPDATE",
         search_section_id
     )
     .fetch_optional(&mut *tx)
@@ -342,7 +349,7 @@ pub async fn update_section(
     Ok(Some(section))
 }
 
-pub async fn delete_section(
+pub async fn start_section_deletion(
     search_section_id: i32,
     actor_id: i64,
     db: &mut PgConnection,
@@ -351,7 +358,12 @@ pub async fn delete_section(
 
     let section = sqlx::query_as!(
         SearchSection,
-        "SELECT * FROM search_sections WHERE search_section_id = $1 FOR UPDATE",
+        r#"
+        UPDATE search_sections
+        SET in_deletion = true
+        WHERE search_section_id = $1 AND NOT in_deletion
+        RETURNING *
+        "#,
         search_section_id
     )
     .fetch_optional(&mut *tx)
@@ -362,10 +374,7 @@ pub async fn delete_section(
     };
 
     auditing::audit(&section, Act::Destroy, Some(actor_id), &mut tx).await?;
-
-    sqlx::query!("DELETE FROM search_sections WHERE search_section_id = $1", search_section_id)
-        .execute(&mut *tx)
-        .await?;
+    cf_jobs::enqueue(DeleteSearchSectionJob { search_section_id }, EnqueueOpts::default(), &mut tx).await?;
 
     tx.commit().await?;
 
