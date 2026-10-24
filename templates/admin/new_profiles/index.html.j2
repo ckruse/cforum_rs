@@ -41,8 +41,8 @@
             <td role="cell" class="profile-data"><span class="cell-label" aria-hidden="true">Beschreibung: </span>{% if let Some(description) = row.description %}{{ description }}{% endif %}</td>
             <td role="cell" class="actions">
               <ul class="cf-admin-actions">
-                <li><a href="{{ paths::user_url(ctx, row.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ row.username }}</span></a></li>
-                <li><a href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, row.user_id.clone()) }}?from=new-profiles">löschen<span class="visually-hidden"> ({{ row.username }})</span></a></li>
+                <li><a class="cf-btn" href="{{ paths::user_url(ctx, row.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ row.username }}</span></a></li>
+                <li><a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, row.user_id.clone()) }}?from=new-profiles">löschen<span class="visually-hidden"> ({{ row.username }})</span></a></li>
               </ul>
             </td>
           </tr>

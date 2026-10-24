@@ -36,8 +36,8 @@
           <td role="cell" class="actions">
             {%- if !section.in_deletion %}
             <ul class="cf-admin-actions">
-              <li><a href="{{ edit_url(section) }}">bearbeiten<span class="visually-hidden"> ({{ section.name }})</span></a></li>
-              <li><a href="{{ delete_url(section) }}">löschen<span class="visually-hidden"> ({{ section.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ edit_url(section) }}">bearbeiten<span class="visually-hidden"> ({{ section.name }})</span></a></li>
+              <li><a class="cf-destructive-btn" href="{{ delete_url(section) }}">löschen<span class="visually-hidden"> ({{ section.name }})</span></a></li>
             </ul>
             {%- endif %}
           </td>

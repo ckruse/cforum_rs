@@ -64,10 +64,10 @@
             </td>
             <td role="cell" class="actions">
               <ul class="cf-admin-actions">
-                <li><a href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, user.user_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ user.username }})</span></a></li>
-                <li><a href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ user.username }}</span></a></li>
+                <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, user.user_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ user.username }})</span></a></li>
+                <li><a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ user.username }}</span></a></li>
                 {%- if !own(user) %}
-                <li><a href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">löschen<span class="visually-hidden"> ({{ user.username }})</span></a></li>
+                <li><a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">löschen<span class="visually-hidden"> ({{ user.username }})</span></a></li>
                 {%- endif %}
               </ul>
             </td>

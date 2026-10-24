@@ -45,10 +45,10 @@
           <td role="cell" class="actions">
             {%- if !forum.in_deletion %}
             <ul class="cf-admin-actions">
-              <li><a href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
-              <li><a href="{{ cf_domains::paths::admin_forum_settings_url(ctx.config, forum.forum_id.clone()) }}">Einstellungen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
-              <li><a href="{{ view_url(forum) }}">ansehen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
-              <li><a href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">löschen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ cf_domains::paths::admin_forum_settings_url(ctx.config, forum.forum_id.clone()) }}">Einstellungen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ view_url(forum) }}">ansehen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              <li><a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">löschen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
             </ul>
             {%- endif %}
           </td>
