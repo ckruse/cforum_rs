@@ -12,6 +12,7 @@ use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
 
+use super::ConfirmInput;
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::Admin;
@@ -307,18 +308,11 @@ async fn system_redirect(ctx: &Ctx, session: &Session) -> Result<Response, WebEr
     Ok(index_redirect(ctx))
 }
 
-#[debug_handler]
-pub async fn delete_confirm(
-    State(state): State<AppState>,
-    ctx: Ctx,
-    _: Admin,
-    session: Session,
-    Path(badge_id): Path<i64>,
-) -> Result<Response, WebError> {
-    let badge = load_badge(&state, badge_id).await?;
+async fn confirm_page(state: &AppState, ctx: Ctx, session: &Session, badge_id: i64) -> Result<Response, WebError> {
+    let badge = load_badge(state, badge_id).await?;
 
     if badge.is_system() {
-        return system_redirect(&ctx, &session).await;
+        return system_redirect(&ctx, session).await;
     }
 
     let holders = badges::badge_holder_count(badge.badge_id, &state.pool).await?;
@@ -340,7 +334,12 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(badge_id): Path<i64>,
+    HtmlForm(input): HtmlForm<ConfirmInput>,
 ) -> Result<Response, WebError> {
+    if !input.confirmed() {
+        return confirm_page(&state, ctx, &session, badge_id).await;
+    }
+
     let mut conn = state.pool.acquire().await?;
 
     let (badge, effects) = match badges::delete_badge(badge_id, admin.user_id, &mut conn).await? {

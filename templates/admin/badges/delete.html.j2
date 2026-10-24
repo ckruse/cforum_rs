@@ -10,6 +10,8 @@
   <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
     <p id="delete-warning"><strong>Achtung!</strong> Das Löschen dieser Medaille kann nicht rückgängig gemacht werden. {% if holders == 0 %}Bisher hat niemand diese Medaille erhalten.{% else if holders == 1 %}Ein Benutzer verliert diese Medaille und die Rechte, die daran hängen.{% else %}{{ helpers::number(holders) }} Benutzer verlieren diese Medaille und die Rechte, die daran hängen.{% endif %}</p>
 
+    <input type="hidden" name="confirmed" value="1">
+
     <p class="form-actions">
       <button type="submit" class="cf-destructive-btn">Ja, Medaille löschen</button>
       <a class="cf-btn" href="{{ cf_domains::paths::admin_edit_badge_url(ctx.config, badge.badge_id.clone()) }}">Nein, abbrechen</a>

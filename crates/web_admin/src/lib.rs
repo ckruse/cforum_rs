@@ -40,7 +40,7 @@ pub fn router() -> Router<AppState> {
                     .route("/", get(admin::groups::index).post(admin::groups::create))
                     .route("/new", get(admin::groups::new))
                     .route("/{id}/edit", get(admin::groups::edit).post(admin::groups::update))
-                    .route("/{id}/delete", get(admin::groups::delete_confirm).post(admin::groups::delete)),
+                    .route("/{id}/delete", post(admin::groups::delete)),
             )
             .nest(
                 "/badges",
@@ -48,7 +48,7 @@ pub fn router() -> Router<AppState> {
                     .route("/", get(admin::badges::index).post(admin::badges::create))
                     .route("/new", get(admin::badges::new))
                     .route("/{id}/edit", get(admin::badges::edit).post(admin::badges::update))
-                    .route("/{id}/delete", get(admin::badges::delete_confirm).post(admin::badges::delete)),
+                    .route("/{id}/delete", post(admin::badges::delete)),
             )
             .nest(
                 "/badge-groups",
@@ -56,7 +56,7 @@ pub fn router() -> Router<AppState> {
                     .route("/", get(admin::badge_groups::index).post(admin::badge_groups::create))
                     .route("/new", get(admin::badge_groups::new))
                     .route("/{id}/edit", get(admin::badge_groups::edit).post(admin::badge_groups::update))
-                    .route("/{id}/delete", get(admin::badge_groups::delete_confirm).post(admin::badge_groups::delete)),
+                    .route("/{id}/delete", post(admin::badge_groups::delete)),
             )
             .nest(
                 "/search-sections",

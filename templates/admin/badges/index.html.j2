@@ -31,10 +31,10 @@
           <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Inhaber: </span>{{ helpers::number(badge.holders) }}</td>
           <td role="cell" class="actions">
             <ul class="cf-admin-actions">
-              <li><a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">anzeigen<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
-              <li><a href="{{ cf_domains::paths::admin_edit_badge_url(ctx.config, badge.badge_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">anzeigen<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_badge_url(ctx.config, badge.badge_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
               {%- if !badge.is_system() %}
-              <li><a href="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}">löschen<span class="visually-hidden"> ({{ badge.name }})</span></a></li>
+              <li><form class="cf-inline-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}"><button type="submit" class="cf-destructive-btn" data-confirm="Medaille wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> ({{ badge.name }})</span></button></form></li>
               {%- endif %}
             </ul>
           </td>

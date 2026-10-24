@@ -15,6 +15,7 @@ use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
 
+use super::ConfirmInput;
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::Admin;
@@ -295,14 +296,8 @@ struct DeleteTpl {
     permissions: i64,
 }
 
-#[debug_handler]
-pub async fn delete_confirm(
-    State(state): State<AppState>,
-    ctx: Ctx,
-    _: Admin,
-    Path(group_id): Path<i64>,
-) -> Result<Response, WebError> {
-    let group = load_group(&state, group_id).await?;
+async fn confirm_page(state: &AppState, ctx: Ctx, group_id: i64) -> Result<Response, WebError> {
+    let group = load_group(state, group_id).await?;
     let (members, permissions) = groups::group_counts(group.group_id, &state.pool).await?;
 
     Ok(DeleteTpl {
@@ -323,7 +318,12 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(group_id): Path<i64>,
+    HtmlForm(input): HtmlForm<ConfirmInput>,
 ) -> Result<Response, WebError> {
+    if !input.confirmed() {
+        return confirm_page(&state, ctx, group_id).await;
+    }
+
     let mut conn = state.pool.acquire().await?;
 
     let Some((group, effects)) = groups::delete_group(group_id, admin.user_id, &mut conn).await? else {

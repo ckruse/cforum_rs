@@ -39,7 +39,7 @@ async fn admin_groups_are_forbidden_for_normal_users(pool: PgPool) {
     let edit = format!("/admin/groups/{}/edit", group.group_id);
     let delete = format!("/admin/groups/{}/delete", group.group_id);
 
-    for path in ["/admin/groups", "/admin/groups/new", edit.as_str(), delete.as_str()] {
+    for path in ["/admin/groups", "/admin/groups/new", edit.as_str()] {
         assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
     }
 
@@ -163,11 +163,21 @@ async fn admin_deletes_group_after_confirmation(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/groups/{}/delete", group.group_id);
 
-    let confirm = super::body_text(get(&app, &admin, &path).await).await;
+    let list = super::body_text(get(&app, &admin, "/admin/groups").await).await;
+
+    assert!(list.contains(&format!(r#"action="http://localhost:4001{path}""#)));
+    assert!(list.contains(r#"data-confirm="Gruppe wirklich löschen?""#));
+
+    let confirm = post(&app, &admin, &path, &[]).await;
+
+    assert_eq!(StatusCode::OK, confirm.status());
+
+    let confirm = super::body_text(confirm).await;
 
     assert!(confirm.contains("Ihre 1 Mitglieder verlieren die 0 Forenrechte"));
+    assert!(confirm.contains(r#"<input type="hidden" name="confirmed" value="1">"#));
 
-    let response = post(&app, &admin, &path, &[]).await;
+    let response = post(&app, &admin, &path, &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/groups"), super::location(&response));

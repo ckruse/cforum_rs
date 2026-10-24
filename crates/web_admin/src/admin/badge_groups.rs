@@ -12,6 +12,7 @@ use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
 
+use super::ConfirmInput;
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::Admin;
@@ -260,14 +261,8 @@ struct DeleteTpl {
     badges: i64,
 }
 
-#[debug_handler]
-pub async fn delete_confirm(
-    State(state): State<AppState>,
-    ctx: Ctx,
-    _: Admin,
-    Path(badge_group_id): Path<i64>,
-) -> Result<Response, WebError> {
-    let group = load_group(&state, badge_group_id).await?;
+async fn confirm_page(state: &AppState, ctx: Ctx, badge_group_id: i64) -> Result<Response, WebError> {
+    let group = load_group(state, badge_group_id).await?;
     let badges = badges::badge_group_badge_count(group.badge_group_id, &state.pool).await?;
 
     Ok(DeleteTpl {
@@ -287,7 +282,12 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(badge_group_id): Path<i64>,
+    HtmlForm(input): HtmlForm<ConfirmInput>,
 ) -> Result<Response, WebError> {
+    if !input.confirmed() {
+        return confirm_page(&state, ctx, badge_group_id).await;
+    }
+
     let mut conn = state.pool.acquire().await?;
 
     let Some((group, effects)) = badges::delete_badge_group(badge_group_id, admin.user_id, &mut conn).await? else {

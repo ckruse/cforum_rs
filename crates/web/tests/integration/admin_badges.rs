@@ -51,7 +51,7 @@ async fn admin_badges_are_forbidden_for_normal_users(pool: PgPool) {
     let edit = format!("/admin/badges/{}/edit", badge.badge_id);
     let delete = format!("/admin/badges/{}/delete", badge.badge_id);
 
-    for path in ["/admin/badges", "/admin/badges/new", edit.as_str(), delete.as_str()] {
+    for path in ["/admin/badges", "/admin/badges/new", edit.as_str()] {
         assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
     }
 
@@ -153,17 +153,15 @@ async fn system_badge_form_locks_slug_and_type_and_cannot_be_deleted(pool: PgPoo
     assert!(!body.contains(r#"<option value="custom""#));
     assert!(!body.contains("Medaille löschen"));
 
-    let confirm = get(&app, &admin, &delete).await;
+    for form in [&[][..], &[("confirmed", "1")][..]] {
+        let response = post(&app, &admin, &delete, form).await;
 
-    assert_eq!(StatusCode::SEE_OTHER, confirm.status());
-    assert_eq!(
-        Some(serde_json::json!("System-Medaillen können nicht gelöscht werden.")),
-        super::flash(&app.store, &confirm).await
-    );
-
-    let response = post(&app, &admin, &delete, &[]).await;
-
-    assert_eq!(StatusCode::SEE_OTHER, response.status());
+        assert_eq!(StatusCode::SEE_OTHER, response.status());
+        assert_eq!(
+            Some(serde_json::json!("System-Medaillen können nicht gelöscht werden.")),
+            super::flash(&app.store, &response).await
+        );
+    }
 
     let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM badges WHERE badge_id = $1")
         .bind(badge.badge_id)
@@ -182,11 +180,21 @@ async fn admin_deletes_badge_after_confirmation(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/badges/{}/delete", badge.badge_id);
 
-    let confirm = super::body_text(get(&app, &admin, &path).await).await;
+    let list = super::body_text(get(&app, &admin, "/admin/badges").await).await;
+
+    assert!(list.contains(&format!(r#"action="http://localhost:4001{path}""#)));
+    assert!(list.contains(r#"data-confirm="Medaille wirklich löschen?""#));
+
+    let confirm = post(&app, &admin, &path, &[]).await;
+
+    assert_eq!(StatusCode::OK, confirm.status());
+
+    let confirm = super::body_text(confirm).await;
 
     assert!(confirm.contains("Ein Benutzer verliert diese Medaille"));
+    assert!(confirm.contains(r#"<input type="hidden" name="confirmed" value="1">"#));
 
-    let response = post(&app, &admin, &path, &[]).await;
+    let response = post(&app, &admin, &path, &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/badges"), super::location(&response));

@@ -52,11 +52,16 @@
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Speichern</button>
       <a class="cf-btn" href="{{ cf_domains::paths::admin_badges_url(ctx.config) }}">abbrechen</a>
-      {%- if let Some(badge) = badge %}
-      {%- if !system %}
-      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}">Medaille löschen</a>
-      {%- endif %}
-      {%- endif %}
     </p>
   </form>
+
+  {%- if let Some(badge) = badge %}
+  {%- if !system %}
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_url(ctx.config, badge.badge_id.clone()) }}">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Medaille wirklich löschen?"><span data-confirm-label>Medaille löschen</span></button>
+    </p>
+  </form>
+  {%- endif %}
+  {%- endif %}
 {% endblock %}

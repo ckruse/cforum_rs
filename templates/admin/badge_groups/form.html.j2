@@ -46,9 +46,14 @@
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Speichern</button>
       <a class="cf-btn" href="{{ cf_domains::paths::admin_badge_groups_url(ctx.config) }}">abbrechen</a>
-      {%- if let Some(group) = group %}
-      <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">Medaillen-Gruppe löschen</a>
-      {%- endif %}
     </p>
   </form>
+
+  {%- if let Some(group) = group %}
+  <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Medaillen-Gruppe wirklich löschen?"><span data-confirm-label>Medaillen-Gruppe löschen</span></button>
+    </p>
+  </form>
+  {%- endif %}
 {% endblock %}

@@ -10,6 +10,8 @@
   <form class="cf-form" method="post" action="{{ cf_domains::paths::admin_delete_group_url(ctx.config, group.group_id.clone()) }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
     <p id="delete-warning"><strong>Achtung!</strong> Das Löschen dieser Gruppe kann nicht rückgängig gemacht werden. Ihre {{ helpers::number(members) }} Mitglieder verlieren die {{ helpers::number(permissions) }} Forenrechte der Gruppe sofort; die Benutzerkonten selbst bleiben erhalten.</p>
 
+    <input type="hidden" name="confirmed" value="1">
+
     <p class="form-actions">
       <button type="submit" class="cf-destructive-btn">Ja, Gruppe löschen</button>
       <a class="cf-btn" href="{{ cf_domains::paths::admin_edit_group_url(ctx.config, group.group_id.clone()) }}">Nein, abbrechen</a>

@@ -27,8 +27,8 @@
           <td role="cell"><span class="cell-label" aria-hidden="true">Geändert: </span><time datetime="{{ updated_iso(group) }}">{{ updated(group) }}</time></td>
           <td role="cell" class="actions">
             <ul class="cf-admin-actions">
-              <li><a href="{{ cf_domains::paths::admin_edit_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ group.name }})</span></a></li>
-              <li><a href="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">löschen<span class="visually-hidden"> ({{ group.name }})</span></a></li>
+              <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_badge_group_url(ctx.config, group.badge_group_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ group.name }})</span></a></li>
+              <li><form class="cf-inline-form" method="post" action="{{ cf_domains::paths::admin_delete_badge_group_url(ctx.config, group.badge_group_id.clone()) }}"><button type="submit" class="cf-destructive-btn" data-confirm="Medaillen-Gruppe wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> ({{ group.name }})</span></button></form></li>
             </ul>
           </td>
         </tr>
