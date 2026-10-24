@@ -1,5 +1,9 @@
 {% extends "layout/app.html.j2" %}
 
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
 {% block content %}
   <h1>{{ title }}</h1>
 
@@ -22,14 +26,10 @@
   </div>
   {%- endif %}
 
-  {%- if index_url.is_some() || delete_url.is_some() %}
-  <p class="form-actions">
-    {%- if let Some(url) = index_url %}
-    <a class="cf-btn" href="{{ url }}">zurück zur Bilder-Übersicht</a>
-    {%- endif %}
-    {%- if let Some(url) = delete_url %}
-    <a class="cf-destructive-btn" href="{{ url }}">löschen</a>
-    {%- endif %}
-  </p>
-  {%- endif %}
+  <form class="cf-form" method="post" action="{{ delete_url }}">
+    <p class="form-actions">
+      <a class="cf-btn" href="{{ index_url }}">zurück zur Bilder-Übersicht</a>
+      <button type="submit" class="cf-destructive-btn" data-confirm="Bild wirklich löschen?"><span data-confirm-label>Bild löschen</span><span class="visually-hidden"> („{{ image.orig_name }}“)</span></button>
+    </p>
+  </form>
 {% endblock %}

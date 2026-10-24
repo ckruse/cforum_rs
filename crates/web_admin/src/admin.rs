@@ -22,6 +22,7 @@ pub mod badge_groups;
 pub mod badges;
 pub mod forums;
 pub mod groups;
+pub mod images;
 pub mod new_profiles;
 pub mod redirections;
 pub mod search_sections;

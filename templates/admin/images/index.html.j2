@@ -1,6 +1,10 @@
 {% extends "layout/app.html.j2" %}
 {%- import "_pagination.html.j2" as pager -%}
 
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
 {% block content %}
   <h1 id="images-title">{{ title }}</h1>
 
@@ -21,12 +25,10 @@
 
       <span class="created"><strong>hochgeladen</strong> <time datetime="{{ helpers::iso_datetime(view.image.created_at) }}">{{ helpers::format_date(view.image.created_at, ctx.settings.date_format_index.as_deref()) }}</time></span>
 
-      <span class="actions">
+      <div class="actions">
         <a class="cf-btn" href="{{ view.details_url }}">Details<span class="visually-hidden"> zu „{{ view.image.orig_name }}“</span></a>
-        {%- if let Some(url) = view.delete_url %}
-        <a class="cf-destructive-btn" href="{{ url }}">löschen<span class="visually-hidden"> („{{ view.image.orig_name }}“)</span></a>
-        {%- endif %}
-      </span>
+        <form class="cf-inline-form" method="post" action="{{ view.delete_url }}"><button type="submit" class="cf-destructive-btn" data-confirm="Bild wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> („{{ view.image.orig_name }}“)</span></button></form>
+      </div>
     </li>
     {%- endfor %}
   </ul>

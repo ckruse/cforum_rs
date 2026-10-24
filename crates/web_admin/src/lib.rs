@@ -76,6 +76,13 @@ pub fn router() -> Router<AppState> {
                     .route("/new", get(admin::redirections::new))
                     .route("/{id}/edit", get(admin::redirections::edit).post(admin::redirections::update))
                     .route("/{id}/delete", post(admin::redirections::delete)),
+            )
+            .nest(
+                "/images",
+                Router::new()
+                    .route("/", get(admin::images::index))
+                    .route("/{id}", get(admin::images::show))
+                    .route("/{id}/delete", post(admin::images::delete)),
             ),
     )
 }
