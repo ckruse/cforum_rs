@@ -1,6 +1,13 @@
 use cf_core::CoreError;
 use sqlx::{PgConnection, PgExecutor};
 
+mod admin;
+
+pub use admin::{
+    AdminRedirectionColumn, AdminRedirectionPage, HTTP_STATUSES, RedirectionData, RedirectionRecord,
+    create_redirection, delete_redirection, get_redirection, list_admin_redirections, update_redirection,
+};
+
 #[derive(Debug, Clone)]
 pub struct Redirection {
     pub destination: String,

@@ -68,6 +68,14 @@ pub fn router() -> Router<AppState> {
                         "/{id}/delete",
                         get(admin::search_sections::delete_confirm).post(admin::search_sections::delete),
                     ),
+            )
+            .nest(
+                "/redirections",
+                Router::new()
+                    .route("/", get(admin::redirections::index).post(admin::redirections::create))
+                    .route("/new", get(admin::redirections::new))
+                    .route("/{id}/edit", get(admin::redirections::edit).post(admin::redirections::update))
+                    .route("/{id}/delete", post(admin::redirections::delete)),
             ),
     )
 }

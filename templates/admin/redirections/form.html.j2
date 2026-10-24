@@ -1,0 +1,46 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="redirection-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="redirection-form-title">
+    {{ form_fields::text_field("path", "Pfad", data.path, "text", 255, "/alter/pfad", true, "Beginnt mit /, ohne Query-Parameter. Die Weiterleitung greift nur, wenn unter diesem Pfad keine Seite existiert.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+    {{ form_fields::text_field("destination", "Ziel", data.destination, "text", 255, "/neuer/pfad", true, "Ein Pfad auf dieser Seite (beginnend mit /) oder eine vollständige http(s)-Adresse.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" inputmode=\"url\"") }}
+
+    <div class="cf-cgroup{% if !error_list("http_status").is_empty() %} has-error{% endif %}">
+      <label for="{{ field_id("http_status") }}">HTTP-Status{{ form_fields::field_errors("http_status") }}</label>
+      <select id="{{ field_id("http_status") }}" name="http_status" required{{ form_fields::described("http_status", "http_status") }}>
+        {%- for choice in statuses %}
+        <option value="{{ choice.value }}"{% if data.http_status == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+        {%- endfor %}
+      </select>
+      <span class="help" id="http_status-help">Für dauerhaft umgezogene Inhalte ist 301 die richtige Wahl.</span>
+    </div>
+
+    {{ form_fields::textarea("comment", "Kommentar", data.comment, "", "Optional, z. B. warum die Weiterleitung angelegt wurde.", "rows=\"3\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_redirections_url(ctx.config) }}">abbrechen</a>
+    </p>
+  </form>
+
+  {%- if let Some(redirection) = redirection %}
+  <form class="cf-form" method="post" action="{{ delete_url(redirection) }}">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Weiterleitung wirklich löschen?"><span data-confirm-label>Weiterleitung löschen</span></button>
+    </p>
+  </form>
+  {%- endif %}
+{% endblock %}

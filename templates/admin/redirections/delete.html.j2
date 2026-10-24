@@ -1,0 +1,22 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="delete-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ delete_url() }}" aria-labelledby="delete-title" aria-describedby="delete-warning">
+    <div id="delete-warning">
+      <p><strong>Achtung!</strong> Das Löschen dieser Weiterleitung kann nicht rückgängig gemacht werden. Aufrufe von <code>{{ redirection.path }}</code> werden danach nicht mehr nach <code>{{ redirection.destination }}</code> weitergeleitet.</p>
+    </div>
+
+    <input type="hidden" name="confirmed" value="1">
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Ja, Weiterleitung löschen</button>
+      <a class="cf-btn" href="{{ edit_url() }}">Nein, abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

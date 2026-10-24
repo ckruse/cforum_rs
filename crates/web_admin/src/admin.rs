@@ -23,6 +23,7 @@ pub mod badges;
 pub mod forums;
 pub mod groups;
 pub mod new_profiles;
+pub mod redirections;
 pub mod search_sections;
 pub mod settings;
 pub mod users;
@@ -56,6 +57,12 @@ struct ConfirmPageCacheTpl {
 pub struct ConfirmInput {
     #[serde(default)]
     confirmed: Option<String>,
+}
+
+impl ConfirmInput {
+    pub(crate) fn confirmed(&self) -> bool {
+        self.confirmed.as_deref() == Some("1")
+    }
 }
 
 #[debug_handler]
@@ -115,7 +122,7 @@ pub async fn reset_page_cache(
     session: Session,
     HtmlForm(data): HtmlForm<ConfirmInput>,
 ) -> Result<Response, WebError> {
-    if data.confirmed.as_deref() != Some("1") {
+    if !data.confirmed() {
         return Ok(ConfirmPageCacheTpl {
             subnav: AdminSubnav::new(&ctx),
             title: "Seiten-Cache leeren?",

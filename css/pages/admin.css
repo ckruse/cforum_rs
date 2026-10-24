@@ -180,6 +180,7 @@
 .cf-admin-badges-table,
 .cf-admin-badge-groups-table,
 .cf-admin-search-sections-table,
+.cf-admin-redirections-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -218,12 +219,15 @@
   .group-name,
   .badge-name,
   .badge-group-name,
-  .search-section-name {
+  .search-section-name,
+  .redirection-path {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
 
-  .slug {
+  .slug,
+  .redirection-destination,
+  .redirection-comment {
     overflow-wrap: anywhere;
   }
 
@@ -262,7 +266,8 @@
 .cf-admin-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1em;
+  align-items: center;
+  gap: 0.5em;
   padding-inline-start: 0;
   margin: 0;
   list-style-type: none;
@@ -281,6 +286,7 @@
   .cf-admin-badges-table,
   .cf-admin-badge-groups-table,
   .cf-admin-search-sections-table,
+  .cf-admin-redirections-table,
   .cf-admin-new-profiles-table {
     display: table;
 

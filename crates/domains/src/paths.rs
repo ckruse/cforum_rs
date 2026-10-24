@@ -772,6 +772,14 @@ pub fn admin_edit_redirection_url(config: &Config, redirection_id: i64) -> Strin
     admin_edit_url(config, "redirections", redirection_id)
 }
 
+pub fn admin_new_redirection_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "redirections"))
+}
+
+pub fn admin_delete_redirection_url(config: &Config, redirection_id: i64) -> String {
+    format!("{}/{redirection_id}/delete", admin_section_url(config, "redirections"))
+}
+
 pub fn admin_edit_event_url(config: &Config, event_id: i64) -> String {
     admin_edit_url(config, "events", event_id)
 }

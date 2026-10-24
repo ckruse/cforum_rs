@@ -16,6 +16,7 @@ mod moderation_queue;
 mod notifications;
 mod page_cache;
 mod priv_messages;
+mod redirections_admin;
 mod search;
 mod search_sections_admin;
 mod settings;

@@ -5,6 +5,7 @@ pub struct RedirectionBuilder {
     path: Option<String>,
     destination: String,
     http_status: i32,
+    comment: Option<String>,
 }
 
 impl Default for RedirectionBuilder {
@@ -13,6 +14,7 @@ impl Default for RedirectionBuilder {
             path: None,
             destination: "/".to_owned(),
             http_status: 301,
+            comment: None,
         }
     }
 }
@@ -37,6 +39,11 @@ impl RedirectionBuilder {
         self
     }
 
+    pub fn comment(mut self, comment: impl Into<String>) -> Self {
+        self.comment = Some(comment.into());
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> i64
     where
         A: Acquire<'a, Database = Postgres>,
@@ -49,6 +56,7 @@ impl RedirectionBuilder {
             .set("path", path)
             .and_then(|q| q.set("destination", self.destination))
             .and_then(|q| q.set("http_status", self.http_status))
+            .and_then(|q| q.set("comment", self.comment))
             .expect("failed to build redirection fixture")
             .returning("redirection_id")
             .into_query_scalar::<i64>()

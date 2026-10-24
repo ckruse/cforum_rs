@@ -5,6 +5,7 @@ use cf_domains::auditing::AuditEntry;
 use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
 use cf_domains::paths as domain_paths;
+use cf_domains::redirections::AdminRedirectionColumn;
 use cf_domains::search::sections::SectionType;
 use jiff_sqlx::DateTime;
 
@@ -470,6 +471,33 @@ const USER_COLUMNS: [(AdminColumn, &str, bool); 8] = [
     (AdminColumn::LastVisit, "Letzter Besuch", false),
 ];
 
+fn sort_header(
+    ctx: &Ctx,
+    base_url: &str,
+    term: Option<&str>,
+    column: (&'static str, &'static str, bool),
+    active: bool,
+    descending: bool,
+) -> SortHeader {
+    let (key, label, numeric) = column;
+    let next = if active && !descending { "desc" } else { "asc" };
+    let url = paths::with_params(base_url, &ctx.url_flags, &[("s", term), ("sort", Some(key)), ("dir", Some(next))]);
+
+    let (aria_sort, state) = match (active, descending) {
+        (false, _) => (None, None),
+        (true, false) => (Some("ascending"), Some("aufsteigend sortiert")),
+        (true, true) => (Some("descending"), Some("absteigend sortiert")),
+    };
+
+    SortHeader {
+        label,
+        url,
+        numeric,
+        aria_sort,
+        state,
+    }
+}
+
 pub fn user_sort_headers(ctx: &Ctx, term: &str, current: AdminColumn, descending: bool) -> Vec<SortHeader> {
     let base_url = domain_paths::admin_users_url(&ctx.config);
     let term = if term.is_empty() { None } else { Some(term) };
@@ -477,27 +505,30 @@ pub fn user_sort_headers(ctx: &Ctx, term: &str, current: AdminColumn, descending
     USER_COLUMNS
         .iter()
         .map(|&(column, label, numeric)| {
-            let active = column == current;
-            let next = if active && !descending { "desc" } else { "asc" };
-            let url = paths::with_params(
-                &base_url,
-                &ctx.url_flags,
-                &[("s", term), ("sort", Some(column.as_str())), ("dir", Some(next))],
-            );
+            sort_header(ctx, &base_url, term, (column.as_str(), label, numeric), column == current, descending)
+        })
+        .collect()
+}
 
-            let (aria_sort, state) = match (active, descending) {
-                (false, _) => (None, None),
-                (true, false) => (Some("ascending"), Some("aufsteigend sortiert")),
-                (true, true) => (Some("descending"), Some("absteigend sortiert")),
-            };
+pub const REDIRECTION_COLUMNS: [(AdminRedirectionColumn, &str, bool); 3] = [
+    (AdminRedirectionColumn::Path, "Pfad", false),
+    (AdminRedirectionColumn::Destination, "Ziel", false),
+    (AdminRedirectionColumn::HttpStatus, "Status", true),
+];
 
-            SortHeader {
-                label,
-                url,
-                numeric,
-                aria_sort,
-                state,
-            }
+pub fn redirection_sort_headers(
+    ctx: &Ctx,
+    term: &str,
+    current: AdminRedirectionColumn,
+    descending: bool,
+) -> Vec<SortHeader> {
+    let base_url = domain_paths::admin_redirections_url(&ctx.config);
+    let term = if term.is_empty() { None } else { Some(term) };
+
+    REDIRECTION_COLUMNS
+        .iter()
+        .map(|&(column, label, numeric)| {
+            sort_header(ctx, &base_url, term, (column.as_str(), label, numeric), column == current, descending)
         })
         .collect()
 }
