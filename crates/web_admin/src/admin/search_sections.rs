@@ -138,10 +138,9 @@ impl FormTpl {
         errors: FieldErrors,
     ) -> Result<Self, WebError> {
         let (title, action) = match &section {
-            Some(section) => (
-                format!("Suchbereich „{}“ bearbeiten", section.name),
-                edit_url(&ctx, section.search_section_id),
-            ),
+            Some(section) => {
+                (format!("Suchbereich „{}“ bearbeiten", section.name), edit_url(&ctx, section.search_section_id))
+            }
             None => ("Neuer Suchbereich".to_owned(), domain_paths::admin_search_sections_url(&ctx.config)),
         };
 
@@ -183,9 +182,9 @@ impl FormTpl {
             .map(|forum| Choice {
                 value: forum.forum_id.to_string(),
                 label: forum.name.clone(),
-                taken: existing.iter().any(|other| {
-                    other.forum_id == Some(forum.forum_id) && Some(other.search_section_id) != current_id
-                }),
+                taken: existing
+                    .iter()
+                    .any(|other| other.forum_id == Some(forum.forum_id) && Some(other.search_section_id) != current_id),
             })
             .collect();
 

@@ -111,10 +111,7 @@ async fn forum_sections_need_a_free_existing_forum(db: PgPool) {
     let err = sections::create_section(&forum_data("Doppelt", forum.forum_id), admin.user_id, &mut conn)
         .await
         .unwrap_err();
-    assert_eq!(
-        vec!["Für dieses Forum gibt es bereits einen Suchbereich!".to_owned()],
-        field_errors(err, "forum_id")
-    );
+    assert_eq!(vec!["Für dieses Forum gibt es bereits einen Suchbereich!".to_owned()], field_errors(err, "forum_id"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -136,10 +133,7 @@ async fn cites_sections_ignore_the_forum_and_are_unique(db: PgPool) {
     let err = sections::create_section(&cites_data("Noch mehr Zitate"), admin.user_id, &mut conn)
         .await
         .unwrap_err();
-    assert_eq!(
-        vec!["Es gibt bereits einen Suchbereich für Zitate!".to_owned()],
-        field_errors(err, "section_type")
-    );
+    assert_eq!(vec!["Es gibt bereits einen Suchbereich für Zitate!".to_owned()], field_errors(err, "section_type"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -150,15 +144,11 @@ async fn update_section_changes_values_and_audits(db: PgPool) {
     let section = SearchSectionBuilder::new().forum(&old).name("Alt").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let updated = sections::update_section(
-        section.search_section_id,
-        &forum_data("Neu", new.forum_id),
-        admin.user_id,
-        &mut conn,
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let updated =
+        sections::update_section(section.search_section_id, &forum_data("Neu", new.forum_id), admin.user_id, &mut conn)
+            .await
+            .unwrap()
+            .unwrap();
 
     assert_eq!("Neu", updated.name);
     assert_eq!(Some(new.forum_id), updated.forum_id);
@@ -216,7 +206,12 @@ async fn start_section_deletion_marks_section_audits_and_enqueues_job(db: PgPool
         .unwrap();
 
     assert!(marked.in_deletion);
-    assert_eq!(1, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+    assert_eq!(
+        1,
+        sections::section_document_count(section.search_section_id, &db)
+            .await
+            .unwrap()
+    );
     assert_eq!(1, delete_job_count(&db).await);
     assert_eq!(vec!["destroy".to_owned()], audit_acts(&db, section.search_section_id).await);
     assert!(
@@ -246,9 +241,19 @@ async fn delete_section_job_removes_marked_section_with_documents(db: PgPool) {
     run_delete_job(&db, section.search_section_id).await;
 
     assert!(!section_exists(&db, section.search_section_id).await);
-    assert_eq!(0, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+    assert_eq!(
+        0,
+        sections::section_document_count(section.search_section_id, &db)
+            .await
+            .unwrap()
+    );
     assert!(section_exists(&db, other.search_section_id).await);
-    assert_eq!(1, sections::section_document_count(other.search_section_id, &db).await.unwrap());
+    assert_eq!(
+        1,
+        sections::section_document_count(other.search_section_id, &db)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -259,7 +264,12 @@ async fn delete_section_job_keeps_unmarked_section(db: PgPool) {
     run_delete_job(&db, section.search_section_id).await;
 
     assert!(section_exists(&db, section.search_section_id).await);
-    assert_eq!(1, sections::section_document_count(section.search_section_id, &db).await.unwrap());
+    assert_eq!(
+        1,
+        sections::section_document_count(section.search_section_id, &db)
+            .await
+            .unwrap()
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

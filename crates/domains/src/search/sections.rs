@@ -61,14 +61,17 @@ impl Auditable for SearchSection {
 }
 
 pub async fn list_sections(db: impl PgExecutor<'_>) -> Result<Vec<SearchSection>, CoreError> {
-    sqlx::query_as!(SearchSection, r#"
+    sqlx::query_as!(
+        SearchSection,
+        r#"
         SELECT * FROM search_sections
         WHERE NOT in_deletion
         ORDER BY position, search_section_id
-        "#)
-        .fetch_all(db)
-        .await
-        .map_err(CoreError::from)
+        "#
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
 }
 
 pub fn find_forum_section(sections: &[Arc<SearchSection>], forum_id: i64) -> Option<i32> {

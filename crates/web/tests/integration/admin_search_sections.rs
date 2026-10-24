@@ -131,7 +131,12 @@ async fn admin_create_rejects_missing_forum(pool: PgPool) {
         &app,
         &admin,
         "/admin/search-sections",
-        &[("name", "Ohne Forum"), ("position", "1"), ("section_type", "forum"), ("forum_id", "")],
+        &[
+            ("name", "Ohne Forum"),
+            ("position", "1"),
+            ("section_type", "forum"),
+            ("forum_id", ""),
+        ],
     )
     .await;
 
@@ -180,7 +185,12 @@ async fn admin_updates_search_section(pool: PgPool) {
         &app,
         &admin,
         &path,
-        &[("name", "Zitatesammlung"), ("position", "9"), ("section_type", "cites"), ("forum_id", "")],
+        &[
+            ("name", "Zitatesammlung"),
+            ("position", "9"),
+            ("section_type", "cites"),
+            ("forum_id", ""),
+        ],
     )
     .await;
 

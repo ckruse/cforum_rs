@@ -249,15 +249,15 @@ async fn validate<'a>(
 }
 
 fn unique_violation(err: sqlx::Error) -> CoreError {
-    let field = err
-        .as_database_error()
-        .and_then(|db_err| db_err.constraint())
-        .and_then(|constraint| match constraint {
-            "search_sections_name_idx" => Some(("name", NAME_TAKEN)),
-            "search_sections_forum_id_idx" => Some(("forum_id", FORUM_TAKEN)),
-            "search_sections_cites_idx" => Some(("section_type", CITES_TAKEN)),
-            _ => None,
-        });
+    let field =
+        err.as_database_error()
+            .and_then(|db_err| db_err.constraint())
+            .and_then(|constraint| match constraint {
+                "search_sections_name_idx" => Some(("name", NAME_TAKEN)),
+                "search_sections_forum_id_idx" => Some(("forum_id", FORUM_TAKEN)),
+                "search_sections_cites_idx" => Some(("section_type", CITES_TAKEN)),
+                _ => None,
+            });
 
     let Some((field, message)) = field else {
         return CoreError::from(err);
