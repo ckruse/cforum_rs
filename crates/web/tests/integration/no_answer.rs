@@ -52,6 +52,32 @@ async fn post(app: &App, setup: &Setup, user: &User, action: &str, form: &[(&str
         .await
 }
 
+async fn post_json(app: &App, setup: &Setup, user: &User, action: &str, form: &[(&str, &str)]) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+    let path = format!("/{}{SLUG}/{}/{action}", setup.forum.slug, setup.message.message_id);
+
+    cf_fixtures::post(&path)
+        .form(form)
+        .header("accept", "application/json")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+async fn json_message(response: Response<Body>) -> String {
+    let body: serde_json::Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+
+    body["message"].as_str().unwrap_or_default().to_owned()
+}
+
+async fn deleted(pool: &PgPool, message: &Message) -> bool {
+    sqlx::query_scalar("SELECT deleted FROM messages WHERE message_id = $1")
+        .bind(message.message_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 async fn stored(pool: &PgPool, message: &Message) -> (Option<String>, Option<String>) {
     sqlx::query_as("SELECT flags->>'no-answer-admin', flags->>'reason' FROM messages WHERE message_id = $1")
         .bind(message.message_id)
@@ -87,4 +113,58 @@ async fn moderators_forbid_and_allow_answers(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(stored(&pool, &setup.message).await, (None, None));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn json_requests_forbid_and_allow_answers(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_json(&app, &setup, &moderator, "no-answer", &[("reason", "spam")]).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(None, super::flash(&app.store, &response).await);
+    assert_eq!(json_message(response).await, "Antworten auf den Beitrag wurden verboten.");
+
+    let response = post_json(&app, &setup, &moderator, "answer", &[]).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(json_message(response).await, "Antworten auf den Beitrag sind wieder erlaubt.");
+    assert_eq!(stored(&pool, &setup.message).await, (None, None));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn json_requests_delete_and_restore(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_json(&app, &setup, &moderator, "delete", &[("reason", "spam")]).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(json_message(response).await, "Der Beitrag wurde gelöscht.");
+    assert!(deleted(&pool, &setup.message).await);
+
+    let response = post_json(&app, &setup, &moderator, "restore", &[]).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(json_message(response).await, "Der Beitrag wurde wiederhergestellt.");
+    assert!(!deleted(&pool, &setup.message).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn restoring_returns_to_the_given_page(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let moderator = moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    post(&app, &setup, &moderator, "delete", &[("reason", "spam")]).await;
+    let response = post(&app, &setup, &moderator, "restore", &[("return_to", "/self")]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(
+        super::location(&response),
+        Some(format!("http://localhost:4001/self#t{}", setup.message.thread_id).as_str())
+    );
 }

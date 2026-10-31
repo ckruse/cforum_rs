@@ -2,7 +2,7 @@ use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
@@ -17,8 +17,10 @@ use tower_sessions::Session;
 
 use super::utils::{FlagTarget, ModerateTarget};
 use crate::error::WebError;
+use crate::helpers;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
+use crate::return_url::ReturnTo;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ReasonForm {
@@ -115,6 +117,7 @@ pub async fn delete(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     session: Session,
+    headers: HeaderMap,
     target: ModerateTarget,
     Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
@@ -133,9 +136,7 @@ pub async fn delete(
         .apply(&state)
         .await;
 
-    session.insert("flash", "Der Beitrag wurde gelöscht.").await?;
-
-    Ok(Redirect::to(&target.message_url()).into_response())
+    helpers::flash_or_json(&session, &headers, "Der Beitrag wurde gelöscht.", &target.message_url()).await
 }
 
 #[debug_handler(state = AppState)]
@@ -148,6 +149,7 @@ pub async fn no_answer(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     session: Session,
+    headers: HeaderMap,
     target: ModerateTarget,
     Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
@@ -166,11 +168,8 @@ pub async fn no_answer(
         .apply(&state)
         .await;
 
-    session
-        .insert("flash", "Antworten auf den Beitrag wurden verboten.")
-        .await?;
-
-    Ok(Redirect::to(&target.message_url()).into_response())
+    helpers::flash_or_json(&session, &headers, "Antworten auf den Beitrag wurden verboten.", &target.message_url())
+        .await
 }
 
 #[debug_handler(state = AppState)]
@@ -178,7 +177,9 @@ pub async fn answer(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     session: Session,
+    headers: HeaderMap,
     target: ModerateTarget,
+    Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
     no_answer::allow(target.message_ref(), user.user_id, &mut conn)
@@ -186,11 +187,9 @@ pub async fn answer(
         .apply(&state)
         .await;
 
-    session
-        .insert("flash", "Antworten auf den Beitrag sind wieder erlaubt.")
-        .await?;
+    let url = target.back_url(&headers, params.return_to.as_deref());
 
-    Ok(Redirect::to(&target.message_url()).into_response())
+    helpers::flash_or_json(&session, &headers, "Antworten auf den Beitrag sind wieder erlaubt.", &url).await
 }
 
 #[debug_handler(state = AppState)]
@@ -198,7 +197,9 @@ pub async fn restore(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     session: Session,
+    headers: HeaderMap,
     target: ModerateTarget,
+    Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
 
@@ -207,9 +208,9 @@ pub async fn restore(
         .apply(&state)
         .await;
 
-    session.insert("flash", "Der Beitrag wurde wiederhergestellt.").await?;
+    let url = target.back_url(&headers, params.return_to.as_deref());
 
-    Ok(Redirect::to(&target.message_url()).into_response())
+    helpers::flash_or_json(&session, &headers, "Der Beitrag wurde wiederhergestellt.", &url).await
 }
 
 #[derive(Debug, Default, Deserialize)]

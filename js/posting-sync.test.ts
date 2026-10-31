@@ -11,6 +11,14 @@ const posting = (id: string, classes: string, footer = "old"): string => `
     <footer class="posting-footer">${footer}</footer>
   </article>`;
 
+const moderated = (deleted: boolean, text: string): string => `
+  <article class="cf-thread-message" id="m1">
+    <header class="posting-header"><div class="details">${deleted ? '<span class="cf-posting-state">gelöscht</span>' : ""}</div></header>
+    ${text ? `<p class="cf-moderation-text">${text}</p>` : ""}
+    <div class="cf-posting-content${deleted ? " deleted" : ""}"><p>Inhalt</p></div>
+    <footer class="posting-footer"></footer>
+  </article>`;
+
 const freshDocument = (html: string): Document =>
   new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
 
@@ -81,5 +89,24 @@ describe("syncPostings", () => {
     expect(classes("m2").contains("folded")).toBe(false);
     expect(button.textContent).toBe("zuklappen");
     expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("takes over the moderation state", () => {
+    document.body.innerHTML = moderated(false, "");
+    const content = document.querySelector("#m1 .cf-posting-content");
+    syncPostings(freshDocument(moderated(true, "Spam")));
+
+    expect(document.querySelector("#m1 .cf-posting-state")?.textContent).toBe("gelöscht");
+    expect(document.querySelector("#m1 .posting-header + .cf-moderation-text")?.textContent).toBe(
+      "Spam",
+    );
+    expect(document.querySelector("#m1 .cf-posting-content")).toBe(content);
+    expect(content?.classList.contains("deleted")).toBe(true);
+
+    syncPostings(freshDocument(moderated(false, "")));
+
+    expect(document.querySelector("#m1 .cf-posting-state")).toBeNull();
+    expect(document.querySelector("#m1 .cf-moderation-text")).toBeNull();
+    expect(content?.classList.contains("deleted")).toBe(false);
   });
 });

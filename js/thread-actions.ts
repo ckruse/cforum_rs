@@ -1,5 +1,5 @@
+import { applyThreadDocument, entryUrlOf, headerIndex, replaceThread } from "./action-refresh";
 import { showSuccess } from "./alerts";
-import { syncPostings } from "./posting-sync";
 import { threadActionsSelector } from "./selectors";
 import { fetchThreadEntry } from "./thread-entry";
 import { postForm, postFormForDocument } from "./utils";
@@ -12,38 +12,16 @@ const ACTIONS = [
   "boring",
   "subscribe",
   "unsubscribe",
+  "sticky",
+  "unsticky",
+  "no-archive",
+  "do-archive",
+  "restore",
+  "answer",
 ];
-const BUTTONS = ":is(.thread-icons, .message-icons) button";
 
 const isThreadAction = (form: HTMLFormElement): boolean =>
   ACTIONS.includes(new URL(form.action).pathname.split("/").at(-1) ?? "");
-
-const focusButton = (headerId: string, index: number): void => {
-  const buttons = document.getElementById(headerId)?.querySelectorAll<HTMLButtonElement>(BUTTONS);
-  buttons?.[index]?.focus();
-};
-
-const removeThread = (thread: HTMLElement): void => {
-  const next = thread.nextElementSibling?.querySelector<HTMLElement>(".message-link");
-  thread.remove();
-  next?.focus();
-};
-
-const replaceThread = (
-  thread: HTMLElement,
-  fresh: Element | null | undefined,
-  header: HTMLElement,
-  index: number,
-): void => {
-  if (fresh) {
-    thread.replaceWith(fresh);
-    focusButton(header.id, index);
-  } else {
-    removeThread(thread);
-  }
-
-  document.dispatchEvent(new CustomEvent("cf:thread-replaced"));
-};
 
 const submitForEntry = async (
   thread: HTMLElement,
@@ -67,7 +45,7 @@ const submitForEntry = async (
     return;
   }
 
-  replaceThread(thread, entry, header, [...header.querySelectorAll(BUTTONS)].indexOf(button));
+  replaceThread(thread, entry, header, headerIndex(header, button));
   showSuccess(result.value.message);
 };
 
@@ -86,14 +64,7 @@ const submitForDocument = async (
     return;
   }
 
-  const index = [...header.querySelectorAll(BUTTONS)].indexOf(button);
-  replaceThread(
-    thread,
-    doc.getElementById(thread.id || header.id)?.closest(".cf-thread"),
-    header,
-    index,
-  );
-  syncPostings(doc);
+  applyThreadDocument(thread, header, headerIndex(header, button), doc);
 
   const flash = doc.querySelector("#alerts-container .cf-success")?.textContent?.trim();
   if (flash) showSuccess(flash);
@@ -105,10 +76,9 @@ const submit = (
   form: HTMLFormElement,
   button: HTMLButtonElement,
 ): Promise<void> => {
-  const entryUrl = thread.closest<HTMLElement>(".cf-thread-list[data-live-entry]")?.dataset
-    .liveEntry;
+  const entryUrl = entryUrlOf(thread);
 
-  if (entryUrl && thread.id) {
+  if (entryUrl) {
     return submitForEntry(thread, header, form, button, entryUrl);
   }
 

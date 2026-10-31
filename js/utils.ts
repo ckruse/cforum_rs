@@ -70,6 +70,30 @@ export const postFormForDocument = async (form: HTMLFormElement): Promise<Docume
   }
 };
 
+export interface FormResponse {
+  status: number;
+  body: string;
+}
+
+export const postFormResponse = async (
+  form: HTMLFormElement,
+  accept: string,
+): Promise<FormResponse | null> => {
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { accept },
+      body: formBody(form),
+    });
+
+    return { status: response.status, body: await response.text() };
+  } catch {
+    return null;
+  }
+};
+
 export const getDocument = async (url: string): Promise<Document | null> => {
   try {
     const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });

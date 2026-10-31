@@ -10,6 +10,7 @@ import {
   groupMemberSearchSelector,
   groupRowsSelector,
   messageVotingSelector,
+  moderationDialogSelector,
   highlightSelector,
   liveSelector,
   markUnreadSelector,
@@ -82,6 +83,10 @@ if (document.querySelector(markUnreadSelector)) {
 
 if (document.querySelector(postingActionsSelector)) {
   void import("./posting-actions").then(({ setupPostingActions }) => setupPostingActions());
+}
+
+if (document.querySelector(moderationDialogSelector)) {
+  void import("./moderation-dialog").then(({ setupModerationDialog }) => setupModerationDialog());
 }
 
 if (document.querySelector(flagFormSelector)) {

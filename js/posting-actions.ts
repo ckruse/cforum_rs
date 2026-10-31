@@ -1,31 +1,7 @@
+import { applyPostingDocument, footerPosition } from "./action-refresh";
 import { showSuccess } from "./alerts";
-import { syncPostings, syncTree } from "./posting-sync";
 import { postingActionsSelector } from "./selectors";
 import { postFormForDocument } from "./utils";
-
-const GROUPS = ":is(.controls, .admin-links)";
-const FOCUSABLE = ":is(button, a[href])";
-
-interface Position {
-  group: number;
-  index: number;
-}
-
-const positionOf = (footer: Element, button: HTMLButtonElement): Position => {
-  const groups = [...footer.querySelectorAll(GROUPS)];
-  const group = button.closest(GROUPS);
-  const index = group ? [...group.querySelectorAll(FOCUSABLE)].indexOf(button) : -1;
-
-  return { group: group ? groups.indexOf(group) : -1, index };
-};
-
-const focusAt = (articleId: string, { group, index }: Position): void => {
-  const footer = document.getElementById(articleId)?.querySelector(".posting-footer");
-  const target = footer?.querySelectorAll(GROUPS)[group];
-  const controls = target?.querySelectorAll<HTMLElement>(FOCUSABLE);
-
-  (controls?.[index] ?? controls?.[0] ?? footer?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
-};
 
 const isUnreadAction = (form: HTMLFormElement): boolean =>
   new URL(form.action).pathname.endsWith("/unread");
@@ -45,11 +21,7 @@ const submit = async (
     return;
   }
 
-  const position = positionOf(footer, button);
-
-  syncTree(doc);
-  syncPostings(doc);
-  focusAt(article.id, position);
+  applyPostingDocument(article.id, footerPosition(footer, button), doc);
 
   const flash = doc.querySelector("#alerts-container .cf-success")?.textContent?.trim();
   if (flash) showSuccess(flash);

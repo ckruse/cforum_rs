@@ -144,13 +144,123 @@
 }
 
 dialog.cf-moderation-dialog {
-  inline-size: min(600px, calc(100vw - 2rem));
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 1rem);
+  margin: auto 0 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--grey-border);
+  border-block-end: 0;
+  border-radius: var(--corner-box) var(--corner-box) 0 0;
 
-  .form-actions {
+  &::backdrop {
+    background: rgb(0 0 0 / 40%);
+  }
+
+  h2 {
+    margin: 0;
+    padding: 1rem 1rem 0;
+    font-size: 1.2rem;
+  }
+
+  .cf-moderation-dialog-body {
+    padding-inline: 1rem;
+  }
+
+  .cf-form .cf-cgroup {
+    max-width: none;
+  }
+
+  .cf-form textarea {
+    min-height: 6em;
+  }
+
+  .cf-form label.radio {
     display: flex;
-    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5em;
+    min-block-size: var(--target-touch);
+    padding-block: 0.5em;
+
+    input {
+      flex: none;
+      margin: 0;
+    }
+  }
+
+  .cf-form .form-actions {
+    position: sticky;
+    inset-block-end: 0;
     gap: 0.5rem;
-    margin-block-end: 0;
+    margin: 0 -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--background);
+    border-block-start: 1px solid var(--border);
+
+    button {
+      flex: 1 1 auto;
+      min-block-size: var(--target-touch);
+    }
+  }
+}
+
+html:has(dialog.cf-moderation-dialog[open]) {
+  overflow: hidden;
+}
+
+@media (min-width: 35em) {
+  dialog.cf-moderation-dialog {
+    inline-size: min(600px, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    margin: auto;
+    border-block-end: 1px solid var(--grey-border);
+    border-radius: var(--radius-box);
+
+    .cf-form label.radio {
+      min-block-size: var(--target-compact);
+      padding-block: 0.25em;
+    }
+
+    .cf-form .form-actions {
+      position: static;
+      margin: 0;
+      padding: 0 0 1rem;
+      border: 0;
+
+      button {
+        flex: none;
+      }
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  dialog.cf-moderation-dialog .cf-form label.radio {
+    min-block-size: var(--target-touch);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cf-moderation-dialog[open] {
+    animation: cf-dialog-in 150ms ease-out;
+  }
+}
+
+@keyframes cf-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@media (forced-colors: active) {
+  dialog.cf-moderation-dialog {
+    border: 1px solid CanvasText;
   }
 }
 
