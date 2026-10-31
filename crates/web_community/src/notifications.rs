@@ -4,10 +4,10 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, Column, Notification};
 use cf_domains::{AppState, paths as domain_paths, threads};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -139,7 +139,7 @@ pub async fn unread(
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
     Path(notification_id): Path<i64>,
-    HtmlForm(data): HtmlForm<ListState>,
+    Form(data): Form<ListState>,
 ) -> Result<Response, WebError> {
     if notifications::mark_read(user.user_id, Some(&[notification_id]), false, &state.pool).await? == 0 {
         return Err(WebError::NotFound);
@@ -161,7 +161,7 @@ pub async fn delete(
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
     Path(notification_id): Path<i64>,
-    HtmlForm(data): HtmlForm<ListState>,
+    Form(data): Form<ListState>,
 ) -> Result<Response, WebError> {
     if notifications::delete(user.user_id, Some(&[notification_id]), &state.pool).await? == 0 {
         return Err(WebError::NotFound);
@@ -207,7 +207,7 @@ pub async fn batch(
     session: Session,
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
-    HtmlForm(data): HtmlForm<BatchData>,
+    Form(data): Form<BatchData>,
 ) -> Result<Response, WebError> {
     if data.batch == "none" {
         return Ok(StatusCode::NO_CONTENT.into_response());

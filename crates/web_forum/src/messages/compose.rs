@@ -4,7 +4,6 @@ use axum::debug_handler;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::messages::MessageRef;
@@ -13,6 +12,7 @@ use cf_domains::messages::update::{self, Editor, UpdateOptions};
 use cf_domains::policies::{CreateTag, ModerateForum, Policy};
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::{AppState, accounts, tags};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -80,7 +80,7 @@ pub async fn create(
     cookies: Cookies,
     ClientIp(ip): ClientIp,
     target: AnswerTarget,
-    HtmlForm(data): HtmlForm<MessageInput>,
+    Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
     let ctx = &target.ctx;
     let parent_url = target.message_url();
@@ -266,7 +266,7 @@ pub async fn retag(
     State(state): State<AppState>,
     session: Session,
     target: RetagTarget,
-    HtmlForm(data): HtmlForm<RetagForm>,
+    Form(data): Form<RetagForm>,
 ) -> Result<Response, WebError> {
     let ctx = &target.ctx;
     let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
@@ -352,7 +352,7 @@ pub async fn update(
     session: Session,
     ClientIp(ip): ClientIp,
     target: EditTarget,
-    HtmlForm(data): HtmlForm<MessageInput>,
+    Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
     if !data.website.is_empty() {
         tracing::info!(form = "edit_message", reason = "honeypot", %ip, "spam rejected");

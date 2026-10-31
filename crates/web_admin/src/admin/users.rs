@@ -4,13 +4,13 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, AdminColumn, AdminListedUser, AdminUserData, User};
 use cf_domains::auditing::Act;
 use cf_domains::badges::{self, ListedBadge, UserGrant};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -262,7 +262,7 @@ pub async fn create(
     ctx: Ctx,
     Admin(admin): Admin,
     session: Session,
-    HtmlForm(form): HtmlForm<UserForm>,
+    Form(form): Form<UserForm>,
 ) -> Result<Response, WebError> {
     let data = AdminUserData::from(form);
     let mut conn = state.pool.acquire().await?;
@@ -307,7 +307,7 @@ pub async fn update(
     Admin(admin): Admin,
     session: Session,
     Path(user_id): Path<i64>,
-    HtmlForm(form): HtmlForm<UserForm>,
+    Form(form): Form<UserForm>,
 ) -> Result<Response, WebError> {
     let user = load_user(&state, user_id).await?;
     let own = admin.user_id == user.user_id;
@@ -400,7 +400,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(user_id): Path<i64>,
-    HtmlForm(params): HtmlForm<FromParams>,
+    Form(params): Form<FromParams>,
 ) -> Result<Response, WebError> {
     let user = deletable_user(&state, admin.user_id, user_id).await?;
 
@@ -446,7 +446,7 @@ pub async fn grant_badge(
     Admin(admin): Admin,
     session: Session,
     Path(user_id): Path<i64>,
-    HtmlForm(form): HtmlForm<GrantForm>,
+    Form(form): Form<GrantForm>,
 ) -> Result<Response, WebError> {
     let user = load_user(&state, user_id).await?;
     let badge = badges::get_badge(form.badge_id, &state.pool)
@@ -478,7 +478,7 @@ pub async fn set_badge_active(
     Admin(admin): Admin,
     session: Session,
     Path((user_id, badge_user_id)): Path<(i64, i64)>,
-    HtmlForm(form): HtmlForm<ActiveForm>,
+    Form(form): Form<ActiveForm>,
 ) -> Result<Response, WebError> {
     let user = load_user(&state, user_id).await?;
     let mut conn = state.pool.acquire().await?;

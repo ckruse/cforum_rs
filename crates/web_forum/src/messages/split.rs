@@ -6,7 +6,6 @@ use axum::debug_handler;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
@@ -15,6 +14,7 @@ use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::settings::Options;
 use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, tags};
+use cf_web_base::form::Form;
 use tower_sessions::Session;
 
 use super::utils::SplitTarget;
@@ -89,7 +89,7 @@ pub async fn split(
     session: Session,
     ClientIp(ip): ClientIp,
     target: SplitTarget,
-    HtmlForm(data): HtmlForm<MessageInput>,
+    Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
     if !data.website.is_empty() {
         tracing::info!(form = "split_thread", reason = "honeypot", %ip, "spam rejected");

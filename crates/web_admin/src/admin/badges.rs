@@ -4,11 +4,11 @@ use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::badges::{self, AdminListedBadge, Badge, BadgeData, BadgeMedalType, BadgeType, DeletedBadge};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -219,7 +219,7 @@ pub async fn create(
     ctx: Ctx,
     Admin(admin): Admin,
     session: Session,
-    HtmlForm(form): HtmlForm<BadgeForm>,
+    Form(form): Form<BadgeForm>,
 ) -> Result<Response, WebError> {
     let data = BadgeData::from(form);
     let mut conn = state.pool.acquire().await?;
@@ -262,7 +262,7 @@ pub async fn update(
     Admin(admin): Admin,
     session: Session,
     Path(badge_id): Path<i64>,
-    HtmlForm(form): HtmlForm<BadgeForm>,
+    Form(form): Form<BadgeForm>,
 ) -> Result<Response, WebError> {
     let badge = load_badge(&state, badge_id).await?;
     let data = BadgeData::from(form);
@@ -333,7 +333,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(badge_id): Path<i64>,
-    HtmlForm(input): HtmlForm<ConfirmInput>,
+    Form(input): Form<ConfirmInput>,
 ) -> Result<Response, WebError> {
     if !input.confirmed() {
         return confirm_page(&state, ctx, &session, badge_id).await;

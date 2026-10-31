@@ -6,12 +6,12 @@ use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::groups::{self, AdminListedGroup, Group, GroupData, GroupMember, PermissionRow, PermissionType};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -204,7 +204,7 @@ pub async fn create(
     ctx: Ctx,
     Admin(admin): Admin,
     session: Session,
-    HtmlForm(form): HtmlForm<GroupForm>,
+    Form(form): Form<GroupForm>,
 ) -> Result<Response, WebError> {
     let data = GroupData::from(form);
     let mut conn = state.pool.acquire().await?;
@@ -256,7 +256,7 @@ pub async fn update(
     Admin(admin): Admin,
     session: Session,
     Path(group_id): Path<i64>,
-    HtmlForm(form): HtmlForm<GroupForm>,
+    Form(form): Form<GroupForm>,
 ) -> Result<Response, WebError> {
     let group = load_group(&state, group_id).await?;
     let data = GroupData::from(form);
@@ -317,7 +317,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(group_id): Path<i64>,
-    HtmlForm(input): HtmlForm<ConfirmInput>,
+    Form(input): Form<ConfirmInput>,
 ) -> Result<Response, WebError> {
     if !input.confirmed() {
         return confirm_page(&state, ctx, group_id).await;

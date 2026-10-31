@@ -23,7 +23,7 @@ where
     S: Serializer,
 {
     match values {
-        Some(values) => serializer.serialize_str(&values.join("\r\n")),
+        Some(values) => serializer.serialize_str(&values.join("\n")),
         None => serializer.serialize_none(),
     }
 }
@@ -70,7 +70,7 @@ mod tests {
     #[test]
     fn serialize_values() {
         for (values, expected) in [
-            (Some(vec!["a".to_string(), "b".to_string()]), r#"{"values":"a\r\nb"}"#),
+            (Some(vec!["a".to_string(), "b".to_string()]), r#"{"values":"a\nb"}"#),
             (Some(Vec::new()), r#"{"values":""}"#),
             (None, r#"{"values":null}"#),
         ] {

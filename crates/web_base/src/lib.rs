@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod csp;
 pub mod error;
+pub mod form;
 pub mod helpers;
 pub mod identity;
 pub mod message_input;

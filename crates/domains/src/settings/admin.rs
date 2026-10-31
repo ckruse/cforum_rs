@@ -152,7 +152,7 @@ impl AdminInput {
             if key == "remove" {
                 input.remove.insert(value);
             } else if !CONTROL_KEYS.contains(&key.as_str()) {
-                input.values.insert(key, value.replace("\r\n", "\n"));
+                input.values.insert(key, value);
             }
         }
 

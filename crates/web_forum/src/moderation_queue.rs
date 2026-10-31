@@ -6,7 +6,6 @@ use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::messages::MessageRef;
@@ -16,6 +15,7 @@ use cf_domains::moderation_queue::{
 use cf_domains::policies::{ModerateMessage, Policy};
 use cf_domains::threads::moderation::offers_no_archive;
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -232,7 +232,7 @@ pub async fn update(
     ctx: Ctx,
     Moderator { user, forums }: Moderator,
     Path(entry_id): Path<i64>,
-    HtmlForm(form): HtmlForm<ResolveForm>,
+    Form(form): Form<ResolveForm>,
 ) -> Result<Response, WebError> {
     let (item, forum) = load(&state, &ctx, &forums, entry_id).await?;
     let entry_url = domain_paths::moderation_entry_url(&ctx.config, entry_id);

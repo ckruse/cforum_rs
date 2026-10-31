@@ -1,10 +1,11 @@
 use axum::debug_handler;
-use axum::extract::{Form, State};
+use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::{AppState, messages};
+use cf_web_base::form::Form;
 
 use super::utils::{MessageAction, RemoveAction};
 use crate::error::WebError;

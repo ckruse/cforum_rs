@@ -5,10 +5,9 @@ use std::time::Duration;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Form, Path, Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
@@ -19,6 +18,7 @@ use cf_domains::settings::{SortOrder, StandardView};
 use cf_domains::threads::create::create_thread;
 use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, paths as domain_paths, tags, threads};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -516,7 +516,7 @@ pub struct MarkReadParams {
 pub async fn mark_read(
     State(state): State<AppState>,
     action: PersonalThreadAction,
-    HtmlForm(params): HtmlForm<MarkReadParams>,
+    Form(params): Form<MarkReadParams>,
 ) -> Result<Response, WebError> {
     if !params.message_ids.is_empty() {
         let seen: Vec<i64> = params
@@ -649,7 +649,7 @@ pub async fn move_form(action: ModerateThreadAction) -> Result<Response, WebErro
 pub async fn move_thread(
     State(state): State<AppState>,
     action: ModerateThreadAction,
-    HtmlForm(form): HtmlForm<MoveForm>,
+    Form(form): Form<MoveForm>,
 ) -> Result<Response, WebError> {
     let target = move_targets(&action)
         .into_iter()
@@ -717,7 +717,7 @@ pub async fn create(
     session: Session,
     cookies: Cookies,
     ClientIp(ip): ClientIp,
-    HtmlForm(data): HtmlForm<MessageInput>,
+    Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
     check_create_access(&ctx)?;
 

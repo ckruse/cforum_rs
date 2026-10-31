@@ -4,12 +4,12 @@ use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::{self, AdminListedForum, Forum, ForumData, ForumType};
 use cf_domains::groups::PermissionType;
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -248,7 +248,7 @@ pub async fn create(
     ctx: Ctx,
     Admin(admin): Admin,
     session: Session,
-    HtmlForm(form): HtmlForm<ForumForm>,
+    Form(form): Form<ForumForm>,
 ) -> Result<Response, WebError> {
     let data = ForumData::from(form);
     let mut conn = state.pool.acquire().await?;
@@ -300,7 +300,7 @@ pub async fn update(
     Admin(admin): Admin,
     session: Session,
     Path(forum_id): Path<i64>,
-    HtmlForm(form): HtmlForm<ForumForm>,
+    Form(form): Form<ForumForm>,
 ) -> Result<Response, WebError> {
     let forum = load_forum(&state, forum_id).await?;
 
@@ -409,7 +409,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(forum_id): Path<i64>,
-    HtmlForm(form): HtmlForm<DeleteForm>,
+    Form(form): Form<DeleteForm>,
 ) -> Result<Response, WebError> {
     let forum = load_forum(&state, forum_id).await?;
 

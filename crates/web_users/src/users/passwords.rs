@@ -1,12 +1,13 @@
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Form, Query, State};
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::{AppState, accounts};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;

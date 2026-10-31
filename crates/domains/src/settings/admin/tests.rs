@@ -22,10 +22,10 @@ fn errors(result: Result<ParsedOptions, CoreError>) -> FieldErrors {
 }
 
 #[test]
-fn from_form_separates_remove_and_control_keys_and_normalizes_newlines() {
+fn from_form_separates_remove_and_control_keys() {
     let form = vec![
         ("remove".to_owned(), "pagination".to_owned()),
-        ("motd".to_owned(), "a\r\nb".to_owned()),
+        ("motd".to_owned(), "a\nb".to_owned()),
         ("add".to_owned(), "1".to_owned()),
         ("new_key".to_owned(), "max_threads".to_owned()),
     ];

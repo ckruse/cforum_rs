@@ -1,15 +1,15 @@
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::extract::{Form, Path, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Json, debug_handler};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::cites::{self, Cite, CiteChanges, CiteInput, CiteQuery, CiteVoteType, DEFAULT_CITES_LIMIT, NewCite};
 use cf_domains::policies::{CreateCite, DeleteCite, EditCite, Policy, VoteCite};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -303,7 +303,7 @@ pub async fn create(
     CurrentUser(user): CurrentUser,
     ctx: Ctx,
     session: Session,
-    HtmlForm(form): HtmlForm<CiteForm>,
+    Form(form): Form<CiteForm>,
 ) -> Result<Response, WebError> {
     CreateCite::new(ctx.actor()).check()?;
 
@@ -363,7 +363,7 @@ pub async fn update(
     ctx: Ctx,
     session: Session,
     Path(cite_id): Path<i64>,
-    HtmlForm(form): HtmlForm<CiteForm>,
+    Form(form): Form<CiteForm>,
 ) -> Result<Response, WebError> {
     let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
@@ -442,7 +442,7 @@ pub async fn delete(
     session: Session,
     headers: HeaderMap,
     Path(cite_id): Path<i64>,
-    HtmlForm(form): HtmlForm<DeleteForm>,
+    Form(form): Form<DeleteForm>,
 ) -> Result<Response, WebError> {
     let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 

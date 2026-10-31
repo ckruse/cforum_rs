@@ -3,11 +3,11 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::time;
 use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::effects::Effects;
 use cf_domains::{AppState, accounts, admin, paths as domain_paths};
+use cf_web_base::form::Form;
 use tower_sessions::Session;
 
 use crate::error::WebError;
@@ -108,7 +108,7 @@ pub async fn reset_page_cache(
     ctx: Ctx,
     _: Admin,
     session: Session,
-    HtmlForm(data): HtmlForm<ConfirmInput>,
+    Form(data): Form<ConfirmInput>,
 ) -> Result<Response, WebError> {
     if !data.confirmed() {
         return Ok(ConfirmPageCacheTpl {

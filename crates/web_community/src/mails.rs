@@ -7,7 +7,6 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, Author, ContextCount};
@@ -16,6 +15,7 @@ use cf_domains::messages::composition;
 use cf_domains::priv_messages::{self, Column, Conversation, NewPrivMessage, PrivMessage};
 use cf_domains::settings::SortOrder;
 use cf_domains::{AppState, media, paths as domain_paths, threads};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -347,7 +347,7 @@ pub async fn create(
     cookies: Cookies,
     ClientIp(ip): ClientIp,
     CurrentUser(user): CurrentUser,
-    HtmlForm(mut data): HtmlForm<MailInput>,
+    Form(mut data): Form<MailInput>,
 ) -> Result<Response, WebError> {
     let mails_url = paths::mails_url(&ctx);
 
@@ -552,7 +552,7 @@ pub async fn unread(
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
     Path((thread_id, priv_message_id)): Path<(i64, i64)>,
-    HtmlForm(data): HtmlForm<ActionState>,
+    Form(data): Form<ActionState>,
 ) -> Result<Response, WebError> {
     if priv_messages::mark_unread(user.user_id, thread_id, priv_message_id, &state.pool).await? == 0 {
         return Err(WebError::NotFound);
@@ -574,7 +574,7 @@ pub async fn delete(
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
     Path((thread_id, priv_message_id)): Path<(i64, i64)>,
-    HtmlForm(data): HtmlForm<ActionState>,
+    Form(data): Form<ActionState>,
 ) -> Result<Response, WebError> {
     if !data.confirmed() {
         let mail = priv_messages::get(user.user_id, priv_message_id, &state.pool)
@@ -629,7 +629,7 @@ pub async fn delete_thread(
     ctx: Ctx,
     CurrentUser(user): CurrentUser,
     Path(thread_id): Path<i64>,
-    HtmlForm(data): HtmlForm<ActionState>,
+    Form(data): Form<ActionState>,
 ) -> Result<Response, WebError> {
     if !data.confirmed() {
         let mails = priv_messages::get_thread(user.user_id, thread_id, true, &state.pool).await?;

@@ -3,9 +3,9 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_domains::media::{self, ListedImage, Medium};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use cf_web_base::thread_queries::visibility;
 use tower_sessions::Session;
 
@@ -153,7 +153,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(medium_id): Path<i64>,
-    HtmlForm(input): HtmlForm<ConfirmInput>,
+    Form(input): Form<ConfirmInput>,
 ) -> Result<Response, WebError> {
     let image = load_image(&state, medium_id).await?;
 

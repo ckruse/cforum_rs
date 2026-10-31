@@ -1,9 +1,10 @@
-use axum::extract::{Form, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Json, debug_handler};
 use cf_domains::AppState;
 use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_web_base::form::Form;
 use tower_sessions::Session;
 
 use super::utils::{AcceptTarget, DownvoteTarget, MessageTarget, UpvoteTarget};

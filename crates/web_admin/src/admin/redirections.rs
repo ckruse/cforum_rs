@@ -4,11 +4,11 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::redirections::{self, AdminRedirectionColumn, HTTP_STATUSES, RedirectionData, RedirectionRecord};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -240,7 +240,7 @@ pub async fn create(
     ctx: Ctx,
     Admin(admin): Admin,
     session: Session,
-    HtmlForm(form): HtmlForm<RedirectionForm>,
+    Form(form): Form<RedirectionForm>,
 ) -> Result<Response, WebError> {
     let data = RedirectionData::from(form);
     let mut conn = state.pool.acquire().await?;
@@ -283,7 +283,7 @@ pub async fn update(
     Admin(admin): Admin,
     session: Session,
     Path(redirection_id): Path<i64>,
-    HtmlForm(form): HtmlForm<RedirectionForm>,
+    Form(form): Form<RedirectionForm>,
 ) -> Result<Response, WebError> {
     let redirection = load_redirection(&state, redirection_id).await?;
     let data = RedirectionData::from(form);
@@ -347,7 +347,7 @@ pub async fn delete(
     Admin(admin): Admin,
     session: Session,
     Path(redirection_id): Path<i64>,
-    HtmlForm(input): HtmlForm<ConfirmInput>,
+    Form(input): Form<ConfirmInput>,
 ) -> Result<Response, WebError> {
     if !input.confirmed() {
         return confirm_page(&state, ctx, redirection_id).await;

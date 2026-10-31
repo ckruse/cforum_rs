@@ -4,7 +4,6 @@ use axum::debug_handler;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::AppState;
@@ -12,6 +11,7 @@ use cf_domains::messages::{deletion, no_answer};
 use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::policies::{ModerateMessage, Policy};
 use cf_domains::threads::moderation::offers_no_archive;
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -116,7 +116,7 @@ pub async fn delete(
     CurrentUser(user): CurrentUser,
     session: Session,
     target: ModerateTarget,
-    HtmlForm(form): HtmlForm<ReasonForm>,
+    Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
     let reason = match public_reason(&form) {
         Ok(reason) => reason,
@@ -149,7 +149,7 @@ pub async fn no_answer(
     CurrentUser(user): CurrentUser,
     session: Session,
     target: ModerateTarget,
-    HtmlForm(form): HtmlForm<ReasonForm>,
+    Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
     let reason = match public_reason(&form) {
         Ok(reason) => reason,
@@ -278,7 +278,7 @@ pub async fn flag(
     State(state): State<AppState>,
     session: Session,
     target: FlagTarget,
-    HtmlForm(form): HtmlForm<FlagForm>,
+    Form(form): Form<FlagForm>,
 ) -> Result<Response, WebError> {
     let input = ReportInput::from(form);
     let mut conn = state.pool.acquire().await?;

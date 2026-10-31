@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{Form, Path, Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
@@ -11,6 +11,7 @@ use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, User};
 use cf_domains::badges::BadgeType;
 use cf_domains::{AppState, paths as domain_paths, profiles, settings};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 

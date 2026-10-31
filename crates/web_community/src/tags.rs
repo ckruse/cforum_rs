@@ -6,7 +6,6 @@ use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::page_cache::CachePolicy;
@@ -14,6 +13,7 @@ use cf_domains::policies::{CreateTag, EditTag, EditTagSynonyms, Policy};
 use cf_domains::tags::synonyms::{self, Synonym};
 use cf_domains::tags::{RelatedTag, Tag};
 use cf_domains::{AppState, paths, tags, threads};
+use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -316,7 +316,7 @@ pub async fn create(
     _user: CurrentUser,
     ctx: Ctx,
     session: Session,
-    HtmlForm(data): HtmlForm<TagForm>,
+    Form(data): Form<TagForm>,
 ) -> Result<Response, WebError> {
     CreateTag::new(ctx.actor()).check()?;
 
@@ -346,7 +346,7 @@ pub async fn edit(action: TagAction) -> Result<Response, WebError> {
 }
 
 #[debug_handler(state = AppState)]
-pub async fn update(action: TagAction, HtmlForm(data): HtmlForm<TagForm>) -> Result<Response, WebError> {
+pub async fn update(action: TagAction, Form(data): Form<TagForm>) -> Result<Response, WebError> {
     EditTag::new(action.ctx.actor()).check()?;
 
     let suggest = data.suggest();
@@ -437,7 +437,7 @@ pub struct MergeForm {
 }
 
 #[debug_handler(state = AppState)]
-pub async fn merge(action: TagAction, HtmlForm(data): HtmlForm<MergeForm>) -> Result<Response, WebError> {
+pub async fn merge(action: TagAction, Form(data): Form<MergeForm>) -> Result<Response, WebError> {
     EditTag::new(action.ctx.actor()).check()?;
 
     let target = match data.existing_tag_id {
@@ -496,7 +496,7 @@ impl DeleteForm {
 }
 
 #[debug_handler(state = AppState)]
-pub async fn delete(action: TagAction, HtmlForm(data): HtmlForm<DeleteForm>) -> Result<Response, WebError> {
+pub async fn delete(action: TagAction, Form(data): Form<DeleteForm>) -> Result<Response, WebError> {
     EditTag::new(action.ctx.actor()).check()?;
 
     let tag = &action.tag;
@@ -602,7 +602,7 @@ pub async fn new_synonym(action: TagAction) -> Result<Response, WebError> {
 }
 
 #[debug_handler(state = AppState)]
-pub async fn create_synonym(action: TagAction, HtmlForm(data): HtmlForm<SynonymForm>) -> Result<Response, WebError> {
+pub async fn create_synonym(action: TagAction, Form(data): Form<SynonymForm>) -> Result<Response, WebError> {
     EditTagSynonyms::new(action.ctx.actor()).check()?;
 
     let mut conn = action.state.pool.acquire().await?;
@@ -637,7 +637,7 @@ pub async fn edit_synonym(action: TagAction, Path((_, synonym_id)): Path<(String
 pub async fn update_synonym(
     action: TagAction,
     Path((_, synonym_id)): Path<(String, i64)>,
-    HtmlForm(data): HtmlForm<SynonymForm>,
+    Form(data): Form<SynonymForm>,
 ) -> Result<Response, WebError> {
     EditTagSynonyms::new(action.ctx.actor()).check()?;
 
@@ -665,7 +665,7 @@ pub async fn update_synonym(
 pub async fn delete_synonym(
     action: TagAction,
     Path((_, synonym_id)): Path<(String, i64)>,
-    HtmlForm(data): HtmlForm<DeleteForm>,
+    Form(data): Form<DeleteForm>,
 ) -> Result<Response, WebError> {
     EditTagSynonyms::new(action.ctx.actor()).check()?;
 
