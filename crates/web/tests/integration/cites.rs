@@ -1,7 +1,8 @@
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use cf_domains::cites::CiteQuery;
 use cf_fixtures::{CiteBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
+use serde_json::Value;
 use sqlx::PgPool;
 
 use super::App;
@@ -75,6 +76,43 @@ async fn voting_on_archived_cite_is_forbidden(pool: PgPool) {
         .await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn vote_returns_new_score_as_json(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&format!("/cites/{}/vote", cite.cite_id))
+        .form(&[("type", "up")])
+        .header(header::ACCEPT, "application/json")
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+    assert_eq!(body["vote"], "up");
+    assert_eq!(body["score_title"], "Bewertung: +1");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn vote_without_json_redirects(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &user).await;
+    let response = cf_fixtures::post(&format!("/cites/{}/vote", cite.cite_id))
+        .form(&[("type", "up")])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -236,7 +274,7 @@ async fn delete_removes_cite_and_redirects_to_index(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let session = super::logged_in_session(&app.store, &admin).await;
     let response = cf_fixtures::post(&format!("/cites/{}/delete", cite.cite_id))
-        .form(&[])
+        .form(&[("confirmed", "1")])
         .cookie(super::session_cookie(session))
         .send(&app.router)
         .await;
@@ -251,4 +289,51 @@ async fn delete_removes_cite_and_redirects_to_index(pool: PgPool) {
             .unwrap()
             .is_none()
     );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn delete_without_confirmation_renders_confirm_page(pool: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::post(&format!("/cites/{}/delete", cite.cite_id))
+        .form(&[("return_to", "http://localhost:4001/cites/voting")])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains(r#"name="confirmed" value="1""#));
+    assert!(body.contains(r#"name="return_to" value="http://localhost:4001/cites/voting""#));
+    assert!(
+        CiteQuery::new()
+            .cite_id(cite.cite_id)
+            .fetch_optional(&pool)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn delete_button_on_show_page_returns_to_list(pool: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let cite = CiteBuilder::new().create(&pool).await;
+
+    let app = App::new(pool).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::get(&format!("/cites/{}", cite.cite_id))
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains(r#"data-confirm="Zitat wirklich löschen?""#));
+    assert!(body.contains(r#"name="return_to" value="http://localhost:4001/cites/voting""#));
 }

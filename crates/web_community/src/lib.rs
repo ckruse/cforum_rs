@@ -32,7 +32,6 @@ pub fn router() -> Router<AppState> {
                 .route("/users", get(api::users))
                 .route("/preview", post(api::preview))
                 .route("/tags", get(api::tags))
-                .route("/cites/{id}/vote", post(api::vote_cite))
                 .route("/images", post(api::upload_image).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT))),
         )
         .route("/images/{filename}", get(images::show))
@@ -69,6 +68,6 @@ pub fn router() -> Router<AppState> {
                 .route("/{id}", get(cites::show).post(cites::update))
                 .route("/{id}/edit", get(cites::edit))
                 .route("/{id}/vote", post(cites::vote))
-                .route("/{id}/delete", get(cites::delete_confirm).post(cites::delete)),
+                .route("/{id}/delete", post(cites::delete)),
         )
 }

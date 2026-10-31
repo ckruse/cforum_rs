@@ -8,11 +8,10 @@ use cf_core::time;
 use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::effects::Effects;
 use cf_domains::{AppState, accounts, admin, paths as domain_paths};
-use serde::Deserialize;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers;
+use crate::helpers::{self, ConfirmInput};
 use crate::middlewares::auth::Admin;
 use crate::middlewares::context::Ctx;
 use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
@@ -52,18 +51,6 @@ struct ConfirmPageCacheTpl {
     ctx: Ctx,
     title: &'static str,
     subnav: AdminSubnav,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ConfirmInput {
-    #[serde(default)]
-    confirmed: Option<String>,
-}
-
-impl ConfirmInput {
-    pub(crate) fn confirmed(&self) -> bool {
-        self.confirmed.as_deref() == Some("1")
-    }
 }
 
 #[debug_handler]

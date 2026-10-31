@@ -7,6 +7,9 @@
   <p id="confirm-details">Das Zitat und seine Bewertungen werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
 
   <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="confirm-title" aria-describedby="confirm-details">
+    <input type="hidden" name="confirmed" value="1">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+
     <p class="form-actions">
       <button type="submit" class="cf-destructive-btn">Zitat löschen</button>
       <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>

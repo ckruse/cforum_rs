@@ -9,9 +9,8 @@ use cf_domains::{AppState, paths as domain_paths};
 use cf_web_base::thread_queries::visibility;
 use tower_sessions::Session;
 
-use super::ConfirmInput;
 use crate::error::WebError;
-use crate::helpers::{self, PageLink};
+use crate::helpers::{self, ConfirmInput, PageLink};
 use crate::middlewares::auth::Admin;
 use crate::middlewares::context::Ctx;
 use crate::paths;

@@ -17,6 +17,7 @@ use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use jiff_sqlx::DateTime;
+use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::Session;
 
@@ -318,6 +319,18 @@ pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {
 
 pub fn json_message(message: &str) -> Response {
     ([(header::CACHE_CONTROL, "private, no-cache")], Json(json!({ "message": message }))).into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConfirmInput {
+    #[serde(default)]
+    confirmed: Option<String>,
+}
+
+impl ConfirmInput {
+    pub fn confirmed(&self) -> bool {
+        self.confirmed.as_deref() == Some("1")
+    }
 }
 
 pub fn wants_json(headers: &HeaderMap) -> bool {

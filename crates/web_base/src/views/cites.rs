@@ -16,7 +16,13 @@ pub struct CiteView {
     pub origin: Option<Origin>,
     pub voting: Option<CiteVoting>,
     pub edit_url: Option<String>,
-    pub delete_url: Option<String>,
+    pub delete: Option<DeleteAction>,
+}
+
+#[derive(Debug)]
+pub struct DeleteAction {
+    pub url: String,
+    pub return_to: String,
 }
 
 #[derive(Debug)]
@@ -52,8 +58,8 @@ pub fn cite_view(ctx: &Ctx, cite: Cite, return_to: &str) -> CiteView {
     } else {
         None
     };
-    let delete_url = if DeleteCite::new(ctx.actor()).allowed() {
-        Some(domain_paths::delete_cite_url(&ctx.config, cite.cite_id))
+    let delete = if DeleteCite::new(ctx.actor()).allowed() {
+        Some(delete_action(ctx, &cite, return_to))
     } else {
         None
     };
@@ -64,7 +70,24 @@ pub fn cite_view(ctx: &Ctx, cite: Cite, return_to: &str) -> CiteView {
         origin,
         voting,
         edit_url,
-        delete_url,
+        delete,
+    }
+}
+
+fn delete_action(ctx: &Ctx, cite: &Cite, return_to: &str) -> DeleteAction {
+    let return_to = if return_to == domain_paths::cite_url(&ctx.config, cite.cite_id) {
+        if cite.archived {
+            domain_paths::cites_url(&ctx.config)
+        } else {
+            domain_paths::cites_voting_url(&ctx.config)
+        }
+    } else {
+        return_to.to_owned()
+    };
+
+    DeleteAction {
+        url: domain_paths::delete_cite_url(&ctx.config, cite.cite_id),
+        return_to,
     }
 }
 

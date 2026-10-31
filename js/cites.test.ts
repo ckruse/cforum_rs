@@ -73,10 +73,11 @@ describe("cite voting", () => {
     button.click();
     await settle();
 
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/cites/1/vote",
-      expect.objectContaining({ body: JSON.stringify({ type: "up" }) }),
-    );
+    expect(fetch).toHaveBeenCalledWith(form.action, expect.anything());
+
+    const body = fetch.mock.calls[0]![1]!.body as URLSearchParams;
+    expect(body.get("type")).toBe("up");
+    expect(body.get("return_to")).toBe("/cites/voting");
     expect(form.ownerDocument.querySelector(".votes")!.textContent).toBe("+1Bewertung: +1");
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector(".vote-down")!.getAttribute("aria-pressed")).toBe("false");

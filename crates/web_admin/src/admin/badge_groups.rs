@@ -12,9 +12,8 @@ use cf_domains::{AppState, paths as domain_paths};
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use super::ConfirmInput;
 use crate::error::WebError;
-use crate::helpers;
+use crate::helpers::{self, ConfirmInput};
 use crate::middlewares::auth::Admin;
 use crate::middlewares::context::Ctx;
 use crate::views::admin::AdminSubnav;

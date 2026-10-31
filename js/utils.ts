@@ -29,21 +29,26 @@ export const postJson = <T>(url: string, body: unknown, signal?: AbortSignal): P
     body: JSON.stringify(body),
   });
 
-const formBody = (form: HTMLFormElement): URLSearchParams => {
+const formBody = (form: HTMLFormElement, submitter?: HTMLButtonElement): URLSearchParams => {
   const body = new URLSearchParams();
 
   for (const [name, value] of new FormData(form)) {
     if (typeof value === "string") body.append(name, value);
   }
 
+  if (submitter?.name) body.append(submitter.name, submitter.value);
+
   return body;
 };
 
-export const postForm = <T>(form: HTMLFormElement): Promise<Result<T>> =>
+export const postForm = <T>(
+  form: HTMLFormElement,
+  submitter?: HTMLButtonElement,
+): Promise<Result<T>> =>
   request<T>(form.action, {
     method: "POST",
     headers: { accept: "application/json" },
-    body: formBody(form),
+    body: formBody(form, submitter),
   });
 
 export const postFormForDocument = async (form: HTMLFormElement): Promise<Document | null> => {

@@ -1,6 +1,6 @@
 import { announce } from "./announce";
 import { citeFormSelector } from "./selectors";
-import { postJson } from "./utils";
+import { postForm } from "./utils";
 
 const MESSAGE_PATH = /^[\w-]+\/\d{4,}\/[a-z]{3}\/\d{1,2}\/[^/]+\/\d+$/;
 
@@ -64,9 +64,7 @@ const vote = async (
 ): Promise<void> => {
   button.disabled = true;
 
-  const result = await postJson<VoteResult>(`/api/cites/${cite.dataset.citeId}/vote`, {
-    type: button.value,
-  });
+  const result = await postForm<VoteResult>(form, button);
 
   button.disabled = false;
 

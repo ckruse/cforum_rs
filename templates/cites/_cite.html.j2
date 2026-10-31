@@ -62,13 +62,16 @@
     <time datetime="{{ helpers::iso_datetime(view.cite.created_at) }}" class="dt-accessed">{{ helpers::posting_date_post(ctx, view.cite.created_at) }}</time>
   </div>
 
-  {%- if view.edit_url.is_some() || view.delete_url.is_some() %}
+  {%- if view.edit_url.is_some() || view.delete.is_some() %}
   <div class="cf-cite-actions">
     {%- if let Some(url) = view.edit_url %}
     <a class="cf-btn" href="{{ url }}" aria-describedby="cite-{{ view.cite.cite_id }}-title">bearbeiten</a>
     {%- endif %}
-    {%- if let Some(url) = view.delete_url %}
-    <a class="cf-destructive-btn" href="{{ url }}" aria-describedby="cite-{{ view.cite.cite_id }}-title">löschen</a>
+    {%- if let Some(delete) = view.delete %}
+    <form class="cf-inline-form" method="post" action="{{ delete.url }}">
+      <input type="hidden" name="return_to" value="{{ delete.return_to }}">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Zitat wirklich löschen?" aria-describedby="cite-{{ view.cite.cite_id }}-title"><span data-confirm-label>löschen</span></button>
+    </form>
     {%- endif %}
   </div>
   {%- endif %}

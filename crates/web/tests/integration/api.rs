@@ -1,5 +1,5 @@
 use axum::http::{StatusCode, header};
-use cf_fixtures::{CiteBuilder, TagBuilder, TagSynonymBuilder, UserBuilder};
+use cf_fixtures::{TagBuilder, TagSynonymBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -142,32 +142,4 @@ async fn broken_uploads_are_not_reported_as_too_large(pool: PgPool) {
         .await;
 
     assert_eq!(StatusCode::BAD_REQUEST, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn vote_cite_returns_new_score_or_rejects_anonymous_users(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-    let cite = CiteBuilder::new().create(&pool).await;
-    let url = format!("/api/cites/{}/vote", cite.cite_id);
-
-    let app = App::new(pool).await;
-
-    let response = cf_fixtures::post(&url)
-        .json(&json!({ "type": "up" }))
-        .send(&app.router)
-        .await;
-    assert_eq!(StatusCode::FORBIDDEN, response.status());
-
-    let session = super::logged_in_session(&app.store, &user).await;
-    let response = cf_fixtures::post(&url)
-        .json(&json!({ "type": "up" }))
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
-    assert_eq!(body["vote"], "up");
-    assert_eq!(body["score_title"], "Bewertung: +1");
 }

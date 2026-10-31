@@ -1,9 +1,9 @@
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::debug_handler;
 use axum::extract::{Form, Path, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::{Json, debug_handler};
 use axum_extra::extract::Form as HtmlForm;
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
@@ -14,12 +14,12 @@ use serde::Deserialize;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::{self, PageLink};
+use crate::helpers::{self, ConfirmInput, PageLink};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::return_url::return_url;
 use crate::view_options::ViewOptions;
-use crate::views::cites::{CiteView, cite_view};
+use crate::views::cites::{CiteView, cite_view, vote_result};
 use crate::views::subnav::{NavLink, PageNav, Subnav};
 
 #[derive(Template, WebTemplate)]
@@ -143,6 +143,17 @@ pub async fn vote(
 
     let mut conn = state.pool.acquire().await?;
     cites::vote(cite.cite_id, user.user_id, form.r#type, &mut conn).await?;
+
+    if helpers::wants_json(&headers) {
+        let cite = CiteQuery::new()
+            .cite_id(cite_id)
+            .with_votes(true)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(WebError::NotFound)?;
+
+        return Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(vote_result(&ctx, &cite))).into_response());
+    }
 
     session.insert("flash", "Die Bewertung wurde gespeichert.").await?;
 
@@ -400,27 +411,27 @@ struct ConfirmDeleteTpl {
     cite_id: i64,
     action_url: String,
     cancel_url: String,
+    return_to: String,
 }
 
-#[debug_handler]
-pub async fn delete_confirm(
-    State(state): State<AppState>,
-    _user: CurrentUser,
-    ctx: Ctx,
-    Path(cite_id): Path<i64>,
-) -> Result<Response, WebError> {
-    let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
+#[derive(Debug, Deserialize)]
+pub struct DeleteForm {
+    #[serde(flatten)]
+    confirm: ConfirmInput,
+    #[serde(default)]
+    return_to: Option<String>,
+}
 
-    DeleteCite::new(ctx.actor()).check()?;
-
-    Ok(ConfirmDeleteTpl {
+fn confirm_page(ctx: Ctx, cite: &Cite, return_to: String) -> Response {
+    ConfirmDeleteTpl {
         title: format!("Zitat #{} löschen", cite.cite_id),
         cite_id: cite.cite_id,
         action_url: domain_paths::delete_cite_url(&ctx.config, cite.cite_id),
         cancel_url: domain_paths::cite_url(&ctx.config, cite.cite_id),
+        return_to,
         ctx,
     }
-    .into_response())
+    .into_response()
 }
 
 #[debug_handler]
@@ -429,16 +440,27 @@ pub async fn delete(
     CurrentUser(user): CurrentUser,
     ctx: Ctx,
     session: Session,
+    headers: HeaderMap,
     Path(cite_id): Path<i64>,
+    HtmlForm(form): HtmlForm<DeleteForm>,
 ) -> Result<Response, WebError> {
     let cite = cites::get_cite(cite_id, &state.pool).await?.ok_or(WebError::NotFound)?;
 
     DeleteCite::new(ctx.actor()).check()?;
+
+    let fallback = domain_paths::cites_url(&ctx.config);
+
+    if !form.confirm.confirmed() {
+        let return_to = return_url(&ctx.config, &headers, form.return_to.as_deref(), &fallback, None);
+        return Ok(confirm_page(ctx, &cite, return_to));
+    }
 
     let mut conn = state.pool.acquire().await?;
     cites::delete(&cite, user.user_id, &mut conn).await?.apply(&state).await;
 
     session.insert("flash", "Das Zitat wurde gelöscht.").await?;
 
-    Ok(Redirect::to(&domain_paths::cites_url(&ctx.config)).into_response())
+    let target = return_url(&ctx.config, &headers, form.return_to.as_deref(), &fallback, None);
+
+    Ok(Redirect::to(&target).into_response())
 }
