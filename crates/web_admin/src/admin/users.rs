@@ -267,7 +267,7 @@ pub async fn create(
     let data = AdminUserData::from(form);
     let mut conn = state.pool.acquire().await?;
 
-    let user = match accounts::create_admin_user(&data, nick_denylist(&ctx), admin.user_id, &mut conn).await {
+    let user = match accounts::create_admin_user(&data, nick_denylist(&ctx), Some(admin.user_id), &mut conn).await {
         Ok(user) => user,
 
         Err(CoreError::Validation(errors)) => {

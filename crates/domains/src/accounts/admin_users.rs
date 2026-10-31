@@ -317,7 +317,7 @@ fn unique_violation(err: &sqlx::Error) -> Option<CoreError> {
 pub async fn create_admin_user(
     data: &AdminUserData,
     nick_denylist: &[String],
-    actor_id: i64,
+    actor_id: Option<i64>,
     db: &mut PgConnection,
 ) -> Result<User, CoreError> {
     let mut tx = db.begin().await?;
@@ -349,7 +349,7 @@ pub async fn create_admin_user(
         Err(err) => return Err(unique_violation(&err).unwrap_or_else(|| err.into())),
     };
 
-    auditing::audit(&user, Act::Create, Some(actor_id), &mut tx).await?;
+    auditing::audit(&user, Act::Create, actor_id, &mut tx).await?;
 
     tx.commit().await?;
 
