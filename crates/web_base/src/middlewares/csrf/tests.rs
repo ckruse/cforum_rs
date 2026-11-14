@@ -1,4 +1,5 @@
 use axum::http::HeaderValue;
+use cf_domains::forums::ForumType;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -40,10 +41,16 @@ fn same_origin_decides_by_fetch_metadata_then_origin() {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn expected_origin_uses_blog_origin_for_blog_paths(pool: PgPool) {
+async fn expected_origin_uses_host_of_host_forum(pool: PgPool) {
+    let blog = cf_fixtures::ForumBuilder::new()
+        .forum_type(ForumType::Blog)
+        .host("blog.localhost:4001")
+        .create(&pool)
+        .await;
+    let forum = cf_fixtures::ForumBuilder::new().create(&pool).await;
     let state = cf_fixtures::app_state(pool).await;
 
-    assert_eq!(state.config.blog_origin(), expected_origin(&state, "/__blog/2026/01/post"));
-    assert_eq!(state.config.origin(), expected_origin(&state, "/login"));
-    assert_ne!(state.config.origin(), state.config.blog_origin());
+    assert_eq!(Some("http://blog.localhost:4001"), expected_origin(&state, Some(&blog)).as_deref());
+    assert_eq!(state.config.origin(), expected_origin(&state, Some(&forum)).as_deref());
+    assert_eq!(state.config.origin(), expected_origin(&state, None).as_deref());
 }

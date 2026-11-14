@@ -43,6 +43,7 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
+        .host("blog.localhost:4001")
         .standard_permission(PermissionType::Read)
         .create(&pool)
         .await;
@@ -50,8 +51,8 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
 
     let config = &app.state.config;
     let forum_origin = config.origin().unwrap();
-    let blog_origin = config.blog_origin().unwrap();
-    let blog_host = config.blog_hostname().unwrap();
+    let blog_origin = "http://blog.localhost:4001";
+    let blog_host = "blog.localhost:4001";
     let forum_host = forum_origin.split_once("://").unwrap().1;
 
     let cases = [

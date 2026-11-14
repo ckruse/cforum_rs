@@ -13,6 +13,7 @@ pub struct ForumBuilder {
     active: Option<bool>,
     position: Option<i32>,
     in_deletion: bool,
+    host: Option<String>,
 }
 
 impl ForumBuilder {
@@ -65,6 +66,11 @@ impl ForumBuilder {
         self
     }
 
+    pub fn host(mut self, host: impl Into<String>) -> Self {
+        self.host = Some(host.into());
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Forum
     where
         A: Acquire<'a, Database = Postgres>,
@@ -86,6 +92,7 @@ impl ForumBuilder {
             .and_then(|q| q.set("active", self.active.unwrap_or(true)))
             .and_then(|q| q.set("position", self.position.unwrap_or(0)))
             .and_then(|q| q.set("in_deletion", self.in_deletion))
+            .and_then(|q| q.set("host", self.host))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build forum fixture")

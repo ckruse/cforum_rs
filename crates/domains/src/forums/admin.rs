@@ -1,4 +1,5 @@
 use cf_core::CoreError;
+use cf_core::config::Config;
 use cf_core::validations::{self, FieldErrors};
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection, PgExecutor};
@@ -54,6 +55,7 @@ pub struct AdminListedForum {
     pub visible: bool,
     pub r#type: ForumType,
     pub in_deletion: bool,
+    pub host: Option<String>,
     pub threads: i64,
     pub messages: i64,
 }
@@ -73,6 +75,7 @@ pub async fn list_admin_forums(db: impl PgExecutor<'_>) -> Result<Vec<AdminListe
             f.visible,
             f.type AS "type: ForumType",
             f.in_deletion,
+            f.host,
             (SELECT COUNT(*) FROM threads t WHERE t.forum_id = f.forum_id) AS "threads!",
             (SELECT COUNT(*) FROM messages m WHERE m.forum_id = f.forum_id) AS "messages!"
         FROM forums f
@@ -122,6 +125,7 @@ pub struct ForumData {
     pub keywords: String,
     pub standard_permission: String,
     pub forum_type: String,
+    pub host: String,
     pub position: String,
     pub active: bool,
     pub visible: bool,
@@ -137,6 +141,7 @@ impl ForumData {
             keywords: forum.keywords.clone().unwrap_or_default(),
             standard_permission: forum.standard_permission.as_str().to_owned(),
             forum_type: forum.r#type.as_str().to_owned(),
+            host: forum.host.clone().unwrap_or_default(),
             position: forum.position.to_string(),
             active: forum.active,
             visible: forum.visible,
@@ -152,6 +157,7 @@ struct ValidForum<'a> {
     keywords: Option<&'a str>,
     standard_permission: PermissionType,
     forum_type: ForumType,
+    host: Option<String>,
     position: i32,
 }
 
@@ -172,6 +178,65 @@ async fn slug_taken(slug: &str, except: Option<i64>, db: impl PgExecutor<'_>) ->
     sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM forums WHERE slug = $1 AND forum_id IS DISTINCT FROM $2) AS "taken!""#,
         slug,
+        except
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+fn valid_host_format(host: &str) -> bool {
+    let (name, port) = match host.rsplit_once(':') {
+        Some((name, port)) => (name, Some(port)),
+        None => (host, None),
+    };
+
+    let valid_name = name.split('.').all(|label| {
+        !label.is_empty()
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    });
+
+    let valid_port = port.is_none_or(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
+
+    valid_name && valid_port
+}
+
+fn validate_host(errors: &mut FieldErrors, host: &str, forum_type: Option<ForumType>, config: &Config) {
+    match forum_type {
+        Some(ForumType::Blog) if host.is_empty() => {
+            errors.add("host", "Bitte geben Sie für ein Weblog einen Host an!");
+        }
+
+        Some(ForumType::Forum) if !host.is_empty() => {
+            errors.add("host", "Ein Host kann nur für Weblogs angegeben werden!");
+        }
+
+        _ => {}
+    }
+
+    if host.is_empty() {
+        return;
+    }
+
+    validations::max_length(errors, "host", Some(host), 255, "Der Host darf höchstens 255 Zeichen lang sein!");
+
+    if !valid_host_format(host) {
+        errors.add("host", "Bitte geben Sie einen gültigen Host ohne Schema und Pfad an (z. B. blog.example.org)!");
+    }
+
+    if config.host().is_some_and(|main| main.eq_ignore_ascii_case(host)) {
+        errors.add("host", "Der Host darf nicht der Host des Forums sein!");
+    }
+}
+
+async fn host_taken(host: &str, except: Option<i64>, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM forums WHERE lower(host) = $1 AND forum_id IS DISTINCT FROM $2) AS "taken!""#,
+        host,
         except
     )
     .fetch_one(db)
@@ -208,6 +273,7 @@ fn validate_slug(errors: &mut FieldErrors, slug: &str) {
 async fn validate<'a>(
     data: &'a ForumData,
     existing: Option<&Forum>,
+    config: &Config,
     db: &mut PgConnection,
 ) -> Result<ValidForum<'a>, CoreError> {
     let mut errors = FieldErrors::new();
@@ -269,6 +335,13 @@ async fn validate<'a>(
         errors.add("forum_type", "Bitte wählen Sie eine gültige Art aus!");
     }
 
+    let host = data.host.trim().to_ascii_lowercase();
+    validate_host(&mut errors, &host, forum_type, config);
+
+    if !host.is_empty() && host_taken(&host, existing.map(|forum| forum.forum_id), &mut *db).await? {
+        errors.add("host", "Der Host ist bereits vergeben!");
+    }
+
     let position = data.position.trim().parse::<i32>().ok();
 
     if position.is_none() {
@@ -292,36 +365,42 @@ async fn validate<'a>(
         keywords: if keywords.is_empty() { None } else { Some(keywords) },
         standard_permission,
         forum_type,
+        host: if host.is_empty() { None } else { Some(host) },
         position,
     })
 }
 
 fn unique_violation(err: sqlx::Error) -> CoreError {
-    let slug_conflict = err
-        .as_database_error()
-        .is_some_and(|db_err| db_err.constraint() == Some("forums_slug_idx"));
+    let constraint = err.as_database_error().and_then(|db_err| db_err.constraint());
 
-    if !slug_conflict {
-        return CoreError::from(err);
-    }
+    let (field, message) = match constraint {
+        Some("forums_slug_idx") => ("slug", "Der Slug ist bereits vergeben!"),
+        Some("forums_host_idx") => ("host", "Der Host ist bereits vergeben!"),
+        _ => return CoreError::from(err),
+    };
 
     let mut errors = FieldErrors::new();
-    errors.add("slug", "Der Slug ist bereits vergeben!");
+    errors.add(field, message);
 
     CoreError::Validation(errors)
 }
 
-pub async fn create_forum(data: &ForumData, actor_id: i64, db: &mut PgConnection) -> Result<Forum, CoreError> {
+pub async fn create_forum(
+    data: &ForumData,
+    actor_id: i64,
+    config: &Config,
+    db: &mut PgConnection,
+) -> Result<Forum, CoreError> {
     let mut tx = db.begin().await?;
-    let valid = validate(data, None, &mut tx).await?;
+    let valid = validate(data, None, config, &mut tx).await?;
 
     let forum = sqlx::query_as!(
         Forum,
         r#"
         INSERT INTO forums
-            (slug, short_name, name, description, keywords, standard_permission, type, position, active, visible,
-             created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+            (slug, short_name, name, description, keywords, standard_permission, type, host, position, active,
+             visible, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING *
         "#,
         valid.slug,
@@ -331,6 +410,7 @@ pub async fn create_forum(data: &ForumData, actor_id: i64, db: &mut PgConnection
         valid.keywords,
         valid.standard_permission as PermissionType,
         valid.forum_type as ForumType,
+        valid.host,
         valid.position,
         data.active,
         data.visible
@@ -350,6 +430,7 @@ pub async fn update_forum(
     forum_id: i64,
     data: &ForumData,
     actor_id: i64,
+    config: &Config,
     db: &mut PgConnection,
 ) -> Result<Option<Forum>, CoreError> {
     let mut tx = db.begin().await?;
@@ -363,7 +444,7 @@ pub async fn update_forum(
         return Ok(None);
     };
 
-    let valid = validate(data, Some(&existing), &mut tx).await?;
+    let valid = validate(data, Some(&existing), config, &mut tx).await?;
 
     let forum = sqlx::query_as!(
         Forum,
@@ -377,11 +458,12 @@ pub async fn update_forum(
             keywords = $5,
             standard_permission = $6,
             type = $7,
-            position = $8,
-            active = $9,
-            visible = $10,
+            host = $8,
+            position = $9,
+            active = $10,
+            visible = $11,
             updated_at = NOW() AT TIME ZONE 'utc'
-        WHERE forum_id = $11
+        WHERE forum_id = $12
         RETURNING *
         "#,
         valid.slug,
@@ -391,6 +473,7 @@ pub async fn update_forum(
         valid.keywords,
         valid.standard_permission as PermissionType,
         valid.forum_type as ForumType,
+        valid.host,
         valid.position,
         data.active,
         data.visible,

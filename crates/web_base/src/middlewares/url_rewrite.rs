@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use axum::extract::{Query, Request, State};
 use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
-use cf_domains::forums::ForumType;
+use cf_domains::forums::Forum;
 use serde::Deserialize;
 
 use crate::error::WebError;
@@ -14,22 +16,26 @@ mod tests;
 #[derive(Debug, Clone)]
 pub struct OriginalPath(pub String);
 
+#[derive(Debug, Clone)]
+pub struct HostForum(pub Arc<Forum>);
+
+const HOST_INDEPENDENT_PATHS: &[&str] = &["/ws"];
+
 pub async fn forum_slug(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     request.extensions_mut().insert(OriginalPath(path.clone()));
 
     let forums = state.forums();
 
-    if is_blog_host(&state, &request) {
-        let forum = forums.iter().find(|f| f.r#type == ForumType::Blog).cloned();
-
-        if let Some(forum) = forum {
-            if let Err(response) = set_path(&mut request, &format!("/__blog{}", path)) {
-                return *response;
-            }
-
-            request.extensions_mut().insert(forum);
+    if let Some(forum) = host_forum(&forums, &request) {
+        if !HOST_INDEPENDENT_PATHS.contains(&path.as_str())
+            && let Err(response) = set_path(&mut request, &blog_path(&path))
+        {
+            return *response;
         }
+
+        request.extensions_mut().insert(HostForum(forum.clone()));
+        request.extensions_mut().insert(forum);
     } else {
         let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
         let forum = forums.iter().find(|f| f.slug == first).cloned();
@@ -44,6 +50,13 @@ pub async fn forum_slug(State(state): State<AppState>, mut request: Request, nex
     }
 
     next.run(request).await
+}
+
+fn blog_path(path: &str) -> String {
+    match path {
+        "/" => "/__blog".to_owned(),
+        _ => format!("/__blog{path}"),
+    }
 }
 
 fn set_path(request: &mut Request, path: &str) -> Result<(), Box<Response>> {
@@ -61,17 +74,22 @@ fn set_path(request: &mut Request, path: &str) -> Result<(), Box<Response>> {
     }
 }
 
-pub fn is_blog_host(state: &AppState, request: &Request) -> bool {
+pub fn host_forum(forums: &[Arc<Forum>], request: &Request) -> Option<Arc<Forum>> {
     let host = request
         .headers()
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())
-        .or_else(|| request.uri().authority().map(|a| a.as_str()));
+        .or_else(|| request.uri().authority().map(|a| a.as_str()))?;
 
-    match (host, state.config.blog_hostname()) {
-        (Some(host), Some(blog)) => host.eq_ignore_ascii_case(blog),
-        _ => false,
-    }
+    forums
+        .iter()
+        .find(|forum| {
+            forum
+                .host
+                .as_deref()
+                .is_some_and(|forum_host| forum_host.eq_ignore_ascii_case(host))
+        })
+        .cloned()
 }
 
 #[derive(Debug, Deserialize)]

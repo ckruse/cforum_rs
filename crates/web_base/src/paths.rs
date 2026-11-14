@@ -117,6 +117,53 @@ pub fn archive_url(ctx: &Ctx, forum: Option<&Forum>) -> String {
     with_params(&domain::archive_url(&ctx.config, forum), &ctx.url_flags, &[])
 }
 
+fn blog_or_forum(ctx: &Ctx, forum: &Forum, url: Option<String>) -> String {
+    let url = url.unwrap_or_else(|| domain::forum_url(&ctx.config, Some(forum)));
+    with_params(&url, &ctx.url_flags, &[])
+}
+
+pub fn blog_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_url(&ctx.config, forum))
+}
+
+pub fn blog_article_url(ctx: &Ctx, forum: &Forum, thread: &Thread) -> String {
+    let url = domain::blog_article_url(&ctx.config, forum, thread)
+        .unwrap_or_else(|| domain::thread_url(&ctx.config, Some(forum), thread));
+
+    with_params(&url, &ctx.url_flags, &[])
+}
+
+pub fn blog_comment_url(ctx: &Ctx, forum: &Forum, thread: &Thread, message_id: i64) -> String {
+    let url = domain::blog_comment_url(&ctx.config, forum, thread, message_id)
+        .unwrap_or_else(|| domain::message_url(&ctx.config, Some(forum), thread, message_id));
+
+    with_params(&url, &ctx.url_flags, &[])
+}
+
+pub fn blog_archive_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_archive_url(&ctx.config, forum))
+}
+
+pub fn blog_archive_month_url(ctx: &Ctx, forum: &Forum, year: i16, month: u8) -> String {
+    blog_or_forum(ctx, forum, domain::blog_archive_month_url(&ctx.config, forum, year, month))
+}
+
+pub fn blog_tags_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_tags_url(&ctx.config, forum))
+}
+
+pub fn blog_tag_url(ctx: &Ctx, forum: &Forum, slug: &str) -> String {
+    blog_or_forum(ctx, forum, domain::blog_tag_url(&ctx.config, forum, slug))
+}
+
+pub fn blog_atom_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_atom_url(&ctx.config, forum))
+}
+
+pub fn blog_rss_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_rss_url(&ctx.config, forum))
+}
+
 pub fn message_url(ctx: &Ctx, forum: Option<&Forum>, thread: &Thread, message_id: i64) -> String {
     with_params(&domain::message_url(&ctx.config, forum, thread, message_id), &ctx.url_flags, &[])
 }

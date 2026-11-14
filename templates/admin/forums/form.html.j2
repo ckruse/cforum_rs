@@ -54,6 +54,8 @@
         </select>
       </div>
 
+      {{ form_fields::text_field("host", "Host", data.host, "text", 255, "", false, "Nur für Weblogs: Host, unter dem das Weblog erreichbar ist (z. B. blog.selfhtml.org), ohne Schema und Pfad.", "autocapitalize=\"none\" spellcheck=\"false\"") }}
+
       {{ form_fields::text_field("position", "Position", data.position, "number", 0, "", true, "Foren werden aufsteigend nach Position sortiert.", "step=\"1\" inputmode=\"numeric\"") }}
     </fieldset>
 
@@ -63,6 +65,9 @@
       {%- if let Some(forum) = forum %}
       <a class="cf-btn" href="{{ cf_domains::paths::admin_forum_settings_url(ctx.config, forum.forum_id.clone()) }}">Einstellungen</a>
       <a class="cf-btn" href="{{ paths::forum_url(ctx, Some(forum)) }}">Forum ansehen</a>
+      {%- if forum.host.is_some() %}
+      <a class="cf-btn" href="{{ paths::blog_url(ctx, forum) }}">Weblog ansehen</a>
+      {%- endif %}
       <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">Forum löschen</a>
       {%- endif %}
     </p>

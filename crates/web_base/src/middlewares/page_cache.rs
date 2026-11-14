@@ -17,7 +17,7 @@ use jiff::fmt::rfc2822::{DateTimeParser, DateTimePrinter};
 use crate::SESSION_COOKIE;
 use crate::middlewares::context::{ANONYMOUS_COOKIE, Anonymous};
 use crate::middlewares::remember_me;
-use crate::middlewares::url_rewrite::is_blog_host;
+use crate::middlewares::url_rewrite::host_forum;
 use crate::page_cache::PageKind;
 use crate::view_options::{ViewOptions, cookie};
 
@@ -90,16 +90,20 @@ fn cache_key(state: &AppState, request: &Request) -> Option<Lookup> {
         return None;
     }
 
-    let blog = is_blog_host(state, request);
+    let forums = state.forums();
+
+    if host_forum(&forums, request).is_some() {
+        return None;
+    }
+
     let path = request.uri().path();
-    let kind = PageKind::classify(path, &state.forums(), blog);
+    let kind = PageKind::classify(path, &forums);
 
     if kind == PageKind::Other {
         return None;
     }
 
-    let site = if blog { Site::Blog } else { Site::Forum };
-    let key = CacheKey::new(site, path, &options.variant(kind.dims()))?;
+    let key = CacheKey::new(Site::Forum, path, &options.variant(kind.dims()))?;
 
     Some(Lookup {
         key,

@@ -3,17 +3,18 @@ use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
+use cf_domains::forums::Forum;
 
 use crate::error::WebError;
+use crate::middlewares::url_rewrite::HostForum;
 
 #[cfg(test)]
 mod tests;
 
-pub fn expected_origin<'a>(state: &'a AppState, path: &'a str) -> Option<&'a str> {
-    if path.starts_with("/__blog") {
-        state.config.blog_origin()
-    } else {
-        state.config.origin()
+pub fn expected_origin(state: &AppState, host_forum: Option<&Forum>) -> Option<String> {
+    match host_forum.and_then(|forum| forum.host.as_deref()) {
+        Some(host) => Some(state.config.origin_for_host(host)),
+        None => state.config.origin().map(str::to_owned),
     }
 }
 
@@ -30,7 +31,17 @@ pub fn same_origin(headers: &HeaderMap, expected: Option<&str>) -> bool {
 
 pub async fn protect(State(state): State<AppState>, request: Request, next: Next) -> Response {
     if matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS)
-        || same_origin(request.headers(), expected_origin(&state, request.uri().path()))
+        || same_origin(
+            request.headers(),
+            expected_origin(
+                &state,
+                request
+                    .extensions()
+                    .get::<HostForum>()
+                    .map(|HostForum(forum)| forum.as_ref()),
+            )
+            .as_deref(),
+        )
     {
         return next.run(request).await;
     }

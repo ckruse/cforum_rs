@@ -15,6 +15,7 @@
         <tr role="row">
           <th scope="col" role="columnheader">Name</th>
           <th scope="col" role="columnheader">Slug</th>
+          <th scope="col" role="columnheader">Host</th>
           <th scope="col" role="columnheader">Standard-Recht</th>
           <th scope="col" role="columnheader">Zustand</th>
           <th scope="col" role="columnheader" class="numeric">Position</th>
@@ -32,6 +33,7 @@
             {%- if is_blog(forum) %} <span class="cf-admin-tag">{{ kind(forum) }}</span>{% endif -%}
           </th>
           <td role="cell" class="slug"><span class="cell-label" aria-hidden="true">Slug: </span><code>{{ forum.slug }}</code></td>
+          <td role="cell" class="host">{% if let Some(host) = forum.host %}<span class="cell-label" aria-hidden="true">Host: </span><code>{{ host }}</code>{% endif %}</td>
           <td role="cell"><span class="cell-label" aria-hidden="true">Standard-Recht: </span>{{ permission(forum) }}</td>
           <td role="cell"><span class="cell-label" aria-hidden="true">Zustand: </span>
             {%- if forum.in_deletion %}<span class="cf-admin-warning">wird gelöscht</span>
@@ -48,6 +50,9 @@
               <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_forum_url(ctx.config, forum.forum_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
               <li><a class="cf-btn" href="{{ cf_domains::paths::admin_forum_settings_url(ctx.config, forum.forum_id.clone()) }}">Einstellungen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
               <li><a class="cf-btn" href="{{ view_url(forum) }}">ansehen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              {%- if let Some(url) = blog_url(forum) %}
+              <li><a class="cf-btn" href="{{ url }}">Weblog ansehen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
+              {%- endif %}
               <li><a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_forum_url(ctx.config, forum.forum_id.clone()) }}">löschen<span class="visually-hidden"> ({{ forum.name }})</span></a></li>
             </ul>
             {%- endif %}

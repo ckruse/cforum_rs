@@ -380,3 +380,63 @@ fn every_top_level_route_is_a_reserved_forum_slug() {
 
     assert_eq!(Vec::<String>::new(), missing);
 }
+
+fn blog_form<'a>(slug: &'a str, forum_type: &'a str, host: &'a str) -> Vec<(&'a str, &'a str)> {
+    vec![
+        ("name", "Weblog"),
+        ("short_name", "Weblog"),
+        ("slug", slug),
+        ("description", "Artikel"),
+        ("standard_permission", "read"),
+        ("forum_type", forum_type),
+        ("host", host),
+        ("position", "3"),
+        ("active", "true"),
+        ("visible", "true"),
+    ]
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn admin_creates_blog_with_normalized_host(pool: PgPool) {
+    let admin = admin(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(&app, &admin, "/admin/forums", &blog_form("weblog", "blog", " Blog.Example.org:8080 ")).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let host: Option<String> = sqlx::query_scalar("SELECT host FROM forums WHERE slug = 'weblog'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(Some("blog.example.org:8080".to_owned()), host);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn admin_rejects_invalid_hosts(pool: PgPool) {
+    let admin = admin(&pool).await;
+    ForumBuilder::new()
+        .slug("vergeben")
+        .forum_type(forums::ForumType::Blog)
+        .host("taken.example.org")
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    for (forum_type, host, message) in [
+        ("blog", "", "Bitte geben Sie für ein Weblog einen Host an!"),
+        ("forum", "blog.example.org", "Ein Host kann nur für Weblogs angegeben werden!"),
+        ("blog", "https://blog.example.org", "Bitte geben Sie einen gültigen Host"),
+        ("blog", "Taken.Example.org", "Der Host ist bereits vergeben!"),
+        ("blog", "LOCALHOST:4001", "Der Host darf nicht der Host des Forums sein!"),
+    ] {
+        let response = post(&app, &admin, "/admin/forums", &blog_form("neu", forum_type, host)).await;
+
+        assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{forum_type}/{host}");
+
+        let body = super::body_text(response).await;
+
+        assert!(body.contains(message), "{forum_type}/{host}");
+    }
+}

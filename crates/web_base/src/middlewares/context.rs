@@ -18,7 +18,7 @@ use tower_sessions::Session;
 
 use crate::csp::OwnAssets;
 use crate::error::WebError;
-use crate::middlewares::url_rewrite::OriginalPath;
+use crate::middlewares::url_rewrite::{HostForum, OriginalPath};
 use crate::url_flags::{UrlFlags, url_flags};
 use crate::view_options::cookie;
 use crate::views;
@@ -78,11 +78,10 @@ impl Deref for Ctx {
 }
 
 impl Ctx {
-    pub fn site_name(&self) -> &'static str {
-        if self.is_blog {
-            "SELFHTML Blog"
-        } else {
-            "SELFHTML Forum"
+    pub fn site_name(&self) -> &str {
+        match self.current_forum.as_deref() {
+            Some(forum) if self.is_blog => &forum.name,
+            _ => "SELFHTML Forum",
         }
     }
 
@@ -239,7 +238,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         original_path,
         header_search_sections,
         motds: motds(&state.settings(None), &state.settings(current_forum.as_ref().map(|f| f.forum_id))),
-        is_blog: request.uri().path().starts_with("/__blog"),
+        is_blog: request.extensions().get::<HostForum>().is_some(),
         own_assets: true,
         access_generation,
         config: state.config.clone(),

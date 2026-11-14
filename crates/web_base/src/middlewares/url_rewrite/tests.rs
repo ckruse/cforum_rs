@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::middleware::from_fn_with_state;
 use axum::{Json, Router};
-use cf_domains::forums::Forum;
+use cf_domains::forums::{Forum, ForumType};
 use cf_fixtures::ForumBuilder;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -12,12 +12,14 @@ use super::*;
 
 const FORUM_HOST: &str = "localhost:4001";
 const BLOG_HOST: &str = "blog.localhost:4001";
+const OTHER_BLOG_HOST: &str = "weblog.localhost:4001";
 
 async fn echo(request: Request) -> Json<Value> {
     Json(json!({
         "uri": request.uri().to_string(),
         "forum": request.extensions().get::<Arc<Forum>>().map(|forum| forum.slug.clone()),
         "original_path": request.extensions().get::<OriginalPath>().map(|OriginalPath(path)| path.clone()),
+        "host_forum": request.extensions().get::<HostForum>().map(|HostForum(forum)| forum.slug.clone()),
     }))
 }
 
@@ -44,7 +46,7 @@ async fn rewrites_forum_slug_to_all(pool: PgPool) {
 
     for (uri, rewritten, original_path) in cases {
         assert_eq!(
-            json!({ "uri": rewritten, "forum": "self", "original_path": original_path }),
+            json!({ "uri": rewritten, "forum": "self", "original_path": original_path, "host_forum": null }),
             rewrite(&state, FORUM_HOST, uri).await,
             "{uri}"
         );
@@ -58,7 +60,7 @@ async fn leaves_other_paths_alone(pool: PgPool) {
 
     for uri in ["/login", "/", "/selfish/x"] {
         assert_eq!(
-            json!({ "uri": uri, "forum": null, "original_path": uri }),
+            json!({ "uri": uri, "forum": null, "original_path": uri, "host_forum": null }),
             rewrite(&state, FORUM_HOST, uri).await,
             "{uri}"
         );
@@ -66,28 +68,59 @@ async fn leaves_other_paths_alone(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn blog_host_maps_to_blog_forum(pool: PgPool) {
+async fn host_maps_to_forum_with_that_host(pool: PgPool) {
     let without_blog = cf_fixtures::app_state(pool.clone()).await;
     assert_eq!(
-        json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post" }),
+        json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post", "host_forum": null }),
         rewrite(&without_blog, BLOG_HOST, "/2026/post").await
     );
 
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
+        .host(BLOG_HOST)
+        .create(&pool)
+        .await;
+    ForumBuilder::new()
+        .slug("other-blog")
+        .forum_type(ForumType::Blog)
+        .host(OTHER_BLOG_HOST)
         .create(&pool)
         .await;
     let state = cf_fixtures::app_state(pool).await;
 
-    assert_eq!(
-        json!({ "uri": "/__blog/2026/post", "forum": "blog", "original_path": "/2026/post" }),
-        rewrite(&state, BLOG_HOST, "/2026/post").await
-    );
-    assert_eq!(
-        json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post" }),
-        rewrite(&state, FORUM_HOST, "/2026/post").await
-    );
+    let cases = [
+        (
+            BLOG_HOST,
+            "/2026/post",
+            json!({ "uri": "/__blog/2026/post", "forum": "blog", "original_path": "/2026/post", "host_forum": "blog" }),
+        ),
+        (
+            "BLOG.localhost:4001",
+            "/",
+            json!({ "uri": "/__blog", "forum": "blog", "original_path": "/", "host_forum": "blog" }),
+        ),
+        (
+            OTHER_BLOG_HOST,
+            "/feed/rss",
+            json!({ "uri": "/__blog/feed/rss", "forum": "other-blog", "original_path": "/feed/rss", "host_forum": "other-blog" }),
+        ),
+        (BLOG_HOST, "/ws", json!({ "uri": "/ws", "forum": "blog", "original_path": "/ws", "host_forum": "blog" })),
+        (
+            FORUM_HOST,
+            "/2026/post",
+            json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post", "host_forum": null }),
+        ),
+        (
+            FORUM_HOST,
+            "/blog/2026/post",
+            json!({ "uri": "/all/2026/post", "forum": "blog", "original_path": "/blog/2026/post", "host_forum": null }),
+        ),
+    ];
+
+    for (host, uri, expected) in cases {
+        assert_eq!(expected, rewrite(&state, host, uri).await, "{host}{uri}");
+    }
 }
 
 async fn rewrite_legacy(uri: &str) -> String {

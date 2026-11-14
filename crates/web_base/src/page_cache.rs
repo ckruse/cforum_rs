@@ -29,16 +29,8 @@ pub enum PageKind {
 }
 
 impl PageKind {
-    pub fn classify(path: &str, forums: &[Arc<Forum>], blog: bool) -> Self {
+    pub fn classify(path: &str, forums: &[Arc<Forum>]) -> Self {
         let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
-
-        if blog {
-            return match segments.as_slice() {
-                ["archive"] => PageKind::ArchiveYears,
-                [year, month] if is_year(year) && is_month(month) => PageKind::ArchiveThreads,
-                _ => PageKind::Other,
-            };
-        }
 
         match segments.as_slice() {
             ["tags"] => return PageKind::Tags,

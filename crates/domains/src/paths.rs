@@ -269,6 +269,61 @@ pub fn message_url_for_slug(config: &Config, forum: Option<&Forum>, thread_slug:
     url
 }
 
+pub fn blog_url(config: &Config, forum: &Forum) -> Option<String> {
+    let host = forum.host.as_deref()?;
+    let mut url = config.origin_for_host(host);
+    url.push('/');
+
+    Some(url)
+}
+
+fn blog_path_url(config: &Config, forum: &Forum, path: &str) -> Option<String> {
+    let mut url = blog_url(config, forum)?;
+    url.push_str(path.trim_start_matches('/'));
+
+    Some(url)
+}
+
+pub fn blog_article_url(config: &Config, forum: &Forum, thread: &Thread) -> Option<String> {
+    blog_path_url(config, forum, &thread.slug)
+}
+
+pub fn blog_comment_url(config: &Config, forum: &Forum, thread: &Thread, message_id: i64) -> Option<String> {
+    let mut url = blog_article_url(config, forum, thread)?;
+    url.push_str(&format!("#m{message_id}"));
+
+    Some(url)
+}
+
+pub fn blog_archive_url(config: &Config, forum: &Forum) -> Option<String> {
+    blog_path_url(config, forum, "archive")
+}
+
+pub fn blog_archive_month_url(config: &Config, forum: &Forum, year: i16, month: u8) -> Option<String> {
+    let month = match usize::from(month).checked_sub(1).and_then(|idx| MONTHS.get(idx)) {
+        Some(name) => (*name).to_owned(),
+        None => month.to_string(),
+    };
+
+    blog_path_url(config, forum, &format!("{year}/{month}"))
+}
+
+pub fn blog_tags_url(config: &Config, forum: &Forum) -> Option<String> {
+    blog_path_url(config, forum, "tags")
+}
+
+pub fn blog_tag_url(config: &Config, forum: &Forum, slug: &str) -> Option<String> {
+    blog_path_url(config, forum, &format!("tags/{slug}"))
+}
+
+pub fn blog_atom_url(config: &Config, forum: &Forum) -> Option<String> {
+    blog_path_url(config, forum, "feed/atom")
+}
+
+pub fn blog_rss_url(config: &Config, forum: &Forum) -> Option<String> {
+    blog_path_url(config, forum, "feed/rss")
+}
+
 const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')

@@ -226,6 +226,7 @@
   }
 
   .slug,
+  .host,
   .redirection-destination,
   .redirection-comment {
     overflow-wrap: anywhere;

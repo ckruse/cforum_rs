@@ -34,6 +34,7 @@ fn forum(forum_id: i64, standard_permission: PermissionType) -> Forum {
         created_at: timestamp(),
         updated_at: timestamp(),
         in_deletion: false,
+        host: None,
     }
 }
 

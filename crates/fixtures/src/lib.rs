@@ -69,7 +69,6 @@ pub fn config() -> Config {
         secure_cookies: false,
         cookie_domain: None,
         base_url: "http://localhost:4001".to_owned(),
-        blog_base_url: "http://blog.localhost:4001".to_owned(),
         static_dir: "./static".into(),
         uploads_dir: "./uploads".into(),
         media_dir: std::env::temp_dir().join(format!("cf-test-media-{}-{}", std::process::id(), next_id())),

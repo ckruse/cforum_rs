@@ -43,7 +43,13 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>) -> String {
 
     let mut img = vec!["data:".to_owned()];
     img.extend(config.csp_img_sources.iter().cloned());
-    img.extend(config.blog_origin().map(str::to_owned));
+    img.extend(
+        state
+            .forums()
+            .iter()
+            .filter_map(|forum| forum.host.as_deref())
+            .map(|host| config.origin_for_host(host)),
+    );
 
     let connect = forum.and_then(websocket).into_iter().collect();
 

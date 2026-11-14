@@ -52,6 +52,13 @@ impl IndexTpl {
     fn view_url(&self, forum: &AdminListedForum) -> String {
         format!("{}{}", domain_paths::root_url(&self.ctx.config), forum.slug)
     }
+
+    fn blog_url(&self, forum: &AdminListedForum) -> Option<String> {
+        forum
+            .host
+            .as_deref()
+            .map(|host| format!("{}/", self.ctx.config.origin_for_host(host)))
+    }
 }
 
 #[debug_handler]
@@ -83,6 +90,8 @@ pub struct ForumForm {
     #[serde(default)]
     forum_type: String,
     #[serde(default)]
+    host: String,
+    #[serde(default)]
     position: String,
     #[serde(default)]
     active: Vec<String>,
@@ -106,12 +115,13 @@ impl From<ForumForm> for ForumData {
             keywords: form.keywords,
             standard_permission: form.standard_permission,
             forum_type: form.forum_type,
+            host: form.host,
             position: form.position,
         }
     }
 }
 
-const FIELDS: [(&str, &str); 8] = [
+const FIELDS: [(&str, &str); 9] = [
     ("name", "Name"),
     ("short_name", "Kurzname"),
     ("slug", "Slug"),
@@ -119,6 +129,7 @@ const FIELDS: [(&str, &str); 8] = [
     ("keywords", "Schlüsselwörter"),
     ("standard_permission", "Standard-Recht"),
     ("forum_type", "Art"),
+    ("host", "Host"),
     ("position", "Position"),
 ];
 
@@ -253,7 +264,7 @@ pub async fn create(
     let data = ForumData::from(form);
     let mut conn = state.pool.acquire().await?;
 
-    let forum = match forums::create_forum(&data, admin.user_id, &mut conn).await {
+    let forum = match forums::create_forum(&data, admin.user_id, &state.config, &mut conn).await {
         Ok(forum) => forum,
 
         Err(CoreError::Validation(errors)) => {
@@ -311,7 +322,7 @@ pub async fn update(
     let data = ForumData::from(form);
     let mut conn = state.pool.acquire().await?;
 
-    let updated = match forums::update_forum(forum.forum_id, &data, admin.user_id, &mut conn).await {
+    let updated = match forums::update_forum(forum.forum_id, &data, admin.user_id, &state.config, &mut conn).await {
         Ok(Some(updated)) => updated,
         Ok(None) => return in_deletion_redirect(&ctx, &session).await,
 

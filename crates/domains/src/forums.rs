@@ -58,6 +58,7 @@ pub struct Forum {
     pub created_at: DateTime,
     pub updated_at: DateTime,
     pub in_deletion: bool,
+    pub host: Option<String>,
 }
 
 impl Auditable for Forum {

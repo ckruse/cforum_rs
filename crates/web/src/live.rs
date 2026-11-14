@@ -306,7 +306,13 @@ pub async fn socket(
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response {
-    if !csrf::same_origin(&headers, csrf::expected_origin(&state, &ctx.original_path)) {
+    let host_forum = if ctx.is_blog {
+        ctx.current_forum.as_deref()
+    } else {
+        None
+    };
+
+    if !csrf::same_origin(&headers, csrf::expected_origin(&state, host_forum).as_deref()) {
         return StatusCode::FORBIDDEN.into_response();
     }
 

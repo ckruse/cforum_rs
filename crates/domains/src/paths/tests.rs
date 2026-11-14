@@ -33,6 +33,7 @@ fn forum(slug: &str) -> Forum {
         created_at: now,
         updated_at: now,
         in_deletion: false,
+        host: None,
     }
 }
 

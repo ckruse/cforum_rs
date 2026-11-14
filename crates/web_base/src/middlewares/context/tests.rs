@@ -145,6 +145,7 @@ async fn context_describes_request(pool: PgPool) {
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
+        .host(BLOG_HOST)
         .standard_permission(PermissionType::Read)
         .create(&pool)
         .await;
