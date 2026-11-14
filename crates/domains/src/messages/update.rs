@@ -131,7 +131,7 @@ pub async fn update_message(
             problematic_site = $6,
             author = CASE WHEN $7 THEN $8 ELSE author END,
             flags = jsonb_set(COALESCE(flags, '{}'::jsonb), '{mentions}', $9),
-            format = 'markdown',
+            format = CASE WHEN format = 'markdown-blog' THEN format ELSE 'markdown' END,
             editor_id = $10,
             edit_author = $11,
             updated_at = $12

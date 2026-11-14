@@ -227,3 +227,26 @@ async fn versions_of_deleted_messages_are_not_found(pool: PgPool) {
     let response = request(&app, &path, &setup.owner, None).await;
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn edits_keep_the_markdown_blog_format(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let message = MessageBuilder::new()
+        .parent(&setup.message)
+        .user_id(setup.owner.user_id)
+        .author("Rolf B")
+        .subject("Flexbox zentrieren")
+        .content("<b>alter</b> Text")
+        .format(MessageFormat::MarkdownBlog)
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let path = format!("/{}{SLUG}/{}/edit", setup.forum.slug, message.message_id);
+    let response = request(&app, &path, &setup.owner, Some(&form("Rolf B"))).await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let stored = stored(&pool, &message).await;
+    assert_eq!("neuer Text mit mehr Inhalt", stored.content);
+    assert_eq!("markdown-blog", stored.format);
+}
