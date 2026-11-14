@@ -1,4 +1,6 @@
 .cf-archive-year-month-list {
+  overflow-wrap: normal;
+
   &,
   & * {
     margin: 0;
@@ -29,11 +31,15 @@
   }
 
   .full-month {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  s {
-    text-decoration: none;
+  .no-entries {
     color: var(--muted);
   }
 }
@@ -59,7 +65,12 @@
     }
 
     .full-month {
-      display: inline;
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
     }
 
     & > li ul {

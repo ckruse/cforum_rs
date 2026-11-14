@@ -10,23 +10,6 @@
   {%- if years.is_empty() %}
   <p class="empty">Keine Threads vorhanden.</p>
   {%- else %}
-  <ul class="cf-archive-year-month-list">
-    {%- for year in years %}
-    <li>
-      <h2>{{ year.year }}</h2>
-      <ul>
-        {%- for month in year.months %}
-        <li>
-          {%- if let Some(url) = month.url -%}
-            <a href="{{ url }}">{{ month.short }}<span class="full-month">{{ month.rest }}</span></a>
-          {%- else -%}
-            <s>{{ month.short }}<span class="full-month">{{ month.rest }}</span></s>
-          {%- endif -%}
-        </li>
-        {%- endfor %}
-      </ul>
-    </li>
-    {%- endfor %}
-  </ul>
+  {% include "archive/_years.html.j2" %}
   {%- endif %}
 {% endblock %}

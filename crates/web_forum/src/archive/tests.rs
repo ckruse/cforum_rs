@@ -1,4 +1,3 @@
-use jiff::civil::date;
 use pretty_assertions::assert_eq;
 
 use super::*;
@@ -20,18 +19,4 @@ fn parse_month_accepts_lowercase_names() {
     for invalid in ["", "01", "Jan", "foo", "january"] {
         assert_eq!(None, parse_month(invalid), "{invalid}");
     }
-}
-
-#[test]
-fn group_years_newest_year_first_months_ascending() {
-    let months = [date(2024, 3, 1), date(2024, 1, 1), date(2023, 12, 1), date(2025, 7, 1)];
-
-    assert_eq!(vec![(2025, vec![7]), (2024, vec![1, 3]), (2023, vec![12])], group_years(&months));
-}
-
-#[test]
-fn split_month_name_after_three_chars() {
-    assert_eq!(("Jan", "uar"), split_month_name("Januar"));
-    assert_eq!(("Mär", "z"), split_month_name("März"));
-    assert_eq!(("Mai", ""), split_month_name("Mai"));
 }

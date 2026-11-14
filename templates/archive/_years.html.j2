@@ -1,0 +1,18 @@
+  <ul class="cf-archive-year-month-list">
+    {%- for year in years %}
+    <li>
+      <h2>{{ year.year }}</h2>
+      <ul>
+        {%- for month in year.months %}
+        <li>
+          {%- if let Some(url) = month.url -%}
+            <a href="{{ url }}">{{ month.short }}<span class="full-month">{{ month.rest }}</span></a>
+          {%- else -%}
+            <span class="no-entries">{{ month.short }}<span class="full-month">{{ month.rest }}</span></span>
+          {%- endif -%}
+        </li>
+        {%- endfor %}
+      </ul>
+    </li>
+    {%- endfor %}
+  </ul>
