@@ -4,6 +4,7 @@ use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, utf8_percent_encode
 
 use crate::accounts::HasAvatar;
 use crate::forums::Forum;
+use crate::messages::Message;
 use crate::tags::Tag;
 use crate::tags::synonyms::Synonym;
 use crate::threads::Thread;
@@ -267,6 +268,14 @@ pub fn message_url_for_slug(config: &Config, forum: Option<&Forum>, thread_slug:
     url.push_str(&format!("/{message_id}#m{message_id}"));
 
     url
+}
+
+pub fn thumbnail_url(config: &Config, message: &Message) -> Option<String> {
+    let file = message.thumbnail.as_deref().filter(|file| !file.is_empty())?;
+    let base = config.thumbnail_url.trim_end_matches('/');
+    let file = utf8_percent_encode(file, PATH_SEGMENT);
+
+    Some(format!("{base}/{}/{file}", message.message_id))
 }
 
 pub fn blog_url(config: &Config, forum: &Forum) -> Option<String> {

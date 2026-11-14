@@ -84,6 +84,9 @@
 
   {%- if excerpt.is_some() || content.is_some() %}
   <div class="cf-posting-content{% if message.deleted %} deleted{% endif %}">
+    {%- if let Some(src) = thumbnail %}
+    <img src="{{ src }}" class="cf-weblog-article-thumbnail" alt="{{ thumbnail_alt }}">
+    {%- endif %}
     {%- if let Some(excerpt) = excerpt %}
     {{ excerpt|safe }}
     {%- endif %}

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use askama::Template;
-use cf_domains::forums::Forum;
+use cf_domains::forums::{Forum, ForumType};
 use cf_domains::messages::rendering::settings_markdown_config;
 use cf_domains::messages::votes::VoteState;
 use cf_domains::messages::{Message, MessageFormat};
@@ -53,6 +53,8 @@ pub struct Posting<'a> {
     versions_url: Option<String>,
     moderation: Option<String>,
     problematic_site: Option<&'a str>,
+    thumbnail: Option<String>,
+    thumbnail_alt: &'a str,
     excerpt: Option<String>,
     content: Option<String>,
     permalink: String,
@@ -255,6 +257,13 @@ impl<'a> PostingBuilder<'a> {
             classes.push("active");
         }
 
+        let weblog_article =
+            message.parent_id.is_none() && self.forum.is_some_and(|forum| forum.r#type == ForumType::Blog);
+
+        if weblog_article {
+            classes.push("cf-weblog-article");
+        }
+
         if self.thread.archived {
             classes.push("archived");
         } else if message.message_id != self.active
@@ -320,6 +329,12 @@ impl<'a> PostingBuilder<'a> {
             } else {
                 None
             },
+            thumbnail: if show_body && weblog_article {
+                domain_paths::thumbnail_url(&self.ctx.config, message)
+            } else {
+                None
+            },
+            thumbnail_alt: message.thumbnail_alt.as_deref().unwrap_or_default(),
             excerpt: if show_body {
                 message.excerpt.as_deref().filter(|e| !e.is_empty()).map(|excerpt| {
                     render_body(

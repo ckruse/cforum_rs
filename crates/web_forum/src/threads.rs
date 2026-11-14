@@ -238,6 +238,7 @@ pub async fn entry(
 struct ShowTpl<'a> {
     ctx: Ctx,
     thread_id: i64,
+    canonical: Option<String>,
     title: String,
     heading_author: &'a str,
     heading_title: &'a str,
@@ -419,6 +420,7 @@ pub async fn show(
     let response = ShowTpl {
         ctx: ctx.clone(),
         thread_id: thread.thread_id,
+        canonical: forum.and_then(|forum| domain_paths::blog_article_url(&ctx.config, forum, &thread)),
         title: format!(
             "{} von {}, {}",
             message.subject,

@@ -1,5 +1,11 @@
 {% extends "layout/app.html.j2" %}
 
+{% block head %}
+  {%- if let Some(url) = canonical %}
+  <link rel="canonical" href="{{ url }}">
+  {%- endif %}
+{% endblock %}
+
 {% block subnav %}
   {{ subnav|safe }}
 {% endblock %}
