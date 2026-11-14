@@ -54,6 +54,24 @@ pub async fn messages_for_tag(
     Ok(Some(MessagePage { messages, total, pages }))
 }
 
+pub async fn thread_tags(vis: &Visibility, db: &mut PgConnection) -> Result<Vec<Tag>, CoreError> {
+    let query = sql::select()
+        .select("tg.tag_id, tg.tag_name, tg.slug, tg.suggest, COUNT(*) AS num_messages")
+        .from("threads t")
+        .inner_join("messages m", "m.message_id = t.message_id")
+        .inner_join("messages_tags mt", "mt.message_id = m.message_id")
+        .inner_join("tags tg", "tg.tag_id = mt.tag_id")
+        .and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
+
+    vis.restrict_messages(query, "m")?
+        .group_by("tg.tag_id")
+        .order_by("LOWER(tg.tag_name)")
+        .into_query_as()
+        .fetch_all(&mut *db)
+        .await
+        .map_err(CoreError::from)
+}
+
 pub async fn related_tags(
     tag_id: i64,
     vis: &Visibility,

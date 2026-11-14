@@ -1,0 +1,19 @@
+{% extends "layout/blog.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <h1>Kategorie „{{ tag.tag_name }}“</h1>
+
+  {%- if articles.is_empty() %}
+  <p class="empty">Keine Artikel vorhanden.</p>
+  {%- endif %}
+
+  {%- for article in articles %}
+  {%- let preview = true %}
+  {% include "blog/_article.html.j2" %}
+  {%- endfor %}
+
+  {{ pager::pagination(page_links, "Seiten") }}
+{% endblock %}

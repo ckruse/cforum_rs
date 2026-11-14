@@ -146,6 +146,7 @@
     </div>
     {%- endif %}
 
+    {%- if !forum_links.is_empty() %}
     <nav class="forum-links" aria-labelledby="m{{ message.message_id }}-links-label m{{ message.message_id }}-title">
       <span class="visually-hidden" id="m{{ message.message_id }}-links-label">Navigation zu</span>
       <ul>
@@ -155,6 +156,7 @@
         <li><a href="#tree-m{{ message.message_id }}">Beitrag im Thread-Baum</a></li>
       </ul>
     </nav>
+    {%- endif %}
   </footer>
   {%- endif %}
 </article>

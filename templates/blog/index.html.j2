@@ -1,0 +1,21 @@
+{% extends "layout/blog.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <h1 class="visually-hidden">{{ title }}</h1>
+
+  {%- if articles.is_empty() %}
+  <p class="empty">Keine Artikel vorhanden.</p>
+  {%- endif %}
+
+  {%- for article in articles %}
+  {%- let preview = true %}
+  {% include "blog/_article.html.j2" %}
+  {%- endfor %}
+
+  {{ pager::pagination(page_links, "Seiten") }}
+
+  <p class="cf-weblog-archive-link"><a href="{{ crate::paths::blog_archive_url(ctx, forum) }}">Ältere Artikel finden Sie im Archiv.</a></p>
+{% endblock %}

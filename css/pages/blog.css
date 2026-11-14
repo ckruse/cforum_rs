@@ -1,0 +1,274 @@
+.weblog {
+  main {
+    font-size: 1.2rem;
+  }
+
+  main h1 {
+    border-top: 0;
+    padding-block-start: 0;
+  }
+
+  .cf-page-header .cf-weblog-logo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5em;
+    margin: 0 0 1em;
+
+    .brand {
+      flex: 1 1 auto;
+      margin: 0;
+    }
+
+    .home img {
+      width: 410px;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .atom,
+    .rss,
+    .donate {
+      display: flex;
+      align-items: center;
+
+      img {
+        display: block;
+      }
+    }
+  }
+
+  .cf-weblog-tags {
+    .cf-tags-list {
+      display: inline;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .cf-tag {
+      display: inline-block;
+      margin: 0 0.5em 0.25em 0;
+    }
+
+    .cf-tag a {
+      display: inline-block;
+      padding: 0.15rem 0.35rem;
+      border: 1px solid var(--thread-tag-border);
+      border-radius: var(--radius-small);
+      background: var(--thread-tag);
+      color: var(--link);
+      text-decoration: none;
+    }
+  }
+
+  .cf-weblog-nav ul {
+    list-style-type: none;
+    margin: 0.5em 0;
+    padding: 0 0 0.5em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cf-weblog-nav li a {
+    display: block;
+  }
+
+  .cf-weblog-article {
+    margin-bottom: 2em;
+    padding-bottom: 2em;
+    border-bottom: 1px solid var(--border);
+    font-size: 1.2rem;
+
+    &:last-of-type {
+      border-bottom: none;
+    }
+
+    &.deleted {
+      color: var(--deleted);
+
+      h1,
+      h2 {
+        text-decoration: line-through;
+      }
+    }
+
+    h1,
+    h2 {
+      margin: 0 0 1em;
+    }
+
+    .details,
+    .cf-weblog-tags,
+    .cf-weblog-author {
+      font-size: 0.9em;
+      color: var(--muted);
+    }
+
+    .details .count::before {
+      margin: 0 0.4em 0 0.15em;
+      content: "\00b7" / "";
+    }
+  }
+
+  .cf-weblog-comments-disabled {
+    font-size: 0.9em;
+    font-style: italic;
+    color: var(--muted);
+  }
+
+  .cf-weblog-comments {
+    font-size: 1rem;
+  }
+}
+
+.cf-thread-message.cf-weblog-article,
+.cf-thread-nested .cf-thread-message.cf-weblog-article.active {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  font-size: 1.3rem;
+
+  .cf-posting-content {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--foreground);
+  }
+}
+
+@media (forced-colors: none) {
+  .cf-thread-message.cf-weblog-article:target {
+    outline: none;
+  }
+}
+
+.cf-weblog-article {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: "Source Serif Pro", Georgia, "Times New Roman", Times, serif;
+    line-height: 1.6;
+
+    .draft {
+      font-size: 0.8em;
+      font-style: italic;
+    }
+  }
+
+  .cf-weblog-article-thumbnail {
+    float: left;
+    max-width: 25%;
+    margin: 0 0.75em 0.25em 0;
+  }
+
+  .cf-weblog-article-content,
+  .cf-posting-content {
+    display: flow-root;
+  }
+
+  img {
+    max-width: 100%;
+  }
+
+  .alignleft {
+    float: left;
+    margin: 0 0.5em 0 0;
+  }
+
+  .alignright {
+    float: right;
+    margin: 0 0 0 0.5em;
+  }
+
+  .gallery {
+    margin: 1em 0;
+    padding: 0;
+
+    figure {
+      margin: 0;
+    }
+  }
+}
+
+@media (min-width: 35em) {
+  .weblog {
+    .cf-page-header {
+      grid-template-areas: "user" "logo" "subnav";
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+
+      .cf-weblog-logo,
+      .cf-weblog-nav {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 50rem;
+        margin-inline: auto;
+      }
+
+      .cf-weblog-logo {
+        grid-area: logo;
+        flex-wrap: nowrap;
+        margin-block: 0 1em;
+      }
+
+      .cf-weblog-nav {
+        grid-area: subnav;
+      }
+    }
+
+    #content {
+      max-width: 50rem;
+      margin: auto;
+    }
+
+    .cf-weblog-nav {
+      max-width: 50rem;
+      margin: 0 auto 2em;
+
+      ul {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+        gap: 1em 6em;
+        margin: 0;
+        padding: 0;
+        border-bottom: none;
+      }
+    }
+
+    .cf-weblog-nav .cf-weblog-prev-next {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+      .next {
+        grid-column: 2;
+        text-align: end;
+      }
+    }
+  }
+
+  .cf-weblog-article .gallery {
+    &.two-cols,
+    &.three-cols,
+    &.four-cols {
+      display: grid;
+      gap: 1em;
+    }
+
+    &.two-cols {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    &.three-cols {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    &.four-cols {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+}

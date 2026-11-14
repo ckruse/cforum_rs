@@ -41,21 +41,21 @@ pub fn atom_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError
     }
 
     let feed = FeedBuilder::default()
-        .id(FEED_ID)
+        .id(index_feed_id(ctx))
         .lang("de".to_owned())
         .title(ctx.forum_name())
         .link(
             LinkBuilder::default()
                 .rel("alternate")
                 .mime_type("text/html".to_owned())
-                .href(paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+                .href(index_url(ctx))
                 .build(),
         )
         .link(
             LinkBuilder::default()
                 .rel("self")
                 .mime_type("application/atom+xml".to_owned())
-                .href(paths::atom_url(&ctx.config, ctx.current_forum.as_deref()))
+                .href(index_atom_url(ctx))
                 .build(),
         )
         .updated(to_chrono(newest)?)
@@ -78,12 +78,12 @@ pub fn rss_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError>
     let self_link = LinkBuilder::default()
         .rel("self")
         .mime_type("application/rss+xml".to_owned())
-        .href(paths::rss_url(&ctx.config, ctx.current_forum.as_deref()))
+        .href(index_rss_url(ctx))
         .build();
 
     let channel = ChannelBuilder::default()
         .title(ctx.forum_name())
-        .link(paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+        .link(index_url(ctx))
         .description(feed_description(ctx))
         .atom_ext(AtomExtension { links: vec![self_link] })
         .items(items)
@@ -110,7 +110,7 @@ pub fn atom_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> 
             LinkBuilder::default()
                 .rel("alternate")
                 .mime_type("text/html".to_owned())
-                .href(paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, root.message_id))
+                .href(message_link(ctx, thread, root))
                 .build(),
         )
         .link(
@@ -199,10 +199,13 @@ fn atom_entry(ctx: &Ctx, markdown: &cf_markdown::Config, thread: &Thread) -> Res
     };
 
     let forum = thread_forum(ctx, thread);
-    let message_url = paths::message_url(&ctx.config, forum, thread, message.message_id);
+    let message_url = message_link(ctx, thread, message);
+    let entry_id = forum
+        .and_then(|forum| paths::blog_article_url(&ctx.config, forum, thread))
+        .unwrap_or_else(|| paths::thread_url(&ctx.config, forum, thread));
 
     let entry = EntryBuilder::default()
-        .id(paths::thread_url(&ctx.config, forum, thread))
+        .id(entry_id)
         .author(atom_author(message))
         .published(to_chrono(thread.created_at.to_jiff())?)
         .updated(to_chrono(thread.updated_at.to_jiff())?)
@@ -231,7 +234,7 @@ fn atom_message_entry(
     thread: &Thread,
     message: &Message,
 ) -> Result<Entry, WebError> {
-    let message_url = paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, message.message_id);
+    let message_url = message_link(ctx, thread, message);
 
     let entry = EntryBuilder::default()
         .id(message_url.clone())
@@ -270,7 +273,7 @@ fn rss_message_item(
     thread: &Thread,
     message: &Message,
 ) -> Result<Item, WebError> {
-    let message_url = paths::message_url(&ctx.config, thread_forum(ctx, thread), thread, message.message_id);
+    let message_url = message_link(ctx, thread, message);
 
     let item = ItemBuilder::default()
         .title(xml_safe(&message.subject))
@@ -324,6 +327,49 @@ fn to_rfc2822(dt: DateTime) -> Result<String, WebError> {
         .to_zoned(TimeZone::UTC)
         .map_err(|e| WebError::Internal(e.to_string()))?;
     jiff::fmt::rfc2822::to_string(&zoned).map_err(|e| WebError::Internal(e.to_string()))
+}
+
+fn blog_forum(ctx: &Ctx) -> Option<&Forum> {
+    if ctx.is_blog {
+        ctx.current_forum.as_deref()
+    } else {
+        None
+    }
+}
+
+fn index_feed_id(ctx: &Ctx) -> String {
+    blog_forum(ctx)
+        .and_then(|forum| paths::blog_url(&ctx.config, forum))
+        .unwrap_or_else(|| FEED_ID.to_owned())
+}
+
+fn index_url(ctx: &Ctx) -> String {
+    blog_forum(ctx)
+        .and_then(|forum| paths::blog_url(&ctx.config, forum))
+        .unwrap_or_else(|| paths::forum_url(&ctx.config, ctx.current_forum.as_deref()))
+}
+
+fn index_atom_url(ctx: &Ctx) -> String {
+    blog_forum(ctx)
+        .and_then(|forum| paths::blog_atom_url(&ctx.config, forum))
+        .unwrap_or_else(|| paths::atom_url(&ctx.config, ctx.current_forum.as_deref()))
+}
+
+fn index_rss_url(ctx: &Ctx) -> String {
+    blog_forum(ctx)
+        .and_then(|forum| paths::blog_rss_url(&ctx.config, forum))
+        .unwrap_or_else(|| paths::rss_url(&ctx.config, ctx.current_forum.as_deref()))
+}
+
+fn message_link(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
+    let forum = thread_forum(ctx, thread);
+
+    let blog_url = forum.and_then(|forum| match message.parent_id {
+        None => paths::blog_article_url(&ctx.config, forum, thread),
+        Some(_) => paths::blog_comment_url(&ctx.config, forum, thread, message.message_id),
+    });
+
+    blog_url.unwrap_or_else(|| paths::message_url(&ctx.config, forum, thread, message.message_id))
 }
 
 fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {

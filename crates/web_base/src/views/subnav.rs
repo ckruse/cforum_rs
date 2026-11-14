@@ -155,20 +155,29 @@ impl Subnav {
     }
 }
 
-fn view_all_toggle(base: &str, flags: &UrlFlags) -> SubnavItem {
-    if flags.view_all {
-        SubnavItem::Link {
-            label: "Administrator-Ansicht deaktivieren".to_owned(),
-            url: paths::with_params(base, flags, &[("view_all", None)]),
-            current: false,
-            nofollow: true,
-        }
+pub fn view_all_link(ctx: &Ctx, base: &str) -> Option<NavLink> {
+    if ctx.can_moderate {
+        Some(toggle_link(base, &ctx.url_flags))
     } else {
-        SubnavItem::Link {
-            label: "Administrator-Ansicht".to_owned(),
-            url: paths::with_params(base, flags, &[("view_all", Some("yes"))]),
-            current: false,
-            nofollow: true,
-        }
+        None
+    }
+}
+
+fn toggle_link(base: &str, flags: &UrlFlags) -> NavLink {
+    if flags.view_all {
+        NavLink::new("Administrator-Ansicht deaktivieren", paths::with_params(base, flags, &[("view_all", None)]))
+    } else {
+        NavLink::new("Administrator-Ansicht", paths::with_params(base, flags, &[("view_all", Some("yes"))]))
+    }
+}
+
+fn view_all_toggle(base: &str, flags: &UrlFlags) -> SubnavItem {
+    let NavLink { label, url } = toggle_link(base, flags);
+
+    SubnavItem::Link {
+        label,
+        url,
+        current: false,
+        nofollow: true,
     }
 }

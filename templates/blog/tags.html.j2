@@ -1,0 +1,19 @@
+{% extends "layout/blog.html.j2" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block nav_tags_current %} aria-current="page"{% endblock %}
+
+{% block content %}
+  <h1>Kategorien</h1>
+
+  {%- if tags.is_empty() %}
+  <p class="empty">Keine Kategorien vorhanden.</p>
+  {%- else %}
+  <ul class="cf-tags-list cf-weblog-tag-list">
+    {%- for entry in tags %}
+    <li class="cf-tag"><a href="{{ entry.url }}">{{ entry.tag.tag_name }}</a> <span class="count">({{ entry.tag.num_messages }}<span class="visually-hidden"> Artikel</span>)</span></li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+{% endblock %}

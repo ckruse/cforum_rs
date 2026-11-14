@@ -47,6 +47,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .route("/ws", get(live::socket))
         .merge(cf_web_users::router(&state))
         .merge(cf_web_forum::router())
+        .merge(cf_web_blog::router())
         .merge(cf_web_community::router())
         .merge(cf_web_admin::router())
         .fallback(not_found)

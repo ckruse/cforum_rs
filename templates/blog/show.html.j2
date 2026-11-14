@@ -1,0 +1,34 @@
+{% extends "layout/blog.html.j2" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  {%- if previous.is_some() || next.is_some() %}
+  <nav class="cf-weblog-nav" aria-label="Artikel-Navigation">
+    <ul class="cf-weblog-prev-next">
+      {%- if let Some(link) = previous %}
+      <li class="prev"><a href="{{ link.url }}" rel="prev"><span class="visually-hidden">Vorheriger Artikel: </span>{{ link.label }}</a></li>
+      {%- endif %}
+      {%- if let Some(link) = next %}
+      <li class="next"><a href="{{ link.url }}" rel="next"><span class="visually-hidden">Nächster Artikel: </span>{{ link.label }}</a></li>
+      {%- endif %}
+    </ul>
+  </nav>
+  {%- endif %}
+
+  {%- let preview = false %}
+  {% include "blog/_article.html.j2" %}
+
+  {%- if let Some(url) = comment_url %}
+  <p class="cf-weblog-comment-link"><a class="cf-btn" href="{{ url }}">Kommentar schreiben</a></p>
+  {%- else %}
+  <p class="cf-weblog-comments-disabled">Für diesen Artikel können keine neuen Kommentare verfasst werden.</p>
+  {%- endif %}
+
+  {%- if let Some(comments) = comments %}
+  <section class="cf-weblog-comments cf-thread-nested{% if archived %} archived{% endif %}" id="comments" aria-labelledby="comments-title">
+    <h2 id="comments-title">Kommentare</h2>
+    {{ comments|safe }}
+  </section>
+  {%- endif %}
+{% endblock %}

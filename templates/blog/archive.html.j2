@@ -1,0 +1,15 @@
+{% extends "layout/blog.html.j2" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block nav_archive_current %} aria-current="page"{% endblock %}
+
+{% block content %}
+  <h1 class="visually-hidden">Archiv</h1>
+
+  {%- if years.is_empty() %}
+  <p class="empty">Keine Artikel vorhanden.</p>
+  {%- else %}
+  {% include "archive/_years.html.j2" %}
+  {%- endif %}
+{% endblock %}

@@ -116,8 +116,8 @@ impl Control {
         self
     }
 
-    fn inline_answer(mut self) -> Self {
-        self.inline_answer = true;
+    fn inline_answer(mut self, inline: bool) -> Self {
+        self.inline_answer = inline;
         self
     }
 }
@@ -188,6 +188,7 @@ pub struct PostingBuilder<'a> {
     now: Timestamp,
     markdown: cf_markdown::Config,
     controls: bool,
+    reduced_controls: bool,
     deleted_body: bool,
     fold_read: Option<&'a HashSet<i64>>,
 }
@@ -210,6 +211,7 @@ impl<'a> PostingBuilder<'a> {
             now: Timestamp::now(),
             markdown: markdown_config(ctx),
             controls: true,
+            reduced_controls: false,
             deleted_body: false,
             fold_read: None,
         }
@@ -217,6 +219,11 @@ impl<'a> PostingBuilder<'a> {
 
     pub fn without_controls(mut self) -> Self {
         self.controls = false;
+        self
+    }
+
+    pub fn with_reduced_controls(mut self) -> Self {
+        self.reduced_controls = true;
         self
     }
 
@@ -471,7 +478,10 @@ impl<'a> PostingBuilder<'a> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
-            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")).inline_answer());
+            links.push(
+                Control::link("Antwort verfassen", self.message_action(message, "new"))
+                    .inline_answer(!self.reduced_controls),
+            );
 
             if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
                 links.push(
@@ -489,17 +499,21 @@ impl<'a> PostingBuilder<'a> {
                             &[("with_quote", Some("yes"))],
                         ),
                     )
-                    .inline_answer(),
+                    .inline_answer(!self.reduced_controls),
                 );
             }
         }
 
-        if self.may_edit(message) {
+        if !self.reduced_controls && self.may_edit(message) {
             links.push(Control::link("Beitrag bearbeiten", self.message_action(message, "edit")));
         }
 
         if self.signed_in() && message.user_id.is_some() && !self.owns(message) {
             links.push(Control::link("Nachricht an den Autor", paths::new_mail_url(self.ctx, message.message_id)));
+        }
+
+        if self.reduced_controls {
+            return links;
         }
 
         if self.may_retag(message) {
@@ -517,7 +531,7 @@ impl<'a> PostingBuilder<'a> {
     }
 
     fn user_actions(&self, message: &Message) -> Vec<Control> {
-        if !self.signed_in() {
+        if !self.signed_in() || self.reduced_controls {
             return Vec::new();
         }
 
@@ -640,6 +654,10 @@ impl<'a> PostingBuilder<'a> {
     }
 
     fn forum_links(&self, message: &Message) -> Vec<ForumLink> {
+        if self.reduced_controls {
+            return Vec::new();
+        }
+
         let ctx = self.ctx;
         let mut links = vec![
             ForumLink {

@@ -8,6 +8,7 @@ cf_core.workspace = true
 cf_domains.workspace = true
 cf_web_admin.workspace = true
 cf_web_base.workspace = true
+cf_web_blog.workspace = true
 cf_web_community.workspace = true
 cf_web_forum.workspace = true
 cf_web_users.workspace = true

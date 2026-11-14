@@ -26,6 +26,7 @@ mod admin_settings;
 mod api;
 mod archive;
 mod badges;
+mod blog;
 mod cites;
 mod csrf;
 mod deletion;

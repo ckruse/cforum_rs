@@ -613,6 +613,7 @@ dependencies = [
  "cf_jobs",
  "cf_web_admin",
  "cf_web_base",
+ "cf_web_blog",
  "cf_web_community",
  "cf_web_forum",
  "cf_web_users",
@@ -689,6 +690,22 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "cf_web_blog"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "askama_web",
+ "axum",
+ "cf_core",
+ "cf_domains",
+ "cf_web_base",
+ "jiff-sqlx",
+ "pretty_assertions",
+ "regex",
+ "serde",
 ]
 
 [[package]]

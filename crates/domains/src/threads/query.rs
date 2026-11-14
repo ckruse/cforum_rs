@@ -23,6 +23,9 @@ pub struct ThreadQuery {
     sticky_on_top: bool,
     created_from: Option<DateTime>,
     created_to: Option<DateTime>,
+    before: Option<(DateTime, i64)>,
+    after: Option<(DateTime, i64)>,
+    tag_id: Option<i64>,
     order: SortThreads,
     sticky_first: bool,
     limit: Option<i64>,
@@ -47,6 +50,9 @@ impl Default for ThreadQuery {
             sticky_on_top: true,
             created_from: None,
             created_to: None,
+            before: None,
+            after: None,
+            tag_id: None,
             order: SortThreads::NewestFirst,
             sticky_first: false,
             limit: None,
@@ -139,6 +145,21 @@ impl ThreadQuery {
     pub fn created_between(mut self, from: DateTime, to: DateTime) -> Self {
         self.created_from = Some(from);
         self.created_to = Some(to);
+        self
+    }
+
+    pub fn created_before(mut self, thread: &Thread) -> Self {
+        self.before = Some((thread.created_at, thread.thread_id));
+        self
+    }
+
+    pub fn created_after(mut self, thread: &Thread) -> Self {
+        self.after = Some((thread.created_at, thread.thread_id));
+        self
+    }
+
+    pub fn tag_id(mut self, tag_id: i64) -> Self {
+        self.tag_id = Some(tag_id);
         self
     }
 
@@ -239,6 +260,25 @@ impl ThreadQuery {
 
         if let Some(to) = self.created_to {
             query = query.and_where_with_args("t.created_at < $n", vec![to])?;
+        }
+
+        if let Some((created_at, thread_id)) = self.before {
+            let n = query.add_arg(created_at)?;
+            let m = query.add_arg(thread_id)?;
+            query = query.and_where(sql::assert_sql_safe(format!("(t.created_at, t.thread_id) < (${n}, ${m})")));
+        }
+
+        if let Some((created_at, thread_id)) = self.after {
+            let n = query.add_arg(created_at)?;
+            let m = query.add_arg(thread_id)?;
+            query = query.and_where(sql::assert_sql_safe(format!("(t.created_at, t.thread_id) > (${n}, ${m})")));
+        }
+
+        if let Some(tag_id) = self.tag_id {
+            query = query.and_where_with_args(
+                "EXISTS (SELECT 1 FROM messages_tags mt WHERE mt.message_id = t.message_id AND mt.tag_id = $n)",
+                vec![tag_id],
+            )?;
         }
 
         if let Some(slug) = &self.slug {

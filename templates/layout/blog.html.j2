@@ -1,0 +1,40 @@
+{% extends "layout/app.html.j2" %}
+
+{% block body_class %} class="weblog forum-{{ forum.slug }}"{% endblock %}
+
+{% block head %}
+  <link rel="alternate" type="application/atom+xml" title="Atom-Feed ({{ forum.name }})" href="{{ crate::paths::blog_atom_url(ctx, forum) }}">
+  <link rel="alternate" type="application/rss+xml" title="RSS-Feed ({{ forum.name }})" href="{{ crate::paths::blog_rss_url(ctx, forum) }}">
+  {%- block blog_head %}{% endblock %}
+{% endblock %}
+
+{% block page_header %}
+  <div class="logo cf-weblog-logo">
+    <p class="brand">
+      <a href="{{ crate::paths::blog_url(ctx, forum) }}" class="home">
+        <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/selfhtml-weblog.png") }}" width="410" height="70" alt="{{ forum.name }}">
+      </a>
+    </p>
+    <a href="{{ crate::paths::blog_atom_url(ctx, forum) }}" class="atom">
+      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed ({{ forum.name }})">
+    </a>
+    <a href="{{ crate::paths::blog_rss_url(ctx, forum) }}" class="rss">
+      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed ({{ forum.name }})">
+    </a>
+    <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden" class="donate">
+      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/donate.svg") }}" width="60" height="15" alt="Spenden">
+    </a>
+  </div>
+{% endblock %}
+
+{% block subnav %}
+  <nav class="cf-weblog-nav" aria-label="Weblog-Navigation">
+    <ul>
+      <li><a href="{{ crate::paths::blog_archive_url(ctx, forum) }}"{% block nav_archive_current %}{% endblock %}>ältere Artikel</a></li>
+      <li><a href="{{ crate::paths::blog_tags_url(ctx, forum) }}"{% block nav_tags_current %}{% endblock %}>Kategorien</a></li>
+      {%- if let Some(link) = view_all %}
+      <li id="admin-view"><a href="{{ link.url }}" rel="nofollow">{{ link.label }}</a></li>
+      {%- endif %}
+    </ul>
+  </nav>
+{% endblock %}

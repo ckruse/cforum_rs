@@ -1,0 +1,19 @@
+[package]
+name = "cf_web_blog"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cf_core.workspace = true
+cf_domains.workspace = true
+cf_web_base.workspace = true
+
+askama.workspace = true
+askama_web.workspace = true
+axum.workspace = true
+serde.workspace = true
+jiff-sqlx.workspace = true
+regex.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true

@@ -1,0 +1,60 @@
+<article class="cf-weblog-article{% if article.deleted %} deleted{% endif %}">
+  <header>
+    {%- if preview %}
+    <h2>{% if article.draft %}<span class="draft">Entwurf:</span> {% endif %}<a href="{{ article.url }}">{{ article.subject }}</a></h2>
+    {%- else %}
+    <h1 id="page-title">{% if article.draft %}<span class="draft">Entwurf:</span> {% endif %}{{ article.subject }}</h1>
+    {%- endif %}
+
+    <p class="details">
+      {%- if article.deleted %}
+      <span class="cf-posting-state">gelöscht</span>
+      {%- endif %}
+      <time datetime="{{ article.datetime }}">{{ article.date }}</time>
+      <span class="count">{{ article.comments_label() }}</span>
+    </p>
+  </header>
+
+  <div class="cf-weblog-article-content">
+    {%- if let Some(src) = article.thumbnail %}
+    <img src="{{ src }}" class="cf-weblog-article-thumbnail" alt="{{ article.thumbnail_alt }}"{% if preview %} loading="lazy"{% endif %}>
+    {%- endif %}
+
+    {%- if preview %}
+    {%- if let Some(excerpt) = article.excerpt %}
+    {{ excerpt|safe }}
+    {%- endif %}
+    <p class="more"><a href="{{ article.url }}">Weiterlesen…<span class="visually-hidden"> ({{ article.subject }})</span></a></p>
+    {%- else %}
+    {%- if let Some(excerpt) = article.excerpt %}
+    <div class="excerpt">
+      {{ excerpt|safe }}
+    </div>
+    {%- endif %}
+    {%- if let Some(content) = article.content %}
+    {{ content|safe }}
+    {%- endif %}
+    {%- endif %}
+  </div>
+
+  {%- if !article.tags.is_empty() || !preview %}
+  <footer>
+    {%- if !article.tags.is_empty() %}
+    <div class="cf-weblog-tags">
+      eingeordnet unter:
+      <ul class="cf-tags-list">
+        {%- for tag in article.tags %}
+        <li class="cf-tag"><a href="{{ tag.url }}">{{ tag.name }}</a></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
+
+    {%- if !preview %}
+    <p class="cf-weblog-author">
+      veröffentlicht von <span class="author">{% if let Some(url) = article.author_url %}<a href="{{ url }}">{{ article.author }}</a>{% else %}{{ article.author }}{% endif %}</span>
+    </p>
+    {%- endif %}
+  </footer>
+  {%- endif %}
+</article>

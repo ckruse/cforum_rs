@@ -16,7 +16,7 @@ use crate::slug::slugify;
 pub mod messages;
 pub mod synonyms;
 
-pub use messages::{RelatedTag, messages_for_tag, related_tags};
+pub use messages::{RelatedTag, messages_for_tag, related_tags, thread_tags};
 
 pub const MAX_NAME_LENGTH: usize = 250;
 const RESERVED_SLUGS: &[&str] = &["new"];
