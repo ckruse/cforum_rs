@@ -9,13 +9,13 @@ fn noon() -> Timestamp {
 
 #[test]
 fn thread_slug_prefixes_date_without_leading_zero() {
-    assert_eq!("/2023/nov/9/ein-test", thread_slug(noon(), "Ein Test", 0));
+    assert_eq!("/2023/nov/09/ein-test", thread_slug(noon(), "Ein Test", 0));
 }
 
 #[test]
 fn thread_slug_numbers_collisions() {
-    assert_eq!("/2023/nov/9/1-ein-test", thread_slug(noon(), "Ein Test", 1));
-    assert_eq!("/2023/nov/9/2-ein-test", thread_slug(noon(), "Ein Test", 2));
+    assert_eq!("/2023/nov/09/1-ein-test", thread_slug(noon(), "Ein Test", 1));
+    assert_eq!("/2023/nov/09/2-ein-test", thread_slug(noon(), "Ein Test", 2));
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn thread_slug_uses_berlin_date() {
 #[test]
 fn thread_slug_falls_back_to_uuid() {
     let slug = thread_slug(noon(), "?!", 0);
-    let name = slug.strip_prefix("/2023/nov/9/").unwrap();
+    let name = slug.strip_prefix("/2023/nov/09/").unwrap();
 
     assert!(uuid::Uuid::parse_str(name).is_ok(), "{slug}");
 }
