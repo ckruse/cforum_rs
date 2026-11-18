@@ -19,7 +19,7 @@ pub struct OriginalPath(pub String);
 #[derive(Debug, Clone)]
 pub struct HostForum(pub Arc<Forum>);
 
-const HOST_INDEPENDENT_PATHS: &[&str] = &["/ws"];
+const HOST_INDEPENDENT_PATHS: &[&str] = &["/ws", "/logout"];
 
 pub async fn forum_slug(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();

@@ -58,7 +58,7 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
     let cases = [
         (forum_host, forum_origin, StatusCode::SEE_OTHER),
         (forum_host, blog_origin, StatusCode::FORBIDDEN),
-        (blog_host, blog_origin, StatusCode::NOT_FOUND),
+        (blog_host, blog_origin, StatusCode::SEE_OTHER),
         (blog_host, forum_origin, StatusCode::FORBIDDEN),
     ];
 

@@ -8,6 +8,10 @@
   {% endif %}
 
   <form class="cf-form" aria-labelledby="login-title" action="{{ paths::login_url(ctx) }}" method="post">
+    {% if let Some(return_to) = data.return_to %}
+      <input type="hidden" name="return_to" value="{{ return_to }}">
+    {% endif %}
+
     <div class="cf-cgroup">
       <label for="user_login">Benutzername oder E-Mail-Adresse</label>
       <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{ data.login }}" required{% if error.is_some() %} aria-describedby="login-error" aria-invalid="true"{% endif %}>

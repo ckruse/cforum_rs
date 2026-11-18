@@ -53,12 +53,27 @@ pub fn search_url(ctx: &Ctx) -> String {
     with_params(&domain::search_url(&ctx.config), &ctx.url_flags, &[])
 }
 
+fn host_blog_url(ctx: &Ctx) -> Option<String> {
+    if !ctx.is_blog {
+        return None;
+    }
+
+    domain::blog_url(&ctx.config, ctx.current_forum.as_deref()?)
+}
+
 pub fn login_url(ctx: &Ctx) -> String {
-    with_params(&domain::login_url(&ctx.config), &ctx.url_flags, &[])
+    let return_to = host_blog_url(ctx).map(|base| format!("{base}{}", ctx.original_path.trim_start_matches('/')));
+
+    with_params(&domain::login_url(&ctx.config), &ctx.url_flags, &[("return_to", return_to.as_deref())])
 }
 
 pub fn logout_url(ctx: &Ctx) -> String {
-    with_params(&domain::logout_url(&ctx.config), &ctx.url_flags, &[])
+    let url = match host_blog_url(ctx) {
+        Some(base) => format!("{base}logout"),
+        None => domain::logout_url(&ctx.config),
+    };
+
+    with_params(&url, &ctx.url_flags, &[])
 }
 
 pub fn reset_password_url(ctx: &Ctx) -> String {

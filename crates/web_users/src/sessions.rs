@@ -3,13 +3,14 @@ use std::time::Duration;
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
 use cf_domains::{AppState, accounts};
 use cf_web_base::form::Form;
+use cf_web_base::return_url::{self, ReturnTo};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -19,13 +20,15 @@ use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 use crate::paths;
 
-#[derive(Default, Debug, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct LoginData {
     #[serde(deserialize_with = "detrim::string")]
     login: String,
     password: String,
     #[serde(default)]
     remember_me: bool,
+    #[serde(default)]
+    return_to: Option<String>,
 }
 
 #[derive(Template, WebTemplate)]
@@ -39,17 +42,35 @@ struct New<'a> {
     email: Option<String>,
 }
 
+fn return_target(state: &AppState, ctx: &Ctx, return_to: Option<&str>) -> String {
+    match return_to {
+        Some(url) if return_url::is_own(&ctx.config, &state.forums(), url) => url.to_owned(),
+        _ => paths::root_url(ctx),
+    }
+}
+
 #[debug_handler]
-pub async fn new(session: Session, ctx: Ctx) -> Result<Response, WebError> {
+pub async fn new(
+    State(state): State<AppState>,
+    session: Session,
+    ctx: Ctx,
+    Query(params): Query<ReturnTo>,
+) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::temporary(&paths::root_url(&ctx)).into_response());
+        let target = return_target(&state, &ctx, params.return_to.as_deref());
+        return Ok(Redirect::temporary(&target).into_response());
     }
 
     Ok(New {
         ctx,
         title: "Anmelden",
-        data: &LoginData::default(),
+        data: &LoginData {
+            login: String::new(),
+            password: String::new(),
+            remember_me: false,
+            return_to: params.return_to,
+        },
         unconfirmed: false,
         error: None,
         email: None,
@@ -67,7 +88,8 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
         session.insert("flash", "Sie sind bereits eingeloggt!").await?;
-        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
+        let target = return_target(&state, &ctx, data.return_to.as_deref());
+        return Ok(Redirect::to(&target).into_response());
     }
 
     let user = accounts::find_user_for_login(&data.login, &state.pool).await?;
@@ -114,7 +136,8 @@ pub async fn create(
                 cookies.signed(&ctx.config.cookie_key).add(c);
             }
 
-            return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
+            let target = return_target(&state, &ctx, data.return_to.as_deref());
+            return Ok(Redirect::to(&target).into_response());
         }
 
         Ok(user) => {
@@ -168,8 +191,13 @@ pub async fn logout(
 
     signed.remove(c);
 
+    let target = match &ctx.current_forum {
+        Some(forum) if ctx.is_blog => paths::blog_url(&ctx, forum),
+        _ => paths::root_url(&ctx),
+    };
+
     let Some(cookie) = cookie else {
-        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
+        return Ok(Redirect::to(&target).into_response());
     };
 
     let token = cookie.value();
@@ -178,5 +206,5 @@ pub async fn logout(
         tracing::error!(e = ?e, "error resetting auth tokens");
     }
 
-    Ok(Redirect::to(&paths::root_url(&ctx)).into_response())
+    Ok(Redirect::to(&target).into_response())
 }
