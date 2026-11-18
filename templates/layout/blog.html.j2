@@ -32,6 +32,9 @@
     <ul>
       <li><a href="{{ crate::paths::blog_archive_url(ctx, forum) }}"{% block nav_archive_current %}{% endblock %}>ältere Artikel</a></li>
       <li><a href="{{ crate::paths::blog_tags_url(ctx, forum) }}"{% block nav_tags_current %}{% endblock %}>Kategorien</a></li>
+      {%- if let Some(url) = crate::blog::new_article_url(ctx, forum) %}
+      <li><a href="{{ url }}">neuer Artikel</a></li>
+      {%- endif %}
       {%- if let Some(link) = view_all %}
       <li id="admin-view"><a href="{{ link.url }}" rel="nofollow">{{ link.label }}</a></li>
       {%- endif %}

@@ -770,6 +770,14 @@ pub fn preview_html(ctx: &Ctx, content: &str, mentions: &[(String, i64, bool)]) 
     render_with_mentions(ctx, &markdown_config(ctx), content, "preview", mentions)
 }
 
+pub fn preview_article_html(ctx: &Ctx, text: &str, doc_id: &str, mentions: &[(String, i64, bool)]) -> String {
+    let mut config = markdown_config(ctx);
+    config.html = true;
+    config.header_start_index = 3;
+
+    render_with_mentions(ctx, &config, text, doc_id, mentions)
+}
+
 fn render_with_mentions(
     ctx: &Ctx,
     config: &cf_markdown::Config,

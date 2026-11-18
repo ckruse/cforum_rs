@@ -19,6 +19,10 @@
   {%- let preview = false %}
   {% include "blog/_article.html.j2" %}
 
+  {%- if let Some(url) = edit_url %}
+  <p class="cf-weblog-edit-link"><a class="cf-btn" href="{{ url }}">Artikel bearbeiten</a></p>
+  {%- endif %}
+
   {%- if let Some(url) = comment_url %}
   <p class="cf-weblog-comment-link"><a class="cf-btn" href="{{ url }}">Kommentar schreiben</a></p>
   {%- else %}

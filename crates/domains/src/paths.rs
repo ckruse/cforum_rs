@@ -306,6 +306,14 @@ pub fn blog_article_url(config: &Config, forum: &Forum, thread: &Thread) -> Opti
     blog_path_url(config, forum, &thread.slug)
 }
 
+pub fn blog_new_article_url(config: &Config, forum: &Forum) -> Option<String> {
+    blog_path_url(config, forum, "new")
+}
+
+pub fn blog_edit_article_url(config: &Config, forum: &Forum, thread: &Thread) -> Option<String> {
+    blog_path_url(config, forum, &format!("{}/edit", thread.slug))
+}
+
 pub fn blog_comment_url(config: &Config, forum: &Forum, thread: &Thread, message_id: i64) -> Option<String> {
     let mut url = blog_article_url(config, forum, thread)?;
     url.push_str(&format!("#m{message_id}"));

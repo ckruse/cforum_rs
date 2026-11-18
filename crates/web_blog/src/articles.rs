@@ -7,7 +7,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use cf_domains::forums::Forum;
-use cf_domains::policies::{AnswerMessage, Policy};
+use cf_domains::policies::{AnswerMessage, EditArticle, Policy};
 use cf_domains::settings::{SortOrder, SortThreads};
 use cf_domains::threads::{self, Thread};
 use cf_domains::visibility::Deleted;
@@ -84,6 +84,12 @@ pub struct ArticleParams {
     slug: String,
 }
 
+impl ArticleParams {
+    pub fn slug(&self) -> String {
+        format!("/{}/{}/{}/{}", self.year, self.month, self.day, self.slug)
+    }
+}
+
 struct ArticleLink {
     label: &'static str,
     url: String,
@@ -101,6 +107,7 @@ struct ShowTpl<'a> {
     previous: Option<ArticleLink>,
     next: Option<ArticleLink>,
     comment_url: Option<String>,
+    edit_url: Option<String>,
     comments: Option<NestedList<'a>>,
 }
 
@@ -119,10 +126,8 @@ pub async fn show(
         return Ok(helpers::redirect(StatusCode::MOVED_PERMANENTLY, &url));
     }
 
-    let slug = format!("/{}/{}/{}/{}", params.year, params.month, params.day, params.slug);
-
     let thread = base_query(&ctx)
-        .slug(slug)
+        .slug(params.slug())
         .hide_invisible(false)
         .with_tags(true)
         .fetch_optional(&state.pool)
@@ -146,6 +151,12 @@ pub async fn show(
         None
     };
 
+    let edit_url = if EditArticle::new(ctx.actor(), &forum, &thread, root).allowed() {
+        Some(paths::blog_edit_article_url(&ctx, &forum, &thread))
+    } else {
+        None
+    };
+
     let view_all = blog::view_all(&ctx, domain_paths::blog_article_url(&ctx.config, &forum, &thread));
 
     Ok(ShowTpl {
@@ -158,6 +169,7 @@ pub async fn show(
         previous,
         next,
         comment_url,
+        edit_url,
         comments,
     }
     .into_response())

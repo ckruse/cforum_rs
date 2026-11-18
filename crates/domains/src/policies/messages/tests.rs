@@ -152,6 +152,12 @@ fn may_edit(actor: Actor<'_>, forum: &Forum, thread: &Thread, message_id: i64, s
         .allowed()
 }
 
+fn may_edit_article(actor: Actor<'_>, forum: &Forum, thread: &Thread, message_id: i64) -> bool {
+    let message = thread.messages.iter().find(|m| m.message_id == message_id).unwrap();
+
+    EditArticle::new(actor, forum, thread, message).allowed()
+}
+
 fn may_vote(actor: Actor<'_>, thread: &Thread, message_id: i64, vote_type: VoteType) -> bool {
     let message = thread.messages.iter().find(|m| m.message_id == message_id).unwrap();
 
@@ -358,6 +364,43 @@ fn blog_articles_are_not_edited_here() {
 
     assert!(!may_edit(signed_in(&admin), &blog, &thread, 1, &Options::default()));
     assert!(may_edit(signed_in(&admin), &blog, &thread, 2, &Options::default()));
+}
+
+#[test]
+fn moderators_and_authors_edit_articles() {
+    let blog = Forum {
+        r#type: ForumType::Blog,
+        ..forum()
+    };
+    let mut thread = discussion();
+    let author = user(OWNER, &[]);
+    let moderator = user(3, &[BadgeType::ModeratorTools]);
+    let stranger = user(OTHER, &[]);
+    let admin = admin();
+
+    assert!(may_edit_article(signed_in(&author), &blog, &thread, 1));
+    assert!(may_edit_article(signed_in(&moderator), &blog, &thread, 1));
+    assert!(!may_edit_article(signed_in(&stranger), &blog, &thread, 1));
+    assert!(!may_edit_article(signed_in(&admin), &blog, &thread, 2));
+
+    thread.archived = true;
+    assert!(may_edit_article(signed_in(&author), &blog, &thread, 1));
+    assert!(may_edit_article(signed_in(&admin), &blog, &thread, 1));
+    assert!(!may_edit_article(signed_in(&moderator), &blog, &thread, 1));
+
+    let read_only = Forum {
+        standard_permission: PermissionType::Read,
+        ..blog
+    };
+    assert!(!may_edit_article(signed_in(&author), &read_only, &thread, 1));
+}
+
+#[test]
+fn articles_are_only_edited_in_blogs() {
+    let admin = admin();
+    let thread = discussion();
+
+    assert!(!may_edit_article(signed_in(&admin), &forum(), &thread, 1));
 }
 
 #[test]

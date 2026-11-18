@@ -10,8 +10,10 @@ pub mod messages;
 pub mod tags;
 
 pub use cites::{CreateCite, DeleteCite, EditCite, VoteCite};
-pub use forums::{CreateThread, ModerateForum, ReadForum};
-pub use messages::{AcceptMessage, AnswerMessage, EditMessage, ModerateMessage, RetagMessage, VoteMessage};
+pub use forums::{CreateArticle, CreateThread, ModerateForum, ReadForum};
+pub use messages::{
+    AcceptMessage, AnswerMessage, EditArticle, EditMessage, ModerateMessage, RetagMessage, VoteMessage,
+};
 pub use tags::{CreateTag, EditTag, EditTagSynonyms};
 
 pub use crate::messages::votes::VoteType;

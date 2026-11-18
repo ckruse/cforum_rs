@@ -702,10 +702,14 @@ dependencies = [
  "cf_core",
  "cf_domains",
  "cf_web_base",
+ "detrim",
  "jiff-sqlx",
  "pretty_assertions",
  "regex",
  "serde",
+ "tower-cookies",
+ "tower-sessions",
+ "tracing",
 ]
 
 [[package]]

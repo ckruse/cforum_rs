@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 
 use cf_domains::forums::Forum;
 use cf_domains::paths as domain_paths;
+use cf_domains::policies::{CreateArticle, Policy};
 use cf_domains::threads::Thread;
 use jiff_sqlx::DateTime;
 use regex::Regex;
@@ -39,6 +40,14 @@ pub fn blog_path_url(ctx: &Ctx, forum: &Forum, path: &str) -> String {
 
 pub fn view_all(ctx: &Ctx, base: Option<String>) -> Option<NavLink> {
     view_all_link(ctx, &base?)
+}
+
+pub fn new_article_url(ctx: &Ctx, forum: &Forum) -> Option<String> {
+    if CreateArticle::new(ctx.actor(), forum).allowed() {
+        Some(paths::blog_new_article_url(ctx, forum))
+    } else {
+        None
+    }
 }
 
 pub struct TagLink {

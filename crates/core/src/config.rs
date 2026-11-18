@@ -47,6 +47,7 @@ pub struct Config {
     pub uploads_dir: PathBuf,
     pub media_dir: PathBuf,
     pub avatar_dir: PathBuf,
+    pub thumbnail_dir: PathBuf,
     pub cookie_key: cookie::Key,
 
     pub mail: MailConfig,
@@ -155,6 +156,9 @@ pub fn from_env() -> Result<Config, ConfigError> {
         avatar_dir: env::var_os("AVATAR_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| uploads_dir.join("users/avatars")),
+        thumbnail_dir: env::var_os("THUMBNAIL_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| uploads_dir.join("thumbnails")),
         uploads_dir,
         cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")

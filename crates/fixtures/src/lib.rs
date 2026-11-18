@@ -75,6 +75,7 @@ pub fn config() -> Config {
         avatar_url: "/uploads/users/avatars".to_owned(),
         thumbnail_url: "/uploads/thumbnails".to_owned(),
         avatar_dir: std::env::temp_dir().join(format!("cf-test-avatars-{}-{}", std::process::id(), next_id())),
+        thumbnail_dir: std::env::temp_dir().join(format!("cf-test-thumbnails-{}-{}", std::process::id(), next_id())),
         cookie_key: cookie::Key::from(&[0; 64]),
         mail: MailConfig {
             sender: "forum@example.org".to_owned(),

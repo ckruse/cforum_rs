@@ -183,7 +183,13 @@ async fn archive_and_tags_list_articles(pool: PgPool) {
 
     let (status, _, body) = get(&app, BLOG_HOST, "/tags").await;
     assert_eq!(StatusCode::OK, status);
-    assert!(body.contains(&format!("href=\"{BLOG}/tags/css\">CSS</a> <span class=\"count\">(1<span class=\"visually-hidden\"> Artikel</span>)</span>")), "{body}");
+    assert!(
+        body.contains(&format!(
+            "href=\"{BLOG}/tags/css\">CSS</a> <span class=\"count\">(1<span class=\"visually-hidden\"> \
+             Artikel</span>)</span>"
+        )),
+        "{body}"
+    );
 
     let (status, _, body) = get(&app, BLOG_HOST, "/tags/css").await;
     assert_eq!(StatusCode::OK, status);

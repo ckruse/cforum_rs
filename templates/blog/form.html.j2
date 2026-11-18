@@ -1,0 +1,120 @@
+{% extends "layout/blog.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ forum.name }}{% endblock %}
+
+{% block content %}
+  <h1 id="posting-form-title">{{ title }}</h1>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !posting.errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
+  {% endif %}
+
+  {% if let Some(preview) = article_preview %}
+    <article class="cf-weblog-article preview" aria-labelledby="preview-role preview-title">
+      <header>
+        <p class="cf-posting-role" id="preview-role">Vorschau Ihres Artikels</p>
+        <h2 id="preview-title">{{ preview.subject }}</h2>
+      </header>
+
+      <div class="cf-weblog-article-content">
+        {%- if let Some(src) = preview.thumbnail %}
+        <img src="{{ src }}" class="cf-weblog-article-thumbnail" alt="{{ preview.thumbnail_alt }}">
+        {%- endif %}
+
+        {%- if let Some(excerpt) = preview.excerpt %}
+        <div class="excerpt">
+          {{ excerpt|safe }}
+        </div>
+        {%- endif %}
+
+        {{ preview.content|safe }}
+      </div>
+    </article>
+  {% endif %}
+
+  <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
+    <form class="cf-form cf-posting-form" method="post" enctype="multipart/form-data" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
+      <fieldset>
+        <legend class="visually-hidden">Angaben zum Artikel</legend>
+        {{ form::text_field("subject", "Titel", posting.form_data.subject, "text", 250, "", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
+
+        {% if posting.show_author %}
+          {{ form::text_field("author", "Autor", posting.form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}
+        {% endif %}
+
+        {{ form::text_field("email", "E-Mail-Adresse", posting.form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "minlength=\"6\" autocomplete=\"email\"") }}
+        {{ form::text_field("homepage", "Homepage", posting.form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"url\"") }}
+      </fieldset>
+
+      <fieldset>
+        <legend>Vorschaubild</legend>
+
+        {% if let Some(src) = thumbnail %}
+          <p><img src="{{ src }}" class="cf-weblog-article-thumbnail" alt="aktuelles Vorschaubild"></p>
+
+          <div class="cf-cgroup">
+            <label class="checkbox" for="remove_thumbnail">
+              <input id="remove_thumbnail" name="remove_thumbnail" type="checkbox" value="true"{% if article.remove_thumbnail %} checked{% endif %}>
+              Vorschaubild entfernen
+            </label>
+          </div>
+        {% endif %}
+
+        <div class="cf-cgroup{% if !error_list("thumbnail").is_empty() %} has-error{% endif %}">
+          <label for="thumbnail">{% if thumbnail.is_some() %}neues Vorschaubild{% else %}Vorschaubild{% endif %}{{ form::field_errors("thumbnail") }}</label>
+          <input id="thumbnail" name="thumbnail" type="file" accept="image/png,image/jpeg,image/gif,image/webp"{{ form::described("thumbnail", "PNG, JPEG, GIF oder WebP") }}>
+          {{- form::help_text("thumbnail", "PNG, JPEG, GIF oder WebP") }}
+        </div>
+
+        {% if thumbnail_dropped %}
+          <p class="cf-alert" role="status">Das gewählte Bild wurde noch nicht gespeichert. Bitte wählen Sie es vor dem Speichern erneut aus.</p>
+        {% endif %}
+
+        {{ form::text_field("thumbnail_alt", "Alternativtext", article.thumbnail_alt, "text", 250, "", false, "beschreibt das Bild für Menschen, die es nicht sehen", "minlength=\"2\" autocomplete=\"off\"") }}
+      </fieldset>
+
+      {{ form::textarea("excerpt", "Anrisstext", article.excerpt, "", "erscheint auf der Startseite und über dem Artikel; leer lassen, um den ersten Absatz zu verwenden", "rows=\"5\" lang=\"de\" spellcheck=\"true\"") }}
+
+      <cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+        <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
+          <label for="message_content">Artikeltext{{ form::field_errors("content") }}</label>
+          <textarea id="message_content" name="content" class="big" rows="25" maxlength="{{ posting.max_length }}"{% if posting.min_length > 0 %} minlength="{{ posting.min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
+{{ posting.form_data.content }}</textarea>
+        </div>
+      </cf-editor>
+
+      {%- let tags = posting.tags %}
+      {% include "_tag_inputs.html.j2" %}
+
+      <div class="cf-cgroup">
+        <label class="checkbox" for="draft">
+          <input id="draft" name="draft" type="checkbox" value="true"{% if article.draft %} checked{% endif %}>
+          als Entwurf speichern
+        </label>
+      </div>
+
+      {% if posting.anonymous %}
+        <div class="cf-cgroup">
+          <label class="checkbox" for="message_save_identity">
+            <input id="message_save_identity" name="save_identity" type="checkbox" value="true"{% if posting.form_data.save_identity %} checked{% endif %}>
+            Identität in einem Cookie speichern
+          </label>
+        </div>
+      {% endif %}
+
+      <div class="cf-hp" aria-hidden="true">
+        <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      </div>
+
+      <p class="form-actions">
+        <button type="submit" name="preview" value="yes" class="cf-btn">Vorschau</button>
+        <button type="submit" class="cf-primary-btn">Artikel speichern</button>
+        <a class="cf-btn" href="{{ cancel_url }}" data-cancel>abbrechen</a>
+      </p>
+    </form>
+  </cf-posting-form>
+{% endblock %}

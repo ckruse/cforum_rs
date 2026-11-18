@@ -11,9 +11,13 @@ cf_web_base.workspace = true
 askama.workspace = true
 askama_web.workspace = true
 axum.workspace = true
-serde.workspace = true
+detrim.workspace = true
 jiff-sqlx.workspace = true
 regex.workspace = true
+serde.workspace = true
+tower-cookies.workspace = true
+tower-sessions.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true

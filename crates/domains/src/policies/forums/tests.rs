@@ -140,3 +140,24 @@ fn admins_create_threads_everywhere_else() {
 
     assert!(CreateThread::new(signed_in(&admin), &forum).allowed());
 }
+
+#[test]
+fn articles_are_created_in_blogs_with_a_host() {
+    let user = user(Vec::new());
+    let blog = Forum {
+        r#type: ForumType::Blog,
+        host: Some("blog.example.org".to_owned()),
+        ..forum(PermissionType::KnownWrite)
+    };
+
+    assert!(CreateArticle::new(signed_in(&user), &blog).allowed());
+    assert!(!CreateArticle::new(Actor::default(), &blog).allowed());
+
+    let without_host = Forum {
+        host: None,
+        ..blog.clone()
+    };
+    assert!(!CreateArticle::new(signed_in(&user), &without_host).allowed());
+
+    assert!(!CreateArticle::new(signed_in(&admin()), &forum(PermissionType::Write)).allowed());
+}

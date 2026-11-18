@@ -118,6 +118,45 @@ impl Policy for EditMessage<'_> {
     }
 }
 
+pub struct EditArticle<'a> {
+    actor: Actor<'a>,
+    forum: &'a Forum,
+    thread: &'a Thread,
+    message: &'a Message,
+}
+
+impl<'a> EditArticle<'a> {
+    pub fn new(actor: Actor<'a>, forum: &'a Forum, thread: &'a Thread, message: &'a Message) -> Self {
+        Self {
+            actor,
+            forum,
+            thread,
+            message,
+        }
+    }
+
+    fn author(&self) -> bool {
+        let user = self.actor.user;
+
+        user.is_some_and(|user| self.message.user_id == Some(user.user_id))
+            && session_access_forum(user, self.forum, Access::Write)
+    }
+}
+
+impl Policy for EditArticle<'_> {
+    fn allowed(&self) -> bool {
+        if self.forum.r#type != ForumType::Blog || self.message.parent_id.is_some() {
+            return false;
+        }
+
+        if self.thread.archived || !self.forum.active {
+            return self.actor.admin() || self.author();
+        }
+
+        ModerateForum::new(self.actor, self.forum).allowed() || self.author()
+    }
+}
+
 pub struct RetagMessage<'a> {
     edit: EditMessage<'a>,
 }

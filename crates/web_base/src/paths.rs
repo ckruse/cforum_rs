@@ -148,6 +148,14 @@ pub fn blog_article_url(ctx: &Ctx, forum: &Forum, thread: &Thread) -> String {
     with_params(&url, &ctx.url_flags, &[])
 }
 
+pub fn blog_new_article_url(ctx: &Ctx, forum: &Forum) -> String {
+    blog_or_forum(ctx, forum, domain::blog_new_article_url(&ctx.config, forum))
+}
+
+pub fn blog_edit_article_url(ctx: &Ctx, forum: &Forum, thread: &Thread) -> String {
+    blog_or_forum(ctx, forum, domain::blog_edit_article_url(&ctx.config, forum, thread))
+}
+
 pub fn blog_comment_url(ctx: &Ctx, forum: &Forum, thread: &Thread, message_id: i64) -> String {
     let url = domain::blog_comment_url(&ctx.config, forum, thread, message_id)
         .unwrap_or_else(|| domain::message_url(&ctx.config, Some(forum), thread, message_id));
