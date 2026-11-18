@@ -117,7 +117,7 @@ pub async fn show(
 
     Effects::new().counts_changed(user.user_id).apply(&state).await;
 
-    if return_url::is_local(&ctx.config, &notification.path) || is_local_path(&notification.path) {
+    if return_url::is_own(&ctx.config, &state.forums(), &notification.path) || is_local_path(&notification.path) {
         return Ok(Redirect::to(&notification.path).into_response());
     }
 

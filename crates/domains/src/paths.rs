@@ -270,6 +270,15 @@ pub fn message_url_for_slug(config: &Config, forum: Option<&Forum>, thread_slug:
     url
 }
 
+pub fn message_link(config: &Config, forum: Option<&Forum>, thread: &Thread, message: &Message) -> String {
+    let blog_url = forum.and_then(|forum| match message.parent_id {
+        None => blog_article_url(config, forum, thread),
+        Some(_) => blog_comment_url(config, forum, thread, message.message_id),
+    });
+
+    blog_url.unwrap_or_else(|| message_url(config, forum, thread, message.message_id))
+}
+
 pub fn thumbnail_url(config: &Config, message: &Message) -> Option<String> {
     let file = message.thumbnail.as_deref().filter(|file| !file.is_empty())?;
     let base = config.thumbnail_url.trim_end_matches('/');

@@ -6,6 +6,7 @@ use super::*;
 use crate::accounts::Author;
 use crate::forums::ForumType;
 use crate::groups::PermissionType;
+use crate::messages::{Flags, MessageFormat};
 use crate::threads;
 
 fn config(base_url: &str) -> Config {
@@ -56,6 +57,46 @@ fn thread(slug: &str) -> Thread {
         open_state: None,
         is_invisible: false,
         messages: vec![],
+    }
+}
+
+fn message(message_id: i64, parent_id: Option<i64>) -> Message {
+    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+
+    Message {
+        message_id,
+        thread_id: -1,
+        forum_id: -1,
+        parent_id,
+        user_id: None,
+        mid: None,
+        upvotes: 0,
+        downvotes: 0,
+        draft: false,
+        deleted: false,
+        format: MessageFormat::Markdown,
+        flags: sqlx::types::Json(Flags::default()),
+        created_at: now,
+        updated_at: now,
+        author: "Author".to_owned(),
+        uuid: None,
+        ip: None,
+        email: None,
+        homepage: None,
+        problematic_site: None,
+        subject: "Subject".to_owned(),
+        content: String::new(),
+        editor_id: None,
+        edit_author: None,
+        thumbnail: None,
+        thumbnail_alt: None,
+        excerpt: None,
+        is_read: false,
+        is_subscribed: false,
+        is_interesting: false,
+        own_vote: None,
+        user: None,
+        tags: vec![],
     }
 }
 
@@ -188,5 +229,27 @@ fn medium_avatar_url_uses_medium_style() {
     assert_eq!(
         Some("/uploads/default_avatar/medium/missing.png".to_owned()),
         medium_avatar_url(&cf_fixtures::config(), Some(&author(1, None, None)))
+    );
+}
+
+#[test]
+fn message_links_point_to_the_blog_for_blog_forums() {
+    let config = config("https://forum.example/");
+    let thread = thread("/2023/nov/05/artikel");
+    let mut blog = forum("weblog");
+    blog.r#type = ForumType::Blog;
+    blog.host = Some("blog.example".to_owned());
+
+    assert_eq!(
+        "https://blog.example/2023/nov/05/artikel",
+        message_link(&config, Some(&blog), &thread, &message(1, None))
+    );
+    assert_eq!(
+        "https://blog.example/2023/nov/05/artikel#m2",
+        message_link(&config, Some(&blog), &thread, &message(2, Some(1)))
+    );
+    assert_eq!(
+        "https://forum.example/self/2023/nov/05/artikel/2#m2",
+        message_link(&config, Some(&forum("self")), &thread, &message(2, Some(1)))
     );
 }

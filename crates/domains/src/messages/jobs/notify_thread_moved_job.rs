@@ -63,6 +63,6 @@ async fn notify(state: &AppState, job: &NotifyThreadMovedJob) -> Result<(), Noti
         }
     }
 
-    let path = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
+    let path = paths::message_link(&state.config, Some(&forum), &thread, &message);
     deliver(state, &message, &path, recipients, &mut conn).await
 }

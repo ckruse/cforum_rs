@@ -92,7 +92,7 @@ impl WorkerJob<AppState> for NotificationMailerJob {
 
         let to_email = user.email.ok_or(JobError::NoMail(self.user_id))?;
         let settings = state.settings(Some(message.forum_id));
-        let url = paths::message_url(&state.config, Some(&forum), &thread, message.message_id);
+        let url = paths::message_link(&state.config, Some(&forum), &thread, &message);
 
         let html = Html {
             username: &user.username,

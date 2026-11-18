@@ -110,7 +110,7 @@ pub fn atom_thread_feed(ctx: &Ctx, thread: &Thread) -> Result<String, WebError> 
             LinkBuilder::default()
                 .rel("alternate")
                 .mime_type("text/html".to_owned())
-                .href(message_link(ctx, thread, root))
+                .href(paths::message_link(&ctx.config, thread_forum(ctx, thread), thread, root))
                 .build(),
         )
         .link(
@@ -199,7 +199,7 @@ fn atom_entry(ctx: &Ctx, markdown: &cf_markdown::Config, thread: &Thread) -> Res
     };
 
     let forum = thread_forum(ctx, thread);
-    let message_url = message_link(ctx, thread, message);
+    let message_url = paths::message_link(&ctx.config, forum, thread, message);
     let entry_id = forum
         .and_then(|forum| paths::blog_article_url(&ctx.config, forum, thread))
         .unwrap_or_else(|| paths::thread_url(&ctx.config, forum, thread));
@@ -234,7 +234,7 @@ fn atom_message_entry(
     thread: &Thread,
     message: &Message,
 ) -> Result<Entry, WebError> {
-    let message_url = message_link(ctx, thread, message);
+    let message_url = paths::message_link(&ctx.config, thread_forum(ctx, thread), thread, message);
 
     let entry = EntryBuilder::default()
         .id(message_url.clone())
@@ -273,7 +273,7 @@ fn rss_message_item(
     thread: &Thread,
     message: &Message,
 ) -> Result<Item, WebError> {
-    let message_url = message_link(ctx, thread, message);
+    let message_url = paths::message_link(&ctx.config, thread_forum(ctx, thread), thread, message);
 
     let item = ItemBuilder::default()
         .title(xml_safe(&message.subject))
@@ -359,17 +359,6 @@ fn index_rss_url(ctx: &Ctx) -> String {
     blog_forum(ctx)
         .and_then(|forum| paths::blog_rss_url(&ctx.config, forum))
         .unwrap_or_else(|| paths::rss_url(&ctx.config, ctx.current_forum.as_deref()))
-}
-
-fn message_link(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
-    let forum = thread_forum(ctx, thread);
-
-    let blog_url = forum.and_then(|forum| match message.parent_id {
-        None => paths::blog_article_url(&ctx.config, forum, thread),
-        Some(_) => paths::blog_comment_url(&ctx.config, forum, thread, message.message_id),
-    });
-
-    blog_url.unwrap_or_else(|| paths::message_url(&ctx.config, forum, thread, message.message_id))
 }
 
 fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
