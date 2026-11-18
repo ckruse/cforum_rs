@@ -72,15 +72,37 @@ impl TestRequest {
         self.header(header::CONTENT_TYPE, "application/json")
     }
 
-    pub fn multipart(mut self, name: &str, filename: &str, content: &[u8]) -> Self {
+    pub fn multipart(self, name: &str, filename: &str, content: &[u8]) -> Self {
+        self.multipart_form(&[], &[(name, filename, content)])
+    }
+
+    pub fn multipart_form(mut self, fields: &[(&str, &str)], files: &[(&str, &str, &[u8])]) -> Self {
         const BOUNDARY: &str = "cf-test-boundary";
 
-        let head = format!(
-            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; \
-             filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-        );
+        let mut body = Vec::new();
 
-        self.body = [head.as_bytes(), content, format!("\r\n--{BOUNDARY}--\r\n").as_bytes()].concat();
+        for (name, value) in fields {
+            body.extend_from_slice(
+                format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+                    .as_bytes(),
+            );
+        }
+
+        for (name, filename, content) in files {
+            body.extend_from_slice(
+                format!(
+                    "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; \
+                     filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+                )
+                .as_bytes(),
+            );
+            body.extend_from_slice(content);
+            body.extend_from_slice(b"\r\n");
+        }
+
+        body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+
+        self.body = body;
         self.header(header::CONTENT_TYPE, &format!("multipart/form-data; boundary={BOUNDARY}"))
     }
 

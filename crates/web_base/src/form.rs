@@ -1,7 +1,8 @@
 use std::ops::{Deref, DerefMut};
 
+use axum::extract::multipart::{MultipartError, MultipartRejection};
 use axum::extract::rejection::RawFormRejection;
-use axum::extract::{FromRequest, RawForm, Request};
+use axum::extract::{FromRequest, Multipart, RawForm, Request};
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use cf_core::text::normalize_newlines;
@@ -37,6 +38,12 @@ pub enum FormRejection {
 
     #[error("Failed to deserialize form body: {0}")]
     Body(serde_html_form::de::Error),
+
+    #[error(transparent)]
+    Multipart(#[from] MultipartRejection),
+
+    #[error(transparent)]
+    MultipartField(#[from] MultipartError),
 }
 
 impl IntoResponse for FormRejection {
@@ -45,6 +52,8 @@ impl IntoResponse for FormRejection {
             Self::Raw(rejection) => rejection.into_response(),
             Self::Query(_) => (StatusCode::BAD_REQUEST, self.to_string()).into_response(),
             Self::Body(_) => (StatusCode::UNPROCESSABLE_ENTITY, self.to_string()).into_response(),
+            Self::Multipart(rejection) => rejection.into_response(),
+            Self::MultipartField(error) => error.into_response(),
         }
     }
 }
@@ -70,11 +79,74 @@ where
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Upload {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MultipartForm {
+    fields: Vec<(String, String)>,
+    files: Vec<Upload>,
+}
+
+impl MultipartForm {
+    pub fn data<T: DeserializeOwned>(&self) -> Result<T, FormRejection> {
+        from_pairs(self.fields.iter().map(|(key, value)| (key.as_str(), value.as_str()))).map_err(FormRejection::Body)
+    }
+
+    pub fn file(&self, name: &str) -> Option<&Upload> {
+        self.files.iter().find(|file| file.name == name)
+    }
+}
+
+impl<S> FromRequest<S> for MultipartForm
+where
+    S: Send + Sync,
+{
+    type Rejection = FormRejection;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let mut multipart = Multipart::from_request(req, state).await?;
+        let mut fields = Vec::new();
+        let mut files = Vec::new();
+
+        while let Some(field) = multipart.next_field().await? {
+            let name = field.name().unwrap_or_default().to_owned();
+
+            if field.file_name().is_some() {
+                let bytes = field.bytes().await?;
+
+                if !bytes.is_empty() {
+                    files.push(Upload {
+                        name,
+                        bytes: bytes.to_vec(),
+                    });
+                }
+            } else {
+                fields.push((name, field.text().await?));
+            }
+        }
+
+        Ok(Self { fields, files })
+    }
+}
+
 fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, serde_html_form::de::Error> {
+    from_pairs(form_urlencoded::parse(bytes))
+}
+
+fn from_pairs<T, K, V>(pairs: impl IntoIterator<Item = (K, V)>) -> Result<T, serde_html_form::de::Error>
+where
+    T: DeserializeOwned,
+    K: AsRef<str>,
+    V: AsRef<str>,
+{
     let mut serializer = form_urlencoded::Serializer::new(String::new());
 
-    for (key, value) in form_urlencoded::parse(bytes) {
-        serializer.append_pair(&key, &normalize_newlines(&value));
+    for (key, value) in pairs {
+        serializer.append_pair(key.as_ref(), &normalize_newlines(value.as_ref()));
     }
 
     serde_html_form::from_str(&serializer.finish())

@@ -1,7 +1,9 @@
+use axum::body::Body;
+use axum::extract::{FromRequest, Request};
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
 
-use super::parse;
+use super::{MultipartForm, parse};
 
 #[derive(Debug, Deserialize, PartialEq)]
 struct Data {
@@ -57,4 +59,26 @@ fn keeps_pairs_in_order() {
         ],
         pairs
     );
+}
+
+#[tokio::test]
+async fn multipart_forms_split_text_fields_and_files() {
+    let body = concat!(
+        "--X\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\na\r\nb\r\n",
+        "--X\r\nContent-Disposition: form-data; name=\"thumbnail\"; filename=\"a.png\"\r\n\r\nPNG\r\n",
+        "--X\r\nContent-Disposition: form-data; name=\"other\"; filename=\"\"\r\n\r\n\r\n",
+        "--X--\r\n",
+    );
+    let request = Request::builder()
+        .method("POST")
+        .header("content-type", "multipart/form-data; boundary=X")
+        .body(Body::from(body))
+        .unwrap();
+
+    let form = MultipartForm::from_request(request, &()).await.unwrap();
+    let data: Data = form.data().unwrap();
+
+    assert_eq!("a\nb", data.text);
+    assert_eq!(1, form.files.len());
+    assert_eq!(Some(b"PNG".as_slice()), form.file("thumbnail").map(|file| file.bytes.as_slice()));
 }
