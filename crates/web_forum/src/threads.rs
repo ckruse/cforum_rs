@@ -799,7 +799,7 @@ pub async fn create(
 
     let mut conn = state.pool.acquire().await?;
 
-    let (thread, message_id, effects) = match create_thread(&forum, &input, &tags, &mentions, opts, &mut conn).await {
+    let (thread, effects) = match create_thread(&forum, &input, &tags, &mentions, opts, &mut conn).await {
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
@@ -820,6 +820,6 @@ pub async fn create(
 
     session.insert("flash", "Thread erfolgreich erstellt.").await?;
 
-    Ok(Redirect::to(&paths::message_url(&ctx, helpers::thread_forum(&ctx, &thread), &thread, message_id))
+    Ok(Redirect::to(&paths::message_url(&ctx, helpers::thread_forum(&ctx, &thread), &thread, thread.message_id))
         .into_response())
 }

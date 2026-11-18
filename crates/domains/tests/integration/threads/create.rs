@@ -26,7 +26,7 @@ fn new_thread(subject: &str) -> NewMessage {
     }
 }
 
-async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains::threads::Thread, i64), CoreError> {
+async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<cf_domains::threads::Thread, CoreError> {
     let mut conn = db.acquire().await.unwrap();
 
     create::create_thread(
@@ -42,7 +42,7 @@ async fn create(forum: &Forum, subject: &str, db: &PgPool) -> Result<(cf_domains
         &mut conn,
     )
     .await
-    .map(|(thread, message_id, _)| (thread, message_id))
+    .map(|(thread, _)| thread)
 }
 
 async fn thread_count(db: &PgPool) -> i64 {
@@ -58,7 +58,7 @@ async fn slug_conflicts_are_retried(db: PgPool) {
     let taken = thread_slug(Timestamp::now(), "Belegt", 0);
     ThreadBuilder::new().forum(&forum).slug(&taken).create(&db).await;
 
-    let (thread, _) = create(&forum, "Belegt", &db).await.unwrap();
+    let thread = create(&forum, "Belegt", &db).await.unwrap();
 
     assert_eq!(thread_slug(Timestamp::now(), "Belegt", 1), thread.slug);
 }

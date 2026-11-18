@@ -27,7 +27,7 @@ pub async fn create_thread(
     mentions: &[(String, i64, bool)],
     opts: CreateOptions<'_>,
     db: &mut PgConnection,
-) -> Result<(Thread, i64, Effects), CoreError> {
+) -> Result<(Thread, Effects), CoreError> {
     let mut tx = db.begin().await?;
 
     create::validate(input, tags, opts.settings, opts.create_tags, &mut tx)
@@ -67,7 +67,7 @@ pub async fn create_thread(
 
     let effects = Effects::new().message_created(forum, &thread, message_id, true);
 
-    Ok((thread, message_id, effects))
+    Ok((thread, effects))
 }
 
 pub(super) async fn insert_thread(
