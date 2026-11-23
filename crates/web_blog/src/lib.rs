@@ -8,6 +8,7 @@ mod archive;
 mod article_input;
 mod articles;
 mod blog;
+mod comments;
 mod compose;
 mod feeds;
 mod tags;
@@ -36,6 +37,8 @@ pub fn router() -> Router<AppState> {
                 get(compose::edit)
                     .post(compose::update)
                     .layer(DefaultBodyLimit::max(media::BODY_LIMIT)),
-            ),
+            )
+            .route("/{year}/{month}/{day}/{slug}/{mid}/new", get(comments::new).post(comments::create))
+            .route("/{year}/{month}/{day}/{slug}/{mid}/edit", get(comments::edit).post(comments::update)),
     )
 }

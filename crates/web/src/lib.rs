@@ -48,6 +48,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .merge(cf_web_users::router(&state))
         .merge(cf_web_forum::router())
         .merge(cf_web_blog::router())
+        .nest("/__blog/{year}/{month}/{day}/{slug}", cf_web_forum::message_actions_router())
         .merge(cf_web_community::router())
         .merge(cf_web_admin::router())
         .fallback(not_found)

@@ -296,7 +296,14 @@ impl<'a> PostingBuilder<'a> {
         };
 
         let versions_url = if message.edit_author.as_deref().is_some_and(|a| !a.is_empty()) {
-            Some(self.message_action(message, "versions"))
+            Some(paths::message_action_url(
+                &self.ctx.config,
+                &self.ctx.url_flags,
+                self.forum,
+                self.thread,
+                message.message_id,
+                "versions",
+            ))
         } else {
             None
         };
@@ -368,7 +375,7 @@ impl<'a> PostingBuilder<'a> {
             } else {
                 None
             },
-            permalink: paths::message_url(self.ctx, self.forum, self.thread, message.message_id),
+            permalink: self.permalink(message),
             current: message.message_id == self.active,
             controls: self.controls,
             write_links,
@@ -398,15 +405,30 @@ impl<'a> PostingBuilder<'a> {
         })
     }
 
+    fn blog(&self) -> Option<&'a Forum> {
+        if self.ctx.is_blog { self.forum } else { None }
+    }
+
+    fn permalink(&self, message: &Message) -> String {
+        match self.blog() {
+            Some(forum) => paths::blog_comment_url(self.ctx, forum, self.thread, message.message_id),
+            None => paths::message_url(self.ctx, self.forum, self.thread, message.message_id),
+        }
+    }
+
+    fn message_action_url(&self, message: &Message, action: &str) -> String {
+        let config = &self.ctx.config;
+        let blog = self.blog().and_then(|forum| {
+            domain_paths::blog_message_action_url(config, forum, self.thread, message.message_id, action)
+        });
+
+        blog.unwrap_or_else(|| {
+            domain_paths::message_action_url(config, self.forum, self.thread, message.message_id, action)
+        })
+    }
+
     fn message_action(&self, message: &Message, action: &str) -> String {
-        paths::message_action_url(
-            &self.ctx.config,
-            &self.ctx.url_flags,
-            self.forum,
-            self.thread,
-            message.message_id,
-            action,
-        )
+        paths::with_params(&self.message_action_url(message, action), &self.ctx.url_flags, &[])
     }
 
     fn thread_action(&self, action: &str) -> String {
@@ -478,33 +500,24 @@ impl<'a> PostingBuilder<'a> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
-            links.push(
-                Control::link("Antwort verfassen", self.message_action(message, "new"))
-                    .inline_answer(!self.reduced_controls),
-            );
+            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")).inline_answer(true));
 
             if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
                 links.push(
                     Control::link(
                         "Antwort mit Zitat verfassen",
                         paths::with_params(
-                            &domain_paths::message_action_url(
-                                &self.ctx.config,
-                                self.forum,
-                                self.thread,
-                                message.message_id,
-                                "new",
-                            ),
+                            &self.message_action_url(message, "new"),
                             &self.ctx.url_flags,
                             &[("with_quote", Some("yes"))],
                         ),
                     )
-                    .inline_answer(!self.reduced_controls),
+                    .inline_answer(true),
                 );
             }
         }
 
-        if !self.reduced_controls && self.may_edit(message) {
+        if self.may_edit(message) {
             links.push(Control::link("Beitrag bearbeiten", self.message_action(message, "edit")));
         }
 
@@ -610,7 +623,7 @@ impl<'a> PostingBuilder<'a> {
 
         let mut actions = Vec::new();
 
-        if message.parent_id.is_none() {
+        if message.parent_id.is_none() && !self.reduced_controls {
             if self.thread.sticky {
                 actions.push(Control::post("Thread lösen", self.thread_action("unsticky")));
             } else {
@@ -646,7 +659,7 @@ impl<'a> PostingBuilder<'a> {
             ));
         }
 
-        if message.parent_id.is_some() {
+        if message.parent_id.is_some() && !self.reduced_controls {
             actions.push(Control::link("Thread teilen", self.message_action(message, "split")));
         }
 

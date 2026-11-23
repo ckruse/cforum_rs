@@ -1,0 +1,30 @@
+{% extends "layout/blog.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ forum.name }}{% endblock %}
+
+{% block content %}
+  <h1 id="posting-form-title">{{ title }}</h1>
+
+  {% if let Some(parent) = parent %}
+    <section class="cf-weblog-comment-parent" aria-label="Beitrag, auf den Sie antworten">
+      {{ parent|safe }}
+    </section>
+  {% endif %}
+
+  {% include "_posting_preview.html.j2" %}
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !posting.errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
+  {% endif %}
+
+  <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
+    <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
+      {% include "_posting_form.html.j2" %}
+      {% include "_posting_actions.html.j2" %}
+    </form>
+  </cf-posting-form>
+{% endblock %}

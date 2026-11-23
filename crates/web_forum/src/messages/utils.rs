@@ -215,6 +215,10 @@ impl<C> MessageTarget<C> {
     }
 
     pub fn action_url(&self, action: &str) -> String {
+        if self.ctx.is_blog {
+            return paths::blog_message_action_url(&self.ctx, &self.forum, &self.thread, self.mid, action);
+        }
+
         paths::message_action_url(
             &self.ctx.config,
             &self.ctx.url_flags,
@@ -226,6 +230,10 @@ impl<C> MessageTarget<C> {
     }
 
     pub fn message_url(&self) -> String {
+        if self.ctx.is_blog {
+            return paths::blog_comment_url(&self.ctx, &self.forum, &self.thread, self.mid);
+        }
+
         paths::message_url(&self.ctx, Some(&self.forum), &self.thread, self.mid)
     }
 

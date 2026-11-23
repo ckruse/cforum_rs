@@ -146,7 +146,7 @@ pub async fn show(
         .answers(&tree);
 
     let comment_url = if AnswerMessage::new(ctx.actor(), &forum, &thread, root).allowed() {
-        Some(paths::message_action_url(&ctx.config, &ctx.url_flags, Some(&forum), &thread, root.message_id, "new"))
+        Some(paths::blog_message_action_url(&ctx, &forum, &thread, root.message_id, "new"))
     } else {
         None
     };

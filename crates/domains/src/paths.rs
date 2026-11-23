@@ -321,6 +321,16 @@ pub fn blog_comment_url(config: &Config, forum: &Forum, thread: &Thread, message
     Some(url)
 }
 
+pub fn blog_message_action_url(
+    config: &Config,
+    forum: &Forum,
+    thread: &Thread,
+    message_id: i64,
+    action: &str,
+) -> Option<String> {
+    blog_path_url(config, forum, &format!("{}/{message_id}/{action}", thread.slug))
+}
+
 pub fn blog_archive_url(config: &Config, forum: &Forum) -> Option<String> {
     blog_path_url(config, forum, "archive")
 }

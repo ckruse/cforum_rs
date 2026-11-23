@@ -10,7 +10,9 @@
 
   {{ form::text_field("email", "E-Mail-Adresse", posting.form_data.email, "email", 60, "", false, "freiwillig, öffentlich sichtbar", "minlength=\"6\" autocomplete=\"email\"") }}
   {{ form::text_field("homepage", "Homepage", posting.form_data.homepage, "url", 250, "z.B. „https://example.com“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"url\"") }}
-  {{ form::text_field("problematic_site", "problematische Seite", posting.form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
+  {% if !ctx.is_blog %}
+    {{ form::text_field("problematic_site", "problematische Seite", posting.form_data.problematic_site, "url", 250, "z.B. „https://example.com/float-example.html“", false, "freiwillig, öffentlich sichtbar", "minlength=\"2\" pattern=\"https?://.*\" autocomplete=\"off\"") }}
+  {% endif %}
 </fieldset>
 
 <cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}" data-preview="posting" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>

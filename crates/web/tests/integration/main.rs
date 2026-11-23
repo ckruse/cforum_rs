@@ -28,6 +28,7 @@ mod archive;
 mod badges;
 mod blog;
 mod blog_authoring;
+mod blog_comments;
 mod cites;
 mod csrf;
 mod deletion;

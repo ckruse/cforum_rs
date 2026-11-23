@@ -163,6 +163,13 @@ pub fn blog_comment_url(ctx: &Ctx, forum: &Forum, thread: &Thread, message_id: i
     with_params(&url, &ctx.url_flags, &[])
 }
 
+pub fn blog_message_action_url(ctx: &Ctx, forum: &Forum, thread: &Thread, message_id: i64, action: &str) -> String {
+    let url = domain::blog_message_action_url(&ctx.config, forum, thread, message_id, action)
+        .unwrap_or_else(|| domain::message_action_url(&ctx.config, Some(forum), thread, message_id, action));
+
+    with_params(&url, &ctx.url_flags, &[])
+}
+
 pub fn blog_archive_url(ctx: &Ctx, forum: &Forum) -> String {
     blog_or_forum(ctx, forum, domain::blog_archive_url(&ctx.config, forum))
 }

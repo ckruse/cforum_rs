@@ -54,6 +54,18 @@ pub fn router() -> Router<AppState> {
         )
 }
 
+pub fn message_actions_router() -> Router<AppState> {
+    Router::new()
+        .route("/{mid}/upvote", post(messages::upvote))
+        .route("/{mid}/downvote", post(messages::downvote))
+        .route("/{mid}/accept", post(messages::accept))
+        .route("/{mid}/unaccept", post(messages::unaccept))
+        .route("/{mid}/delete", get(messages::delete_confirm).post(messages::delete))
+        .route("/{mid}/restore", post(messages::restore))
+        .route("/{mid}/no-answer", get(messages::no_answer_confirm).post(messages::no_answer))
+        .route("/{mid}/answer", post(messages::answer))
+}
+
 fn thread_router() -> Router<AppState> {
     Router::new()
         .route("/", get(threads::show_thread))
@@ -67,16 +79,8 @@ fn thread_router() -> Router<AppState> {
         .route("/{mid}/interesting", post(messages::interesting))
         .route("/{mid}/boring", post(messages::boring))
         .route("/{mid}/unread", post(messages::unread))
-        .route("/{mid}/upvote", post(messages::upvote))
-        .route("/{mid}/downvote", post(messages::downvote))
-        .route("/{mid}/accept", post(messages::accept))
-        .route("/{mid}/unaccept", post(messages::unaccept))
         .route("/{mid}/retag", get(messages::edit_tags).post(messages::retag))
-        .route("/{mid}/delete", get(messages::delete_confirm).post(messages::delete))
-        .route("/{mid}/restore", post(messages::restore))
-        .route("/{mid}/no-answer", get(messages::no_answer_confirm).post(messages::no_answer))
         .route("/{mid}/flag", get(messages::flag_confirm).post(messages::flag))
-        .route("/{mid}/answer", post(messages::answer))
         .route("/{mid}/split", get(messages::split_confirm).post(messages::split))
         .route("/open", post(threads::open))
         .route("/close", post(threads::close))
@@ -88,4 +92,5 @@ fn thread_router() -> Router<AppState> {
         .route("/hide", post(threads::hide))
         .route("/unhide", post(threads::unhide))
         .route("/mark-read", post(threads::mark_read))
+        .merge(message_actions_router())
 }

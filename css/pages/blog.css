@@ -119,6 +119,10 @@
   .cf-weblog-comments {
     font-size: 1rem;
   }
+
+  .cf-weblog-comment-parent {
+    margin-block-end: 2em;
+  }
 }
 
 .cf-thread-message.cf-weblog-article,
