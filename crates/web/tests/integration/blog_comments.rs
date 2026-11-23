@@ -191,3 +191,20 @@ async fn moderators_delete_comments_on_the_blog_host(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some(format!("{BLOG}{SLUG}#m{comment}").as_str()), super::location(&response));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn preview_works_on_the_blog_host(pool: PgPool) {
+    setup(&pool, false, None).await;
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::post("/api/preview")
+        .header(header::HOST, BLOG_HOST)
+        .json(&serde_json::json!({ "content": "Hallo *Welt*", "kind": "posting" }))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body: serde_json::Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+    assert!(body["html"].as_str().unwrap().contains("<em>Welt</em>"));
+}

@@ -20,6 +20,7 @@ pub struct OriginalPath(pub String);
 pub struct HostForum(pub Arc<Forum>);
 
 const HOST_INDEPENDENT_PATHS: &[&str] = &["/ws", "/logout"];
+const HOST_INDEPENDENT_PREFIXES: &[&str] = &["/api/"];
 
 pub async fn forum_slug(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
@@ -28,7 +29,7 @@ pub async fn forum_slug(State(state): State<AppState>, mut request: Request, nex
     let forums = state.forums();
 
     if let Some(forum) = host_forum(&forums, &request) {
-        if !HOST_INDEPENDENT_PATHS.contains(&path.as_str())
+        if !host_independent(&path)
             && let Err(response) = set_path(&mut request, &blog_path(&path))
         {
             return *response;
@@ -50,6 +51,10 @@ pub async fn forum_slug(State(state): State<AppState>, mut request: Request, nex
     }
 
     next.run(request).await
+}
+
+fn host_independent(path: &str) -> bool {
+    HOST_INDEPENDENT_PATHS.contains(&path) || HOST_INDEPENDENT_PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 
 fn blog_path(path: &str) -> String {
