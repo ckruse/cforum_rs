@@ -6,7 +6,7 @@ use super::*;
 const FALLBACK: &str = "http://localhost:4001/all";
 
 fn url(headers: &HeaderMap, return_to: Option<&str>, anchor: Option<&str>) -> String {
-    return_url(&cf_fixtures::config(), headers, return_to, FALLBACK, anchor)
+    return_url(&cf_fixtures::config(), &[], headers, return_to, FALLBACK, anchor)
 }
 
 fn referer(value: &str) -> HeaderMap {

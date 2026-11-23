@@ -93,7 +93,7 @@ pub async fn mark_all_read(
     }
 
     let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
-    let url = return_url(&ctx.config, &headers, params.return_to.as_deref(), &fallback, None);
+    let url = return_url(&ctx.config, &ctx.visible_forums, &headers, params.return_to.as_deref(), &fallback, None);
 
     Ok(Redirect::to(&url).into_response())
 }

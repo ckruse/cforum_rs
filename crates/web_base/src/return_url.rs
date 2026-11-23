@@ -17,16 +17,18 @@ pub struct ReturnTo {
 
 pub fn return_url(
     config: &Config,
+    forums: &[Arc<Forum>],
     headers: &HeaderMap,
     return_to: Option<&str>,
     fallback: &str,
     anchor: Option<&str>,
 ) -> String {
-    with_anchor(return_target(config, headers, return_to, fallback), anchor)
+    with_anchor(return_target(config, forums, headers, return_to, fallback), anchor)
 }
 
 pub fn return_target<'a>(
     config: &Config,
+    forums: &[Arc<Forum>],
     headers: &'a HeaderMap,
     return_to: Option<&'a str>,
     fallback: &'a str,
@@ -36,7 +38,7 @@ pub fn return_target<'a>(
     [return_to, referer]
         .into_iter()
         .flatten()
-        .find(|url| is_local(config, url))
+        .find(|url| is_own(config, forums, url))
         .unwrap_or(fallback)
 }
 

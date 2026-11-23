@@ -159,7 +159,8 @@ pub async fn vote(
 
     let fallback = domain_paths::cites_voting_url(&ctx.config);
     let anchor = format!("cite-{cite_id}");
-    let target = return_url(&ctx.config, &headers, form.return_to.as_deref(), &fallback, Some(&anchor));
+    let target =
+        return_url(&ctx.config, &ctx.visible_forums, &headers, form.return_to.as_deref(), &fallback, Some(&anchor));
 
     Ok(Redirect::to(&target).into_response())
 }
@@ -451,7 +452,8 @@ pub async fn delete(
     let fallback = domain_paths::cites_url(&ctx.config);
 
     if !form.confirm.confirmed() {
-        let return_to = return_url(&ctx.config, &headers, form.return_to.as_deref(), &fallback, None);
+        let return_to =
+            return_url(&ctx.config, &ctx.visible_forums, &headers, form.return_to.as_deref(), &fallback, None);
         return Ok(confirm_page(ctx, &cite, return_to));
     }
 
@@ -460,7 +462,7 @@ pub async fn delete(
 
     session.insert("flash", "Das Zitat wurde gelöscht.").await?;
 
-    let target = return_url(&ctx.config, &headers, form.return_to.as_deref(), &fallback, None);
+    let target = return_url(&ctx.config, &ctx.visible_forums, &headers, form.return_to.as_deref(), &fallback, None);
 
     Ok(Redirect::to(&target).into_response())
 }

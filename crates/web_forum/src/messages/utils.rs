@@ -312,7 +312,7 @@ impl<K> MessageAction<K> {
 
     pub fn back_url_outside_thread(&self, return_to: Option<&str>) -> String {
         let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
-        let target = return_target(&self.ctx.config, &self.headers, return_to, &fallback);
+        let target = return_target(&self.ctx.config, &self.ctx.visible_forums, &self.headers, return_to, &fallback);
         let target = if points_into_thread(target, &self.thread) {
             fallback.as_str()
         } else {
@@ -324,8 +324,11 @@ impl<K> MessageAction<K> {
 }
 
 fn back_url(ctx: &Ctx, headers: &HeaderMap, thread: &Thread, mid: i64, return_to: Option<&str>) -> String {
-    let fallback = paths::forum_url(ctx, ctx.current_forum.as_deref());
-    let target = return_target(&ctx.config, headers, return_to, &fallback);
+    let fallback = match ctx.current_forum.as_deref() {
+        Some(forum) if ctx.is_blog => paths::blog_article_url(ctx, forum, thread),
+        forum => paths::forum_url(ctx, forum),
+    };
+    let target = return_target(&ctx.config, &ctx.visible_forums, headers, return_to, &fallback);
 
     let anchor = if points_into_thread(target, thread) {
         format!("m{mid}")

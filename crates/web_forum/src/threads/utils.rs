@@ -68,7 +68,8 @@ impl<C> ThreadAction<C> {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
         let anchor = format!("t{}", self.thread.thread_id);
         let fallback = paths::forum_url(&self.ctx, self.ctx.current_forum.as_deref());
-        let url = return_url(&self.ctx.config, &self.headers, return_to, &fallback, Some(&anchor));
+        let url =
+            return_url(&self.ctx.config, &self.ctx.visible_forums, &self.headers, return_to, &fallback, Some(&anchor));
 
         helpers::flash_or_json(&self.session, &self.headers, flash, &url).await
     }
