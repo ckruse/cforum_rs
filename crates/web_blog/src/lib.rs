@@ -12,6 +12,7 @@ mod comments;
 mod compose;
 mod feeds;
 mod tags;
+mod users;
 
 pub fn router() -> Router<AppState> {
     Router::new().nest(
@@ -30,6 +31,8 @@ pub fn router() -> Router<AppState> {
             .route("/archive", get(archive::years))
             .route("/tags", get(tags::index))
             .route("/tags/{slug}", get(tags::show))
+            .route("/users", get(users::index))
+            .route("/users/{id}", get(users::show))
             .route("/{year}/{month}", get(archive::month))
             .route("/{year}/{month}/{day}/{slug}", get(articles::show))
             .route(

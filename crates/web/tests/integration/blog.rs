@@ -339,3 +339,13 @@ async fn anonymous_article_pages_are_served_from_the_page_cache(pool: PgPool) {
 
     assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn legacy_user_urls_redirect_to_the_forum(pool: PgPool) {
+    blog_forum(&pool, "weblog", BLOG_HOST).await;
+    let app = App::new(pool).await;
+
+    let (status, location, _) = get(&app, BLOG_HOST, "/users/42").await;
+    assert_eq!(StatusCode::MOVED_PERMANENTLY, status);
+    assert_eq!(Some("http://localhost:4001/users/42"), location.as_deref());
+}
