@@ -15,6 +15,7 @@ pub(crate) struct ThreadPages {
     pub thread_slug: String,
     pub archive: Option<(i16, &'static str)>,
     pub removed_tags: Vec<String>,
+    pub blog: bool,
 }
 
 impl ThreadPages {
@@ -32,6 +33,7 @@ impl ThreadPages {
             thread_slug: thread.slug.clone(),
             archive,
             removed_tags: removed_tags.iter().map(|tag| tag.slug.clone()).collect(),
+            blog: forum.host.is_some(),
         }
     }
 
@@ -97,6 +99,10 @@ pub(crate) async fn invalidate_thread_pages(state: &AppState, thread: &ThreadPag
 
     let paths = paths.iter().map(String::as_str).collect::<Vec<_>>();
     state.page_cache.invalidate(Site::Forum, &paths).await;
+
+    if thread.blog {
+        state.page_cache.invalidate_site(Site::Blog(thread.forum_id)).await;
+    }
 
     Ok(())
 }

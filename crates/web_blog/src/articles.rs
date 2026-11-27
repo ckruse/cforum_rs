@@ -65,15 +65,17 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx, vopts: ViewOptions) 
 
     let view_all = blog::view_all(&ctx, domain_paths::blog_url(&ctx.config, &forum));
 
-    Ok(IndexTpl {
+    let response = IndexTpl {
         view_all,
         title: forum.name.clone(),
         page_links: helpers::pagination(page.unwrap_or(1), thread_page.pages, &base_url, &ctx.url_flags, &[]),
         articles,
         forum,
-        ctx,
+        ctx: ctx.clone(),
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, false))
 }
 
 #[derive(Debug, Deserialize)]
@@ -159,7 +161,7 @@ pub async fn show(
 
     let view_all = blog::view_all(&ctx, domain_paths::blog_article_url(&ctx.config, &forum, &thread));
 
-    Ok(ShowTpl {
+    let response = ShowTpl {
         view_all,
         title: format!("{} – {}", article.subject, forum.name),
         archived: thread.archived,
@@ -172,7 +174,9 @@ pub async fn show(
         edit_url,
         comments,
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, thread.archived))
 }
 
 #[derive(Clone, Copy)]

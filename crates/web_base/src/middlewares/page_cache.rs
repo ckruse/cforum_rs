@@ -91,19 +91,18 @@ fn cache_key(state: &AppState, request: &Request) -> Option<Lookup> {
     }
 
     let forums = state.forums();
-
-    if host_forum(&forums, request).is_some() {
-        return None;
-    }
-
     let path = request.uri().path();
-    let kind = PageKind::classify(path, &forums);
+
+    let (site, kind) = match host_forum(&forums, request) {
+        Some(forum) => (Site::Blog(forum.forum_id), PageKind::classify_blog(path)),
+        None => (Site::Forum, PageKind::classify(path, &forums)),
+    };
 
     if kind == PageKind::Other {
         return None;
     }
 
-    let key = CacheKey::new(Site::Forum, path, &options.variant(kind.dims()))?;
+    let key = CacheKey::new(site, path, &options.variant(kind.dims()))?;
 
     Some(Lookup {
         key,

@@ -51,14 +51,16 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
 
     let view_all = blog::view_all(&ctx, domain_paths::blog_tags_url(&ctx.config, &forum));
 
-    Ok(IndexTpl {
+    let response = IndexTpl {
         view_all,
         title: format!("Kategorien – {}", forum.name),
         tags,
         forum,
-        ctx,
+        ctx: ctx.clone(),
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, false))
 }
 
 #[derive(Template, WebTemplate)]
@@ -116,14 +118,16 @@ pub async fn show(
 
     let view_all = blog::view_all(&ctx, domain_paths::blog_tag_url(&ctx.config, &forum, &tag.slug));
 
-    Ok(ShowTpl {
+    let response = ShowTpl {
         view_all,
         title: format!("Kategorie „{}“ – {}", tag.tag_name, forum.name),
         page_links: helpers::pagination(page.unwrap_or(1), thread_page.pages, &base_url, &ctx.url_flags, &[]),
         articles,
         tag,
         forum,
-        ctx,
+        ctx: ctx.clone(),
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, false))
 }

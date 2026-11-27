@@ -1,6 +1,9 @@
 use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
+use axum::response::Response;
 use cf_domains::forums::Forum;
+use cf_domains::page_cache::CachePolicy;
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{CreateArticle, Policy};
 use cf_domains::threads::Thread;
@@ -10,17 +13,30 @@ use regex::Regex;
 use crate::error::WebError;
 use crate::helpers::{self, MONTH_NAMES};
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::views::message::{markdown_config, render_body};
 use crate::views::subnav::{NavLink, view_all_link};
+use crate::{page_cache, paths};
 
 #[cfg(test)]
 mod tests;
 
+const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const DEFAULT_DATE_FORMAT: &str = "%d. %B %Y";
 const MORE_MARKERS: [&str; 2] = ["<!--more-->", "</p>"];
 
 static EMPTY_PARAGRAPH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<p>\s*</p>").unwrap());
+
+pub fn cacheable(ctx: &Ctx, response: Response, archived: bool) -> Response {
+    let max_age = if archived { Some(ARCHIVED_MAX_AGE) } else { None };
+
+    let policy = CachePolicy {
+        ttl: Some(CACHE_TTL),
+        max_age,
+    };
+
+    page_cache::cacheable(ctx, response, policy)
+}
 
 pub fn blog_forum(ctx: &Ctx) -> Result<Arc<Forum>, WebError> {
     if !ctx.is_blog {

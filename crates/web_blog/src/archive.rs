@@ -44,14 +44,16 @@ pub async fn years(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     let years = archive_years(&months, |year, month| paths::blog_archive_month_url(&ctx, &forum, year, month));
     let view_all = blog::view_all(&ctx, domain_paths::blog_archive_url(&ctx.config, &forum));
 
-    Ok(YearsTpl {
+    let response = YearsTpl {
         view_all,
         title: format!("Archiv – {}", forum.name),
         years,
         forum,
-        ctx,
+        ctx: ctx.clone(),
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, false))
 }
 
 #[derive(Template, WebTemplate)]
@@ -111,14 +113,16 @@ pub async fn month(
     let heading = format!("Archiv: {} {year}", blog::month_name(month));
     let view_all = blog::view_all(&ctx, domain_paths::blog_archive_month_url(&ctx.config, &forum, year, month));
 
-    Ok(MonthTpl {
+    let response = MonthTpl {
         view_all,
         title: format!("{heading} – {}", forum.name),
         heading,
         page_links: helpers::pagination(page.unwrap_or(1), thread_page.pages, &base_url, &ctx.url_flags, &[]),
         articles,
         forum,
-        ctx,
+        ctx: ctx.clone(),
     }
-    .into_response())
+    .into_response();
+
+    Ok(blog::cacheable(&ctx, response, false))
 }

@@ -4,8 +4,8 @@ use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, T
 use jiff::civil::date;
 use sqlx::PgPool;
 
-async fn cached(cache: &PageCache, path: &str) -> bool {
-    let key = CacheKey::new(Site::Forum, path, "_").unwrap();
+async fn cached(cache: &PageCache, site: Site, path: &str) -> bool {
+    let key = CacheKey::new(site, path, "_").unwrap();
     cache.get(&key).await.is_some()
 }
 
@@ -46,10 +46,50 @@ async fn thread_changes_invalidate_only_affected_pages(db: PgPool) {
     Effects::new().thread_changed(&forum, &thread, &[]).apply(&state).await;
 
     for path in affected {
-        assert!(!cached(&state.page_cache, path).await, "{path} should be invalidated");
+        assert!(!cached(&state.page_cache, Site::Forum, path).await, "{path} should be invalidated");
     }
 
     for path in unaffected {
-        assert!(cached(&state.page_cache, path).await, "{path} should stay cached");
+        assert!(cached(&state.page_cache, Site::Forum, path).await, "{path} should stay cached");
     }
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn blog_thread_changes_invalidate_the_whole_blog(db: PgPool) {
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let blog = ForumBuilder::new()
+        .slug("weblog")
+        .host("blog.localhost")
+        .create(&db)
+        .await;
+    let other = ForumBuilder::new()
+        .slug("other")
+        .host("other.localhost")
+        .create(&db)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&blog)
+        .slug("/2023/nov/23/article")
+        .create(&db)
+        .await;
+
+    let pages = [
+        (Site::Blog(blog.forum_id), "/"),
+        (Site::Blog(blog.forum_id), "/2022/dec/01/older"),
+        (Site::Blog(other.forum_id), "/"),
+    ];
+
+    for (site, path) in pages {
+        let key = CacheKey::new(site, path, "_").unwrap();
+        state
+            .page_cache
+            .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), state.page_cache.generation())
+            .await;
+    }
+
+    Effects::new().thread_changed(&blog, &thread, &[]).apply(&state).await;
+
+    assert!(!cached(&state.page_cache, Site::Blog(blog.forum_id), "/").await);
+    assert!(!cached(&state.page_cache, Site::Blog(blog.forum_id), "/2022/dec/01/older").await);
+    assert!(cached(&state.page_cache, Site::Blog(other.forum_id), "/").await);
 }

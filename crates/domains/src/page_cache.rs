@@ -25,19 +25,19 @@ const VERSION: u8 = 2;
 const ETAG_LEN: usize = 16;
 const HEADER_LEN: usize = MAGIC.len() + 1 + 8 + 8 + 4 + ETAG_LEN + 2;
 
+const SITE_ROOTS: [&str; 2] = ["forum", "blog"];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Site {
     Forum,
-    Blog,
+    Blog(i64),
 }
 
 impl Site {
-    const ALL: [Site; 2] = [Site::Forum, Site::Blog];
-
-    fn dir_name(self) -> &'static str {
+    fn dir(self, root: &Path) -> PathBuf {
         match self {
-            Site::Forum => "forum",
-            Site::Blog => "blog",
+            Site::Forum => root.join("forum"),
+            Site::Blog(forum_id) => root.join("blog").join(forum_id.to_string()),
         }
     }
 }
@@ -113,7 +113,7 @@ fn valid_variant(variant: &str) -> bool {
 }
 
 fn page_dir(root: &Path, site: Site, path: &str) -> PathBuf {
-    let mut dir = root.join(site.dir_name());
+    let mut dir = site.dir(root);
     let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
     let (last, parents) = segments.split_last().unwrap_or((&"", &[]));
 
@@ -425,12 +425,17 @@ impl PageCache {
             return;
         }
 
-        remove_dir(&self.dir.join(site.dir_name()).join(segments)).await;
+        remove_dir(&site.dir(&self.dir).join(segments)).await;
+    }
+
+    pub(crate) async fn invalidate_site(&self, site: Site) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        remove_dir(&site.dir(&self.dir)).await;
     }
 
     pub async fn sweep(&self) {
         let now = now();
-        let mut dirs = Site::ALL.map(|site| self.dir.join(site.dir_name())).to_vec();
+        let mut dirs = SITE_ROOTS.map(|name| self.dir.join(name)).to_vec();
 
         while let Some(dir) = dirs.pop() {
             let Some(mut entries) = read_dir(&dir).await else {
@@ -466,8 +471,8 @@ impl PageCache {
     pub(crate) async fn invalidate_all(&self) {
         self.generation.fetch_add(1, Ordering::SeqCst);
 
-        for site in Site::ALL {
-            let dir = self.dir.join(site.dir_name());
+        for name in SITE_ROOTS {
+            let dir = self.dir.join(name);
             let trash = self
                 .dir
                 .join(format!(".trash-{}-{:016x}", now(), rand::random::<u64>()));

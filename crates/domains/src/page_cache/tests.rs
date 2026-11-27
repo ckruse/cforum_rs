@@ -103,8 +103,8 @@ fn key_maps_to_file_path() {
     }
 
     assert_eq!(
-        PathBuf::from("/cache/blog/archive.d/_.page"),
-        CacheKey::new(Site::Blog, "/archive", "_").unwrap().file_path(root)
+        PathBuf::from("/cache/blog/1/archive.d/_.page"),
+        CacheKey::new(Site::Blog(1), "/archive", "_").unwrap().file_path(root)
     );
 }
 
@@ -203,7 +203,7 @@ async fn invalidate_all_removes_everything() {
     let dir = TempDir::new();
     let cache = PageCache::new(dir.0.clone());
     let forum = key("/all/", "_");
-    let blog = CacheKey::new(Site::Blog, "/archive", "_").unwrap();
+    let blog = CacheKey::new(Site::Blog(1), "/archive", "_").unwrap();
 
     for key in [&forum, &blog] {
         cache

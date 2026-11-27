@@ -7,6 +7,9 @@ use cf_domains::page_cache::CachePolicy;
 use crate::middlewares::context::Ctx;
 use crate::view_options::{Dim, DimSet};
 
+#[cfg(test)]
+mod tests;
+
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -25,10 +28,32 @@ pub enum PageKind {
     Tags,
     Tag,
     TagFeed,
+    BlogIndex,
+    BlogFeed,
+    BlogArchiveMonth,
+    BlogArticle,
     Other,
 }
 
 impl PageKind {
+    pub fn classify_blog(path: &str) -> Self {
+        let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
+
+        match segments.as_slice() {
+            [""] => PageKind::BlogIndex,
+            ["feed", "atom" | "rss"] => PageKind::BlogFeed,
+            ["archive"] => PageKind::ArchiveYears,
+            ["tags"] => PageKind::Tags,
+            ["tags", "new"] => PageKind::Other,
+            ["tags", slug] if !slug.is_empty() => PageKind::Tag,
+            [year, month] if is_year(year) && is_month(month) => PageKind::BlogArchiveMonth,
+            [year, month, day, slug] if is_year(year) && is_month(month) && is_day(day) && !slug.is_empty() => {
+                PageKind::BlogArticle
+            }
+            _ => PageKind::Other,
+        }
+    }
+
     pub fn classify(path: &str, forums: &[Arc<Forum>]) -> Self {
         let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
 
@@ -75,8 +100,10 @@ impl PageKind {
             PageKind::ThreadList | PageKind::ArchiveThreads => DimSet::of(&[Dim::Order, Dim::Page]),
             PageKind::Unanswered | PageKind::Feed => DimSet::of(&[Dim::Order]),
             PageKind::Message => DimSet::of(&[Dim::Readmode]),
-            PageKind::Tag => DimSet::of(&[Dim::Page]),
+            PageKind::Tag | PageKind::BlogIndex | PageKind::BlogArchiveMonth => DimSet::of(&[Dim::Page]),
             PageKind::Portal
+            | PageKind::BlogFeed
+            | PageKind::BlogArticle
             | PageKind::Tags
             | PageKind::TagFeed
             | PageKind::ThreadFeed

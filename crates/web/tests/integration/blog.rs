@@ -321,3 +321,21 @@ async fn moderators_toggle_the_administrator_view(pool: PgPool) {
     assert!(body.contains("Gelöschter Artikel"), "{body}");
     assert!(body.contains("Administrator-Ansicht deaktivieren"), "{body}");
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn anonymous_article_pages_are_served_from_the_page_cache(pool: PgPool) {
+    let blog = blog_forum(&pool, "weblog", BLOG_HOST).await;
+    article(&pool, &blog, "/2024/nov/05/cached", "Gecachter Artikel", utc(2024, 11, 5)).await;
+    let app = App::new(pool).await;
+
+    cf_fixtures::get("/2024/nov/05/cached")
+        .header(header::HOST, BLOG_HOST)
+        .send(&app.router)
+        .await;
+    let second = cf_fixtures::get("/2024/nov/05/cached")
+        .header(header::HOST, BLOG_HOST)
+        .send(&app.router)
+        .await;
+
+    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+}

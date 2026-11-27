@@ -28,16 +28,18 @@ pub async fn legacy(ctx: Ctx) -> Result<Response, WebError> {
 pub async fn atom(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
     let threads = feed_threads(&state, &ctx).await?;
     let xml = atom_index_feed(&ctx, &threads)?;
+    let response = ([(header::CONTENT_TYPE, ATOM_CONTENT_TYPE)], xml).into_response();
 
-    Ok(([(header::CONTENT_TYPE, ATOM_CONTENT_TYPE)], xml).into_response())
+    Ok(blog::cacheable(&ctx, response, false))
 }
 
 #[debug_handler]
 pub async fn rss(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
     let threads = feed_threads(&state, &ctx).await?;
     let xml = rss_index_feed(&ctx, &threads)?;
+    let response = ([(header::CONTENT_TYPE, RSS_CONTENT_TYPE)], xml).into_response();
 
-    Ok(([(header::CONTENT_TYPE, RSS_CONTENT_TYPE)], xml).into_response())
+    Ok(blog::cacheable(&ctx, response, false))
 }
 
 async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<Vec<Thread>, WebError> {
