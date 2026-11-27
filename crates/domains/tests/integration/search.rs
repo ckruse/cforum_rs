@@ -1,3 +1,4 @@
+use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
 use cf_domains::paths;
 use cf_domains::search::finder::{self, Filter, Order};
@@ -70,6 +71,33 @@ async fn indexes_messages_once(db: PgPool) {
         .filter(|section| section.forum_id == Some(forum.forum_id))
         .count();
     assert_eq!(1, forum_sections);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn indexes_blog_articles_with_their_blog_url(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .forum_type(ForumType::Blog)
+        .host("blog.localhost")
+        .standard_permission(PermissionType::Write)
+        .create(&db)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2025/nov/05/article")
+        .message(MessageBuilder::new().subject("Artikel"))
+        .create(&db)
+        .await;
+
+    let state = cf_fixtures::app_state(db.clone()).await;
+    IndexMessageJob {
+        message_id: thread.message_id,
+    }
+    .execute(state.clone(), &cf_fixtures::job_model::<IndexMessageJob>())
+    .await
+    .expect("article should be indexed");
+
+    let urls = documents(&db).await.into_iter().map(|doc| doc.url).collect::<Vec<_>>();
+    assert_eq!(vec![paths::blog_article_url(&state.config, &forum, &thread).unwrap()], urls);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

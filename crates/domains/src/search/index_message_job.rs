@@ -103,7 +103,7 @@ pub(super) async fn index_message(
         .settings(Some(forum.forum_id))
         .search_forum_relevance
         .unwrap_or(1.0);
-    let url = paths::message_url(&state.config, Some(forum), thread, message.message_id);
+    let url = paths::message_link(&state.config, Some(forum), thread, message);
     let content = plain_content(state, message);
     let tags = message.tags.iter().map(|tag| tag.tag_name.clone()).collect::<Vec<_>>();
     let section_id = forum_section_id(state, forum).await?;
