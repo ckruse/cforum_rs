@@ -1,0 +1,176 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE moderation_queue\n        SET cleared = true, resolution = $2, resolution_action = $3, closer_id = $4, closer_name = $5,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE moderation_queue_entry_id = $1 AND NOT cleared\n        RETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "moderation_queue_entry_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "moderation_queue_entry_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "cleared",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "cleared"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "reported",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "reported"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reason",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "duplicate_url",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "duplicate_url"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "custom_reason",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "custom_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "resolution",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "resolution"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "resolution_action",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "resolution_action"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "closer_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "closer_name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "closer_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "closer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "moderation_queue",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Varchar",
+        "Int8",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "e3e8727c3f5dc1b058bd6bd760d8631c918d375a3f61c21c2775683e98aaf6bd"
+}

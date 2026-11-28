@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO sessions (id, data, expiry_date)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (id) DO UPDATE SET data = excluded.data, expiry_date = excluded.expiry_date\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "323e3ad7f510a345ccdf08603634e1f6fec035a53338ea5c00d67b13d7734519"
+}

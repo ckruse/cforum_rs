@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS(\n          SELECT user_id\n          FROM users\n          WHERE LOWER(username) = LOWER($1) AND user_id IS DISTINCT FROM $2\n        ) AS \"result!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "result!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0e4155ea0f353ebe3a710ad5a6eff670501fef770552b28905f6255e245b886a"
+}

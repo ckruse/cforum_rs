@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users\n        SET\n            confirmation_sent_at = NOW() AT TIME ZONE 'utc',\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE\n            user_id = $1\n            AND active = true\n            AND NOT in_deletion\n            AND (confirmation_sent_at IS NULL\n                 OR confirmation_sent_at <= NOW() AT TIME ZONE 'utc' - interval '10 minutes')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb40c75ae23e638bce93b6b847869ce274c205e68036a90874bb16b78149e291"
+}

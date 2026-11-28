@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM invisible_threads WHERE user_id = $1 AND thread_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0443c5bfef94c8823413c8827d7769d8b736d6fc72ed71f9f042c85677e3fa7c"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(DISTINCT thread_id) AS \"count!\"\n        FROM priv_messages\n        WHERE\n            owner_id = $1\n            AND ($2::text IS NULL OR (CASE WHEN recipient_id = owner_id THEN sender_name ELSE recipient_name END) = $2)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "91d683f18a5cee87ae9545d0db54d925b8d5041f1cb8fac6040cb46e6103c830"
+}

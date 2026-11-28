@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO votes (user_id, message_id, vtype, created_at) VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc') RETURNING vote_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "vote_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "vote_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "878f5f57ea22c57c5bc291dccd2e69b89a87e56a147bbea4360939297dfed2f6"
+}

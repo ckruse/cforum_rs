@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT cite_id\n        FROM cites\n        WHERE NOT archived AND created_at < NOW() AT TIME ZONE 'utc' - make_interval(weeks => $1::int)\n        ORDER BY cite_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cite_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "cites",
+            "name": "cite_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "803fe8af563ce901a9064313bce85cc0cbd166ada85b58b749f8ffe753093d1d"
+}

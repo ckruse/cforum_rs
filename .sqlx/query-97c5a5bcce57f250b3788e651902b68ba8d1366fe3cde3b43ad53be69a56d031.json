@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM search_sections WHERE search_section_id = $1 AND in_deletion",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97c5a5bcce57f250b3788e651902b68ba8d1366fe3cde3b43ad53be69a56d031"
+}

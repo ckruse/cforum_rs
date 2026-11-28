@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO redirections (path, destination, http_status) VALUES ($1, $2, 301)\n        ON CONFLICT (path) DO UPDATE SET destination = EXCLUDED.destination, http_status = 301\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d71fc17cd39aa99a54b718d2d03296217d13d6ed6be96687a305932c59c1a73c"
+}

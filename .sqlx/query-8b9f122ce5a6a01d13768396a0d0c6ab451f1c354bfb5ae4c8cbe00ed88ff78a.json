@@ -1,0 +1,111 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            bu.badge_user_id, bu.badge_id, b.name, b.slug,\n            b.badge_medal_type AS \"badge_medal_type: BadgeMedalType\",\n            bu.active, bu.created_at\n        FROM badges_users bu\n        JOIN badges b USING (badge_id)\n        WHERE bu.user_id = $1\n        ORDER BY bu.created_at, bu.badge_user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges_users",
+            "name": "badge_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "badge_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges_users",
+            "name": "badge_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "badge_medal_type: BadgeMedalType",
+        "type_info": {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_medal_type"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "active",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "badges_users",
+            "name": "active"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badges_users",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8b9f122ce5a6a01d13768396a0d0c6ab451f1c354bfb5ae4c8cbe00ed88ff78a"
+}

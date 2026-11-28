@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tag_synonyms (tag_id, synonym) VALUES ($1, $2) RETURNING *",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tag_synonym_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "tag_synonym_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tag_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "tag_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "synonym",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "synonym"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "24c448b22dd98d5d453092fa2e1dcdcdc3ce456143aeb891cf7b37743b2d5233"
+}

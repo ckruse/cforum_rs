@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT thread_id\n        FROM threads\n        WHERE\n            forum_id = $1\n            AND NOT archived\n            AND NOT sticky\n            AND flags->>'no-archive' = 'yes'\n            AND latest_message < NOW() AT TIME ZONE 'utc' - make_interval(days => $2::int)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "threads",
+            "name": "thread_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2fc63cd4ebeea1b821677b03bd93d04c72ad48dc7a2a3d378516ac864a97a7e4"
+}

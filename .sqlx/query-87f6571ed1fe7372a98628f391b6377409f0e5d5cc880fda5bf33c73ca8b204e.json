@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT user_id\n            FROM users\n            WHERE\n                NOT in_deletion\n                AND (\n                    (\n                        COALESCE(last_visit, created_at) + INTERVAL '30 days' <= NOW() AT TIME ZONE 'utc'\n                        AND NOT EXISTS (\n                            SELECT 1 FROM messages WHERE messages.user_id = users.user_id AND NOT messages.deleted\n                        )\n                    )\n                    OR inactivity_notification_sent_at + INTERVAL '30 days' < NOW() AT TIME ZONE 'utc'\n                )\n            ORDER BY user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "87f6571ed1fe7372a98628f391b6377409f0e5d5cc880fda5bf33c73ca8b204e"
+}

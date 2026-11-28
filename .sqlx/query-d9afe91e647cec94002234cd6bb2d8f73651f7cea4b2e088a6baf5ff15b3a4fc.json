@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(SUM(CASE vote_type WHEN 1 THEN 1 WHEN 0 THEN -1 ELSE 0 END), 0) AS \"score!\"\n        FROM cites_votes\n        WHERE cite_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "score!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d9afe91e647cec94002234cd6bb2d8f73651f7cea4b2e088a6baf5ff15b3a4fc"
+}

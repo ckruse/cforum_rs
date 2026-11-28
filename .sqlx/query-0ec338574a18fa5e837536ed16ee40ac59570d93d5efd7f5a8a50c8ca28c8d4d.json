@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            bg.badge_group_id,\n            bg.name,\n            (SELECT COUNT(*) FROM badges_badge_groups bbg WHERE bbg.badge_group_id = bg.badge_group_id) AS \"badges!\",\n            bg.updated_at\n        FROM badge_groups bg\n        ORDER BY LOWER(bg.name), bg.badge_group_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_group_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badge_groups",
+            "name": "badge_group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "badge_groups",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "badges!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badge_groups",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "0ec338574a18fa5e837536ed16ee40ac59570d93d5efd7f5a8a50c8ca28c8d4d"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM notifications WHERE recipient_id = $1 AND ($2::bigint[] IS NULL OR notification_id = ANY($2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "472aff4f4b0f59a115fd5e61be55c434fa014984126897fb730f98e40dcbac5b"
+}

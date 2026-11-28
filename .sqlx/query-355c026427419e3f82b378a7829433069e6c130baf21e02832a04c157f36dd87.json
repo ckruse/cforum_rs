@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXTRACT(YEAR FROM month)::int AS \"year!\", EXTRACT(MONTH FROM month)::int AS \"month!\", count AS \"count!\"\n             FROM (\n               SELECT date_trunc('month', m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin') AS month, COUNT(*) AS count\n                 FROM messages m\n                WHERE m.user_id = $1\n                  AND m.forum_id = ANY($2)\n                  AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))\n                GROUP BY 1\n             ) months\n            ORDER BY month",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "month!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "355c026427419e3f82b378a7829433069e6c130baf21e02832a04c157f36dd87"
+}

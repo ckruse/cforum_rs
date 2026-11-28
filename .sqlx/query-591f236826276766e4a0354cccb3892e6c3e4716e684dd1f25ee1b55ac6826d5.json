@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.message_id, sc.value AS \"value?\", COUNT(*) OVER () AS \"total!\"\n             FROM votes v\n             JOIN messages m ON m.message_id = v.message_id\n             LEFT JOIN LATERAL (\n               SELECT s.value FROM scores s WHERE s.vote_id = v.vote_id ORDER BY s.score_id LIMIT 1\n             ) sc ON true\n            WHERE v.user_id = $1\n              AND m.forum_id = ANY($2)\n              AND (m.forum_id = ANY($3) OR NOT m.deleted)\n            ORDER BY m.created_at DESC, v.vote_id DESC\n            LIMIT $4 OFFSET $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "value?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "scores",
+            "name": "value"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "591f236826276766e4a0354cccb3892e6c3e4716e684dd1f25ee1b55ac6826d5"
+}

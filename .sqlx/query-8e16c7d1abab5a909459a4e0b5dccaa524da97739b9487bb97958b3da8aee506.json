@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE priv_messages\n        SET is_read = false, updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE owner_id = $1 AND thread_id = $2 AND priv_message_id = $3\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e16c7d1abab5a909459a4e0b5dccaa524da97739b9487bb97958b3da8aee506"
+}

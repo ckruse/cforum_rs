@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            EXTRACT(YEAR FROM month)::int AS \"year!\",\n            EXTRACT(MONTH FROM month)::int AS \"month!\",\n            threads AS \"threads!\",\n            messages AS \"messages!\"\n        FROM (\n            SELECT date_trunc('month', moment) AS month, SUM(threads)::bigint AS threads, SUM(messages)::bigint AS messages\n            FROM forum_stats\n            WHERE forum_id = ANY($1::int8[]) AND moment < date_trunc('month', now() AT TIME ZONE 'Europe/Berlin')\n            GROUP BY 1\n        ) months\n        ORDER BY month\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "month!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "threads!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "messages!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9b2b2cf46c62f1dc9a6d0ffb8fe032fb4e55ac69e7124fd770fbf9e9a7688db7"
+}

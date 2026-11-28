@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT forum_id FROM forums WHERE NOT in_deletion",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "forum_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "forum_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "622529305f8ca74123d9d5e0f1341888a7617220461adb8fda17465aad91a08a"
+}

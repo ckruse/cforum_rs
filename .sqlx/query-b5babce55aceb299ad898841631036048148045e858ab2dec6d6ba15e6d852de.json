@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scores (user_id, vote_id, value, created_at) VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5babce55aceb299ad898841631036048148045e858ab2dec6d6ba15e6d852de"
+}

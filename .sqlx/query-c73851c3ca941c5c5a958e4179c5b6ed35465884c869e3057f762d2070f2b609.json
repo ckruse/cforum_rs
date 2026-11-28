@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users\n        SET\n            encrypted_password = $1,\n            session_version = session_version + 1,\n            reset_password_token = NULL,\n            reset_password_sent_at = NULL,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE\n            user_id = $2\n            AND encrypted_password = $3\n            AND active = true\n            AND NOT in_deletion\n        RETURNING session_version\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "session_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "session_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c73851c3ca941c5c5a958e4179c5b6ed35465884c869e3057f762d2070f2b609"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT s.user_id AS \"user_id!\", s.options\n        FROM settings s\n        INNER JOIN users u USING (user_id)\n        WHERE\n          u.active\n          AND s.user_id IS DISTINCT FROM $1\n          AND s.options->>'notify_on_cite' IN ('yes', 'email')\n        ORDER BY s.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "options",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "options"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "77a8491920195d4c149d85c08a301fb53d16d341835a5956dd03e34424fd9796"
+}

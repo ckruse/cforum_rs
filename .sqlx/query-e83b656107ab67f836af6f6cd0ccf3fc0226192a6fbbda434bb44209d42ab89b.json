@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM priv_messages WHERE owner_id = $1 AND thread_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e83b656107ab67f836af6f6cd0ccf3fc0226192a6fbbda434bb44209d42ab89b"
+}

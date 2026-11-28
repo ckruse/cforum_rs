@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT badge_id FROM badges_badge_groups WHERE badge_group_id = $1 ORDER BY badge_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges_badge_groups",
+            "name": "badge_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "55538c18022c446d99fe4c547491e8b1f473b330e09f1df520e481423fae65ac"
+}

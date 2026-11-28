@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at\n             FROM users u\n            WHERE u.active AND NOT u.in_deletion\n              AND (u.admin\n                   OR u.user_id IN (SELECT gu.user_id\n                                      FROM groups_users gu\n                                      JOIN forums_groups_permissions p USING (group_id)\n                                     WHERE p.permission = 'moderate')\n                   OR u.user_id IN (SELECT bu.user_id\n                                      FROM badges_users bu\n                                      JOIN badges b USING (badge_id)\n                                     WHERE b.badge_type = 'moderator_tools' AND bu.active))\n            ORDER BY lower(u.username), u.user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "avatar_file_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar_file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "avatar_updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar_updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "b3cabf3fc35aeafc4c87a9e93aeffa24012077a707a341977006961b2e50fc7f"
+}

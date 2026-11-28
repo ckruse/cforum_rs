@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM redirections WHERE redirection_id = $1 RETURNING *",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "redirection_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "redirection_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "destination",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "destination"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "http_status",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "http_status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "comment",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "comment"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "842d633f617a0bd5796a99fb09951f325765d2a934dbcd647f0d57a81ab8e65a"
+}

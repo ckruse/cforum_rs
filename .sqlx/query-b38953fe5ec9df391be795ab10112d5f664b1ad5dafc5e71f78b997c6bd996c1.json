@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET inactivity_notification_sent_at = NOW() AT TIME ZONE 'utc' WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b38953fe5ec9df391be795ab10112d5f664b1ad5dafc5e71f78b997c6bd996c1"
+}

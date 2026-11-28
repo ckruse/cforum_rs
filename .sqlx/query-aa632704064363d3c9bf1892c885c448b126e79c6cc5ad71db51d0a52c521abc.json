@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT * FROM tag_synonyms WHERE tag_synonym_id = $1 AND tag_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tag_synonym_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "tag_synonym_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tag_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "tag_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "synonym",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tag_synonyms",
+            "name": "synonym"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "aa632704064363d3c9bf1892c885c448b126e79c6cc5ad71db51d0a52c521abc"
+}

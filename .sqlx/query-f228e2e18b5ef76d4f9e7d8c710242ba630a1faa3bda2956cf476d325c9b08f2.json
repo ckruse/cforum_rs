@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n             SELECT 1\n               FROM messages\n              WHERE user_id = $1\n                AND NOT deleted\n                AND NOT draft\n                AND created_at <= (now() AT TIME ZONE 'UTC') - ($2::bigint * interval '1 day')\n           ) AS \"public!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "public!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f228e2e18b5ef76d4f9e7d8c710242ba630a1faa3bda2956cf476d325c9b08f2"
+}

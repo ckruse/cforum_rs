@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.user_id\n        FROM users u\n        CROSS JOIN LATERAL (\n            SELECT EXTRACT(YEAR FROM age(NOW() AT TIME ZONE 'utc', u.created_at))::int AS years\n        ) y\n        CROSS JOIN LATERAL (\n            SELECT make_date(EXTRACT(YEAR FROM u.created_at)::int + y.years - 1, 1, 1)::timestamp AS year_start\n        ) c\n        WHERE y.years >= 1\n          AND NOT EXISTS (\n            SELECT 1 FROM badges_users bu\n            WHERE bu.user_id = u.user_id\n              AND bu.badge_id = $1\n              AND bu.created_at >= u.created_at + make_interval(years => y.years)\n          )\n          AND (\n            EXISTS (\n              SELECT 1 FROM messages m\n              WHERE m.user_id = u.user_id\n                AND NOT m.deleted\n                AND m.created_at >= c.year_start\n                AND m.created_at < c.year_start + interval '1 year'\n            )\n            OR EXISTS (\n              SELECT 1 FROM votes v\n              WHERE v.user_id = u.user_id\n                AND v.created_at >= c.year_start\n                AND v.created_at < c.year_start + interval '1 year'\n            )\n          )\n        ORDER BY u.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f79abc9aeb4fb501e3dd39a027a5a8aa2b50c5b49e5bad4d47176ddd8089169a"
+}

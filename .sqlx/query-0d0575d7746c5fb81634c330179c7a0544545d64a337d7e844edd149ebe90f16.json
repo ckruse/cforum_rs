@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH RECURSIVE ancestors AS (\n            SELECT parent_id AS message_id FROM messages WHERE message_id = $1 AND parent_id IS NOT NULL\n            UNION\n            SELECT m.parent_id FROM messages m JOIN ancestors a ON m.message_id = a.message_id\n            WHERE m.parent_id IS NOT NULL\n        )\n        INSERT INTO subscriptions (user_id, message_id)\n        SELECT DISTINCT s.user_id, $1\n        FROM subscriptions s\n        WHERE s.message_id IN (SELECT message_id FROM ancestors)\n        ON CONFLICT DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d0575d7746c5fb81634c330179c7a0544545d64a337d7e844edd149ebe90f16"
+}

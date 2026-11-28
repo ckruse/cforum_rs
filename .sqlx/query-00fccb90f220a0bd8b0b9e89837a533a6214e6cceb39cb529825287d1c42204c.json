@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            f.forum_id,\n            f.slug,\n            f.short_name,\n            f.name,\n            f.standard_permission AS \"standard_permission: PermissionType\",\n            f.position,\n            f.active,\n            f.visible,\n            f.type AS \"type: ForumType\",\n            f.in_deletion,\n            f.host,\n            (SELECT COUNT(*) FROM threads t WHERE t.forum_id = f.forum_id) AS \"threads!\",\n            (SELECT COUNT(*) FROM messages m WHERE m.forum_id = f.forum_id) AS \"messages!\"\n        FROM forums f\n        ORDER BY f.position, f.forum_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "forum_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "forum_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "short_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "short_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "standard_permission: PermissionType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "standard_permission"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "active",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "active"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "visible",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "visible"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "type: ForumType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "in_deletion",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "in_deletion"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "host",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "host"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "threads!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "messages!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "00fccb90f220a0bd8b0b9e89837a533a6214e6cceb39cb529825287d1c42204c"
+}

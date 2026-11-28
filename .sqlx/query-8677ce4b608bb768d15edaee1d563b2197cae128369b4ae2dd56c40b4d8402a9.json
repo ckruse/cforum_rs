@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET flags = (flags - 'reason') || '{\"no-answer-admin\": \"yes\"}' WHERE message_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8677ce4b608bb768d15edaee1d563b2197cae128369b4ae2dd56c40b4d8402a9"
+}

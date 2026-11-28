@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT redirection_id FROM redirections WHERE redirection_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "redirection_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "redirections",
+            "name": "redirection_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5ac9d73a0a5c463250a26600dad22d22ebe9b39b2cb25bbf694bf642b10f08ef"
+}

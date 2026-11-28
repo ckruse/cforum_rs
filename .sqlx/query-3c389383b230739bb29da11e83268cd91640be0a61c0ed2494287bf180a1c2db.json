@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET flags = flags - 'no-answer-admin' - 'no-answer' WHERE message_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c389383b230739bb29da11e83268cd91640be0a61c0ed2494287bf180a1c2db"
+}

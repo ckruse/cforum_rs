@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO messages_tags (message_id, tag_id)\n        SELECT DISTINCT message_id, $2::bigint FROM messages_tags WHERE tag_id = $1\n        ON CONFLICT DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "72089f2c537b27578fd86c2c4de2f6d1be32128ab637189c86b9842e3d1510b5"
+}

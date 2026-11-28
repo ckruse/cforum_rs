@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO read_messages (user_id, message_id)\n        SELECT $1, UNNEST($2::bigint[])\n        ON CONFLICT (message_id, user_id) DO NOTHING\n        RETURNING message_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "read_messages",
+            "name": "message_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "28e5c2f512c55f94283c18a0a9128c9e84ec95c083e85c0cb6297437a281f90a"
+}

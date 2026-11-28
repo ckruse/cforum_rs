@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT (SELECT COUNT(*) FROM users) AS \"users!\",\n               (SELECT COUNT(*) FROM users WHERE confirmed_at IS NULL) AS \"unconfirmed_users!\",\n               (SELECT COUNT(*) FROM badges) AS \"badges!\",\n               (SELECT COUNT(*) FROM media) AS \"images!\",\n               (SELECT COUNT(*) FROM forums WHERE NOT in_deletion) AS \"forums!\",\n               (SELECT COUNT(*) FROM groups) AS \"groups!\",\n               (SELECT COUNT(*) FROM search_sections WHERE NOT in_deletion) AS \"search_sections!\",\n               (SELECT COUNT(*) FROM redirections) AS \"redirections!\",\n               (SELECT COUNT(DISTINCT EXTRACT(YEAR FROM date)) FROM advent_calendar_days) AS \"advent_years!\",\n               (SELECT COUNT(*) FROM auditing WHERE created_at >= $1) AS \"audit_today!\",\n               (SELECT COUNT(*) FROM jobs WHERE status IN ('pending', 'running')) AS \"jobs_waiting!\",\n               (SELECT COUNT(*) FROM jobs WHERE status = 'failed') AS \"jobs_failed!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "unconfirmed_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "badges!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "images!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "forums!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "groups!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "search_sections!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "redirections!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "advent_years!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "audit_today!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "jobs_waiting!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "jobs_failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5ccd774ef069f3b06a159cf920eaf249f0a5d44bd1ba406f2c64a919c7711c26"
+}

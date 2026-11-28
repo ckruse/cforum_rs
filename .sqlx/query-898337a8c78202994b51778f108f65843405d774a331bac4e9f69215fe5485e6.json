@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM forums WHERE forum_id = $1 AND in_deletion",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "898337a8c78202994b51778f108f65843405d774a331bac4e9f69215fe5485e6"
+}

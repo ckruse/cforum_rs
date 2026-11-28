@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET\n            status = 'succeeded',\n            finished_at = NOW(),\n            updated_at = NOW()\n        WHERE\n            id = $1\n            AND status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa93ac801c7dcd5d2f36877fd6821b7c8b607eddcf9368eed9d8105025f4f10d"
+}

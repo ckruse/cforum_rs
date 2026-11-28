@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users SET last_visit = NOW() AT TIME ZONE 'utc', inactivity_notification_sent_at = NULL\n        WHERE\n            user_id = $1\n            AND (last_visit IS NULL OR last_visit < NOW() AT TIME ZONE 'utc' - make_interval(secs => $2))\n        RETURNING last_visit AS \"last_visit!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "last_visit!",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_visit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c33e064bd61fdcd10c6a5442b2aa253347f738f3063a51dbc97cbafd4e8de5c3"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM notifications WHERE recipient_id = $1 AND oid = ANY($2) AND otype = ANY($3::varchar[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "VarcharArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d47d944ad9dd813a714e3ea1b04657c868f168a092153810899a6a79f14a0f5"
+}

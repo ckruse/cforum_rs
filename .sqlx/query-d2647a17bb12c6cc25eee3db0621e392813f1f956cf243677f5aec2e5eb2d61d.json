@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT p.forum_group_permission_id, p.group_id, p.forum_id, p.permission AS \"permission: PermissionType\"\n        FROM forums_groups_permissions p\n        INNER JOIN forums f USING (forum_id)\n        WHERE p.group_id = $1\n        ORDER BY f.position, f.forum_id, p.permission\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "forum_group_permission_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "forums_groups_permissions",
+            "name": "forum_group_permission_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "group_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "forums_groups_permissions",
+            "name": "group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "forum_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "forums_groups_permissions",
+            "name": "forum_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "permission: PermissionType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums_groups_permissions",
+            "name": "permission"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d2647a17bb12c6cc25eee3db0621e392813f1f956cf243677f5aec2e5eb2d61d"
+}

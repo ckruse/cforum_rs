@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT gen_forum_stats(forum_id::integer) FROM forums",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "gen_forum_stats",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8f116c08b7e31fbc42b54bc7da8515f70265100851a48cc6818328a66d8d68ed"
+}

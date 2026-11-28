@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                DELETE FROM threads\n                WHERE thread_id IN (SELECT thread_id FROM threads WHERE forum_id = $1 LIMIT $2)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "280ec2af1aeebfa228c78a65d055ce0a1194af20db7fc5969899e932375e5b4b"
+}

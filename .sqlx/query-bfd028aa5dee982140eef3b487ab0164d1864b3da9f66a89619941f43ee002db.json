@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            (SELECT COUNT(*) FROM notifications WHERE recipient_id = $1 AND is_read = false) AS \"notifications!\",\n            (SELECT COUNT(*) FROM priv_messages WHERE owner_id = $1 AND is_read = false) AS \"mails!\",\n            (\n                SELECT COUNT(*)\n                FROM cites c\n                WHERE\n                    NOT c.archived\n                    AND NOT EXISTS (SELECT 1 FROM cites_votes v WHERE v.cite_id = c.cite_id AND v.user_id = $1)\n            ) AS \"cites!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "notifications!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "mails!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "cites!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bfd028aa5dee982140eef3b487ab0164d1864b3da9f66a89619941f43ee002db"
+}

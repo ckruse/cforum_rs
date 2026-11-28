@@ -1,0 +1,196 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.auditing_id,\n               a.relation,\n               a.relid,\n               a.act,\n               a.user_id::bigint AS user_id,\n               u.username AS \"username?\",\n               a.contents->>'author' AS author,\n               a.contents->>'edit_author' AS edit_author,\n               a.contents->>'username' AS contents_username,\n               CASE a.relation\n                 WHEN 'messages' THEN a.contents->>'subject'\n                 WHEN 'message_versions' THEN a.contents->>'subject'\n                 WHEN 'threads' THEN (\n                   SELECT m->>'subject'\n                   FROM json_array_elements(a.contents->'messages') m\n                   WHERE m->>'message_id' = a.contents->>'message_id'\n                   LIMIT 1\n                 )\n                 WHEN 'moderation_queue' THEN msg.subject\n                 WHEN 'close_votes' THEN a.contents->'message'->>'subject'\n                 WHEN 'close_votes_voters' THEN a.contents->'close_vote'->'message'->>'subject'\n                 WHEN 'scores' THEN a.contents->>'value'\n                 WHEN 'users' THEN a.contents->>'username'\n                 WHEN 'tags' THEN a.contents->>'tag_name'\n                 WHEN 'tag_synonyms' THEN a.contents->'tag'->>'tag_name'\n                 WHEN 'media' THEN a.contents->>'orig_name'\n                 WHEN 'redirections' THEN a.contents->>'path'\n                 WHEN 'advent_calendar_days' THEN a.contents->>'subject'\n                 WHEN 'cites' THEN a.contents->>'author'\n                 WHEN 'settings' THEN sf.short_name\n                 ELSE a.contents->>'name'\n               END AS label,\n               CASE a.relation\n                 WHEN 'tag_synonyms' THEN a.contents->>'synonym'\n                 WHEN 'redirections' THEN a.contents->>'destination'\n                 WHEN 'advent_calendar_days' THEN a.contents->>'date'\n                 WHEN 'cites' THEN a.contents->>'cite'\n                 WHEN 'settings' THEN su.username\n               END AS label_extra,\n               l.target_id,\n               l.target_key,\n               l.link_message_id,\n               t.slug AS \"link_thread_slug?\",\n               t.forum_id AS \"link_forum_id?\",\n               msg.deleted AS \"link_deleted?\",\n               a.created_at\n        FROM auditing a\n        CROSS JOIN LATERAL (\n          SELECT CASE a.relation\n                   WHEN 'messages' THEN a.relid\n                   WHEN 'threads' THEN (a.contents->>'message_id')::bigint\n                   WHEN 'message_versions' THEN (a.contents->>'message_id')::bigint\n                   WHEN 'moderation_queue' THEN (a.contents->>'message_id')::bigint\n                   WHEN 'scores' THEN (a.contents->>'message_id')::bigint\n                   WHEN 'close_votes' THEN (a.contents->'message'->>'message_id')::bigint\n                   WHEN 'close_votes_voters' THEN (a.contents->'close_vote'->'message'->>'message_id')::bigint\n                 END AS link_message_id,\n                 CASE a.relation\n                   WHEN 'badges_users' THEN (a.contents->>'badge_id')::bigint\n                   WHEN 'attendees' THEN (a.contents->>'event_id')::bigint\n                   WHEN 'settings' THEN (a.contents->>'forum_id')::bigint\n                   WHEN 'users' THEN a.relid\n                   WHEN 'forums' THEN a.relid\n                   WHEN 'groups' THEN a.relid\n                   WHEN 'badges' THEN a.relid\n                   WHEN 'search_sections' THEN a.relid\n                   WHEN 'events' THEN a.relid\n                   WHEN 'redirections' THEN a.relid\n                   WHEN 'advent_calendar_days' THEN a.relid\n                   WHEN 'cites' THEN a.relid\n                 END AS target_id,\n                 CASE a.relation\n                   WHEN 'tags' THEN a.contents->>'slug'\n                   WHEN 'media' THEN a.contents->>'filename'\n                   WHEN 'advent_calendar_days' THEN left(a.contents->>'date', 4)\n                   WHEN 'settings' THEN a.contents->>'user_id'\n                 END AS target_key\n        ) l\n        LEFT JOIN users u ON u.user_id = a.user_id\n        LEFT JOIN messages msg ON msg.message_id = l.link_message_id\n        LEFT JOIN threads t ON t.thread_id = msg.thread_id\n        LEFT JOIN forums sf ON a.relation = 'settings' AND sf.forum_id = l.target_id\n        LEFT JOIN users su ON a.relation = 'settings' AND su.user_id::text = l.target_key\n        WHERE ($1::timestamp IS NULL OR a.created_at >= $1)\n          AND ($2::timestamp IS NULL OR a.created_at < $2)\n          AND (cardinality($3::text[]) = 0 OR a.relation = ANY($3))\n        ORDER BY a.created_at DESC, a.auditing_id DESC\n        LIMIT $4 OFFSET $5\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "auditing_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "auditing_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "relation",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "relation"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "relid",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "relid"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "act",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "act"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "username?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "author",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "edit_author",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "contents_username",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "label",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "label_extra",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "target_id",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "target_key",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "link_message_id",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "link_thread_slug?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "threads",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "link_forum_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "threads",
+            "name": "forum_id"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "link_deleted?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "deleted"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "auditing",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamp",
+        "Timestamp",
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "96595d0013024e13200721c852309de51f4b180467244eeab0ad021164edc9d7"
+}

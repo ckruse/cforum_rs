@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT EXISTS(\n                SELECT 1\n                FROM badges_users bu\n                JOIN badges b USING(badge_id)\n                WHERE bu.user_id = $1 AND bu.active AND b.badge_type = 'moderator_tools'\n            ) AS \"moderator!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "moderator!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d7f835101c2a7dd3232930799d3869ca8974ce014bca69f2a4bcfbd65b2bbd1e"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.user_id\n        FROM users u\n        WHERE u.active\n          AND NOT u.in_deletion\n          AND (\n            u.admin\n            OR EXISTS (\n              SELECT 1\n              FROM groups_users gu\n              JOIN forums_groups_permissions p USING (group_id)\n              WHERE gu.user_id = u.user_id AND p.forum_id = $1 AND p.permission = 'moderate'\n            )\n            OR EXISTS (\n              SELECT 1\n              FROM badges_users bu\n              JOIN badges b USING (badge_id)\n              WHERE bu.user_id = u.user_id AND bu.active AND b.badge_type = 'moderator_tools'\n            )\n          )\n        ORDER BY u.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "850c148a495f4e3a506532eef0b3ae43e8a0df312ee13ddeea69c267e09169ad"
+}

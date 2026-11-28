@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET\n            status = 'failed',\n            finished_at = NOW(),\n            errors = array_append(errors, $1),\n            updated_at = NOW()\n        WHERE\n            id = $2\n            AND status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3edebf9a526f404eb704da95592d4f47b3a1f13e121648e32635b3d50d2d793f"
+}

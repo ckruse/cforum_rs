@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.tag_name\n        FROM tag_synonyms s\n        INNER JOIN tags t USING (tag_id)\n        WHERE LOWER(s.synonym) = LOWER($1) AND s.tag_synonym_id IS DISTINCT FROM $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tag_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "tag_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a049de89c211df1f4769bcd2e0d55350ad52d84a69dab3a5ea33dc107524dfea"
+}

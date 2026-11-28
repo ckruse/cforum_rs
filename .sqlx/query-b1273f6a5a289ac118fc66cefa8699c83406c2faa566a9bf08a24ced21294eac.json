@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET\n            status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END,\n            finished_at = CASE WHEN attempts >= max_attempts THEN NOW() ELSE finished_at END,\n            errors = array_append(errors, 'interrupted by restart'),\n            updated_at = NOW()\n        WHERE status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b1273f6a5a289ac118fc66cefa8699c83406c2faa566a9bf08a24ced21294eac"
+}

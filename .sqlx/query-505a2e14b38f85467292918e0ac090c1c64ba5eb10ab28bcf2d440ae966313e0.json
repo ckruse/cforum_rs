@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM jobs\n            WHERE id IN (\n                SELECT id\n                FROM jobs\n                WHERE\n                    status = $1\n                    AND finished_at < NOW() - make_interval(secs => $2)\n                ORDER BY finished_at\n                LIMIT $3\n            )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "505a2e14b38f85467292918e0ac090c1c64ba5eb10ab28bcf2d440ae966313e0"
+}

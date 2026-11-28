@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT t.slug\n        FROM tags t\n        JOIN messages_tags mt ON mt.tag_id = t.tag_id\n        JOIN messages m ON m.message_id = mt.message_id\n        WHERE m.thread_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "slug"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "65d6e774111bee6a71fd4a08cd122d3605a1fe5b69de6c7142100c390978ba0b"
+}

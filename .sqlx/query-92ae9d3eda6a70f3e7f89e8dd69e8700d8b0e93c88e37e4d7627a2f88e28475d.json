@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM opened_closed_threads WHERE thread_id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92ae9d3eda6a70f3e7f89e8dd69e8700d8b0e93c88e37e4d7627a2f88e28475d"
+}

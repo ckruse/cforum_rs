@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM scores WHERE vote_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9dcfe22356212f45b39bfa69c8ac33a589c0ba4aa95589e5ccfa31f60cfae039"
+}

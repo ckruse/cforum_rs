@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO invisible_threads (user_id, thread_id)\n        VALUES ($1, $2)\n        ON CONFLICT (user_id, thread_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ce1e833e61f1539c9ca63d2fd2f183cf9a8de89697aac703e2b03603adb0ca38"
+}

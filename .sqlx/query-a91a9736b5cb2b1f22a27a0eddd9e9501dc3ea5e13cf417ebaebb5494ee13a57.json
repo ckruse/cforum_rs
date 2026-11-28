@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messages_media (message_id, medium_id) SELECT $1, medium_id FROM media WHERE filename = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a91a9736b5cb2b1f22a27a0eddd9e9501dc3ea5e13cf417ebaebb5494ee13a57"
+}

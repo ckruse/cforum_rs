@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT MIN(created_at) AS \"created_at: DateTime\" FROM forums WHERE forum_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "created_at: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "10173d9b8fffbd43c426b2112b9aa63c30ecb23b4a7b50754af2cd211d0a46c2"
+}

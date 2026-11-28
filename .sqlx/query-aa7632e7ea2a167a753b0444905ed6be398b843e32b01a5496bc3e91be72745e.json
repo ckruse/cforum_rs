@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM cites_votes WHERE cite_id = $1 AND user_id = $2 RETURNING vote_type",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "vote_type",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "vote_type"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "aa7632e7ea2a167a753b0444905ed6be398b843e32b01a5496bc3e91be72745e"
+}

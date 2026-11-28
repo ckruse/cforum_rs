@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM badges_badge_groups WHERE badge_group_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0ad3784a417e14e011e579981f3cc70f02b195b01bad5e409c59abc93875ebb7"
+}

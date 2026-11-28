@@ -1,0 +1,165 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE badges\n        SET name = $1, slug = $2, \"order\" = $3, score_needed = $4, badge_medal_type = $5, badge_type = $6,\n            description = $7, updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE badge_id = $8\n        RETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "score_needed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "score_needed"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "badge_medal_type",
+        "type_info": {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_medal_type"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "badge_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_type"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "order",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "order"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Int4",
+        {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "Varchar",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8684adf60e0150a67f258618e025ff2f1c5458e9e3d1170f77e8ccb5ef2d81b3"
+}

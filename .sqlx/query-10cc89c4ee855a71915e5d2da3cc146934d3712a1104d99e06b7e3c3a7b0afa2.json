@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM search_documents d\n        USING search_sections s\n        WHERE\n          s.search_section_id = d.search_section_id\n          AND s.section_type = 'cites'\n          AND NOT EXISTS (SELECT 1 FROM cites c WHERE c.cite_id = d.reference_id)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "10cc89c4ee855a71915e5d2da3cc146934d3712a1104d99e06b7e3c3a7b0afa2"
+}

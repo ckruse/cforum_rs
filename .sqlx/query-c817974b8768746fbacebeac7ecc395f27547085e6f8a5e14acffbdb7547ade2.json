@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            b.badge_id,\n            b.name,\n            b.slug,\n            b.badge_medal_type,\n            b.badge_type,\n            b.score_needed,\n            (SELECT COUNT(DISTINCT bu.user_id) FROM badges_users bu WHERE bu.badge_id = b.badge_id) AS \"holders!\"\n        FROM badges b\n        ORDER BY b.\"order\", b.badge_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "badge_medal_type",
+        "type_info": {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_medal_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "badge_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_type"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "score_needed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "score_needed"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "holders!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "c817974b8768746fbacebeac7ecc395f27547085e6f8a5e14acffbdb7547ade2"
+}

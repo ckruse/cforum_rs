@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM search_documents d\n        USING messages m, search_sections s\n        WHERE\n          s.search_section_id = d.search_section_id\n          AND s.section_type = 'forum'\n          AND m.message_id = d.reference_id\n          AND m.thread_id = ANY($1)\n          AND (m.deleted OR m.draft)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7170056e8d97036083615c61d399dbdb6a031456332c4ec792b4bfae7af5132"
+}

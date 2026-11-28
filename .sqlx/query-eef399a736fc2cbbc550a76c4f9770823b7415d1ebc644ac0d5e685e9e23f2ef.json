@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT thread_id\n        FROM threads\n        WHERE\n            forum_id = $1\n            AND NOT archived\n            AND NOT sticky\n            AND thread_id IN (\n                SELECT thread_id\n                FROM messages\n                WHERE forum_id = $1\n                GROUP BY thread_id\n                HAVING COUNT(*) > $2\n            )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "threads",
+            "name": "thread_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "eef399a736fc2cbbc550a76c4f9770823b7415d1ebc644ac0d5e685e9e23f2ef"
+}

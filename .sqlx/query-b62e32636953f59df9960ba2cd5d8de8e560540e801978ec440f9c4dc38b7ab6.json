@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT user_id::bigint AS \"user_id!\"\n        FROM messages\n        WHERE thread_id = $1 AND NOT deleted AND user_id IS NOT NULL\n        UNION\n        SELECT i.user_id::bigint\n        FROM interesting_messages i\n        JOIN messages m USING (message_id)\n        WHERE m.thread_id = $1\n        UNION\n        SELECT s.user_id::bigint\n        FROM subscriptions s\n        JOIN messages m USING (message_id)\n        WHERE m.thread_id = $1 AND s.user_id IS NOT NULL\n        ORDER BY 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b62e32636953f59df9960ba2cd5d8de8e560540e801978ec440f9c4dc38b7ab6"
+}

@@ -1,0 +1,169 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            bg.badge_group_id, bg.name AS group_name,\n            b.badge_id, b.score_needed, b.name, b.description, b.slug,\n            b.badge_medal_type AS \"badge_medal_type: BadgeMedalType\",\n            b.badge_type AS \"badge_type: BadgeType\",\n            b.\"order\", b.created_at, b.updated_at\n        FROM badge_groups bg\n        JOIN badges_badge_groups bbg USING (badge_group_id)\n        JOIN badges b USING (badge_id)\n        ORDER BY bg.name, bg.badge_group_id, b.\"order\", b.badge_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "badge_group_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badge_groups",
+            "name": "badge_group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "group_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "badge_groups",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "badge_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "score_needed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "score_needed"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "badge_medal_type: BadgeMedalType",
+        "type_info": {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_medal_type"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "badge_type: BadgeType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_type"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "order",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "order"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d6a1a65aba7d535da90949c63745f2419cd8b41183cd4831b2df046ee9315ef0"
+}

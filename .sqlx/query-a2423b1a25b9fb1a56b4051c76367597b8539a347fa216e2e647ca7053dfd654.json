@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\"\n        FROM moderation_queue q\n        JOIN messages m USING (message_id)\n        WHERE m.forum_id = ANY($1) AND NOT q.cleared\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a2423b1a25b9fb1a56b4051c76367597b8539a347fa216e2e647ca7053dfd654"
+}

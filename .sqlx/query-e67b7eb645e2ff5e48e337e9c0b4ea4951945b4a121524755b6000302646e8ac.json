@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users\n        SET\n            encrypted_password = $1,\n            session_version = session_version + 1,\n            reset_password_token = NULL,\n            reset_password_sent_at = NULL,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE\n            reset_password_token = $2\n            AND reset_password_sent_at + interval '24 hours' > NOW() AT TIME ZONE 'utc'\n            AND active = true\n            AND NOT in_deletion\n        RETURNING user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e67b7eb645e2ff5e48e337e9c0b4ea4951945b4a121524755b6000302646e8ac"
+}

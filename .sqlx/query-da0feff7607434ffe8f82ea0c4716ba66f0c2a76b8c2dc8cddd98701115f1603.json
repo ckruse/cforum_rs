@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT 1 FROM subscriptions WHERE user_id = $1 AND message_id = ANY($2)) AS \"subscribed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subscribed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "da0feff7607434ffe8f82ea0c4716ba66f0c2a76b8c2dc8cddd98701115f1603"
+}

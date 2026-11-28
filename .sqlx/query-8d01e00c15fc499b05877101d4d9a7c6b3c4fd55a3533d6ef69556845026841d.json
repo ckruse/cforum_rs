@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT * FROM cites_votes WHERE cite_id = ANY($1) ORDER BY cite_vote_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cite_vote_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "cite_vote_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "cite_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "cite_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "vote_type",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "vote_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "cites_votes",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "8d01e00c15fc499b05877101d4d9a7c6b3c4fd55a3533d6ef69556845026841d"
+}

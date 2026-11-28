@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at, count(*) AS \"times!\", min(bu.created_at) AS \"created_at!\"\n        FROM badges_users bu\n        JOIN users u USING (user_id)\n        WHERE bu.badge_id = $1 AND bu.active\n        GROUP BY u.user_id\n        ORDER BY lower(u.username), u.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "avatar_file_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar_file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "avatar_updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar_updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "times!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at!",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "364f9b6796e270980a5a89e3323f6742b5a027d81a405cd8c05fff1fe063811b"
+}

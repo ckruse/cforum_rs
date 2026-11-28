@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users\n        SET\n            reset_password_token = $1,\n            reset_password_sent_at = NOW() AT TIME ZONE 'utc',\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE\n            user_id = $2\n            AND active = true\n            AND NOT in_deletion\n            AND (reset_password_sent_at IS NULL OR reset_password_sent_at < NOW() AT TIME ZONE 'utc' - interval '5 minutes')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "155a181796ff5a3f67a0a3e3be2442cc392fb372596d9973a878fc5be3442bad"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE messages\n        SET thread_id = $2,\n            forum_id = $3,\n            parent_id = CASE WHEN message_id = $4 THEN NULL ELSE parent_id END\n        WHERE message_id = ANY($1)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a4b822c9dafb248208e7a90a912c5c9d02ab6e17c7fd20b48f92dfdd84324a5c"
+}

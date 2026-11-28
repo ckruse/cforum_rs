@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO forums_groups_permissions (group_id, forum_id, permission)\n        SELECT $1, forum_id, permission\n        FROM UNNEST($2::bigint[], $3::varchar[]) AS t(forum_id, permission)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "VarcharArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "42f4f3bbf8ef4a14a67932b405c51419eb4495afdfab2738dc36e9a7840486e8"
+}

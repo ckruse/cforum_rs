@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users u\n        SET\n            avatar_file_name = $2,\n            avatar_content_type = 'image/png',\n            avatar_file_size = $3,\n            avatar_updated_at = NOW() AT TIME ZONE 'utc',\n            updated_at = NOW() AT TIME ZONE 'utc'\n        FROM (SELECT avatar_file_name FROM users WHERE user_id = $1 FOR UPDATE) old\n        WHERE u.user_id = $1\n        RETURNING old.avatar_file_name\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "avatar_file_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar_file_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c64e2a63fa297314d8cb26301457097f3d2eb4b287a8ead30472f679090c66b6"
+}

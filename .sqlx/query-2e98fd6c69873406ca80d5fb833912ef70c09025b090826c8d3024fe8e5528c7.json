@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO read_messages (message_id, user_id)\n        SELECT messages.message_id, $1\n        FROM messages\n        INNER JOIN threads USING (thread_id)\n        WHERE\n            messages.forum_id = ANY($2)\n            AND NOT threads.archived\n            AND NOT messages.deleted\n            AND NOT messages.draft\n        ON CONFLICT DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2e98fd6c69873406ca80d5fb833912ef70c09025b090826c8d3024fe8e5528c7"
+}

@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            m.upvotes,\n            m.downvotes,\n            (SELECT v.vtype FROM votes v WHERE v.message_id = m.message_id AND v.user_id = $2) AS \"own_vote: VoteType\",\n            COALESCE(m.flags->>'accepted' = 'yes', false) AS \"accepted!\",\n            (SELECT u.score FROM users u WHERE u.user_id = $2) AS \"user_score!\"\n        FROM messages m\n        WHERE m.message_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "upvotes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "upvotes"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "downvotes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "downvotes"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "own_vote: VoteType",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "accepted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "user_score!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a7579666a722dbc287ae2a7072d5b9975df0d4b162eb0fa52933017ecdbf1907"
+}

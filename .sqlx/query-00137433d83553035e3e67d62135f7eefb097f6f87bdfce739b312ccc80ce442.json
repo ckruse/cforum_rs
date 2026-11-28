@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE moderation_queue\n            SET reported = reported + 1, updated_at = NOW() AT TIME ZONE 'utc'\n            WHERE moderation_queue_entry_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00137433d83553035e3e67d62135f7eefb097f6f87bdfce739b312ccc80ce442"
+}

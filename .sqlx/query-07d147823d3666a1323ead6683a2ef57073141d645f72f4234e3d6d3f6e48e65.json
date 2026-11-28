@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE jobs\n        SET\n            payload = $1,\n            updated_at = NOW()\n        WHERE\n            id = $2\n            AND status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07d147823d3666a1323ead6683a2ef57073141d645f72f4234e3d6d3f6e48e65"
+}

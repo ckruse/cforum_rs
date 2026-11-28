@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT indexrelid::regclass::text AS \"name!\" FROM pg_index WHERE NOT indisvalid ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bd4e36f7d965e16376f49be29dd1e9589ebbc7bb1610fc403c9abdb96b2ae96a"
+}

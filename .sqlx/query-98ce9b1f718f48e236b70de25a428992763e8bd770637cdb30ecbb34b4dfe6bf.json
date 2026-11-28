@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.value, COALESCE(m1.message_id, m2.message_id) AS message_id, COUNT(*) OVER () AS \"total!\"\n             FROM scores s\n             LEFT JOIN messages m1 ON m1.message_id = s.message_id\n             LEFT JOIN votes v ON v.vote_id = s.vote_id\n             LEFT JOIN messages m2 ON m2.message_id = v.message_id\n            WHERE s.user_id = $1\n              AND (m1.message_id IS NULL OR (m1.forum_id = ANY($2) AND (m1.forum_id = ANY($3) OR NOT m1.deleted)))\n              AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND (m2.forum_id = ANY($3) OR NOT m2.deleted) AND ($4 OR m2.user_id = $1)))\n              AND ($4 OR s.value > 0)\n            ORDER BY s.created_at DESC, s.score_id DESC\n            LIMIT $5 OFFSET $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "value",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "scores",
+            "name": "value"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "98ce9b1f718f48e236b70de25a428992763e8bd770637cdb30ecbb34b4dfe6bf"
+}

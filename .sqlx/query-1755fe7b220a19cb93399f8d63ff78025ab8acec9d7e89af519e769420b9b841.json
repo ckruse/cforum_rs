@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM subscriptions WHERE message_id IN (SELECT message_id FROM messages WHERE thread_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1755fe7b220a19cb93399f8d63ff78025ab8acec9d7e89af519e769420b9b841"
+}

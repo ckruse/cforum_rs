@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.admin AND NOT EXISTS (\n            SELECT 1 FROM users o\n            WHERE\n                o.admin\n                AND o.active\n                AND NOT o.in_deletion\n                AND o.user_id <> u.user_id\n        ) AS \"last_admin!\"\n        FROM users u\n        WHERE u.user_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "last_admin!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2c1b62ac9236c5762473ca3213859bc216bdf451de7c6ca37032c1430d3aa1ec"
+}
