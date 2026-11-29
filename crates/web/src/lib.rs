@@ -25,6 +25,7 @@ use cf_core::CoreError;
 use cf_domains::AppState;
 use sqlx::PgPool;
 use tower::ServiceBuilder;
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::compression::CompressionLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -33,10 +34,11 @@ use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::{CachingSessionStore, SessionManagerLayer};
 
+mod frontend_errors;
 mod live;
 
 pub use cf_web_base::{DynSessionStore, MokaStore, PostgresStore, assets};
-use cf_web_base::{SESSION_COOKIE, error, middlewares, thread_queries, views};
+use cf_web_base::{SESSION_COOKIE, error, middlewares, telemetry, thread_queries, views};
 
 use crate::error::WebError;
 
@@ -69,6 +71,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .nest("/__blog/{year}/{month}/{day}/{slug}", cf_web_forum::message_actions_router())
         .merge(cf_web_community::router())
         .merge(cf_web_admin::router())
+        .route_layer(from_fn(telemetry::record_route))
         .fallback(not_found)
         .with_state(state.clone())
         .layer(from_fn_with_state(state.clone(), middlewares::csrf::protect))
@@ -81,7 +84,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .layer(from_fn(middlewares::url_rewrite::legacy))
         .service(app);
 
-    Router::new()
+    let mut router = Router::new()
         .nest_service("/assets/css", bundles("css"))
         .nest_service("/assets/js", bundles("js"))
         .nest_service("/assets", ServeDir::new(state.config.static_dir.clone()))
@@ -95,17 +98,28 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         )
         .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("images/favicon.ico")))
         .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
-        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
+        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")));
+
+    if let Some(key) = &state.config.appsignal_frontend_key {
+        router = router.route("/__errors", frontend_errors::route(&state, key));
+    }
+
+    router
         .fallback_service(rewritten)
         .layer(from_fn_with_state(state.clone(), middlewares::remember_me::sign_in))
         .layer(sessions)
         .layer(tower_cookies::CookieManagerLayer::new())
         .layer(from_fn_with_state(state.clone(), middlewares::page_cache::serve))
         .layer(from_fn_with_state(state.clone(), middlewares::view_options::load))
-        .layer(SetRequestIdLayer::new(header::HeaderName::from_static("x-request-id"), MakeRequestUuid))
-        .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static("x-request-id")))
         .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
-        .layer(TraceLayer::new_for_http())
+        .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER)))
+        .layer(CatchPanicLayer::new())
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(telemetry::make_span)
+                .on_response(telemetry::on_response),
+        )
+        .layer(SetRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER), MakeRequestUuid))
         .layer(CompressionLayer::new())
         .layer(from_fn_with_state(state.clone(), middlewares::security_headers::set_headers))
 }

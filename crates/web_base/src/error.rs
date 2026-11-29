@@ -29,6 +29,9 @@ use serde_json::json;
 
 use crate::middlewares::context::Ctx;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(thiserror::Error, Debug)]
 pub enum WebError {
     #[error("core error: {0}")]
@@ -93,6 +96,37 @@ impl WebError {
         }
         .to_owned()
     }
+
+    fn error_kind(&self) -> Option<&'static str> {
+        match self {
+            Self::Internal(_) => Some("WebError::Internal"),
+            Self::Core(CoreError::Config(_)) => Some("CoreError::Config"),
+            Self::Core(CoreError::Sqlx(_)) => Some("CoreError::Sqlx"),
+            Self::Core(CoreError::General(_)) => Some("CoreError::General"),
+            Self::Core(CoreError::JobError(_)) => Some("CoreError::JobError"),
+            Self::Core(CoreError::QueryBuilder(_)) => Some("CoreError::QueryBuilder"),
+
+            Self::NotFound
+            | Self::Forbidden
+            | Self::TooManyRequests(_)
+            | Self::Locked
+            | Self::Core(CoreError::Forbidden | CoreError::AuthenticationFailed | CoreError::Validation(_)) => None,
+        }
+    }
+
+    fn report(&self) {
+        let Some(kind) = self.error_kind() else {
+            return;
+        };
+
+        let message = match self {
+            Self::Internal(message) => message.clone(),
+            _ => self.to_string(),
+        };
+
+        tracing::error!(error.kind = kind, "{message}");
+        cf_telemetry::record_error(kind, &message);
+    }
 }
 
 #[derive(Template, WebTemplate)]
@@ -105,6 +139,8 @@ struct ErrorTemplate {
 
 impl IntoResponse for WebError {
     fn into_response(self) -> Response {
+        self.report();
+
         let status = self.status();
         let title = self.title();
 
@@ -153,6 +189,8 @@ impl<E: Into<WebError>> From<E> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        self.0.report();
+
         let status = self.0.status();
         let body = Json(json!({ "error": self.0.title() }));
         let cache_control = (header::CACHE_CONTROL, header::HeaderValue::from_static("private, no-cache"));

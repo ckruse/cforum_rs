@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+cf_telemetry.workspace = true
+
 jiff-sqlx.workspace = true
 jiff.workspace = true
 serde.workspace = true

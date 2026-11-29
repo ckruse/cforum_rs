@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Das SELFHTML Forum als Ergänzung zu Wiki und Weblog">
     <meta name="application-name" content="SELFHTML | F">
+    {%- if ctx.error_reporting() %}
+    <meta name="cf-error-reporting" data-revision="{{ ctx.revision() }}"{% if let Some(request_id) = ctx.reportable_request_id() %} data-request-id="{{ request_id }}"{% endif %}>
+    {%- endif %}
 
     <link rel="stylesheet" href="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
     <script type="module" src="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "js/app.ts")) }}"></script>

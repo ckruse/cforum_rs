@@ -27,6 +27,7 @@ use tokio::sync::Notify;
 use tokio::task::{JoinError, JoinHandle};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use tracing::Instrument;
 
 pub mod cron;
 pub mod pruner;
@@ -552,6 +553,8 @@ fn job_result_for<'a>(
                 "jobs: retries exhausted"
             );
 
+            cf_telemetry::record_error("JobError::RetriesExhausted", msg);
+
             Outcome::Failed(msg)
         }
 
@@ -565,6 +568,8 @@ fn job_result_for<'a>(
                 error = %msg,
                 "jobs: permanent failure"
             );
+
+            cf_telemetry::record_error("JobError::Permanent", msg);
 
             Outcome::Failed(msg)
         }
@@ -603,7 +608,7 @@ async fn run_handler(
     timeout: Option<SignedDuration>,
     abort: &CancellationToken,
 ) -> Option<JobResult> {
-    let mut join = tokio::spawn(handler);
+    let mut join = tokio::spawn(handler.in_current_span());
 
     let expired = async {
         match timeout {
@@ -663,6 +668,19 @@ impl<Ctx: Clone + Send + Sync + 'static> Worker<Ctx> {
     }
 
     async fn process_job(&self, job: Model) {
+        let span = tracing::info_span!(
+            "job",
+            otel.name = %job.job_name,
+            job_id = job.id,
+            job_name = %job.job_name,
+            queue = %self.queue,
+            attempt = job.attempts,
+        );
+
+        self.run_job(job).instrument(span).await;
+    }
+
+    async fn run_job(&self, job: Model) {
         let (handler, retry_policy, timeout) = match self.registry.get(&job.job_name) {
             Some(reg) => (reg.handler.clone(), reg.retry_policy, reg.timeout),
 

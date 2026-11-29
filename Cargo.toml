@@ -18,6 +18,7 @@ cf_domains = { path = "crates/domains" }
 cf_jobs = { path = "crates/jobs" }
 cf_markdown = { path = "crates/markdown" }
 cf_query_builder = { path = "crates/query_builder" }
+cf_telemetry = { path = "crates/telemetry" }
 cf_web = { path = "crates/web" }
 cf_web_admin = { path = "crates/web_admin" }
 cf_web_base = { path = "crates/web_base" }
@@ -45,9 +46,12 @@ image = { version = "=0.25.10", default-features = false, features = ["gif", "jp
 jiff = { version = "0.2.39", features = ["serde"] }
 jiff-sqlx = { version = "0.2.1", features = ["postgres", "serde"] }
 moka = { version = "0.12.16", features = ["future"] }
+opentelemetry = "0.33.1"
+opentelemetry_sdk = "0.33.1"
 peg = "0.8.6"
 rand = "0.10.3"
 regex = "1.12.4"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2"] }
 rss = { version = "2.1.2", features = ["atom"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -62,6 +66,8 @@ tower-cookies = { version = "0.11.0", features = ["signed"] }
 tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
 tracing = "0.1.44"
+tracing-opentelemetry = "0.34.0"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "tracing"] }
 url = "2.5.8"
 uuid = { version = "1.29.1", features = ["v4"] }
 webp = { version = "0.3.1", default-features = false }
@@ -77,6 +83,11 @@ pretty_assertions = "1.4"
 version = "0.8.9"
 features = ["form", "http2", "json", "macros", "multipart", "ws"]
 
+[workspace.dependencies.opentelemetry-otlp]
+version = "0.33.1"
+default-features = false
+features = ["http-proto", "reqwest-blocking-client", "trace"]
+
 [workspace.dependencies.lettre]
 version = "0.11.23"
 features = ["builder", "smtp-transport", "pool", "hostname", "file-transport", "tokio1-native-tls"]
@@ -87,11 +98,12 @@ features = ["runtime-tokio", "tls-rustls", "postgres", "json", "macros", "migrat
 
 [workspace.dependencies.tower-http]
 version = "0.7.1"
-features = ["fs", "trace", "compression-gzip", "request-id", "set-header"]
+features = ["catch-panic", "fs", "trace", "compression-gzip", "request-id", "set-header"]
 
 [dependencies]
 cf_core.workspace = true
 cf_domains.workspace = true
+cf_telemetry.workspace = true
 cf_web.workspace = true
 
 anyhow.workspace = true
@@ -109,4 +121,3 @@ tracing.workspace = true
 clap = { version = "4.6.10", features = ["derive"] }
 dotenvy = "0.15.7"
 rpassword = "7.5.5"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "tracing"] }

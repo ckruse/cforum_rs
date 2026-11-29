@@ -75,6 +75,8 @@ pub struct Config {
     pub page_cache_dir: PathBuf,
 
     pub csp_img_sources: Vec<String>,
+
+    pub appsignal_frontend_key: Option<String>,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -187,6 +189,7 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .split_whitespace()
             .map(str::to_owned)
             .collect(),
+        appsignal_frontend_key: env::var("APPSIGNAL_FRONTEND_KEY").ok().filter(|s| !s.is_empty()),
         mail,
         trusted_proxies,
     })

@@ -208,6 +208,7 @@ fn select_headline(
     Ok(query.select_with_args(sql::assert_sql_safe(headline), vec![terms.tsquery()])?)
 }
 
+#[tracing::instrument(name = "search.search", skip_all)]
 pub async fn search(
     filter: &Filter,
     order: Order,

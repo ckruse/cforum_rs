@@ -104,6 +104,7 @@ pub fn config() -> Config {
         trusted_proxies: vec![],
         page_cache_dir: std::env::temp_dir().join(format!("cf-test-page-cache-{}-{}", std::process::id(), next_id())),
         csp_img_sources: vec!["https://*.selfhtml.org".to_owned()],
+        appsignal_frontend_key: None,
     }
 }
 

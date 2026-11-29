@@ -38,6 +38,7 @@ use crate::tags::ResolvedTags;
 
 const MAX_SLUG_ATTEMPTS: u32 = 10;
 
+#[tracing::instrument(name = "threads.create_thread", skip_all)]
 pub async fn create_thread(
     forum: &Forum,
     input: &NewMessage,

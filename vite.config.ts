@@ -95,6 +95,7 @@ export default defineConfig({
     target: "es2022",
     cssMinify: "lightningcss",
     modulePreload: false,
+    sourcemap: "hidden",
     rolldownOptions: {
       input: { app: "js/app.ts", style: "css/app.css" },
       output: {

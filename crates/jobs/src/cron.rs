@@ -26,6 +26,7 @@ use jiff::{SignedDuration, Timestamp, Zoned};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 
 use crate::{EnqueueOpts, Job, JobError, JobRegistry, WorkerJob, enqueue_raw};
 
@@ -133,7 +134,11 @@ pub(crate) async fn run_scheduler(pool: PgPool, registry: Arc<CronRegistry>, sto
             let schedules = registry.entries.iter().map(|entry| &entry.schedule);
             let deadline = tokio::time::Instant::now() + next_wakeup(schedules, &now);
 
-            if tick(&pool, &registry).await.is_ok() {
+            if tick(&pool, &registry)
+                .instrument(tracing::info_span!("cron_tick"))
+                .await
+                .is_ok()
+            {
                 backoff = RETRY_BACKOFF;
                 tokio::time::sleep_until(deadline).await;
             } else {
@@ -164,6 +169,7 @@ async fn tick(pool: &PgPool, registry: &CronRegistry) -> Result<(), JobError> {
 
         Err(e) => {
             tracing::error!(error = %e, due = due.len(), "jobs: cron acquire conn failed");
+            cf_telemetry::record_error("JobError::CronAcquire", &e.to_string());
             return Err(e.into());
         }
     };
@@ -193,10 +199,14 @@ async fn tick(pool: &PgPool, registry: &CronRegistry) -> Result<(), JobError> {
 
             Err(e) if is_db_unreachable(&e) => {
                 tracing::error!(error = %e, job_name = entry.job_name, "jobs: cron database unreachable");
+                cf_telemetry::record_error("JobError::CronDbUnreachable", &e.to_string());
                 return Err(e);
             }
 
-            Err(e) => tracing::error!(error = %e, job_name = entry.job_name, "jobs: cron enqueue failed"),
+            Err(e) => {
+                tracing::error!(error = %e, job_name = entry.job_name, "jobs: cron enqueue failed");
+                cf_telemetry::record_error("JobError::CronEnqueue", &e.to_string());
+            }
         }
     }
 

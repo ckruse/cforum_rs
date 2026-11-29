@@ -208,6 +208,7 @@ pub(crate) async fn author_taken(
     .map_err(CoreError::from)
 }
 
+#[tracing::instrument(name = "messages.create_answer", skip_all)]
 pub async fn create_answer(
     target: MessageRef<'_>,
     input: &NewMessage,

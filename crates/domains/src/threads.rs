@@ -119,6 +119,7 @@ impl Thread {
     }
 }
 
+#[tracing::instrument(name = "threads.load_messages", skip_all, fields(threads = threads.len()))]
 pub async fn load_messages(threads: &mut [Thread], vis: &Visibility, db: &mut PgConnection) -> Result<(), CoreError> {
     let thread_ids = threads.iter().map(|t| t.thread_id).collect::<Vec<_>>();
     let messages = messages::list_for_threads(&thread_ids, vis, &mut *db).await?;

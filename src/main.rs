@@ -26,9 +26,7 @@ async fn main() -> anyhow::Result<()> {
 
     cf_domains::init();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .init();
+    let telemetry = cf_telemetry::init()?;
 
     let config = cf_core::config::from_env()?;
     let pool = sqlx::postgres::PgPoolOptions::new()
@@ -66,6 +64,7 @@ async fn main() -> anyhow::Result<()> {
 
     handle.shutdown(SignedDuration::from_secs(20)).await;
     cleanup.abort();
+    telemetry.shutdown();
 
     rslt?;
 

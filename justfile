@@ -18,6 +18,9 @@ build: assets
 release: assets
     cargo build --release
 
+upload-sourcemaps +origins:
+    scripts/upload-sourcemaps.sh {{origins}}
+
 dev: assets
     #!/usr/bin/env bash
     set -euo pipefail

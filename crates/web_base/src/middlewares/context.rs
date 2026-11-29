@@ -39,7 +39,7 @@ use crate::error::WebError;
 use crate::middlewares::url_rewrite::{HostForum, OriginalPath};
 use crate::url_flags::{UrlFlags, url_flags};
 use crate::view_options::cookie;
-use crate::views;
+use crate::{telemetry, views};
 
 #[cfg(test)]
 mod tests;
@@ -68,6 +68,7 @@ pub struct Inner {
     pub own_assets: bool,
     pub access_generation: u64,
     pub lock: Option<Lock>,
+    pub request_id: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,6 +171,18 @@ impl Ctx {
         }
     }
 
+    pub fn error_reporting(&self) -> bool {
+        self.config.appsignal_frontend_key.is_some()
+    }
+
+    pub fn revision(&self) -> &'static str {
+        cf_telemetry::revision()
+    }
+
+    pub fn reportable_request_id(&self) -> Option<&str> {
+        self.current_user.as_ref().and(self.request_id.as_deref())
+    }
+
     pub fn user_id(&self) -> Option<i64> {
         self.current_user.as_ref().map(|u| u.user_id)
     }
@@ -259,6 +272,11 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         is_blog: request.extensions().get::<HostForum>().is_some(),
         own_assets: true,
         access_generation,
+        request_id: request
+            .headers()
+            .get(telemetry::REQUEST_ID_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned),
         config: state.config.clone(),
         current_user,
         current_forum,

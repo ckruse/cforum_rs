@@ -31,6 +31,7 @@ pub mod return_url;
 pub mod search_filter;
 pub mod session_store;
 pub mod spam;
+pub mod telemetry;
 pub mod thread_queries;
 pub mod url_flags;
 pub mod view_options;

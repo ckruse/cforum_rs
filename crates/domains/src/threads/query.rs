@@ -389,6 +389,7 @@ impl ThreadQuery {
         )?)
     }
 
+    #[tracing::instrument(name = "threads.fetch_optional", skip_all)]
     pub async fn fetch_optional(&self, db: &PgPool) -> Result<Option<Thread>, CoreError> {
         let thread: Option<Thread> = self.build()?.into_query_as().fetch_optional(db).await?;
 
@@ -403,6 +404,7 @@ impl ThreadQuery {
         Ok(Some(thread))
     }
 
+    #[tracing::instrument(name = "threads.fetch_all", skip_all)]
     pub async fn fetch_all(&self, db: &PgPool) -> Result<Vec<Thread>, CoreError> {
         let mut threads: Vec<Thread> = self.build()?.into_query_as().fetch_all(db).await?;
         self.load_relations(&mut threads, db).await?;
@@ -410,6 +412,7 @@ impl ThreadQuery {
         Ok(threads)
     }
 
+    #[tracing::instrument(name = "threads.fetch_page", skip_all)]
     pub async fn fetch_page(
         &self,
         page: Option<i64>,
@@ -478,6 +481,7 @@ impl ThreadQuery {
         }))
     }
 
+    #[tracing::instrument(name = "threads.fetch_latest_per_forum", skip_all)]
     pub async fn fetch_latest_per_forum(&self, per_forum: i64, db: &PgPool) -> Result<Vec<Thread>, CoreError> {
         let inner = self
             .clone()

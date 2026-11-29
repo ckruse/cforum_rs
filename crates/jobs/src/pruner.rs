@@ -19,6 +19,7 @@
 use jiff::SignedDuration;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 
 use crate::JobError;
 use crate::cron::MAX_LOOKBACK_SECS;
@@ -189,18 +190,30 @@ pub(crate) async fn run_pruner(pool: PgPool, config: PruneConfig, stop: Cancella
 
         loop {
             tick.tick().await;
-
-            match pool.acquire().await {
-                Ok(mut conn) => match prune_jobs(&config, &mut conn).await {
-                    Ok(n) if n > 0 => tracing::info!(pruned = n, "jobs: pruned old jobs"),
-                    Ok(_) => {}
-                    Err(e) => tracing::error!(error = %e, "jobs: prune_jobs failed"),
-                },
-
-                Err(e) => tracing::error!(error = %e, "jobs: failed to acquire conn for prune"),
-            }
+            prune_tick(&pool, &config)
+                .instrument(tracing::info_span!("prune_tick"))
+                .await;
         }
     };
 
     stop.run_until_cancelled(prune_loop).await;
+}
+
+async fn prune_tick(pool: &PgPool, config: &PruneConfig) {
+    match pool.acquire().await {
+        Ok(mut conn) => match prune_jobs(config, &mut conn).await {
+            Ok(n) if n > 0 => tracing::info!(pruned = n, "jobs: pruned old jobs"),
+            Ok(_) => {}
+
+            Err(e) => {
+                tracing::error!(error = %e, "jobs: prune_jobs failed");
+                cf_telemetry::record_error("JobError::Prune", &e.to_string());
+            }
+        },
+
+        Err(e) => {
+            tracing::error!(error = %e, "jobs: failed to acquire conn for prune");
+            cf_telemetry::record_error("JobError::PruneAcquire", &e.to_string());
+        }
+    }
 }

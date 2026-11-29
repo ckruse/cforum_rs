@@ -263,6 +263,7 @@ pub(crate) async fn load_with_threads(
         .collect())
 }
 
+#[tracing::instrument(name = "messages.list_for_threads", skip_all)]
 pub async fn list_for_threads(
     thread_ids: &[i64],
     vis: &Visibility,

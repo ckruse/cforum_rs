@@ -1,4 +1,5 @@
 import type { Series } from "./activity-chart-render";
+import { report } from "./error-reporting";
 import { activityChartSelector } from "./selectors";
 
 export const readSeries = (table: HTMLTableElement): Series[] => {
@@ -69,6 +70,7 @@ export const setupActivityChart = async (root: Document = document): Promise<voi
       container.hidden = true;
       container.replaceChildren();
       console.error("activity chart:", error);
+      report(error);
     }
   }
 };

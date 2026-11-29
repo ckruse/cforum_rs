@@ -155,6 +155,7 @@ pub async fn authenticate_loaded_user(user: Option<User>, password: &str, db: &P
     result
 }
 
+#[tracing::instrument(name = "accounts.authenticate_user", skip_all)]
 pub async fn authenticate_user(login: &str, password: &str, db: &PgPool) -> Result<User, CoreError> {
     let user = find_user_for_login(login, db).await?;
     authenticate_loaded_user(user, password, db).await

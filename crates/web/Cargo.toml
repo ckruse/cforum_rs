@@ -15,6 +15,7 @@ cf_web_users.workspace = true
 
 axum.workspace = true
 rand.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -24,6 +25,7 @@ tower-http.workspace = true
 tower-sessions.workspace = true
 tower.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 cf_fixtures.workspace = true

@@ -1,5 +1,6 @@
 import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
+import { report, setupErrorReporting } from "./error-reporting";
 import {
   activityChartSelector,
   adventCalendarSelector,
@@ -27,6 +28,7 @@ import {
   validatedFormSelector,
 } from "./selectors";
 
+void setupErrorReporting();
 document.documentElement.classList.add("js");
 settleDrafts();
 setupAlerts();
@@ -117,7 +119,10 @@ if (typeof WebSocket !== "undefined" && document.querySelector(liveSelector)) {
 if (document.querySelector(activityChartSelector)) {
   void import("./activity-chart")
     .then(({ setupActivityChart }) => setupActivityChart())
-    .catch((error: unknown) => console.error("activity chart:", error));
+    .catch((error: unknown) => {
+      console.error("activity chart:", error);
+      report(error);
+    });
 }
 
 const enhancements: Promise<void>[] = [];
