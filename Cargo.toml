@@ -86,7 +86,7 @@ features = ["form", "http2", "json", "macros", "multipart", "ws"]
 [workspace.dependencies.opentelemetry-otlp]
 version = "0.33.1"
 default-features = false
-features = ["http-proto", "reqwest-blocking-client", "trace"]
+features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace"]
 
 [workspace.dependencies.lettre]
 version = "0.11.23"
