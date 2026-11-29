@@ -28,6 +28,7 @@ use sqlx::PgPool;
 use tower_cookies::cookie;
 
 mod accounts;
+mod advent;
 mod auditing;
 mod badges;
 mod cites;
@@ -47,6 +48,7 @@ mod threads;
 mod votes;
 
 pub use accounts::UserBuilder;
+pub use advent::AdventDayBuilder;
 pub use auditing::AuditEntryBuilder;
 pub use badges::{BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};

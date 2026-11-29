@@ -18,6 +18,7 @@
 
 mod abilities;
 mod accounts;
+mod advent;
 mod auditing;
 mod authentication;
 mod badge_groups_admin;

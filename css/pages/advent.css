@@ -1,0 +1,120 @@
+.cf-advent-years {
+  padding-inline-start: 1.5em;
+}
+
+.cf-advent-calendar {
+  --advent-color: #942911;
+  --advent-on-color: white;
+  --advent-day-size: 2.2rem;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
+  gap: var(--space);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  .cf-advent-calendar {
+    --advent-color: #ff9b85;
+    --advent-on-color: #1c2023;
+  }
+}
+
+.cf-advent-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-block-size: 10rem;
+  padding: var(--space);
+  border: 1px solid var(--advent-color);
+  border-radius: var(--radius-box);
+  overflow-wrap: anywhere;
+
+  &.upcoming {
+    border-style: dashed;
+    color: var(--muted);
+  }
+
+  .cf-advent-day-no {
+    align-self: flex-end;
+    inline-size: var(--advent-day-size);
+    block-size: var(--advent-day-size);
+    margin: 0;
+    border-radius: 50%;
+    background: var(--advent-color);
+    color: var(--advent-on-color);
+    font-size: calc(var(--advent-day-size) * 0.6);
+    line-height: var(--advent-day-size);
+    text-align: center;
+    rotate: 10deg;
+  }
+
+  &.upcoming .cf-advent-day-no {
+    background: var(--muted);
+    color: var(--background);
+  }
+
+  .cf-advent-day-body {
+    flex: 1 1 auto;
+
+    h3 {
+      margin-block: 0 var(--space);
+      font-size: 1.15em;
+    }
+
+    p {
+      margin-block: 0 var(--space);
+    }
+
+    ul,
+    ol {
+      padding-inline-start: 1.5em;
+    }
+  }
+
+  .meta {
+    font-size: 0.9em;
+    color: var(--muted);
+  }
+}
+
+.cf-advent-door {
+  flex: 1 1 auto;
+  min-block-size: max(var(--target-touch), 6rem);
+  padding: var(--space);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--advent-color);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.cf-advent-day:has(> .cf-advent-door:hover) {
+  background: color-mix(in srgb, var(--advent-color) 8%, var(--background));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cf-advent-day {
+    transition: background-color 0.15s ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-advent-day {
+    border-color: CanvasText;
+  }
+
+  .cf-advent-door {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+
+  .cf-advent-day .cf-advent-day-no {
+    border: 1px solid CanvasText;
+  }
+}

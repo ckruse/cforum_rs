@@ -610,6 +610,22 @@ pub fn badge_url(config: &Config, badge_slug: &str) -> String {
     url
 }
 
+pub fn advent_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 6);
+    url.push_str("advent");
+
+    url
+}
+
+pub fn advent_year_url(config: &Config, year: i16) -> String {
+    let year = year.to_string();
+    let mut url = root_url_internal(config, 7 + year.len());
+    url.push_str("advent/");
+    url.push_str(&year);
+
+    url
+}
+
 pub fn cites_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("cites");

@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="advent-title">{{ title }}</h1>
+
+  {% if years.is_empty() %}
+    <p class="cf-no-data">bisher keine Adventskalender</p>
+  {% else %}
+    <ul class="cf-advent-years" aria-labelledby="advent-title">
+      {% for year in years %}
+        <li><a href="{{ cf_domains::paths::advent_year_url(ctx.config, **year) }}">Adventskalender {{ year }}</a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

@@ -29,6 +29,7 @@ use crate::slug;
 
 pub const RESERVED_SLUGS: &[&str] = &[
     "admin",
+    "advent",
     "all",
     "api",
     "archiv",

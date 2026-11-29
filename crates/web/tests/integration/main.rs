@@ -41,6 +41,7 @@ mod admin_images;
 mod admin_redirections;
 mod admin_search_sections;
 mod admin_settings;
+mod advent;
 mod api;
 mod archive;
 mod badges;

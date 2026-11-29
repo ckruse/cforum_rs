@@ -17,6 +17,7 @@
  */
 
 pub mod admin;
+pub mod advent;
 pub mod archive;
 pub mod badges;
 pub mod cites;

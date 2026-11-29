@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT EXTRACT(YEAR FROM date)::int2 AS \"year!\" FROM advent_calendar_days ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "11dd59186b6dd4372f2f8857a290a43983bed2bc0b4f891cc8d343dc260f04ef"
+}

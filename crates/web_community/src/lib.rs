@@ -25,6 +25,7 @@ use cf_web_base::{
     thread_queries, view_options, views,
 };
 
+mod advent;
 mod api;
 mod badges;
 mod cites;
@@ -59,6 +60,8 @@ pub fn router() -> Router<AppState> {
         .route("/mails/{thread_id}/delete", post(mails::delete_thread))
         .route("/mails/{thread_id}/{id}/unread", post(mails::unread))
         .route("/mails/{thread_id}/{id}/delete", post(mails::delete))
+        .route("/advent", get(advent::index))
+        .route("/advent/{year}", get(advent::show))
         .route("/help", get(help::index))
         .route("/search", get(search::index))
         .route("/badges", get(badges::index))

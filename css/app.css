@@ -14,6 +14,7 @@
 @import "pages/archive.css" layer(pages);
 @import "pages/tags.css" layer(pages);
 @import "pages/badges.css" layer(pages);
+@import "pages/advent.css" layer(pages);
 @import "pages/cites.css" layer(pages);
 @import "pages/help.css" layer(pages);
 @import "pages/users.css" layer(pages);

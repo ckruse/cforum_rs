@@ -1,0 +1,102 @@
+/* Copyright 2026 Christian Kruse
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+use cf_domains::advent::Day;
+use jiff::civil::Date;
+
+use crate::middlewares::context::Ctx;
+use crate::views::message::markdown_config;
+
+#[cfg(test)]
+mod tests;
+
+pub const DAYS: i8 = 24;
+
+#[derive(Debug)]
+pub struct CalendarDay {
+    pub no: i8,
+    pub kind: DayKind,
+}
+
+impl CalendarDay {
+    pub fn css_class(&self) -> &'static str {
+        match self.kind {
+            DayKind::Open { .. } => "open",
+            DayKind::Empty => "empty",
+            DayKind::Upcoming => "upcoming",
+        }
+    }
+
+    pub fn is_openable(&self) -> bool {
+        !matches!(self.kind, DayKind::Upcoming)
+    }
+}
+
+#[derive(Debug)]
+pub enum DayKind {
+    Open {
+        subject: String,
+        link: Option<String>,
+        author: String,
+        content_html: Option<String>,
+    },
+    Empty,
+    Upcoming,
+}
+
+pub fn markdown(ctx: &Ctx) -> cf_markdown::Config {
+    cf_markdown::Config {
+        header_start_index: 4,
+        ..markdown_config(ctx)
+    }
+}
+
+pub fn calendar(markdown: &cf_markdown::Config, year: i16, days: &[Day], today: Date) -> Vec<CalendarDay> {
+    (1..=DAYS)
+        .filter_map(|no| {
+            let date = Date::new(year, 12, no).ok()?;
+            let kind = day_kind(markdown, year, no, date, days, today);
+
+            Some(CalendarDay { no, kind })
+        })
+        .collect()
+}
+
+fn day_kind(markdown: &cf_markdown::Config, year: i16, no: i8, date: Date, days: &[Day], today: Date) -> DayKind {
+    if date > today {
+        return DayKind::Upcoming;
+    }
+
+    let Some(day) = days.iter().find(|day| day.date.to_jiff() == date) else {
+        return DayKind::Empty;
+    };
+
+    let content_html = day
+        .content
+        .as_deref()
+        .map(str::trim)
+        .filter(|content| !content.is_empty())
+        .map(|content| cf_markdown::render(content, markdown, Some(&format!("advent-{year}-{no}")), &[]));
+
+    DayKind::Open {
+        subject: day.subject.clone(),
+        link: day.link.clone().filter(|link| !link.trim().is_empty()),
+        author: day.author.clone(),
+        content_html,
+    }
+}

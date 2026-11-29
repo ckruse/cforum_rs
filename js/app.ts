@@ -2,6 +2,7 @@ import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
 import {
   activityChartSelector,
+  adventCalendarSelector,
   citeFormSelector,
   citeVotingSelector,
   confirmButtonSelector,
@@ -29,6 +30,10 @@ import {
 document.documentElement.classList.add("js");
 settleDrafts();
 setupAlerts();
+
+if (document.querySelector(adventCalendarSelector)) {
+  void import("./advent").then(({ setupAdventCalendar }) => setupAdventCalendar());
+}
 
 if (document.querySelector(tagsCloudSelector)) {
   void import("./tags-cloud").then(({ enhanceTagsCloud }) => enhanceTagsCloud());
