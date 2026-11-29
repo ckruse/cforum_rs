@@ -3,11 +3,12 @@ import { getJson } from "../utils";
 import { applyEdit } from "./apply-edit";
 import { caretOffset } from "./caret";
 import { searchEmoji } from "./emoji";
-import { findTrigger, matchingSmileys, typography, type Match } from "./triggers";
+import { findTrigger, matchingSmileys, type Match } from "./triggers";
 
 interface Suggestion {
   text: string;
   match: Match;
+  pair?: boolean;
 }
 
 interface UserSuggestion {
@@ -132,13 +133,11 @@ export class Suggestions {
         }));
 
       case "typography":
-        return typography
-          .filter(([sequence]) => sequence === match.term)
-          .map(([, replacement, name]) => ({
-            label: replacement,
-            hint: name,
-            value: { text: replacement, match },
-          }));
+        return match.replacements.map((entry) => ({
+          label: entry.replacement,
+          hint: entry.name,
+          value: { text: entry.replacement, match, pair: entry.pair },
+        }));
     }
   }
 
@@ -174,9 +173,9 @@ export class Suggestions {
     };
   }
 
-  private accept({ text, match }: Suggestion): void {
+  private accept({ text, match, pair }: Suggestion): void {
     const end = this.field.selectionStart ?? this.field.value.length;
-    const inside = match.kind === "typography" && text.length === 2 ? 1 : text.length;
+    const inside = pair ? 1 : text.length;
 
     applyEdit(this.field, {
       value: this.field.value.slice(0, match.start) + text + this.field.value.slice(end),

@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { rank, type Emoji } from "./emoji";
-import { findTrigger, matchingSmileys } from "./triggers";
+import { findTrigger, matchingSmileys, matchingTypography } from "./triggers";
 
 const all = { mentions: true, typography: true };
+
+const replacements = (before: string): string[] | undefined => {
+  const match = findTrigger(before, all);
+
+  if (match?.kind !== "typography") {
+    return undefined;
+  }
+
+  return match.replacements.map((entry) => entry.replacement);
+};
 
 describe("triggers", () => {
   it("finds mentions only after whitespace", () => {
@@ -26,10 +36,10 @@ describe("triggers", () => {
     expect(findTrigger("um 12:30", all)).toBeNull();
   });
 
-  it("offers smileys from the first character on, but not for a lone <", () => {
+  it("offers smileys from the first character on, a lone < is typography", () => {
     expect(findTrigger("toll :", all)).toEqual({ kind: "smiley", start: 5, term: ":" });
     expect(findTrigger("toll ;", all)).toEqual({ kind: "smiley", start: 5, term: ";" });
-    expect(findTrigger("toll <", all)).toBeNull();
+    expect(findTrigger("toll <", all)?.kind).toBe("typography");
     expect(findTrigger("toll <3", all)).toEqual({ kind: "smiley", start: 5, term: "<3" });
     expect(matchingSmileys(":-").map(([, emoji]) => emoji)).toEqual([
       "🙂",
@@ -47,12 +57,44 @@ describe("triggers", () => {
       start: 5,
       term: ":-)",
     });
-    expect(findTrigger("und dann...", all)).toEqual({
+    expect(findTrigger("und dann...", all)).toMatchObject({
       kind: "typography",
       start: 8,
       term: "...",
     });
     expect(findTrigger("und dann...", { mentions: true, typography: false })).toBeNull();
+  });
+});
+
+describe("typography", () => {
+  it("offers quotes after a boundary and an apostrophe after a letter", () => {
+    expect(replacements('er sagte "')).toEqual(["„“", "»«", "“”"]);
+    expect(replacements('<a class="')).toBeUndefined();
+    expect(replacements("geht'")).toEqual(["’"]);
+  });
+
+  it("offers dashes mid-line only, not for lists or compounds", () => {
+    expect(replacements("Das ist -")).toEqual(["–", "—", "→"]);
+    expect(replacements("- ")).toBeUndefined();
+    expect(replacements("-")).toBeUndefined();
+    expect(replacements("E-")).toBeUndefined();
+  });
+
+  it("puts exact matches first and needs context for ×", () => {
+    expect(matchingTypography("a <=")?.replacements.map((entry) => entry.replacement)).toEqual([
+      "≤",
+      "⇔",
+    ]);
+    expect(replacements("3x")).toEqual(["×"]);
+    expect(replacements("Box")).toBeUndefined();
+  });
+
+  it("stays quiet in code and math", () => {
+    expect(replacements('`a "')).toBeUndefined();
+    expect(replacements('```\nfoo "')).toBeUndefined();
+    expect(replacements("$$a -")).toBeUndefined();
+    expect(replacements('`x` und "')).toEqual(["„“", "»«", "“”"]);
+    expect(replacements('```\nfoo\n```\nund "')).toEqual(["„“", "»«", "“”"]);
   });
 });
 
