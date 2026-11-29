@@ -79,3 +79,97 @@
     border-inline-start-color: CanvasText;
   }
 }
+
+.cf-portal-advent {
+  --advent-color: #942911;
+  --advent-on-color: white;
+  --advent-day-size: 2.6rem;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  max-inline-size: 28em;
+  margin-block: var(--space) 1em;
+  padding: 0.75em 1em;
+  border: 1px solid var(--advent-color);
+  border-radius: var(--radius-box);
+
+  .badge {
+    flex: none;
+    inline-size: var(--advent-day-size);
+    block-size: var(--advent-day-size);
+    border-radius: 50%;
+    background: var(--advent-color);
+    color: var(--advent-on-color);
+    font-size: calc(var(--advent-day-size) * 0.55);
+    font-weight: bold;
+    line-height: var(--advent-day-size);
+    text-align: center;
+    rotate: 10deg;
+  }
+
+  .text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.15em;
+  }
+
+  a {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+
+  h2::after {
+    content: " →" / "";
+    color: var(--link);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  &:has(a:hover) {
+    background: color-mix(in srgb, var(--advent-color) 8%, var(--background));
+  }
+
+  &:has(a:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  .cf-portal-advent {
+    --advent-color: #ff9b85;
+    --advent-on-color: #1c2023;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cf-portal-advent {
+    transition: background-color 0.15s ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-portal-advent .badge {
+    border: 1px solid CanvasText;
+  }
+
+  .cf-portal-advent:has(a:focus-visible) {
+    outline-color: Highlight;
+  }
+}

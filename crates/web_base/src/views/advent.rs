@@ -16,7 +16,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::config::Config;
 use cf_domains::advent::Day;
+use cf_domains::paths;
 use jiff::civil::Date;
 
 use crate::middlewares::context::Ctx;
@@ -57,6 +59,39 @@ pub enum DayKind {
     },
     Empty,
     Upcoming,
+}
+
+#[derive(Debug)]
+pub struct Teaser {
+    pub year: i16,
+    pub url: String,
+    pub day: Option<i8>,
+}
+
+pub const TEASER_UNTIL_JANUARY: i8 = 6;
+
+pub fn teaser(config: &Config, years: &[i16], today: Date) -> Option<Teaser> {
+    let year = match (today.month(), today.day()) {
+        (12, _) => today.year(),
+        (1, day) if day <= TEASER_UNTIL_JANUARY => today.year() - 1,
+        _ => return None,
+    };
+
+    if !years.contains(&year) {
+        return None;
+    }
+
+    let day = if today.month() == 12 && today.day() <= DAYS {
+        Some(today.day())
+    } else {
+        None
+    };
+
+    Some(Teaser {
+        year,
+        url: paths::advent_year_url(config, year),
+        day,
+    })
 }
 
 pub fn markdown(ctx: &Ctx) -> cf_markdown::Config {

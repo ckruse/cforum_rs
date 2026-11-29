@@ -28,6 +28,22 @@
     <p class="cf-portal-unread-total">{{ helpers::unread_messages(total.messages) }} in {{ helpers::threads(total.threads) }}</p>
   {% endif %}
 
+  {% if let Some(advent) = advent %}
+    <aside class="cf-portal-advent" aria-labelledby="portal-advent-title">
+      <span class="badge" aria-hidden="true">{% if let Some(day) = advent.day %}{{ day }}{% else %}★{% endif %}</span>
+
+      <div class="text">
+        <h2 id="portal-advent-title"><a href="{{ advent.url }}">Adventskalender {{ advent.year }}</a></h2>
+
+        {% if let Some(day) = advent.day %}
+          <p>Heute öffnet sich Türchen {{ day }}.</p>
+        {% else %}
+          <p>Alle Türchen sind geöffnet.</p>
+        {% endif %}
+      </div>
+    </aside>
+  {% endif %}
+
   <div class="cf-portal-forums">
     {% for section in sections %}
       <section class="cf-portal-section" aria-labelledby="{{ section.id }}">

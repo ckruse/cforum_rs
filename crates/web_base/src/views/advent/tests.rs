@@ -54,3 +54,17 @@ fn days_after_today_are_upcoming_and_never_carry_content() {
 
     assert_eq!(expected, kinds);
 }
+
+#[test]
+fn teaser_from_december_until_epiphany_for_a_year_with_entries() {
+    let config = cf_fixtures::config();
+
+    let current = teaser(&config, &[2026], date(2026, 12, 5)).expect("teaser in december");
+    assert_eq!((2026, Some(5)), (current.year, current.day));
+    let epiphany = teaser(&config, &[2026], date(2027, 1, 6)).expect("teaser until epiphany");
+    assert_eq!((2026, None), (epiphany.year, epiphany.day));
+
+    assert!(teaser(&config, &[2026], date(2026, 11, 30)).is_none());
+    assert!(teaser(&config, &[2026], date(2027, 1, 7)).is_none());
+    assert!(teaser(&config, &[2025], date(2026, 12, 5)).is_none());
+}

@@ -24,16 +24,17 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{self, UnreadCount};
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_domains::visibility::{Deleted, Visibility};
+use cf_domains::{AppState, advent};
 
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
+use crate::views::advent::{self as advent_views, Teaser};
 use crate::{helpers, page_cache, paths};
 
 const THREADS_PER_FORUM: i64 = 3;
@@ -60,6 +61,7 @@ struct Index<'a> {
     ctx: Ctx,
     title: &'a str,
     unread_total: Option<UnreadCount>,
+    advent: Option<Teaser>,
     sections: Vec<Section>,
 }
 
@@ -87,10 +89,11 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         .order(SortThreads::Descending)
         .limit(UNANSWERED);
 
-    let (latest, unanswered, unread) = tokio::try_join!(
+    let (latest, unanswered, unread, advent_years) = tokio::try_join!(
         query.fetch_latest_per_forum(THREADS_PER_FORUM, &state.pool),
         unanswered_query.fetch_all(&state.pool),
         messages::count_unread_by_forum(&visibility, &state.pool),
+        advent::list_years(&state.pool),
     )?;
 
     let unread_total = user_id.map(|_| UnreadCount {
@@ -141,6 +144,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         ctx: ctx.clone(),
         title: "Übersicht",
         unread_total,
+        advent: advent_views::teaser(&ctx.config, &advent_years, cf_core::time::today()),
         sections,
     }
     .into_response();
