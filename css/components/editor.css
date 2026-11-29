@@ -4,6 +4,10 @@ cf-tag-input {
   display: block;
 }
 
+.cf-cgroup:has(> [data-editor-suggestions]) {
+  position: relative;
+}
+
 cf-editor.enhanced {
   .cf-cgroup {
     position: relative;

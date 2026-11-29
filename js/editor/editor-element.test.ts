@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { CfEditor, imageProblem, mentionNames } from "./editor-element";
+import { CfEditor, imageProblem } from "./editor-element";
+import { mentionNames } from "./suggestions";
 
 const setup = (attributes = ""): HTMLTextAreaElement => {
   const template = document.createElement("template");

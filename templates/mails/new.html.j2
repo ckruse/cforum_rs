@@ -58,7 +58,7 @@
       </div>
     {%- endif %}
 
-    {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "", true, "", "autocomplete=\"off\" enterkeyhint=\"next\"") }}
+    {{ form::text_field("subject", "Betreff", form_data.subject, "text", 250, "", true, "", "autocomplete=\"off\" enterkeyhint=\"next\" data-editor-suggestions") }}
 
     <cf-editor{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="mail" data-icons="{{ paths::asset_url(ctx.config, "images/") }}">
       <div class="cf-cgroup cf-textarea-only{% if !error_list("body").is_empty() %} has-error{% endif %}">

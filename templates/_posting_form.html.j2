@@ -2,7 +2,7 @@
 
 <fieldset>
   <legend class="visually-hidden">Angaben zum Beitrag</legend>
-  {{ form::text_field("subject", "Betreff", posting.form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
+  {{ form::text_field("subject", "Betreff", posting.form_data.subject, "text", 250, "z.B. „float:left mit einem Flexbox-Konstrukt ersetzen“", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\" data-editor-suggestions") }}
 
   {% if posting.show_author %}
     {{ form::text_field("author", "Autor", posting.form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}

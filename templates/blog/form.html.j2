@@ -40,7 +40,7 @@
     <form class="cf-form cf-posting-form" method="post" enctype="multipart/form-data" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       <fieldset>
         <legend class="visually-hidden">Angaben zum Artikel</legend>
-        {{ form::text_field("subject", "Titel", posting.form_data.subject, "text", 250, "", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\"") }}
+        {{ form::text_field("subject", "Titel", posting.form_data.subject, "text", 250, "", true, "", "minlength=\"4\" autocomplete=\"off\" enterkeyhint=\"next\" data-editor-suggestions") }}
 
         {% if posting.show_author %}
           {{ form::text_field("author", "Autor", posting.form_data.author, "text", 60, "", true, "", "minlength=\"2\" autocomplete=\"name\"") }}

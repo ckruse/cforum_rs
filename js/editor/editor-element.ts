@@ -1,22 +1,11 @@
 import { announce } from "../announce";
-import { Combobox, type Option } from "../combobox";
-import { debounce, getJson, postFile } from "../utils";
-import { caretOffset } from "./caret";
+import { Combobox } from "../combobox";
+import { debounce, postFile } from "../utils";
+import { applyEdit } from "./apply-edit";
 import { searchEmoji } from "./emoji";
 import type { PreviewKind } from "./preview";
+import { storeTypography, Suggestions, typographyEnabled } from "./suggestions";
 import * as ops from "./text-ops";
-import { findTrigger, smileys, typography, type Match } from "./triggers";
-
-interface Suggestion {
-  text: string;
-  match: Match;
-}
-
-interface UserSuggestion {
-  user_id: number;
-  username: string;
-  avatar: string | null;
-}
 
 interface Tool {
   label: string;
@@ -29,22 +18,9 @@ interface Tool {
 
 type CounterState = "short" | "ok" | "near" | "long";
 
-const TYPOGRAPHY_KEY = "cf-editor-typography";
-const WIDE = "(min-width: 48em)";
 const SIDE_BY_SIDE = "(min-width: 60em)";
 const HELP_URL = "https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge";
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp"];
-const IGNORED_KEYS = [
-  "ArrowUp",
-  "ArrowDown",
-  "Enter",
-  "Escape",
-  "Tab",
-  "Shift",
-  "Control",
-  "Alt",
-  "Meta",
-];
 const LANGUAGES = [
   "html",
   "css",
@@ -136,54 +112,6 @@ export const firstFile = (data: DataTransfer | null): File | undefined => data?.
 const carriesFiles = (event: DragEvent): boolean =>
   Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
-export const applyEdit = (textarea: HTMLTextAreaElement, next: ops.Edit): void => {
-  const old = textarea.value;
-  let prefix = 0;
-
-  while (prefix < old.length && prefix < next.value.length && old[prefix] === next.value[prefix]) {
-    prefix++;
-  }
-
-  let suffix = 0;
-
-  while (
-    suffix < old.length - prefix &&
-    suffix < next.value.length - prefix &&
-    old[old.length - 1 - suffix] === next.value[next.value.length - 1 - suffix]
-  ) {
-    suffix++;
-  }
-
-  const replacement = next.value.slice(prefix, next.value.length - suffix);
-
-  textarea.focus();
-  textarea.setSelectionRange(prefix, old.length - suffix);
-
-  const done =
-    replacement === ""
-      ? prefix === old.length - suffix || document.execCommand("delete")
-      : document.execCommand("insertText", false, replacement);
-
-  if (!done || textarea.value !== next.value) {
-    textarea.value = next.value;
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-
-  textarea.setSelectionRange(next.start, next.end);
-};
-
-export const mentionNames = (
-  participants: string[],
-  found: string[],
-  term: string,
-  limit = 10,
-): string[] => {
-  const prefix = term.toLowerCase();
-  const fromThread = participants.filter((name) => name.toLowerCase().startsWith(prefix));
-
-  return [...new Set([...fromThread, ...found])].slice(0, limit);
-};
-
 export const counterState = (length: number, min: number, max: number): CounterState => {
   if (length < min) {
     return "short";
@@ -198,22 +126,6 @@ export const counterState = (length: number, min: number, max: number): CounterS
   }
 
   return "ok";
-};
-
-const typographyEnabled = (): boolean => {
-  try {
-    return localStorage.getItem(TYPOGRAPHY_KEY) !== "off";
-  } catch {
-    return true;
-  }
-};
-
-const storeTypography = (enabled: boolean): void => {
-  try {
-    localStorage.setItem(TYPOGRAPHY_KEY, enabled ? "on" : "off");
-  } catch {
-    return;
-  }
 };
 
 const toolbarTarget = (key: string, current: number, count: number): number => {
@@ -233,10 +145,10 @@ const toolbarTarget = (key: string, current: number, count: number): number => {
 
 export class CfEditor extends HTMLElement {
   textarea!: HTMLTextAreaElement;
-  private combobox!: Combobox<Suggestion>;
+  private suggestions!: Suggestions;
+  subjectSuggestions?: Suggestions;
   private counter!: HTMLElement;
   private previewContent?: HTMLElement;
-  private suggestAbort?: AbortController;
   private previewAbort?: AbortController;
   private lastAnnounced = "";
   private dropzone?: HTMLElement;
@@ -278,8 +190,6 @@ export class CfEditor extends HTMLElement {
       this.updateCounter();
       this.schedulePreview();
     });
-    textarea.addEventListener("keyup", (event) => void this.suggest(event));
-    textarea.addEventListener("click", () => this.combobox.hide());
     textarea.addEventListener("keydown", (event) => this.shortcuts(event));
     textarea.addEventListener("keydown", (event) => this.continueList(event));
     textarea.addEventListener("paste", (event) => this.pasteImage(event));
@@ -347,7 +257,7 @@ export class CfEditor extends HTMLElement {
       event.key !== "Enter" ||
       event.isComposing ||
       event.defaultPrevented ||
-      this.combobox.open
+      this.suggestions.open
     ) {
       return;
     }
@@ -496,6 +406,18 @@ export class CfEditor extends HTMLElement {
     tool.run(this);
   }
 
+  private buildSuggestions(): void {
+    this.suggestions = new Suggestions(this.textarea, () => this.participants());
+
+    const subject = this.closest("form")?.querySelector<HTMLInputElement>(
+      "input[data-editor-suggestions]",
+    );
+
+    if (subject) {
+      this.subjectSuggestions = new Suggestions(subject);
+    }
+  }
+
   private buildCounter(): void {
     this.counter = document.createElement("span");
     this.counter.className = "cf-editor-counter";
@@ -574,125 +496,6 @@ export class CfEditor extends HTMLElement {
       case "long":
         return length > max ? `Zu lang: höchstens ${max} Zeichen` : "Höchstlänge erreicht";
     }
-  }
-
-  private buildSuggestions(): void {
-    this.combobox = new Combobox<Suggestion>(this.textarea, "Vorschläge", (option) =>
-      this.accept(option.value),
-    );
-    this.textarea.after(this.combobox.list);
-  }
-
-  private async suggest(event: KeyboardEvent): Promise<void> {
-    if (IGNORED_KEYS.includes(event.key)) {
-      return;
-    }
-
-    const { value, selectionStart, selectionEnd } = this.textarea;
-
-    if (selectionStart !== selectionEnd) {
-      this.combobox.hide();
-      return;
-    }
-
-    const match = findTrigger(value.slice(0, selectionStart), typographyEnabled());
-
-    if (!match) {
-      this.combobox.hide();
-      return;
-    }
-
-    this.suggestAbort?.abort();
-    const abort = new AbortController();
-    this.suggestAbort = abort;
-
-    const options = await this.optionsFor(match, abort.signal);
-
-    if (abort.signal.aborted) {
-      return;
-    }
-
-    this.combobox.show(options, this.position(match.start));
-  }
-
-  private async optionsFor(match: Match, signal: AbortSignal): Promise<Option<Suggestion>[]> {
-    switch (match.kind) {
-      case "mention":
-        return this.mentionOptions(match, signal);
-
-      case "emoji":
-        return (await searchEmoji(match.term)).map((emoji) => ({
-          label: `${emoji.emoji} ${emoji.label}`,
-          value: { text: emoji.emoji, match },
-        }));
-
-      case "smiley": {
-        const emoji = smileys[match.term];
-
-        if (!emoji) {
-          return [];
-        }
-
-        return [
-          {
-            label: `${emoji} statt ${match.term}`,
-            value: { text: emoji, match },
-          },
-        ];
-      }
-
-      case "typography":
-        return typography
-          .filter(([sequence]) => sequence === match.term)
-          .map(([, replacement, name]) => ({
-            label: replacement,
-            hint: name,
-            value: { text: replacement, match },
-          }));
-    }
-  }
-
-  private async mentionOptions(match: Match, signal: AbortSignal): Promise<Option<Suggestion>[]> {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
-    if (signal.aborted) {
-      return [];
-    }
-
-    const users = await getJson<UserSuggestion[]>(
-      `/api/users?s=${encodeURIComponent(match.term)}&match=prefix`,
-      signal,
-    );
-    const found = users.ok ? users.value.map((user) => user.username) : [];
-
-    return mentionNames(this.participants(), found, match.term).map((name) => ({
-      label: `@${name}`,
-      value: { text: `@${name} `, match },
-    }));
-  }
-
-  private position(at: number): { top: number; left: number } | undefined {
-    if (!window.matchMedia(WIDE).matches) {
-      return undefined;
-    }
-
-    const caret = caretOffset(this.textarea, at);
-
-    return {
-      top: this.textarea.offsetTop + Math.min(caret.top, this.textarea.clientHeight),
-      left: this.textarea.offsetLeft + Math.min(caret.left, this.textarea.clientWidth - 200),
-    };
-  }
-
-  private accept({ text, match }: Suggestion): void {
-    const end = this.textarea.selectionStart;
-    const inside = match.kind === "typography" && text.length === 2 ? 1 : text.length;
-
-    applyEdit(this.textarea, {
-      value: this.textarea.value.slice(0, match.start) + text + this.textarea.value.slice(end),
-      start: match.start + inside,
-      end: match.start + inside,
-    });
   }
 
   private dialog(
