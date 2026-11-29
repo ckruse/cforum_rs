@@ -47,6 +47,10 @@ a {
   text-decoration: none;
   color: var(--link);
 
+  @media (prefers-reduced-motion: no-preference) {
+    transition: var(--link-transition);
+  }
+
   &:hover,
   &:active {
     color: var(--active-link);

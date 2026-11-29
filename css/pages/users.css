@@ -420,6 +420,7 @@
   }
 
   &:hover a {
+    color: var(--active-link);
     text-decoration: underline;
   }
 

@@ -44,6 +44,12 @@
       color: var(--thread-self);
     }
 
+    &:hover,
+    &:active {
+      color: var(--active-link);
+      text-decoration: underline;
+    }
+
     &.suspicious {
       text-decoration: underline wavy;
     }

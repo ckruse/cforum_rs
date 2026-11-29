@@ -73,6 +73,12 @@
     &:focus-visible {
       text-decoration: underline;
     }
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
+      text-decoration: underline;
+    }
   }
 
   .avatar {

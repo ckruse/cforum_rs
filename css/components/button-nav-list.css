@@ -17,5 +17,15 @@
     padding: 0.35rem 0.6rem;
     border: 1px solid var(--thread-border);
     border-radius: var(--radius-small);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: var(--link-transition);
+    }
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
+      text-decoration: underline;
+    }
   }
 }

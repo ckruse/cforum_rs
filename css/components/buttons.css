@@ -69,9 +69,14 @@
   padding: 0;
   font-size: 1em;
 
+  @media (prefers-reduced-motion: no-preference) {
+    transition: var(--link-transition);
+  }
+
   &:hover,
   &:active {
     color: var(--active-link);
+    text-decoration: underline;
   }
 }
 

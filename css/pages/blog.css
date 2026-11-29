@@ -59,6 +59,12 @@
       background: var(--thread-tag);
       color: var(--link);
       text-decoration: none;
+
+      &:hover,
+      &:active {
+        color: var(--active-link);
+        text-decoration: underline;
+      }
     }
   }
 

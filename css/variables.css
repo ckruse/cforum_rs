@@ -50,6 +50,7 @@
   --radius-box: 0 var(--corner-box) var(--corner-box);
   --radius-small: 0 var(--corner-small) var(--corner-small);
   --space: 0.5rem;
+  --link-transition: color 0.25s ease-in-out;
 }
 
 @media screen and (prefers-color-scheme: dark) {

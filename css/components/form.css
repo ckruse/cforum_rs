@@ -126,19 +126,15 @@
   min-height: 5em;
 }
 
-.cf-moderation-form:not(:has(input[name="reason"][value="custom"]:checked))
-  .custom-reason {
+.cf-moderation-form:not(:has(input[name="reason"][value="custom"]:checked)) .custom-reason {
   display: none;
 }
 
-.cf-moderation-form:not(:has(input[name="reason"][value="duplicate"]:checked))
-  .duplicate-url {
+.cf-moderation-form:not(:has(input[name="reason"][value="duplicate"]:checked)) .duplicate-url {
   display: none;
 }
 
-.cf-moderation-form:not(
-    :has(select option:is([value="close"], [value="delete"]):checked)
-  )
+.cf-moderation-form:not(:has(select option:is([value="close"], [value="delete"]):checked))
   .public-reason {
   display: none;
 }
@@ -305,6 +301,16 @@ html:has(dialog.cf-moderation-dialog[open]) {
   color: var(--link);
   cursor: pointer;
   font-size: 0.875em;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: var(--link-transition);
+  }
+
+  &:hover,
+  &:active {
+    color: var(--active-link);
+    text-decoration: underline;
+  }
 }
 
 .cf-hp {
