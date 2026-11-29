@@ -3,6 +3,7 @@ import { settleDrafts } from "./drafts";
 import { report, setupErrorReporting } from "./error-reporting";
 import {
   activityChartSelector,
+  adventAuthorSelector,
   adventCalendarSelector,
   citeFormSelector,
   citeVotingSelector,
@@ -35,6 +36,10 @@ setupAlerts();
 
 if (document.querySelector(adventCalendarSelector)) {
   void import("./advent").then(({ setupAdventCalendar }) => setupAdventCalendar());
+}
+
+if (document.querySelector(adventAuthorSelector)) {
+  void import("./advent-form").then(({ setupAdventAuthorToggle }) => setupAdventAuthorToggle());
 }
 
 if (document.querySelector(tagsCloudSelector)) {

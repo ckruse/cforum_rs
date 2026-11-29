@@ -892,6 +892,23 @@ pub fn admin_edit_advent_day_url(config: &Config, year: &str, day_id: i64) -> St
     format!("{}/{year}/{day_id}/edit", admin_section_url(config, "advent-calendars"))
 }
 
+pub fn admin_delete_advent_day_url(config: &Config, year: i16, day_id: i64) -> String {
+    format!("{}/{year}/{day_id}/delete", admin_section_url(config, "advent-calendars"))
+}
+
+pub fn admin_advent_year_url(config: &Config, year: i16) -> String {
+    format!("{}/{year}", admin_section_url(config, "advent-calendars"))
+}
+
+pub fn admin_new_advent_day_url(config: &Config, date: Option<jiff::civil::Date>) -> String {
+    let url = format!("{}/new", admin_section_url(config, "advent-calendars"));
+
+    match date {
+        Some(date) => format!("{url}?date={date}"),
+        None => url,
+    }
+}
+
 pub fn admin_users_url(config: &Config) -> String {
     admin_section_url(config, "users")
 }

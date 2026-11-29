@@ -27,7 +27,7 @@ use serde_json::json;
 
 use crate::error::ApiError;
 use crate::middlewares::context::Ctx;
-use crate::views::{mails, message};
+use crate::views::{advent, mails, message};
 use crate::{helpers, paths};
 
 const MAX_SUGGESTIONS: i64 = 10;
@@ -89,6 +89,7 @@ pub async fn tags(State(state): State<AppState>) -> Result<impl IntoResponse, Ap
 pub enum PreviewKind {
     Posting,
     Mail,
+    Advent,
 }
 
 #[derive(Debug, Deserialize)]
@@ -119,6 +120,7 @@ pub async fn preview(
         }
 
         PreviewKind::Mail => mails::body_html(&ctx, &request.content, "preview"),
+        PreviewKind::Advent => advent::preview_html(&ctx, &request.content),
     };
 
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(PreviewResponse { html })).into_response())

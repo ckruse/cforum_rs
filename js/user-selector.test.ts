@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type FoundUser, UserSelector } from "./user-selector";
+import { type FoundUser, UserSelector, setupUserSelectors } from "./user-selector";
 
 const alice: FoundUser = { user_id: 1, username: "Alice", avatar: "/a.png" };
 const alfred: FoundUser = { user_id: 2, username: "Alfred", avatar: null };
@@ -124,5 +124,15 @@ describe("UserSelector", () => {
     expect(input.hidden).toBe(false);
     expect(chosen().hidden).toBe(true);
     expect(document.activeElement).toBe(input);
+  });
+
+  it("includes the current user when asked to", async () => {
+    document.body.innerHTML = `<input data-user-selector="single" data-user-selector-self>`;
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([alice]));
+    const [selector] = setupUserSelectors();
+
+    await selector!.lookup("al");
+
+    expect(String(fetch.mock.calls[0]![0])).toContain("self=true");
   });
 });

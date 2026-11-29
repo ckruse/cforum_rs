@@ -33,6 +33,7 @@ use tower_sessions::SessionStore;
 use tower_sessions::session::{Id, Record};
 
 mod admin;
+mod admin_advent;
 mod admin_badge_groups;
 mod admin_badges;
 mod admin_forums;

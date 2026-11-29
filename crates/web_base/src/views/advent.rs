@@ -17,6 +17,7 @@
  */
 
 use cf_core::config::Config;
+pub use cf_domains::advent::DAYS;
 use cf_domains::advent::Day;
 use cf_domains::paths;
 use jiff::civil::Date;
@@ -26,8 +27,6 @@ use crate::views::message::markdown_config;
 
 #[cfg(test)]
 mod tests;
-
-pub const DAYS: i8 = 24;
 
 #[derive(Debug)]
 pub struct CalendarDay {
@@ -52,6 +51,7 @@ impl CalendarDay {
 #[derive(Debug)]
 pub enum DayKind {
     Open {
+        id: i64,
         subject: String,
         link: Option<String>,
         author: String,
@@ -101,6 +101,10 @@ pub fn markdown(ctx: &Ctx) -> cf_markdown::Config {
     }
 }
 
+pub fn preview_html(ctx: &Ctx, content: &str) -> String {
+    cf_markdown::render(content, &markdown(ctx), Some("preview"), &[])
+}
+
 pub fn calendar(markdown: &cf_markdown::Config, year: i16, days: &[Day], today: Date) -> Vec<CalendarDay> {
     (1..=DAYS)
         .filter_map(|no| {
@@ -129,6 +133,7 @@ fn day_kind(markdown: &cf_markdown::Config, year: i16, no: i8, date: Date, days:
         .map(|content| cf_markdown::render(content, markdown, Some(&format!("advent-{year}-{no}")), &[]));
 
     DayKind::Open {
+        id: day.id,
         subject: day.subject.clone(),
         link: day.link.clone().filter(|link| !link.trim().is_empty()),
         author: day.author.clone(),

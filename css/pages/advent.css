@@ -2,11 +2,14 @@
   padding-inline-start: 1.5em;
 }
 
-.cf-advent-calendar {
+.cf-advent-calendar,
+.cf-advent-editor {
   --advent-color: #942911;
   --advent-on-color: white;
   --advent-day-size: 2.2rem;
+}
 
+.cf-advent-calendar {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
   gap: var(--space);
@@ -16,7 +19,8 @@
 }
 
 @media screen and (prefers-color-scheme: dark) {
-  .cf-advent-calendar {
+  .cf-advent-calendar,
+  .cf-advent-editor {
     --advent-color: #ff9b85;
     --advent-on-color: #1c2023;
   }
@@ -81,6 +85,19 @@
   }
 }
 
+.cf-advent-day > .cf-admin-actions {
+  margin-block-start: auto;
+}
+
+.cf-advent-editor .cf-editor-preview .cf-posting-content {
+  min-block-size: 10rem;
+  max-inline-size: 20rem;
+  padding: var(--space);
+  border: 1px solid var(--advent-color);
+  border-radius: var(--radius-box);
+  overflow-wrap: anywhere;
+}
+
 .cf-advent-door {
   flex: 1 1 auto;
   min-block-size: max(var(--target-touch), 6rem);
@@ -105,7 +122,8 @@
 }
 
 @media (forced-colors: active) {
-  .cf-advent-day {
+  .cf-advent-day,
+  .cf-advent-editor .cf-editor-preview .cf-posting-content {
     border-color: CanvasText;
   }
 

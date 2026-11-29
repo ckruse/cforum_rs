@@ -34,6 +34,7 @@ use crate::middlewares::auth::Admin;
 use crate::middlewares::context::Ctx;
 use crate::views::admin::{AdminSubnav, AuditRow, Card, audit_rows};
 
+pub mod advent;
 pub mod audit;
 pub mod badge_groups;
 pub mod badges;

@@ -85,6 +85,19 @@ async fn preview_renders_markdown(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn advent_preview_uses_the_calendar_heading_levels(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::post("/api/preview")
+        .json(&json!({ "content": "# Türchen", "kind": "advent" }))
+        .send(&app.router)
+        .await;
+    let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+
+    assert!(body["html"].as_str().unwrap().contains("<h4"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn preview_refuses_oversized_content(pool: PgPool) {
     let app = App::new(pool).await;
 

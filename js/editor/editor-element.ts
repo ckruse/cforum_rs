@@ -205,7 +205,7 @@ export class CfEditor extends HTMLElement {
 
   private get previewKind(): PreviewKind | undefined {
     const kind = this.dataset.preview;
-    return kind === "posting" || kind === "mail" ? kind : undefined;
+    return kind === "posting" || kind === "mail" || kind === "advent" ? kind : undefined;
   }
 
   focusWriting(): void {

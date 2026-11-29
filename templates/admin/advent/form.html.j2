@@ -1,0 +1,45 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="advent-day-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="advent-day-form-title" data-advent-author>
+    {{ form_fields::text_field("date", "Datum", data.date, "date", 0, "", true, "Ein Tag zwischen dem 1. und dem 24. Dezember.", "") }}
+    {{ form_fields::text_field("user", "Autor (Benutzer)", data.user, "text", 255, "", false, "Optional. Ist ein Benutzer ausgewählt, wird sein Name als Autor verwendet.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" data-user-selector=\"single\" data-user-selector-self") }}
+    {{ form_fields::text_field("author", "Autor (Name)", data.author, "text", 255, "", false, "Pflichtfeld, wenn kein Benutzer ausgewählt ist.", "autocomplete=\"off\"") }}
+    {{ form_fields::text_field("subject", "Betreff", data.subject, "text", 255, "", true, "", "autocomplete=\"off\" data-editor-suggestions") }}
+    {{ form_fields::text_field("link", "Link", data.link, "url", 255, "https://", false, "Optional. Der Betreff wird auf diese Adresse verlinkt.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+
+    <cf-editor class="cf-advent-editor"{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="advent" data-icons="{{ cf_domains::paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+      <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("content") }}">Inhalt{{ form_fields::field_errors("content") }}</label>
+        <textarea id="{{ field_id("content") }}" name="content" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form_fields::described("content", "") }}>
+{{ data.content }}</textarea>
+      </div>
+    </cf-editor>
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+
+  {%- if let Some(day) = day %}
+  <form class="cf-form" method="post" action="{{ delete_url(day) }}">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Adventskalender-Tag wirklich löschen?"><span data-confirm-label>Adventskalender-Tag löschen</span></button>
+    </p>
+  </form>
+  {%- endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% match day.kind %}
+  {% when DayKind::Open with { subject, link, author, content_html, .. } %}
+    <h3>
+      {%- if let Some(link) = link %}<a href="{{ link }}">{{ subject }}</a>{% else %}{{ subject }}{% endif -%}
+    </h3>
+    {% if let Some(html) = content_html %}
+      <div class="content">{{ html|safe }}</div>
+    {% endif %}
+    <p class="meta">von {{ author }}</p>
+  {% when DayKind::Empty %}
+    <p>Leider ist dieses Türchen leer…</p>
+    <p><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden">SELFHTML unterstützen</a></p>
+  {% when DayKind::Upcoming %}
+    <p>Dieses Türchen öffnet sich am {{ day.no }}. Dezember.</p>
+    <p>Übrigens: Sie können <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden">SELFHTML unterstützen</a>!</p>
+{% endmatch %}

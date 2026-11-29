@@ -1,0 +1,31 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="advent-days-title">{{ title }}</h1>
+
+  <ul class="cf-advent-calendar" role="list" aria-labelledby="advent-days-title">
+    {% for day in days %}
+      <li class="cf-advent-day {{ day.css_class() }}">
+        <h2 class="cf-advent-day-no"><span aria-hidden="true">{{ day.no }}</span><span class="visually-hidden">{{ day.no }}. Dezember</span></h2>
+
+        <div class="cf-advent-day-body">
+          {% include "advent/_day_body.html.j2" %}
+        </div>
+
+        <ul class="cf-admin-actions">
+          {%- match day.kind %}
+            {%- when DayKind::Open with { id, .. } %}
+          <li><a class="cf-btn" href="{{ edit_url(id) }}">bearbeiten<span class="visually-hidden"> ({{ day.no }}. Dezember)</span></a></li>
+          <li><form class="cf-inline-form" method="post" action="{{ delete_url(id) }}"><button type="submit" class="cf-destructive-btn" data-confirm="Adventskalender-Tag wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> ({{ day.no }}. Dezember)</span></button></form></li>
+            {%- else %}
+          <li><a class="cf-btn" href="{{ new_url(day.no) }}">anlegen<span class="visually-hidden"> ({{ day.no }}. Dezember)</span></a></li>
+          {%- endmatch %}
+        </ul>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

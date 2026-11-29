@@ -2,12 +2,10 @@ import { announce } from "./announce";
 import { Combobox } from "./combobox";
 import { updateEmpty } from "./group-rows";
 import { groupMemberSearchSelector } from "./selectors";
-import { type FindUsers, type FoundUser, findUsers } from "./user-selector";
+import { type FindUsers, type FoundUser, findWithSelf } from "./user-selector";
 
 const SEARCH_DELAY = 300;
 const NOTHING_FOUND = "Keine Benutzer gefunden.";
-
-const findWithSelf: FindUsers = (term, signal) => findUsers(term, signal, true);
 
 export class GroupMembers {
   private readonly combobox: Combobox<FoundUser>;

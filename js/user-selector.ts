@@ -35,6 +35,8 @@ export const findUsers = async (
   }
 };
 
+export const findWithSelf: FindUsers = (term, signal) => findUsers(term, signal, true);
+
 export class UserSelector {
   private readonly chosen = document.createElement("div");
   private readonly avatar = document.createElement("img");
@@ -197,5 +199,9 @@ export class UserSelector {
 
 export const setupUserSelectors = (root: ParentNode = document): UserSelector[] =>
   [...root.querySelectorAll<HTMLInputElement>(userSelectorInputSelector)].map(
-    (input) => new UserSelector(input),
+    (input) =>
+      new UserSelector(
+        input,
+        input.hasAttribute("data-user-selector-self") ? findWithSelf : findUsers,
+      ),
   );

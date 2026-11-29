@@ -1,0 +1,19 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="advent-years-title">{{ title }}</h1>
+
+  {% if years.is_empty() %}
+    <p class="cf-no-data">Keine Jahrgänge gefunden</p>
+  {% else %}
+    <ul class="cf-admin-advent-years" aria-labelledby="advent-years-title">
+      {%- for year in years %}
+      <li><a href="{{ year_url(year) }}">Adventskalender {{ year }}</a></li>
+      {%- endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

@@ -19,6 +19,12 @@
 use cf_core::CoreError;
 use sqlx::PgExecutor;
 
+mod admin;
+
+pub use admin::{DayData, DayRecord, create_day, delete_day, get_day, update_day};
+
+pub const DAYS: i8 = 24;
+
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Day {
     pub id: i64,

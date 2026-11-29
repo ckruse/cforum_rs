@@ -3,7 +3,7 @@ import { updateScrollable } from "../posting-content/scrollables";
 import { scrollableSelector } from "../selectors";
 import { postJson } from "../utils";
 
-export type PreviewKind = "posting" | "mail";
+export type PreviewKind = "posting" | "mail" | "advent";
 
 const enhance = async (root: HTMLElement): Promise<void> => {
   if (root.querySelector("code.math-source")) {
