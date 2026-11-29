@@ -25,7 +25,6 @@ use jiff_sqlx::DateTime;
 use moka::future::{Cache, CacheBuilder};
 use moka::ops::compute::Op;
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
 
 use crate::accounts::SessionUser;
 use crate::effects::Effects;
