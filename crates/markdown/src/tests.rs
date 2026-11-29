@@ -226,10 +226,7 @@ fn renders_the_signature() {
 #[test]
 fn marks_up_formulas_for_the_browser() {
     assert_eq!(html("Sei $$x<y$$ gegeben."), "<p>Sei <code class=\"math-source\">$$x&lt;y$$</code> gegeben.</p>\n");
-    assert_eq!(
-        html("$$a_1 * b_2 * c$$"),
-        "<p><code class=\"math-source math-display\">$$a_1 * b_2 * c$$</code></p>\n"
-    );
+    assert_eq!(html("$$a_1 * b_2 * c$$"), "<p><code class=\"math-source math-display\">$$a_1 * b_2 * c$$</code></p>\n");
     assert_eq!(html("$$\na\n$$"), "<p><code class=\"math-source math-display\">$$\na\n$$</code></p>\n");
     assert_eq!(html("`$$x$$`"), "<p><code>$$x$$</code></p>\n");
     assert_eq!(html("nur $$ eins"), "<p>nur $$ eins</p>\n");
