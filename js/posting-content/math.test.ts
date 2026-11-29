@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { renderFormulas } from "./math";
 
 describe("renderFormulas", () => {
-  it("replaces the TeX source by MathML with the source as annotation", () => {
+  it("renders a formula within a sentence inline", () => {
     const root = document.createElement("div");
     root.className = "cf-posting-content";
     root.innerHTML = '<p>Sei <code class="math-source">$$x^2 &lt; 1$$</code> gegeben.</p>';
@@ -12,24 +12,23 @@ describe("renderFormulas", () => {
     renderFormulas(root);
 
     expect(root.querySelector("code")).toBeNull();
-    expect(root.querySelector("math")?.getAttribute("display")).toBe("block");
-    expect(root.querySelector("annotation")?.textContent).toBe("x^2 < 1");
+    expect(root.querySelector("math")?.getAttribute("display")).not.toBe("block");
+    expect(root.querySelector(".formula")?.hasAttribute("tabindex")).toBe(false);
     expect(root.textContent).toMatch(/^Sei .* gegeben\.$/);
   });
 
-  it("puts each formula into a container that can scroll", () => {
+  it("renders a display formula as a scrollable block with the source as annotation", () => {
     const root = document.createElement("div");
     root.className = "cf-posting-content";
-    root.innerHTML =
-      '<code class="math-source">$$a$$</code> <code class="math-source">$$b$$</code>';
+    root.innerHTML = '<p><code class="math-source math-display">$$x^2 &lt; 1$$</code></p>';
 
     renderFormulas(root);
 
-    const formulas = root.querySelectorAll(".formula");
-    expect(formulas).toHaveLength(2);
-    expect(formulas[0]?.querySelector("math")).not.toBeNull();
-    expect(formulas[0]?.getAttribute("tabindex")).toBe("0");
-    expect(formulas[0]?.getAttribute("role")).toBe("region");
-    expect(formulas[0]?.getAttribute("aria-label")).toBe("Formel");
+    const formula = root.querySelector(".formula-display");
+    expect(formula?.querySelector("math")?.getAttribute("display")).toBe("block");
+    expect(formula?.querySelector("annotation")?.textContent).toBe("x^2 < 1");
+    expect(formula?.getAttribute("tabindex")).toBe("0");
+    expect(formula?.getAttribute("role")).toBe("region");
+    expect(formula?.getAttribute("aria-label")).toBe("Formel");
   });
 });

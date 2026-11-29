@@ -237,7 +237,7 @@ impl<'c> Renderer<'c> {
             }
 
             NodeValue::MathBlock(math) => {
-                out.push_str("<p><code class=\"math-source\">$$");
+                out.push_str("<p><code class=\"math-source math-display\">$$");
                 out.push_str(&escape(&math.literal));
                 out.push_str("$$</code></p>\n");
             }
@@ -405,7 +405,11 @@ impl<'c> Renderer<'c> {
 
             NodeValue::Math(math) => {
                 if math.display_math {
-                    out.push_str("<code class=\"math-source\">$$");
+                    if stands_alone(node) {
+                        out.push_str("<code class=\"math-source math-display\">$$");
+                    } else {
+                        out.push_str("<code class=\"math-source\">$$");
+                    }
                     out.push_str(&escape(&math.literal));
                     out.push_str("$$</code>");
                 } else {
@@ -546,6 +550,14 @@ fn attributes(pairs: &[(String, String)], out: &mut String) {
         out.push_str(&escape(value));
         out.push('"');
     }
+}
+
+fn stands_alone(node: Node<'_>) -> bool {
+    let in_paragraph = node
+        .parent()
+        .is_some_and(|p| matches!(p.data().value, NodeValue::Paragraph));
+
+    in_paragraph && node.previous_sibling().is_none() && node.next_sibling().is_none()
 }
 
 fn alt_text(node: Node<'_>) -> String {

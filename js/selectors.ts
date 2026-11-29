@@ -25,6 +25,6 @@ export const nestedFoldSelector = ".cf-thread-nested[data-fold]";
 export const nestedMarkReadSelector = ".cf-thread-nested[data-mark-read]";
 export const liveSelector = "body[data-user-id], [data-live-topic]";
 export const scrollableSelector =
-  ".cf-posting-content :is(pre.code-block, .table-scroll, .formula)";
+  ".cf-posting-content :is(pre.code-block, .table-scroll, .formula-display)";
 export const adventCalendarSelector = "[data-advent-calendar]";
 export const errorReportingSelector = 'meta[name="cf-error-reporting"]';
