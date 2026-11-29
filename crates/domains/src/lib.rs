@@ -105,17 +105,6 @@ impl Deref for AppState {
 }
 
 impl AppState {
-    pub async fn new() -> Result<Self, CoreError> {
-        let config = config::from_env()?;
-
-        let pool = PgPoolOptions::new()
-            .max_connections(config.max_db_connections)
-            .connect(&config.db_url)
-            .await?;
-
-        Self::from_parts(pool, config).await
-    }
-
     pub async fn from_parts(pool: PgPool, config: config::Config) -> Result<Self, CoreError> {
         let forums = forums::list_forums(&pool)
             .await?

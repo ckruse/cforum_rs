@@ -30,11 +30,17 @@ async fn main() -> anyhow::Result<()> {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
 
-    let state = AppState::new().await?;
+    let config = cf_core::config::from_env()?;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(config.max_db_connections)
+        .connect(&config.db_url)
+        .await?;
+
+    sqlx::migrate!().run(&pool).await?;
+
+    let state = AppState::from_parts(pool, config).await?;
 
     cf_web::assets::check(&state.config)?;
-
-    sqlx::migrate!().run(&state.pool).await?;
 
     let (caching_store, pg_store) = cf_web::setup_session_stores(&state.pool)?;
     let cleanup = tokio::spawn(async move {
