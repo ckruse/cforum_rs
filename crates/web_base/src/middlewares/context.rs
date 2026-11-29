@@ -116,6 +116,10 @@ impl Ctx {
         self.current_forum.as_deref().map_or("alle Foren", |f| f.name.as_str())
     }
 
+    pub fn holiday(&self) -> Option<views::layout::Holiday> {
+        views::layout::holiday(cf_core::time::today())
+    }
+
     pub fn view_all_active(&self) -> bool {
         self.url_flags.view_all
     }

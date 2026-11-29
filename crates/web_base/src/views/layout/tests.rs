@@ -17,6 +17,7 @@
  */
 
 use cf_fixtures::OptionsBuilder;
+use jiff::civil::date;
 use pretty_assertions::assert_eq;
 
 use super::*;
@@ -47,4 +48,13 @@ fn title_infos_joins_enabled_counters() {
 #[test]
 fn title_infos_is_empty_without_enabled_counters() {
     assert_eq!(title_infos(&settings(false, false, false), &counts(), 3), "");
+}
+
+#[test]
+fn holiday_covers_blue_beanie_day_and_christmas_season() {
+    assert_eq!(holiday(date(2026, 11, 29)), None);
+    assert_eq!(holiday(date(2026, 11, 30)), Some(Holiday::BlueBeanie));
+    assert_eq!(holiday(date(2026, 12, 1)), Some(Holiday::Christmas));
+    assert_eq!(holiday(date(2027, 1, 5)), Some(Holiday::Christmas));
+    assert_eq!(holiday(date(2027, 1, 6)), None);
 }

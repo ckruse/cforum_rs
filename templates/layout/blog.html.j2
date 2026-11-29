@@ -12,7 +12,7 @@
   <div class="logo cf-weblog-logo">
     <p class="brand">
       <a href="{{ crate::paths::blog_url(ctx, forum) }}" class="home">
-        <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/selfhtml-weblog.png") }}" width="410" height="70" alt="{{ forum.name }}">
+        <img src="{{ cf_domains::paths::asset_url(ctx.config, crate::views::layout::weblog_logo(ctx.holiday())) }}" width="410" height="70" alt="{{ forum.name }}">
       </a>
     </p>
     <a href="{{ crate::paths::blog_atom_url(ctx, forum) }}" class="atom">

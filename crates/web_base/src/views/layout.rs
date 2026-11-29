@@ -18,6 +18,7 @@
 
 use cf_domains::accounts::ContextCount;
 use cf_domains::settings::Options;
+use jiff::civil::Date;
 
 #[cfg(test)]
 mod tests;
@@ -43,5 +44,42 @@ pub fn title_infos(settings: &Options, counts: &ContextCount, unread_messages: i
         String::new()
     } else {
         format!("({infos}) ")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holiday {
+    Christmas,
+    BlueBeanie,
+}
+
+pub fn holiday(date: Date) -> Option<Holiday> {
+    match (date.month(), date.day()) {
+        (12, _) | (1, 1..=5) => Some(Holiday::Christmas),
+        (11, 30) => Some(Holiday::BlueBeanie),
+        _ => None,
+    }
+}
+
+pub fn forum_logo(holiday: Option<Holiday>) -> &'static str {
+    match holiday {
+        Some(Holiday::Christmas) => "/images/selfhtml-forum-weihnachtsmuetze.png",
+        Some(Holiday::BlueBeanie) => "/images/selfhtml-forum-blue-beanie.svg",
+        None => "/images/selfhtml-forum.svg",
+    }
+}
+
+pub fn forum_logo_small(holiday: Option<Holiday>) -> &'static str {
+    match holiday {
+        Some(Holiday::Christmas) => "/images/selfhtml-forum-small-weihnachtsmuetze.png",
+        Some(Holiday::BlueBeanie) | None => "/images/selfhtml-forum-small.svg",
+    }
+}
+
+pub fn weblog_logo(holiday: Option<Holiday>) -> &'static str {
+    match holiday {
+        Some(Holiday::Christmas) => "/images/selfhtml-weblog-christmas.png",
+        Some(Holiday::BlueBeanie) => "/images/selfhtml-weblog-blue-beanie.png",
+        None => "/images/selfhtml-weblog.png",
     }
 }
