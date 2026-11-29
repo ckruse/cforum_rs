@@ -404,7 +404,7 @@ fn avatar_style_url(config: &Config, user: Option<&impl HasAvatar>, style: &str)
     let user_id = user.user_id();
 
     let Some(file_name) = user.avatar_file_name() else {
-        return Some(format!("/uploads/default_avatar/{style}/missing.png"));
+        return Some(asset_url(config, format!("images/default_avatar/{style}/missing.png")));
     };
 
     let mut url = format!(

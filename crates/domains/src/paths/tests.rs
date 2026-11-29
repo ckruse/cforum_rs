@@ -232,7 +232,7 @@ fn avatar_url_without_file_or_user() {
     let updated_at = Timestamp::from_second(1_700_000_000).unwrap();
 
     assert_eq!(
-        Some("/uploads/default_avatar/thumb/missing.png".to_owned()),
+        Some("http://localhost:4001/assets/images/default_avatar/thumb/missing.png".to_owned()),
         avatar_url(&cf_fixtures::config(), Some(&author(1, None, Some(updated_at))))
     );
     assert_eq!(None, avatar_url(&cf_fixtures::config(), None::<&Author>));
@@ -245,7 +245,7 @@ fn medium_avatar_url_uses_medium_style() {
         medium_avatar_url(&cf_fixtures::config(), Some(&author(1, Some("avatar.png"), None)))
     );
     assert_eq!(
-        Some("/uploads/default_avatar/medium/missing.png".to_owned()),
+        Some("http://localhost:4001/assets/images/default_avatar/medium/missing.png".to_owned()),
         medium_avatar_url(&cf_fixtures::config(), Some(&author(1, None, None)))
     );
 }
