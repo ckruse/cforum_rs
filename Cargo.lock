@@ -492,7 +492,7 @@ dependencies = [
 
 [[package]]
 name = "cf_core"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "cf_jobs",
  "jiff",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "cf_domains"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "arc-swap",
  "argon2",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "cf_fixtures"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "argon2",
  "axum",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "cf_jobs"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "croner",
  "jiff",
@@ -582,7 +582,7 @@ dependencies = [
 
 [[package]]
 name = "cf_markdown"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "comrak",
  "peg",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "cf_query_builder"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "pretty_assertions",
  "sqlx",
@@ -603,7 +603,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "atom_syndication",
  "axum",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_admin"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_base"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_blog"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_community"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_forum"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_users"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "askama",
  "askama_web",
@@ -786,7 +786,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cforum"
-version = "0.1.0"
+version = "6.0.0-beta1"
 dependencies = [
  "anyhow",
  "askama",

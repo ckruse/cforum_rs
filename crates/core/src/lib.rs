@@ -22,6 +22,8 @@ pub mod text;
 pub mod time;
 pub mod validations;
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[derive(thiserror::Error, Debug)]
 pub enum CoreError {
     #[error("config error: {0}")]
