@@ -36,8 +36,14 @@
         {%- endif %}
 
         <span class="author{% if original_poster %} original-poster{% endif %}">
-          {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+          {%- if let Some(user) = message.user -%}
+          <a class="author-profile" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">
+            {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+            {{ message.author }}
+          </a>
+          {%- else -%}
           {{ message.author }}
+          {%- endif -%}
           {%- if original_poster %}<span class="visually-hidden"> (Thread-Ersteller)</span>{% endif -%}
         </span>
 
