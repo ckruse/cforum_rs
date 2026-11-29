@@ -28,7 +28,7 @@ use sqlx::PgPool;
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn enqueues_one_mail_with_the_highest_limit(pool: PgPool) {
     let six_years_ago = Timestamp::now()
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .checked_sub(6.years())
         .unwrap()
         .datetime();

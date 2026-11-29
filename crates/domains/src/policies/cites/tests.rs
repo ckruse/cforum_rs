@@ -27,7 +27,7 @@ fn ts() -> DateTime {
     "2025-01-01T12:05:00Z"
         .parse::<Timestamp>()
         .unwrap()
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .to_sqlx()
 }

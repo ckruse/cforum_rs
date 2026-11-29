@@ -29,7 +29,7 @@ use super::days_ago;
 
 fn years_ago(years: i64) -> DateTime {
     Timestamp::now()
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .checked_sub(years.years())
         .unwrap()
         .datetime()
@@ -64,7 +64,7 @@ async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
         MessageBuilder::new().user_id(chatty.user_id).create(&db).await;
     }
 
-    let today = Timestamp::now().to_zoned(TimeZone::UTC).date();
+    let today = Timestamp::now().to_zoned_datetime(TimeZone::UTC).date();
     let candidates = accounts::inactivity_candidates(2, 2, today, &db).await.unwrap();
 
     assert_eq!(vec![quiet.user_id], candidates);

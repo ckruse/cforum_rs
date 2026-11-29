@@ -54,7 +54,7 @@ async fn sends_new_link_to_unconfirmed_user(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn throttles_unconfirmed_user(pool: PgPool) {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
 
     UserBuilder::new()
         .email("leia@example.org")

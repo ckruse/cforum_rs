@@ -63,10 +63,13 @@ fn ticks_bounds_are_exclusive_start_inclusive_end() {
 
 fn berlin_ticks_on(schedule: &Schedule, month: i8, day: i8) -> Vec<Timestamp> {
     let berlin = TimeZone::get("Europe/Berlin").unwrap();
-    let start = date(2023, month, day).at(0, 0, 0, 0).to_zoned(berlin.clone()).unwrap();
+    let start = date(2023, month, day)
+        .at(0, 0, 0, 0)
+        .to_zoned_datetime(berlin.clone())
+        .unwrap();
     let end = date(2023, month, day)
         .at(23, 59, 0, 0)
-        .to_zoned(berlin.clone())
+        .to_zoned_datetime(berlin.clone())
         .unwrap();
 
     ticks(schedule, &berlin, start.timestamp(), end.timestamp())
@@ -89,14 +92,17 @@ fn ticks_skip_dst_gap_and_repeat_in_fold() {
 fn last_due_tick_looks_back_one_hour() {
     let daily = schedule("0 3 * * *");
 
-    assert_eq!(Some(utc(3, 0, 0)), last_due_tick(&daily, &utc(3, 59, 0).to_zoned(TimeZone::UTC)));
-    assert_eq!(None, last_due_tick(&daily, &utc(4, 1, 0).to_zoned(TimeZone::UTC)));
-    assert_eq!(Some(utc(10, 30, 0)), last_due_tick(&schedule("*/30 * * * *"), &utc(10, 59, 0).to_zoned(TimeZone::UTC)));
+    assert_eq!(Some(utc(3, 0, 0)), last_due_tick(&daily, &utc(3, 59, 0).to_zoned_datetime(TimeZone::UTC)));
+    assert_eq!(None, last_due_tick(&daily, &utc(4, 1, 0).to_zoned_datetime(TimeZone::UTC)));
+    assert_eq!(
+        Some(utc(10, 30, 0)),
+        last_due_tick(&schedule("*/30 * * * *"), &utc(10, 59, 0).to_zoned_datetime(TimeZone::UTC))
+    );
 }
 
 #[test]
 fn next_wakeup_targets_earliest_tick_capped_at_max_sleep() {
-    let now = utc(10, 0, 30).to_zoned(TimeZone::UTC);
+    let now = utc(10, 0, 30).to_zoned_datetime(TimeZone::UTC);
     let daily = schedule("0 11 * * *");
     let every_minute = schedule("* * * * *");
 
@@ -134,7 +140,7 @@ async fn tick_enqueues_due_job_once(pool: PgPool) {
     registry.register::<EveryMinute, ()>(&mut jobs);
 
     // both ticks have to happen in the same minute
-    if Timestamp::now().to_zoned(TimeZone::UTC).second() >= 55 {
+    if Timestamp::now().to_zoned_datetime(TimeZone::UTC).second() >= 55 {
         tokio::time::sleep(Duration::from_secs(6)).await;
     }
 

@@ -319,7 +319,7 @@ impl Policy for AcceptMessage<'_> {
 fn age_minutes(value: &DateTime, now: Timestamp) -> i64 {
     let created = value
         .to_jiff()
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .expect("UTC conversion never fails")
         .timestamp();
 

@@ -323,7 +323,7 @@ async fn archive_thread(
         .fetch_optional(&mut *tx)
         .await?;
 
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
 
     let Some(thread) = thread.filter(|thread| still_applies(criterion, Locked::new(thread), now)) else {
         return Ok(None);

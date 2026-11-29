@@ -47,7 +47,7 @@ pub fn atom_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError
         .iter()
         .max_by_key(|t| t.latest_message)
         .map(|t| t.latest_message.to_jiff())
-        .unwrap_or_else(|| Timestamp::now().to_zoned(TimeZone::UTC).datetime());
+        .unwrap_or_else(|| Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime());
 
     let markdown = markdown_config(ctx);
     let mut entries = Vec::with_capacity(threads.len());
@@ -150,7 +150,7 @@ pub fn atom_tag_feed(ctx: &Ctx, tag: &Tag, messages: &[MessageWithThread]) -> Re
         .iter()
         .map(|tagged| tagged.message.created_at.to_jiff())
         .max()
-        .unwrap_or_else(|| Timestamp::now().to_zoned(TimeZone::UTC).datetime());
+        .unwrap_or_else(|| Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime());
 
     let markdown = markdown_config(ctx);
 
@@ -333,7 +333,7 @@ fn thread_feed_title(ctx: &Ctx, root: &Message) -> String {
 
 fn to_chrono(dt: DateTime) -> Result<FixedDateTime, WebError> {
     let ts = dt
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .map_err(|e| WebError::Internal(e.to_string()))?
         .timestamp();
 
@@ -342,7 +342,7 @@ fn to_chrono(dt: DateTime) -> Result<FixedDateTime, WebError> {
 
 fn to_rfc2822(dt: DateTime) -> Result<String, WebError> {
     let zoned = dt
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .map_err(|e| WebError::Internal(e.to_string()))?;
     jiff::fmt::rfc2822::to_string(&zoned).map_err(|e| WebError::Internal(e.to_string()))
 }

@@ -38,7 +38,7 @@ use crate::support::{located, queued_message_ids};
 
 fn days_ago(days: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(days * 24))
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .into()
 }

@@ -92,7 +92,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
 
 async fn load(ctx: &Ctx, forum_ids: &[i64], conn: &mut PgConnection) -> Result<Stats, WebError> {
     let today = time::today();
-    let now: DateTime = Timestamp::now().to_zoned(TimeZone::UTC).datetime().into();
+    let now: DateTime = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().into();
     let days_ago = |days: i64| time::utc_midnight(today.saturating_sub(days.days()));
 
     let last_week = today.saturating_sub(7.days());

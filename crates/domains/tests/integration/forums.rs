@@ -29,7 +29,10 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 fn utc(offset: SignedDuration) -> DateTime {
-    (Timestamp::now() + offset).to_zoned(TimeZone::UTC).datetime().into()
+    (Timestamp::now() + offset)
+        .to_zoned_datetime(TimeZone::UTC)
+        .datetime()
+        .into()
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

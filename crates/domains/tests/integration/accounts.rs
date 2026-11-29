@@ -51,7 +51,7 @@ async fn token_count(user_id: i64, db: &PgPool) -> i64 {
 
 pub(super) fn days_ago(days: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(24 * days))
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .into()
 }

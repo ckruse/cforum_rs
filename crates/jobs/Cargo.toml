@@ -15,7 +15,7 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
-croner = { version = "4.0.3", features = ["jiff", "serde"] }
+croner = { version = "5.0.1", features = ["jiff", "serde"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
 
 [dev-dependencies]

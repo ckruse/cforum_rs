@@ -29,7 +29,7 @@ fn now() -> Timestamp {
 }
 
 fn forum(standard_permission: PermissionType) -> Forum {
-    let ts = now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Forum {
         forum_id: 1,
@@ -51,7 +51,7 @@ fn forum(standard_permission: PermissionType) -> Forum {
 }
 
 fn user(permissions: Vec<Permission>) -> SessionUser {
-    let ts = now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     SessionUser {
         user_id: 1,

@@ -74,7 +74,7 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations"
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn now() -> DateTime {
-    Timestamp::now().to_zoned(TimeZone::UTC).datetime().into()
+    Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().into()
 }
 
 fn next_id() -> u64 {

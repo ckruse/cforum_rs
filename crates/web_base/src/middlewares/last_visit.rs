@@ -42,7 +42,7 @@ pub async fn update(State(state): State<AppState>, request: Request, next: Next)
 }
 
 fn needs_update(user: &SessionUser) -> bool {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
 
     user.last_visit
         .is_none_or(|ts| now.duration_since(ts.to_jiff()) >= LAST_VISIT_UPDATE_INTERVAL)

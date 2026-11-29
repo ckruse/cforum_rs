@@ -37,7 +37,7 @@ fn now() -> Timestamp {
 }
 
 fn forum() -> Forum {
-    let ts = now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Forum {
         forum_id: 1,
@@ -99,7 +99,7 @@ fn message(message_id: i64, parent_id: Option<i64>, user_id: Option<i64>) -> Mes
 }
 
 fn thread(messages: Vec<Message>) -> Thread {
-    let ts = now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Thread {
         thread_id: 1,
@@ -125,7 +125,7 @@ fn discussion() -> Thread {
 }
 
 fn user(user_id: i64, badges: &[BadgeType]) -> SessionUser {
-    let ts = now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     SessionUser {
         user_id,

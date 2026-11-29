@@ -282,7 +282,7 @@ pub(crate) async fn insert_message(
     now: Timestamp,
     db: &mut PgConnection,
 ) -> Result<Message, CoreError> {
-    let created_at = now.to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let created_at = now.to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     sqlx::query_as(
         r#"

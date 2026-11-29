@@ -43,8 +43,8 @@ deunicode = "1.6.2"
 flate2 = "1.1.11"
 form_urlencoded = "1.2.2"
 image = { version = "=0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
-jiff = { version = "0.2.39", features = ["serde"] }
-jiff-sqlx = { version = "0.2.1", features = ["postgres", "serde"] }
+jiff = { version = "1.0.3", features = ["serde"] }
+jiff-sqlx = { version = "1.0.0", features = ["postgres", "serde"] }
 moka = { version = "0.12.16", features = ["future"] }
 opentelemetry = "0.33.1"
 opentelemetry_sdk = "0.33.1"

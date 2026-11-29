@@ -22,7 +22,7 @@ use std::time::Duration;
 use croner::Cron as Schedule;
 use croner::parser::{CronParser, Seconds};
 use jiff::tz::{AmbiguousOffset, TimeZone};
-use jiff::{SignedDuration, Timestamp, Zoned};
+use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -130,7 +130,7 @@ pub(crate) async fn run_scheduler(pool: PgPool, registry: Arc<CronRegistry>, sto
         let mut backoff = RETRY_BACKOFF;
 
         loop {
-            let now = Timestamp::now().to_zoned(registry.timezone.clone());
+            let now = Timestamp::now().to_zoned_datetime(registry.timezone.clone());
             let schedules = registry.entries.iter().map(|entry| &entry.schedule);
             let deadline = tokio::time::Instant::now() + next_wakeup(schedules, &now);
 
@@ -152,7 +152,7 @@ pub(crate) async fn run_scheduler(pool: PgPool, registry: Arc<CronRegistry>, sto
 }
 
 async fn tick(pool: &PgPool, registry: &CronRegistry) -> Result<(), JobError> {
-    let now = Timestamp::now().to_zoned(registry.timezone.clone());
+    let now = Timestamp::now().to_zoned_datetime(registry.timezone.clone());
 
     let due: Vec<(&CronEntry, Timestamp)> = registry
         .entries
@@ -255,7 +255,7 @@ fn ticks(schedule: &Schedule, zone: &TimeZone, after: Timestamp, until: Timestam
     ticks
 }
 
-fn last_due_tick(schedule: &Schedule, now: &Zoned) -> Option<Timestamp> {
+fn last_due_tick(schedule: &Schedule, now: &ZonedDateTime) -> Option<Timestamp> {
     let now_at = now.timestamp();
     ticks(schedule, now.time_zone(), now_at - MAX_LOOKBACK, now_at).pop()
 }
@@ -264,7 +264,7 @@ fn next_backoff(current: Duration) -> Duration {
     (current * 2).min(MAX_BACKOFF)
 }
 
-fn next_wakeup<'a>(schedules: impl Iterator<Item = &'a Schedule>, now: &Zoned) -> Duration {
+fn next_wakeup<'a>(schedules: impl Iterator<Item = &'a Schedule>, now: &ZonedDateTime) -> Duration {
     let now_at = now.timestamp();
     let until = now_at + SignedDuration::try_from(MAX_SLEEP).unwrap_or(SignedDuration::ZERO);
 

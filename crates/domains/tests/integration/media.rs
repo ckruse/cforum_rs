@@ -28,7 +28,7 @@ use sqlx::PgPool;
 
 fn days_ago(days: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(24 * days))
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .into()
 }

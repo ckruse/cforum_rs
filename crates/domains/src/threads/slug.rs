@@ -41,7 +41,7 @@ pub fn thread_slug(now: Timestamp, subject: &str, attempt: u32) -> String {
 }
 
 fn date_prefix(now: Timestamp) -> String {
-    now.to_zoned(time::forum_tz())
+    now.to_zoned_datetime(time::forum_tz())
         .strftime("/%Y/%b/%d/")
         .to_string()
         .to_ascii_lowercase()

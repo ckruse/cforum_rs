@@ -884,7 +884,7 @@ pub(crate) fn date_format(errors: &mut FieldErrors, field: &str, value: Option<&
         return;
     };
 
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
 
     if jiff::fmt::strtime::format(value, &now).is_err() {
         errors.add(field, "Das Datumsformat ist ungültig!");

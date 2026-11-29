@@ -131,7 +131,7 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_state(db: PgPool) {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
 
     let pending = UserBuilder::new()
         .unconfirmed()
@@ -159,7 +159,7 @@ async fn no_session_user_for_inactive_user(db: PgPool) {
 
 fn minutes_ago(minutes: i64) -> jiff::civil::DateTime {
     (Timestamp::now() - SignedDuration::from_mins(minutes))
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
 }
 

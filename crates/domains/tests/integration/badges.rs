@@ -246,7 +246,7 @@ async fn distribute_yearlings(db: &PgPool) {
 }
 
 fn registered_two_years_ago() -> DateTime {
-    Timestamp::now().to_zoned(TimeZone::UTC).datetime() - 2.years() - 1.day()
+    Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime() - 2.years() - 1.day()
 }
 
 fn in_year_after(registered: DateTime) -> DateTime {

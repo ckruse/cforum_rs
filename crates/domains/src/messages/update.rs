@@ -116,7 +116,7 @@ pub async fn update_message(
     new_tags.dedup();
 
     let tags_changed = old_tags != new_tags || !tags.unknown.is_empty();
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     if opts.delete_versions {
         sqlx::query!("DELETE FROM message_versions WHERE message_id = $1", message_id)

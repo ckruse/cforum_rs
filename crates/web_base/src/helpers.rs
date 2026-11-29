@@ -33,7 +33,7 @@ use cf_domains::policies::{CreateThread, Policy};
 use cf_domains::rate_limit::ip_key;
 use cf_domains::threads::Thread;
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use jiff_sqlx::DateTime;
 use serde::Deserialize;
 use serde_json::json;
@@ -320,10 +320,10 @@ pub fn threads(count: &i64) -> String {
     }
 }
 
-fn utc(value: &DateTime) -> Zoned {
+fn utc(value: &DateTime) -> ZonedDateTime {
     value
         .to_jiff()
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .expect("UTC conversion never fails")
 }
 

@@ -37,7 +37,7 @@ impl CronJob for InactivityNotificationJob {
 
 impl WorkerJob<AppState> for InactivityNotificationJob {
     async fn execute(&self, state: AppState, job: &cf_jobs::Model) -> Result<(), WorkerError> {
-        let today = job.run_at.to_jiff().to_zoned(TimeZone::UTC).date();
+        let today = job.run_at.to_jiff().to_zoned_datetime(TimeZone::UTC).date();
         let mut conn = state.pool.acquire().await?;
 
         for (years, max_messages) in accounts::INACTIVITY_LIMITS {

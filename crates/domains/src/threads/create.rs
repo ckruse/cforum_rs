@@ -96,7 +96,7 @@ pub(super) async fn insert_thread(
     now: Timestamp,
     db: &mut PgConnection,
 ) -> Result<Thread, CoreError> {
-    let created_at = now.to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let created_at = now.to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     for attempt in 0..MAX_SLUG_ATTEMPTS {
         let thread: Option<Thread> = sqlx::query_as(

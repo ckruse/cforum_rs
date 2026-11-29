@@ -35,7 +35,7 @@ fn config(base_url: &str) -> Config {
 }
 
 fn forum(slug: &str) -> Forum {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Forum {
         slug: slug.to_owned(),
@@ -57,7 +57,7 @@ fn forum(slug: &str) -> Forum {
 }
 
 fn thread(slug: &str) -> Thread {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Thread {
         thread_id: -1,
@@ -79,7 +79,7 @@ fn thread(slug: &str) -> Thread {
 }
 
 fn message(message_id: i64, parent_id: Option<i64>) -> Message {
-    let now = Timestamp::now().to_zoned(TimeZone::UTC).datetime().to_sqlx();
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Message {
         message_id,
@@ -126,7 +126,7 @@ fn author(user_id: i64, avatar_file_name: Option<&str>, avatar_updated_at: Optio
         active: true,
         score: 0,
         avatar_file_name: avatar_file_name.map(str::to_owned),
-        avatar_updated_at: avatar_updated_at.map(|ts| ts.to_zoned(TimeZone::UTC).datetime().to_sqlx()),
+        avatar_updated_at: avatar_updated_at.map(|ts| ts.to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx()),
     }
 }
 

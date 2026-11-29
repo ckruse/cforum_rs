@@ -287,7 +287,7 @@ async fn delete_removes_cite_with_votes_and_audits(db: PgPool) {
 
 fn weeks_ago(weeks: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(weeks * 7 * 24))
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .into()
 }
