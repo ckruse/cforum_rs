@@ -100,7 +100,11 @@ async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
 
     assert!(body.contains(&format!(r#"<input type="hidden" name="user_ids" value="{rey_id}">"#)));
     assert!(body.contains(r#"<li data-username="Rey">"#));
-    assert!(body.contains(r#"<img class="avatar" src="/uploads/default_avatar/thumb/missing.png""#));
+    assert!(
+        body.contains(
+            r#"<img class="avatar" src="http://localhost:4001/assets/images/default_avatar/thumb/missing.png""#
+        )
+    );
     assert!(body.contains(&format!(r#"<option value="{forum_id}" selected>Werkstatt</option>"#)));
     assert!(body.contains(r#"<option value="moderate" selected>moderieren</option>"#));
     assert!(!body.contains("kein Forum"));
