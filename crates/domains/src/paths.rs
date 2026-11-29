@@ -148,7 +148,7 @@ pub fn resend_confirmation_url(config: &Config) -> String {
 }
 
 pub fn asset_url(config: &Config, file: impl AsRef<str>) -> String {
-    let file = file.as_ref();
+    let file = file.as_ref().trim_start_matches('/');
     let mut url = root_url_internal(config, 7 + file.len());
 
     url.push_str("assets/");
