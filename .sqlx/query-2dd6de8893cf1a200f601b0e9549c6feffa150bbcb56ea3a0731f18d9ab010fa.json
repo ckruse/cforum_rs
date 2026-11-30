@@ -1,0 +1,143 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE attendees\n        SET\n            name = $1, comment = $2, starts_at = $3, planned_start = $4, planned_arrival = $5, planned_leave = $6,\n            seats = $7, updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE attendee_id = $8\n        RETURNING\n            attendee_id, event_id, user_id, name, comment, starts_at, planned_start, planned_arrival, planned_leave,\n            seats\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attendee_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "attendee_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "event_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "comment",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "comment"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_at",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "planned_start",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "planned_start"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "planned_arrival",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "planned_arrival"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "planned_leave",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "planned_leave"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "seats",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "attendees",
+            "name": "seats"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Timestamp",
+        "Timestamp",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "2dd6de8893cf1a200f601b0e9549c6feffa150bbcb56ea3a0731f18d9ab010fa"
+}

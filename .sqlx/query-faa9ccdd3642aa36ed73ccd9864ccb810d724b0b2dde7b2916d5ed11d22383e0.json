@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM attendees WHERE attendee_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "faa9ccdd3642aa36ed73ccd9864ccb810d724b0b2dde7b2916d5ed11d22383e0"
+}

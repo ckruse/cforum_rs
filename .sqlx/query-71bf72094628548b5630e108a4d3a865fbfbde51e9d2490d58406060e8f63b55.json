@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT 1 FROM attendees WHERE event_id = $1 AND user_id = $2) AS \"attends!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attends!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "71bf72094628548b5630e108a4d3a865fbfbde51e9d2490d58406060e8f63b55"
+}
