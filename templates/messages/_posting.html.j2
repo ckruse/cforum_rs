@@ -107,16 +107,29 @@
     <div class="button-container">
       <div class="message-links">
         <div class="controls">
-          {%- for link in write_links %}
-          {{ control(link) }}
+          {%- for action in primary_actions %}
+          {{ control(action) }}
           {%- endfor %}
         </div>
 
-        {%- if !user_actions.is_empty() %}
-        <div class="controls">
-          {%- for action in user_actions %}
-          {{ control(action) }}
-          {%- endfor %}
+        {%- if !more_actions.is_empty() %}
+        <div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen">
+          <div class="controls" id="m{{ message.message_id }}-more-actions" role="group" aria-label="Weitere Aktionen">
+            {%- for action in more_actions %}
+            {{ control(action) }}
+            {%- endfor %}
+          </div>
+        </div>
+        {%- endif %}
+
+        {%- if !admin_actions.is_empty() %}
+        <div class="cf-posting-disclosure" data-disclosure-label="Moderation">
+          <div class="admin-links" id="m{{ message.message_id }}-moderation" role="group" aria-labelledby="m{{ message.message_id }}-admin-label">
+            <span class="visually-hidden" id="m{{ message.message_id }}-admin-label">Moderation</span>
+            {%- for action in admin_actions %}
+            {{ control(action) }}
+            {%- endfor %}
+          </div>
         </div>
         {%- endif %}
       </div>
@@ -142,15 +155,6 @@
         <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
       </div>
     </div>
-
-    {%- if !admin_actions.is_empty() %}
-    <div class="admin-links" role="group" aria-labelledby="m{{ message.message_id }}-admin-label">
-      <span class="visually-hidden" id="m{{ message.message_id }}-admin-label">Moderation</span>
-      {%- for action in admin_actions %}
-      {{ control(action) }}
-      {%- endfor %}
-    </div>
-    {%- endif %}
 
     {%- if !forum_links.is_empty() %}
     <nav class="forum-links" aria-labelledby="m{{ message.message_id }}-links-label m{{ message.message_id }}-title">

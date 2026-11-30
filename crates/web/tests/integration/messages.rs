@@ -858,6 +858,27 @@ async fn admins_get_admin_view_and_admin_actions(pool: PgPool) {
     assert!(body.contains("Thread anpinnen"));
 }
 
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn secondary_and_moderation_actions_are_grouped_for_disclosure(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let reader = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+    let path = format!("{}?rm=thread", message_path(&forum, thread.message_id));
+    let panel = format!("id=\"m{}-more-actions\"", thread.message_id);
+
+    let body = get_body(&app, &path, Some(&reader)).await;
+    let start = body.find(&panel).expect("more actions panel");
+    let more = &body[start..start + body[start..].find("</div>").expect("end of panel")];
+    assert!(more.contains("Beitrag melden"));
+    assert!(!more.contains("Antwort verfassen"));
+    assert!(!body.contains("data-disclosure-label=\"Moderation\""));
+
+    let body = get_body(&app, &format!("{path}&view_all=yes"), Some(&admin)).await;
+    assert!(body.contains(&format!("id=\"m{}-moderation\"", thread.message_id)));
+}
+
 fn subnav(body: &str) -> &str {
     let start = body.find("class=\"subnav cf-button-nav-list\"").expect("subnav");
     let end = start + body[start..].find("</nav>").expect("end of subnav");

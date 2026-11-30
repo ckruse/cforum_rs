@@ -179,21 +179,37 @@
     gap: 0.5rem;
   }
 
-  .controls {
+  .message-links {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
   }
 
-  .controls + .controls {
-    margin-block-start: 0.25rem;
+  .message-links > .controls,
+  .cf-posting-disclosure {
+    display: contents;
   }
 
-  .admin-links {
+  .cf-posting-disclosure > :is(.controls, .admin-links) {
     display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-block-start: 1rem;
+    order: 1;
+  }
+
+  .cf-posting-disclosure[data-collapsed] > :is(.controls, .admin-links) {
+    display: none;
+  }
+
+  .cf-posting-disclosure-toggle {
+    &::after {
+      content: " ▾" / "";
+    }
+
+    &[aria-expanded="true"]::after {
+      content: " ▴" / "";
+    }
   }
 
   a.cf-btn {

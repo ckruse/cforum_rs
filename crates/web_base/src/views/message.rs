@@ -78,8 +78,8 @@ pub struct Posting<'a> {
     permalink: String,
     current: bool,
     controls: bool,
-    write_links: Vec<Control>,
-    user_actions: Vec<Control>,
+    primary_actions: Vec<Control>,
+    more_actions: Vec<Control>,
     voting: Voting,
     admin_actions: Vec<Control>,
     forum_links: Vec<ForumLink>,
@@ -326,10 +326,10 @@ impl<'a> PostingBuilder<'a> {
             None
         };
 
-        let (write_links, user_actions, voting, admin_actions, forum_links) = if self.controls {
+        let (primary_actions, more_actions, voting, admin_actions, forum_links) = if self.controls {
             (
-                self.write_links(message),
-                self.user_actions(message),
+                self.primary_actions(message),
+                self.more_actions(message),
                 self.voting(message),
                 self.admin_actions(message),
                 self.forum_links(message),
@@ -396,8 +396,8 @@ impl<'a> PostingBuilder<'a> {
             permalink: self.permalink(message),
             current: message.message_id == self.active,
             controls: self.controls,
-            write_links,
-            user_actions,
+            primary_actions,
+            more_actions,
             voting,
             admin_actions,
             forum_links,
@@ -514,7 +514,7 @@ impl<'a> PostingBuilder<'a> {
         self.forum.is_some_and(|f| ModerateForum::new(self.actor, f).allowed())
     }
 
-    fn write_links(&self, message: &Message) -> Vec<Control> {
+    fn primary_actions(&self, message: &Message) -> Vec<Control> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
@@ -539,6 +539,12 @@ impl<'a> PostingBuilder<'a> {
             links.push(Control::link("Beitrag bearbeiten", self.message_action(message, "edit")));
         }
 
+        links
+    }
+
+    fn more_actions(&self, message: &Message) -> Vec<Control> {
+        let mut links = Vec::new();
+
         if self.signed_in() && message.user_id.is_some() && !self.owns(message) {
             links.push(Control::link("Nachricht an den Autor", paths::new_mail_url(self.ctx, message.message_id)));
         }
@@ -557,6 +563,7 @@ impl<'a> PostingBuilder<'a> {
             self.message_action(message, "flag")
         };
         links.push(Control::link("Beitrag melden", flag_url));
+        links.extend(self.user_actions(message));
 
         links
     }
