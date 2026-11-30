@@ -22,7 +22,7 @@
     {%- endif %}
 
     {%- if no_answer %}
-    <span class="no-answer" title="Beitrag geschlossen, antworten nicht erlaubt"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
+    <span class="no-answer" title="Beitrag geschlossen, Antworten nicht erlaubt"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
     {%- endif %}
 
     {%- if !message_actions.is_empty() %}

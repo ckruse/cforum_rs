@@ -11,7 +11,7 @@
 
       <p>Das SELFHTML-Forum versteht sich als Ort für Lernende und Lehrende, für Anfänger und für Profis. Klar, dass es
         dort auch mal zu Missverständnissen, Auseinandersetzungen oder hitzigen Debatten kommen kann. Um diese nicht
-        ausarten zu lassen haben wir eine
+        ausarten zu lassen, haben wir eine
         <a href="https://wiki.selfhtml.org/wiki/Hilfe:Forum/Charta_des_SELFHTML-Forums">Charta</a> entwickelt, einen
         Verhaltenskodex, an den sich bitte jeder halten möge.</p>
     </section>
@@ -32,7 +32,7 @@
         <dt>Anregungen, Fehlermeldungen oder Kritik das Forum betreffend richten Sie bitte an</dt>
         <dd><a href="mailto:forum@selfhtml.org">forum@selfhtml.org</a></dd>
 
-        <dt>Eine Issue bei Github eröffnen Sie unter</dt>
+        <dt>Ein Issue bei GitHub eröffnen Sie unter</dt>
         <dd><a href="https://github.com/ckruse/cforum_ex/issues">github.com/ckruse/cforum_ex/issues</a></dd>
 
         <dt>Für allgemeine Fragen wenden Sie sich an den Verein SELFHTML e.V.</dt>
@@ -53,7 +53,7 @@
       <h2 class="cf-heading" id="search-title">Suche</h2>
 
       <p>Es ist möglich, die Beiträge des Forums zu <a href="{{ crate::paths::search_url(ctx) }}">durchsuchen</a>.
-        Die Suche berücksichtigt neben den aktuellen Beiträge ggf. auch bereits
+        Die Suche berücksichtigt neben den aktuellen Beiträgen ggf. auch bereits
         <a href="{{ crate::paths::archive_url(ctx, None) }}">archivierte</a> Beiträge. Die Suchergebnisse werden per
         Default nach Relevanz sortiert; das bedeutet, dass Beiträge mit vielen positiven Bewertungen vor Beiträgen mit
         weniger positiven Bewertungen gelistet werden und Beiträge mit passenderen Suchtreffern vor Beiträgen mit
@@ -67,7 +67,7 @@
         <a href="{{ crate::paths::archive_url(ctx, None) }}">archiviert</a>, am 26.&nbsp;Juli&nbsp;1998 schrieb Stefan
         Münz den <a href="https://forum.selfhtml.org/self/1998/jul/26/willkommen-im-forum/1#m1">ersten Forumsbeitrag</a>.
         Es ist interessant, in alten Beiträgen zu schmökern, das Archiv spiegelt schließlich nicht nur die Geschichte von
-        SELFHTML sondern auch zwei Jahrzehnte Webentwicklung wider.</p>
+        SELFHTML, sondern auch zwei Jahrzehnte Webentwicklung wider.</p>
     </section>
 
     <section id="moderators" aria-labelledby="moderators-title">
@@ -114,7 +114,7 @@
         <h3 id="users-title">Benutzer des SELFHTML-Forums</h3>
 
         <p>Das SELFHTML-Forum kann man grundsätzlich anonym nutzen. Doch der volle Komfort sowie verschiedene
-          Nutzer-Rechte erschliessen sich einem erst, wenn man sich
+          Nutzer-Rechte erschließen sich einem erst, wenn man sich
           <a href="{{ crate::paths::new_registration_url(ctx) }}" rel="nofollow">registriert</a>. Beachten Sie hierbei
           unsere <a href="https://wiki.selfhtml.org/wiki/SELFHTML/Datenschutz">Datenschutz-Bestimmungen</a>. Es gibt
           auch eine <a href="{{ cf_domains::paths::users_url(ctx.config) }}">Liste aller registrierten Benutzer</a>.</p>
@@ -125,7 +125,7 @@
 
         <p>Die Rechte-Vergabe im Forum funktioniert derzeit über ein Medaillen-System. Erreicht ein Nutzer eine
           bestimmte Anzahl von Punkten, so erwirbt er eine Medaille, an die ein bestimmtes Recht gebunden ist. Diese
-          Medaille bleibt auch dann erhalten, wenn die Punkte des Nutzers unter die erforderliche Punktezahl fällt.
+          Medaille bleibt auch dann erhalten, wenn die Punktzahl des Nutzers unter die zur Erlangung der Medaille erforderliche Punktzahl fällt.
           Dabei wird unterschieden in Gold-, Silber- und Bronze-Medaillen.</p>
 
         <div class="cf-help-badge-groups">
@@ -161,7 +161,7 @@
         {%- if cite_months.is_empty() %}
         <p class="cf-no-data">In den letzten 12 Monaten sind keine neuen Zitate hinzugekommen.</p>
         {%- else %}
-        <p>Nachfolgende Grafik zeigt, wieviele neue Zitate in den letzten 12 Monaten hinzugekommen sind.</p>
+        <p>Nachfolgende Grafik zeigt, wie viele neue Zitate in den letzten 12 Monaten hinzugekommen sind.</p>
 
         <figure class="cf-activity-chart" aria-labelledby="cites-description">
           <figcaption id="cites-description">{{ chart_description }}</figcaption>
