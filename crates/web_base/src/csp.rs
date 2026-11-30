@@ -25,6 +25,9 @@ use sha2::{Digest, Sha256};
 #[cfg(test)]
 mod tests;
 
+const MAP_TILES: &str = "https://tile.openstreetmap.de";
+const MAP_GEOCODER: &str = "https://nominatim.openstreetmap.org";
+
 #[derive(Debug, Clone)]
 pub struct OwnAssets {
     script: Vec<String>,
@@ -59,7 +62,7 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>) -> String {
         style.extend(own.style.iter().cloned());
     }
 
-    let mut img = vec!["data:".to_owned()];
+    let mut img = vec!["data:".to_owned(), MAP_TILES.to_owned()];
     img.extend(config.csp_img_sources.iter().cloned());
     img.extend(
         state
@@ -69,7 +72,8 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>) -> String {
             .map(|host| config.origin_for_host(host)),
     );
 
-    let connect = forum.and_then(websocket).into_iter().collect();
+    let mut connect: Vec<String> = forum.and_then(websocket).into_iter().collect();
+    connect.push(MAP_GEOCODER.to_owned());
 
     [
         "default-src 'self'".to_owned(),

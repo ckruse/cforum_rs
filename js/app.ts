@@ -11,6 +11,7 @@ import {
   citeVotingSelector,
   confirmButtonSelector,
   editorSelector,
+  eventMapSelector,
   flagFormSelector,
   groupMemberSearchSelector,
   groupRowsSelector,
@@ -72,6 +73,10 @@ if (document.querySelector(validatedFormSelector)) {
       setupValidation(form);
     }
   });
+}
+
+if (document.querySelector(eventMapSelector)) {
+  void import("./event-map").then(({ setupEventMaps }) => setupEventMaps());
 }
 
 if (document.querySelector(confirmButtonSelector)) {

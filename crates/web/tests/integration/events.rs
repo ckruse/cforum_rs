@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use cf_fixtures::{AttendeeBuilder, EventBuilder, UserBuilder};
 use jiff::ToSpan;
 use pretty_assertions::assert_eq;
@@ -71,6 +71,20 @@ async fn hidden_events_are_only_listed_and_shown_to_admins(pool: PgPool) {
         .await;
 
     assert_eq!(StatusCode::OK, as_admin.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn show_page_allows_map_sources_in_csp(pool: PgPool) {
+    let event = EventBuilder::new().location("Steinfurt").create(&pool).await;
+
+    let app = App::new(pool).await;
+    let response = cf_fixtures::get(&format!("/events/{}", event.event_id))
+        .send(&app.router)
+        .await;
+    let csp = response.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+
+    assert!(csp.contains("https://tile.openstreetmap.de"));
+    assert!(csp.contains("https://nominatim.openstreetmap.org"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

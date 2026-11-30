@@ -58,6 +58,22 @@
     font-size: 1.1em;
   }
 
+  .cf-event-map {
+    block-size: min(60vh, 25rem);
+    margin-block: 0.5em 1em;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+  }
+
+  .cf-event-map:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .cf-event-map-status:empty {
+    display: none;
+  }
+
   .cf-attendees {
     padding: 0;
     margin: 0;
