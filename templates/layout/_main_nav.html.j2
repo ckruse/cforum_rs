@@ -23,6 +23,16 @@
       </ul>
     </li>
 
+    {% if ctx.current_user.is_some() %}
+    <li class="cf-nav-dropdown" data-dropdown-label="Meine Beiträge">
+      <ul class="cf-nav-dropdown-list" id="my-postings-menu" aria-label="Meine Beiträge">
+        <li><a href="{{ crate::paths::interesting_url(ctx) }}"{% if ctx.original_path == "/interesting" %} aria-current="page"{% endif %}>als interessant markierte Beiträge</a></li>
+        <li><a href="{{ crate::paths::subscriptions_url(ctx) }}"{% if ctx.original_path == "/subscriptions" %} aria-current="page"{% endif %}>abonnierte Beiträge</a></li>
+        <li><a href="{{ crate::paths::invisible_url(ctx) }}"{% if ctx.original_path == "/invisible" %} aria-current="page"{% endif %}>ausgeblendete Threads</a></li>
+      </ul>
+    </li>
+    {% endif %}
+
     {% if let Some(open) = ctx.open_moderation_entries %}
     <li class="moderation-queue"><a href="{{ cf_domains::paths::moderation_url(ctx.config) }}"{% if ctx.original_path == "/moderation" %} aria-current="page"{% endif %}>Moderations-Queue</a> <span>(<a href="{{ cf_domains::paths::moderation_open_url(ctx.config) }}"{% if ctx.original_path == "/moderation/open" %} aria-current="page"{% endif %}>{{ open }}<span class="visually-hidden"> offene Moderations-Fälle</span></a>)</span></li>
     {% endif %}

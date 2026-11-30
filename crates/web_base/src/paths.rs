@@ -71,6 +71,18 @@ pub fn search_url(ctx: &Ctx) -> String {
     with_params(&domain::search_url(&ctx.config), &ctx.url_flags, &[])
 }
 
+pub fn interesting_url(ctx: &Ctx) -> String {
+    with_params(&domain::interesting_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn subscriptions_url(ctx: &Ctx) -> String {
+    with_params(&domain::subscriptions_url(&ctx.config), &ctx.url_flags, &[])
+}
+
+pub fn invisible_url(ctx: &Ctx) -> String {
+    with_params(&domain::invisible_url(&ctx.config), &ctx.url_flags, &[])
+}
+
 fn host_blog_url(ctx: &Ctx) -> Option<String> {
     if !ctx.is_blog {
         return None;

@@ -148,21 +148,6 @@ impl Subnav {
             items.push(SubnavItem::from_nav_link(toggle));
         }
 
-        if ctx.current_user.is_some() {
-            items.push(SubnavItem::link(
-                "als interessant markierte Beiträge",
-                paths::with_params(&domain_paths::interesting_url(config), &ctx.url_flags, &[]),
-            ));
-            items.push(SubnavItem::link(
-                "abonnierte Beiträge",
-                paths::with_params(&domain_paths::subscriptions_url(config), &ctx.url_flags, &[]),
-            ));
-            items.push(SubnavItem::link(
-                "ausgeblendete Threads",
-                paths::with_params(&domain_paths::invisible_url(config), &ctx.url_flags, &[]),
-            ));
-        }
-
         Self { items }
     }
 }

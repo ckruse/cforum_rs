@@ -157,6 +157,26 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn personal_lists_are_in_the_main_nav_for_signed_in_users_only(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool).await;
+    let path = message_path(&forum, thread.message_id);
+
+    let signed_in = get_body(&app, &path, Some(&user)).await;
+    assert_eq!(
+        1,
+        signed_in
+            .matches("/interesting\">als interessant markierte Beiträge</a>")
+            .count()
+    );
+
+    let anonymous = get_body(&app, &path, None).await;
+    assert!(!anonymous.contains("Meine Beiträge"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn renders_markdown_content(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
