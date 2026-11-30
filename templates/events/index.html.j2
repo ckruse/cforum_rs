@@ -1,0 +1,35 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block content %}
+  <h1 id="events-title">{{ title }}</h1>
+
+  {% if events.is_empty() %}
+    <p class="cf-no-data">Es gibt noch keine Termine.</p>
+  {% else %}
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-events-table" aria-labelledby="events-title">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Ort</th>
+          <th scope="col">Start-Datum</th>
+          <th scope="col">End-Datum</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <th scope="row" class="name"><a href="{{ event.url }}">{{ event.name }}</a></th>
+            <td><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% endif %}</td>
+            <td><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
+            <td><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

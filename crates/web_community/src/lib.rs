@@ -18,6 +18,8 @@
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::handler::Handler;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use cf_domains::AppState;
 use cf_web_base::{
@@ -29,6 +31,7 @@ mod advent;
 mod api;
 mod badges;
 mod cites;
+mod events;
 mod help;
 mod images;
 mod mails;
@@ -37,7 +40,9 @@ mod portal;
 mod search;
 mod tags;
 
-pub fn router() -> Router<AppState> {
+pub fn router(state: &AppState) -> Router<AppState> {
+    let attend_limit = from_fn_with_state(state.limits.attend_ip.clone(), middlewares::rate_limit::by_ip);
+
     Router::new()
         .route("/", get(portal::index))
         .route("/notifications", get(notifications::index))
@@ -90,5 +95,16 @@ pub fn router() -> Router<AppState> {
                 .route("/{id}/edit", get(cites::edit))
                 .route("/{id}/vote", post(cites::vote))
                 .route("/{id}/delete", post(cites::delete)),
+        )
+        .nest(
+            "/events",
+            Router::new()
+                .route("/", get(events::index))
+                .route("/{id}", get(events::show))
+                .route("/{id}/attendees", post(events::create.layer(attend_limit)))
+                .route("/{id}/attendees/new", get(events::new))
+                .route("/{id}/attendees/{attendee_id}", post(events::update))
+                .route("/{id}/attendees/{attendee_id}/edit", get(events::edit))
+                .route("/{id}/attendees/{attendee_id}/delete", post(events::delete)),
         )
 }

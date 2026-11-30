@@ -1,0 +1,16 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <p id="confirm-details">Soll die Anmeldung von „{{ attendee_name }}“ zu „{{ event_name }}“ wirklich gelöscht werden? Der Eintrag verschwindet aus der Teilnehmerliste.</p>
+
+  <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="confirm-title" aria-describedby="confirm-details">
+    <input type="hidden" name="confirmed" value="1">
+
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn">Anmeldung löschen</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

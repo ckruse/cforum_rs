@@ -38,6 +38,7 @@ pub const RESERVED_SLUGS: &[&str] = &[
     "badges",
     "blog",
     "cites",
+    "events",
     "feeds",
     "help",
     "images",

@@ -100,6 +100,14 @@ pub const NEW_MAIL: FormTimer = FormTimer {
     max_age: HOUR.saturating_mul(4),
 };
 
+pub const EVENT_ATTENDEE: FormTimer = FormTimer {
+    name: "event_attendee",
+    cookie: "cf_form_event_attendee",
+    url: paths::events_url,
+    min_age: SECOND.saturating_mul(3),
+    max_age: HOUR.saturating_mul(4),
+};
+
 fn all_new_thread_url(config: &Config) -> String {
     paths::new_thread_url(config, None)
 }

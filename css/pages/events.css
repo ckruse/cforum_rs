@@ -1,0 +1,173 @@
+.cf-events-table {
+  display: block;
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    padding: 0;
+    text-align: start;
+    font-weight: normal;
+  }
+
+  .name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .cell-label {
+    color: var(--muted);
+  }
+}
+
+.cf-attendee-form {
+  max-inline-size: var(--content-width);
+}
+
+.cf-event-title {
+  overflow-wrap: anywhere;
+}
+
+.cf-event {
+  .details {
+    margin-block: 0;
+  }
+
+  section h2 {
+    margin-block: 1rem 0.5rem;
+    font-size: 1.1em;
+  }
+
+  .cf-attendees {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+
+    > li {
+      padding-block: 0.75em;
+      border-block-end: 1px solid var(--border);
+    }
+
+    > li:last-child {
+      border-block-end: 0;
+    }
+
+    h3 {
+      margin-block: 0 0.5em;
+      font-size: 1em;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+  }
+
+  dt {
+    font-weight: bold;
+  }
+
+  dd {
+    margin: 0 0 0.5em;
+    overflow-wrap: anywhere;
+  }
+
+  .cf-attendee-comment {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .cf-attendee-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+
+    form {
+      margin: 0;
+    }
+
+    .cf-btn,
+    .cf-destructive-btn {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--target-touch);
+      text-decoration: none;
+    }
+  }
+
+  .cf-primary-btn {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-touch);
+    text-decoration: none;
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-events-table {
+    display: table;
+
+    thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+
+    tbody {
+      display: table-row-group;
+    }
+
+    tbody tr {
+      display: table-row;
+    }
+
+    th,
+    td,
+    tbody th,
+    tbody td {
+      display: table-cell;
+      padding: 0.5em;
+      text-align: start;
+      vertical-align: middle;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .cell-label {
+      display: none;
+    }
+  }
+
+  .cf-event dl {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.25em 1em;
+
+    dd {
+      margin: 0;
+    }
+  }
+}

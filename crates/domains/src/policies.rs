@@ -23,11 +23,13 @@ use crate::badges::BadgeType;
 use crate::messages::Message;
 
 pub mod cites;
+pub mod events;
 pub mod forums;
 pub mod messages;
 pub mod tags;
 
 pub use cites::{CreateCite, DeleteCite, EditCite, VoteCite};
+pub use events::{AttendEvent, ChangeAttendee, SeeEvent};
 pub use forums::{CreateArticle, CreateThread, ModerateForum, ReadForum};
 pub use messages::{
     AcceptMessage, AnswerMessage, EditArticle, EditMessage, ModerateMessage, RetagMessage, VoteMessage,

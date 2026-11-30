@@ -1,0 +1,41 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1 id="attendee-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">
+      {%- for message in error_list("form") %}{{ message }} {% endfor -%}
+      {%- let fields = error_fields() -%}
+      {%- if !fields.is_empty() %}Es ist etwas schiefgelaufen! Bitte prüfen Sie {% for (name, label) in fields %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.{% endif -%}
+    </div>
+  {% endif %}
+
+  <form class="cf-form cf-attendee-form" method="post" action="{{ action_url }}" aria-labelledby="attendee-form-title">
+    {%- if with_name %}
+    {{ form::text_field("name", "Name", data.name, "text", 250, "", true, "", "autocomplete=\"name\"") }}
+    {%- endif %}
+
+    {%- if honeypot %}
+    <div class="cf-hp" aria-hidden="true">
+      <label>Homepage <input type="text" name="homepage" tabindex="-1" autocomplete="off"></label>
+    </div>
+    {%- endif %}
+
+    {{ form::text_field("starts_at", "Start-Ort", data.starts_at, "text", 255, "", false, "", "autocomplete=\"address-level2\"") }}
+    {{ form::text_field("seats", "Freie Sitzplätze", data.seats, "number", 0, "", false, "Plätze für Mitfahrende, falls Sie mit dem Auto anreisen.", "min=\"0\" step=\"1\" inputmode=\"numeric\"") }}
+    {{ form::text_field("planned_start", "Geplanter Reisebeginn", data.planned_start, "datetime-local", 0, "", false, "Datum und Uhrzeit, z. B. 2026-05-01 09:30", "") }}
+    {{ form::text_field("planned_arrival", "Geplante Ankunft", data.planned_arrival, "datetime-local", 0, "", true, "Datum und Uhrzeit, z. B. 2026-05-01 14:00", "") }}
+    {{ form::text_field("planned_leave", "Geplante Abreise", data.planned_leave, "datetime-local", 0, "", false, "Datum und Uhrzeit, z. B. 2026-05-03 16:00", "") }}
+    {{ form::textarea("comment", "Kommentar", data.comment, "", "", "rows=\"4\" maxlength=\"2000\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cancel_url }}">abbrechen</a>
+    </p>
+  </form>
+{% endblock %}

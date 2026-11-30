@@ -89,6 +89,7 @@ pub fn ip_key(ip: IpAddr) -> String {
 #[derive(Debug, Clone)]
 pub struct RateLimits {
     pub register_ip: Arc<RateLimiter>,
+    pub attend_ip: Arc<RateLimiter>,
     pub register_resend_ip: Arc<RateLimiter>,
     pub register_confirm_ip: Arc<RateLimiter>,
     pub login_ip: Arc<RateLimiter>,
@@ -113,6 +114,7 @@ impl Default for RateLimits {
     fn default() -> Self {
         Self {
             register_ip: Arc::new(RateLimiter::new(5, HOUR)),
+            attend_ip: Arc::new(RateLimiter::new(5, HOUR)),
             register_resend_ip: Arc::new(RateLimiter::new(5, HOUR)),
             register_confirm_ip: Arc::new(RateLimiter::new(20, HOUR)),
             login_ip: Arc::new(RateLimiter::new(30, 15 * MINUTE)),

@@ -709,6 +709,52 @@ pub fn events_url(config: &Config) -> String {
     url
 }
 
+pub fn event_url(config: &Config, event_id: i64) -> String {
+    let event_id = event_id.to_string();
+
+    let mut url = root_url_internal(config, 7 + event_id.len());
+    url.push_str("events/");
+    url.push_str(event_id.as_str());
+
+    url
+}
+
+pub fn attendees_url(config: &Config, event_id: i64) -> String {
+    let mut url = event_url(config, event_id);
+    url.push_str("/attendees");
+
+    url
+}
+
+pub fn new_attendee_url(config: &Config, event_id: i64) -> String {
+    let mut url = attendees_url(config, event_id);
+    url.push_str("/new");
+
+    url
+}
+
+pub fn attendee_url(config: &Config, event_id: i64, attendee_id: i64) -> String {
+    let mut url = attendees_url(config, event_id);
+    url.push('/');
+    url.push_str(attendee_id.to_string().as_str());
+
+    url
+}
+
+pub fn edit_attendee_url(config: &Config, event_id: i64, attendee_id: i64) -> String {
+    let mut url = attendee_url(config, event_id, attendee_id);
+    url.push_str("/edit");
+
+    url
+}
+
+pub fn delete_attendee_url(config: &Config, event_id: i64, attendee_id: i64) -> String {
+    let mut url = attendee_url(config, event_id, attendee_id);
+    url.push_str("/delete");
+
+    url
+}
+
 pub fn admin_path(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("admin");

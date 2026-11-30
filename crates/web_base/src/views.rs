@@ -21,6 +21,7 @@ pub mod advent;
 pub mod archive;
 pub mod badges;
 pub mod cites;
+pub mod events;
 pub mod feeds;
 pub mod help;
 pub mod layout;
