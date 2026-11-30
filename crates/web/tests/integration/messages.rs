@@ -682,11 +682,11 @@ async fn answer_link_depends_on_forum_permission(pool: PgPool) {
 
     let body =
         get_body(&app, &format!("/{}/2024/nov/17/read-only/{}", read_only.slug, ro_thread.message_id), None).await;
-    assert!(!body.contains("Antwort verfassen"));
+    assert!(!body.contains(">Antworten</a>"));
 
     let body = get_body(&app, &message_path(&writable, rw_thread.message_id), None).await;
     assert!(body.contains(&format!("{}/{}/new\" rel=\"nofollow\"", SLUG, rw_thread.message_id)));
-    assert!(body.contains("Antwort mit Zitat verfassen"));
+    assert!(body.contains(">Mit Zitat antworten</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -701,7 +701,7 @@ async fn no_answer_link_in_archived_threads(pool: PgPool) {
     let app = App::new(pool).await;
 
     let body = get_body(&app, &message_path(&forum, archived.message_id), None).await;
-    assert!(!body.contains("Antwort verfassen"));
+    assert!(!body.contains(">Antworten</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -722,7 +722,7 @@ async fn edit_link_only_for_owners(pool: PgPool) {
     assert!(body.contains(&format!("{}/{}/edit", SLUG, thread.message_id)));
 
     let body = get_body(&app, &path, Some(&stranger)).await;
-    assert!(!body.contains("Beitrag bearbeiten"));
+    assert!(!body.contains(">Bearbeiten</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -739,17 +739,17 @@ async fn anonymous_authors_edit_by_cookie_without_page_cache(pool: PgPool) {
     let owner_cookie = format!("cforum_user={UUID}");
 
     let body = get_body(&app, &path, None).await;
-    assert!(!body.contains("Beitrag bearbeiten"));
+    assert!(!body.contains(">Bearbeiten</a>"));
 
     let response = get(&app, &path, None, Some(&owner_cookie)).await;
     assert_eq!(StatusCode::OK, response.status());
-    assert!(super::body_text(response).await.contains("Beitrag bearbeiten"));
+    assert!(super::body_text(response).await.contains(">Bearbeiten</a>"));
 
     let response = get(&app, &path, None, Some("cforum_user=someone-else")).await;
-    assert!(!super::body_text(response).await.contains("Beitrag bearbeiten"));
+    assert!(!super::body_text(response).await.contains(">Bearbeiten</a>"));
 
     let body = get_body(&app, &path, None).await;
-    assert!(!body.contains("Beitrag bearbeiten"));
+    assert!(!body.contains(">Bearbeiten</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -872,7 +872,7 @@ async fn secondary_and_moderation_actions_are_grouped_for_disclosure(pool: PgPoo
     let start = body.find(&panel).expect("more actions panel");
     let more = &body[start..start + body[start..].find("</div>").expect("end of panel")];
     assert!(more.contains("Beitrag melden"));
-    assert!(!more.contains("Antwort verfassen"));
+    assert!(!more.contains(">Antworten</a>"));
     assert!(!body.contains("data-disclosure-label=\"Moderation\""));
 
     let body = get_body(&app, &format!("{path}&view_all=yes"), Some(&admin)).await;

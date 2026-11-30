@@ -133,9 +133,9 @@ async fn article_shows_content_comments_and_neighbours(pool: PgPool) {
     assert!(body.contains(&format!("href=\"{BLOG}{}\" rel=\"prev\"", first.slug)), "{body}");
     assert!(body.contains(&format!("href=\"{BLOG}{}\" rel=\"next\"", third.slug)), "{body}");
     assert!(body.contains("Kommentar schreiben"), "{body}");
-    assert!(body.contains("Antwort verfassen"), "{body}");
+    assert!(body.contains(">Antworten</a>"), "{body}");
     assert!(body.contains("data-inline-answer"), "{body}");
-    assert!(!body.contains("Beitrag bearbeiten"), "{body}");
+    assert!(!body.contains(">Bearbeiten</a>"), "{body}");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

@@ -518,12 +518,12 @@ impl<'a> PostingBuilder<'a> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
-            links.push(Control::link("Antwort verfassen", self.message_action(message, "new")).inline_answer(true));
+            links.push(Control::link("Antworten", self.message_action(message, "new")).inline_answer(true));
 
             if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
                 links.push(
                     Control::link(
-                        "Antwort mit Zitat verfassen",
+                        "Mit Zitat antworten",
                         paths::with_params(
                             &self.message_action_url(message, "new"),
                             &self.ctx.url_flags,
@@ -536,7 +536,7 @@ impl<'a> PostingBuilder<'a> {
         }
 
         if self.may_edit(message) {
-            links.push(Control::link("Beitrag bearbeiten", self.message_action(message, "edit")));
+            links.push(Control::link("Bearbeiten", self.message_action(message, "edit")));
         }
 
         links
