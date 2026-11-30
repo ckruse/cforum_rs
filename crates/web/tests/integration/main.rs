@@ -36,6 +36,7 @@ mod admin;
 mod admin_advent;
 mod admin_badge_groups;
 mod admin_badges;
+mod admin_events;
 mod admin_forums;
 mod admin_groups;
 mod admin_images;

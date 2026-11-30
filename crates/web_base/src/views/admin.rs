@@ -20,6 +20,7 @@ use askama::Template;
 use cf_core::config::Config;
 use cf_domains::accounts::{AdminColumn, NewProfile};
 use cf_domains::auditing::AuditEntry;
+use cf_domains::events::{AdminEventColumn, Event};
 use cf_domains::forums::ForumType;
 use cf_domains::groups::PermissionType;
 use cf_domains::paths as domain_paths;
@@ -28,6 +29,7 @@ use cf_domains::search::sections::SectionType;
 use jiff_sqlx::DateTime;
 
 use crate::middlewares::context::Ctx;
+use crate::views::events::{TimeLabel, date_label};
 use crate::views::users::SortHeader;
 use crate::{helpers, paths};
 
@@ -549,6 +551,53 @@ pub fn redirection_sort_headers(
             sort_header(ctx, &base_url, term, (column.as_str(), label, numeric), column == current, descending)
         })
         .collect()
+}
+
+pub const EVENT_COLUMNS: [(AdminEventColumn, &str, bool); 5] = [
+    (AdminEventColumn::Name, "Name", false),
+    (AdminEventColumn::Location, "Ort", false),
+    (AdminEventColumn::StartDate, "Start-Datum", false),
+    (AdminEventColumn::EndDate, "End-Datum", false),
+    (AdminEventColumn::Visible, "Sichtbar", false),
+];
+
+pub fn event_sort_headers(ctx: &Ctx, term: &str, current: AdminEventColumn, descending: bool) -> Vec<SortHeader> {
+    let base_url = domain_paths::admin_events_url(&ctx.config);
+    let term = if term.is_empty() { None } else { Some(term) };
+
+    EVENT_COLUMNS
+        .iter()
+        .map(|&(column, label, numeric)| {
+            sort_header(ctx, &base_url, term, (column.as_str(), label, numeric), column == current, descending)
+        })
+        .collect()
+}
+
+#[derive(Debug)]
+pub struct AdminEventRow {
+    pub name: String,
+    pub url: String,
+    pub edit_url: String,
+    pub delete_url: String,
+    pub location: Option<String>,
+    pub start: TimeLabel,
+    pub end: TimeLabel,
+    pub visible: bool,
+}
+
+pub fn admin_event_row(ctx: &Ctx, event: Event) -> AdminEventRow {
+    let config = &ctx.config;
+
+    AdminEventRow {
+        url: domain_paths::event_url(config, event.event_id),
+        edit_url: domain_paths::admin_edit_event_url(config, event.event_id),
+        delete_url: domain_paths::admin_delete_event_url(config, event.event_id),
+        start: date_label(event.start_date.to_jiff()),
+        end: date_label(event.end_date.to_jiff()),
+        name: event.name,
+        location: event.location.filter(|location| !location.trim().is_empty()),
+        visible: event.visible,
+    }
 }
 
 #[derive(Debug)]

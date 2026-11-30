@@ -96,6 +96,14 @@ pub fn router() -> Router<AppState> {
                     .route("/{id}/delete", post(admin::redirections::delete)),
             )
             .nest(
+                "/events",
+                Router::new()
+                    .route("/", get(admin::events::index).post(admin::events::create))
+                    .route("/new", get(admin::events::new))
+                    .route("/{id}/edit", get(admin::events::edit).post(admin::events::update))
+                    .route("/{id}/delete", post(admin::events::delete)),
+            )
+            .nest(
                 "/advent-calendars",
                 Router::new()
                     .route("/", get(admin::advent::index_years).post(admin::advent::create))

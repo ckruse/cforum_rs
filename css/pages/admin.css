@@ -181,6 +181,7 @@
 .cf-admin-badge-groups-table,
 .cf-admin-search-sections-table,
 .cf-admin-redirections-table,
+.cf-admin-events-table,
 .cf-admin-new-profiles-table {
   display: block;
   inline-size: 100%;
@@ -220,7 +221,8 @@
   .badge-name,
   .badge-group-name,
   .search-section-name,
-  .redirection-path {
+  .redirection-path,
+  .event-name {
     font-weight: bold;
     overflow-wrap: anywhere;
   }
@@ -288,6 +290,7 @@
   .cf-admin-badge-groups-table,
   .cf-admin-search-sections-table,
   .cf-admin-redirections-table,
+  .cf-admin-events-table,
   .cf-admin-new-profiles-table {
     display: table;
 

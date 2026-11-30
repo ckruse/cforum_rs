@@ -38,6 +38,7 @@ pub mod advent;
 pub mod audit;
 pub mod badge_groups;
 pub mod badges;
+pub mod events;
 pub mod forums;
 pub mod groups;
 pub mod images;
@@ -97,6 +98,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<i
         Card::new(domain_paths::admin_groups_url(config), "Gruppen", overview.groups, ""),
         Card::new(domain_paths::admin_search_sections_url(config), "Suchbereiche", overview.search_sections, ""),
         Card::new(domain_paths::admin_redirections_url(config), "Weiterleitungen", overview.redirections, ""),
+        Card::new(domain_paths::admin_events_url(config), "Termine", overview.events, ""),
         Card::new(domain_paths::admin_advent_url(config), "Adventskalender", overview.advent_years, "Jahrgänge"),
     ];
 

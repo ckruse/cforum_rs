@@ -28,8 +28,14 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 use crate::accounts::SessionUser;
 use crate::auditing::{self, Act, Auditable};
 
+mod admin;
+
 #[cfg(test)]
 mod tests;
+
+pub use admin::{
+    AdminEventColumn, AdminEventPage, EventData, create_event, delete_event, list_admin_events, update_event,
+};
 
 pub const PER_PAGE: i64 = 50;
 

@@ -930,8 +930,16 @@ pub fn admin_delete_redirection_url(config: &Config, redirection_id: i64) -> Str
     format!("{}/{redirection_id}/delete", admin_section_url(config, "redirections"))
 }
 
+pub fn admin_new_event_url(config: &Config) -> String {
+    format!("{}/new", admin_section_url(config, "events"))
+}
+
 pub fn admin_edit_event_url(config: &Config, event_id: i64) -> String {
     admin_edit_url(config, "events", event_id)
+}
+
+pub fn admin_delete_event_url(config: &Config, event_id: i64) -> String {
+    format!("{}/{event_id}/delete", admin_section_url(config, "events"))
 }
 
 pub fn admin_edit_advent_day_url(config: &Config, year: &str, day_id: i64) -> String {

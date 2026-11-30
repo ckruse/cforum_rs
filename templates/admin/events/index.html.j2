@@ -1,0 +1,79 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_pagination.html.j2" as pager -%}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="events-title">{{ title }}</h1>
+
+  <search class="cf-users-search">
+    <form class="cf-form cf-search-form" method="get" action="{{ cf_domains::paths::admin_events_url(ctx.config) }}" aria-label="Termine suchen">
+      <div class="cf-cgroup">
+        <label for="event-search">Name oder Ort</label>
+        <input type="search" id="event-search" name="s" value="{{ term }}" autocomplete="off" enterkeyhint="search">
+      </div>
+
+      <div class="cf-cgroup">
+        <label for="event-sort">Sortieren nach</label>
+        <select id="event-sort" name="sort">
+          {%- for (value, label) in sort_options() %}
+          <option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>
+          {%- endfor %}
+        </select>
+      </div>
+
+      <div class="cf-cgroup">
+        <label for="event-dir">Reihenfolge</label>
+        <select id="event-dir" name="dir">
+          <option value="asc"{% if !descending %} selected{% endif %}>aufsteigend</option>
+          <option value="desc"{% if descending %} selected{% endif %}>absteigend</option>
+        </select>
+      </div>
+
+      <button type="submit" class="cf-primary-btn">anzeigen</button>
+    </form>
+  </search>
+
+  {% if events.is_empty() %}
+    <p class="cf-no-data">Keine Termine gefunden</p>
+  {% else %}
+    <p id="events-count">{{ helpers::number(total) }} {% if total == 1 %}Termin{% else %}Termine{% endif %}</p>
+
+    {{ pager::pagination(page_links, "Seiten oben") }}
+
+    <table class="cf-admin-events-table" aria-labelledby="events-title" aria-describedby="events-count">
+      <thead>
+        <tr>
+          {% for header in headers %}
+            <th scope="col"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+              <a href="{{ header.url }}">{{ header.label }}</a>
+              {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+            </th>
+          {% endfor %}
+          <th scope="col"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for event in events %}
+        <tr>
+          <th scope="row" class="event-name"><a href="{{ event.url }}">{{ event.name }}</a></th>
+          <td><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% else %}–{% endif %}</td>
+          <td><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
+          <td><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
+          <td><span class="cell-label" aria-hidden="true">Sichtbar: </span>{% if event.visible %}ja{% else %}nein{% endif %}</td>
+          <td class="actions">
+            <ul class="cf-admin-actions">
+              <li><a class="cf-btn" href="{{ event.edit_url }}">bearbeiten<span class="visually-hidden"> ({{ event.name }})</span></a></li>
+              <li><form class="cf-inline-form" method="post" action="{{ event.delete_url }}"><button type="submit" class="cf-destructive-btn" data-confirm="Termin samt Teilnehmern wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> ({{ event.name }})</span></button></form></li>
+            </ul>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+
+    {{ pager::pagination(page_links, "Seiten unten") }}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "layout/app.html.j2" %}
+{%- import "_form.html.j2" as form_fields -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="event-form-title">{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie {% for (name, label) in error_fields() %}<a href="#{{ field_id(name) }}">{{ label }}</a>{% if !loop.last %}, {% endif %}{% endfor %}.</div>
+  {% endif %}
+
+  {%- if let Some(event) = event %}
+  <p><a href="{{ event_url(event) }}">Termin ansehen</a></p>
+  {%- endif %}
+
+  <form class="cf-form" method="post" action="{{ action }}" aria-labelledby="event-form-title">
+    {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "") }}
+    {{ form_fields::text_field("start_date", "Start-Datum", data.start_date, "date", 0, "", true, "Format JJJJ-MM-TT", "") }}
+    {{ form_fields::text_field("end_date", "End-Datum", data.end_date, "date", 0, "", true, "Format JJJJ-MM-TT", "") }}
+    {{ form_fields::checkbox("visible", "Termin ist öffentlich sichtbar", visible(), "true", "false") }}
+    {{ form_fields::textarea("description", "Beschreibung", data.description, "", "Markdown wie in Beiträgen.", "rows=\"8\" required") }}
+    {{ form_fields::text_field("location", "Ort", data.location, "text", 255, "", false, "", "autocomplete=\"off\"") }}
+    {{ form_fields::text_field("maps_link", "Karten-Link", data.maps_link, "url", 0, "", false, "Optional. Ohne Link wird der Ort auf OpenStreetMap gesucht.", "autocomplete=\"off\" inputmode=\"url\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Speichern</button>
+      <a class="cf-btn" href="{{ cf_domains::paths::admin_events_url(ctx.config) }}">abbrechen</a>
+    </p>
+  </form>
+
+  {%- if let Some(event) = event %}
+  <form class="cf-form" method="post" action="{{ delete_url(event) }}">
+    <p class="form-actions">
+      <button type="submit" class="cf-destructive-btn" data-confirm="Termin samt Teilnehmern wirklich löschen?"><span data-confirm-label>Termin löschen</span></button>
+    </p>
+  </form>
+  {%- endif %}
+{% endblock %}
