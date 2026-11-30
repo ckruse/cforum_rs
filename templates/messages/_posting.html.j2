@@ -119,7 +119,7 @@
         </div>
 
         {%- if !more_actions.is_empty() %}
-        <div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen">
+        <div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen" data-disclosure-compact>
           <div class="controls" id="m{{ message.message_id }}-more-actions" role="group" aria-label="Weitere Aktionen">
             {%- for action in more_actions %}
             {{ control(action) }}

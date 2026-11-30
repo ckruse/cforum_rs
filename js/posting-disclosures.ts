@@ -9,6 +9,15 @@ const enhance = (wrapper: HTMLElement): void => {
   const menu = disclosure(wrapper, panel, label, "cf-btn cf-posting-disclosure-toggle");
   wrapper.setAttribute("data-disclosure", "");
 
+  if (wrapper.hasAttribute("data-disclosure-compact")) {
+    const text = document.createElement("span");
+    text.className = "visually-hidden";
+    text.textContent = label;
+    menu.button.replaceChildren(text);
+    menu.button.title = label;
+    menu.button.classList.add("cf-posting-disclosure-toggle-compact");
+  }
+
   const article = wrapper.closest("article[id]");
   if (article) menu.button.setAttribute("aria-describedby", `${article.id}-title`);
 

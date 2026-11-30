@@ -6,7 +6,7 @@ import { setupPostingDisclosures } from "./posting-disclosures";
 const footer = (id: number): string => `
   <article class="cf-thread-message" id="m${id}">
     <footer class="posting-footer">
-      <div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen">
+      <div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen" data-disclosure-compact>
         <div class="controls" id="m${id}-more-actions"><a class="cf-btn" href="/flag">Beitrag melden</a></div>
       </div>
     </footer>
@@ -29,6 +29,7 @@ describe("setupPostingDisclosures", () => {
     const [button] = toggles(1);
 
     expect(button?.textContent).toBe("Weitere Aktionen");
+    expect(button?.title).toBe("Weitere Aktionen");
     expect(button?.getAttribute("aria-describedby")).toBe("m1-title");
     expect(wrapper(1).hasAttribute("data-collapsed")).toBe(true);
   });

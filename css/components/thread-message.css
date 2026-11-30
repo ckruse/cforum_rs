@@ -212,6 +212,19 @@
     }
   }
 
+  .cf-posting-disclosure-toggle-compact {
+    min-inline-size: 2em;
+
+    &::before {
+      content: "⋮" / "";
+    }
+
+    &::after,
+    &[aria-expanded="true"]::after {
+      content: none;
+    }
+  }
+
   a.cf-btn {
     text-decoration: none;
   }
