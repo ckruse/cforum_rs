@@ -157,6 +157,23 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn thread_feeds_are_linked_in_head_and_content_but_not_in_subnav(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, thread.message_id), None).await;
+
+    assert_eq!(
+        2,
+        body.matches(&format!("/show/feeds/atom/{}\"", thread.thread_id))
+            .count()
+    );
+    assert_eq!(2, body.matches(&format!("/show/feeds/rss/{}\"", thread.thread_id)).count());
+    assert!(!body.contains(">Atom-Feed</a>"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn personal_lists_are_in_the_main_nav_for_signed_in_users_only(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;

@@ -4,6 +4,8 @@
   {%- if let Some(url) = canonical %}
   <link rel="canonical" href="{{ url }}">
   {%- endif %}
+  <link rel="alternate" type="application/atom+xml" title="Atom-Feed dieses Threads" href="{{ atom_feed_url }}">
+  <link rel="alternate" type="application/rss+xml" title="RSS-Feed dieses Threads" href="{{ rss_feed_url }}">
 {% endblock %}
 
 {% block subnav %}
@@ -11,7 +13,13 @@
 {% endblock %}
 
 {% block content %}
-  <h1 id="page-title"><span class="author">{{ heading_author }}:</span> <span class="title">{{ heading_title }}</span></h1>
+  <div class="cf-page-title">
+    <h1 id="page-title"><span class="author">{{ heading_author }}:</span> <span class="title">{{ heading_title }}</span></h1>
+    <p class="cf-thread-feeds">
+      <a href="{{ atom_feed_url }}"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed dieses Threads"></a>
+      <a href="{{ rss_feed_url }}"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed dieses Threads"></a>
+    </p>
+  </div>
 
   <nav class="cf-skip-links" aria-label="Sprunglinks">
     <ul>

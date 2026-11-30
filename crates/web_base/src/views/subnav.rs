@@ -16,11 +16,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::sync::Arc;
-
 use askama::Template;
 use cf_domains::paths as domain_paths;
-use cf_domains::threads::Thread;
 
 use crate::middlewares::context::Ctx;
 use crate::paths;
@@ -72,12 +69,11 @@ impl SubnavItem {
 }
 
 #[derive(Debug, Default)]
-pub struct PageNav<'a> {
+pub struct PageNav {
     pub forum_current: bool,
     pub readmode_toggle: Option<NavLink>,
     pub actions: Vec<NavLink>,
     pub sort_links: Vec<NavLink>,
-    pub thread: Option<&'a Thread>,
     pub view_all_base: Option<String>,
     pub archive: bool,
     pub mark_all_read: Option<i64>,
@@ -95,7 +91,7 @@ impl Subnav {
         Self::build(ctx, PageNav::default())
     }
 
-    pub fn build(ctx: &Ctx, page: PageNav<'_>) -> Self {
+    pub fn build(ctx: &Ctx, page: PageNav) -> Self {
         let config = &ctx.config;
         let forum = ctx.current_forum.as_deref();
         let mut items = Vec::new();
@@ -115,16 +111,6 @@ impl Subnav {
 
         items.extend(page.actions.into_iter().map(SubnavItem::from_nav_link));
         items.extend(page.sort_links.into_iter().map(SubnavItem::from_nav_link));
-
-        if let Some(thread) = page.thread {
-            let thread_forum = ctx
-                .visible_forums
-                .iter()
-                .map(Arc::as_ref)
-                .find(|f| f.forum_id == thread.forum_id);
-            items.push(SubnavItem::link("Atom-Feed", domain_paths::thread_atom_url(config, thread_forum, thread)));
-            items.push(SubnavItem::link("RSS-Feed", domain_paths::thread_rss_url(config, thread_forum, thread)));
-        }
 
         if ctx.can_moderate
             && let Some(base) = page.view_all_base.as_deref()

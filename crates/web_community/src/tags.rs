@@ -138,7 +138,6 @@ pub async fn index(
                 forum_current: false,
                 readmode_toggle: None,
                 sort_links: Vec::new(),
-                thread: None,
                 view_all_base: None,
                 archive: false,
                 mark_all_read: None,

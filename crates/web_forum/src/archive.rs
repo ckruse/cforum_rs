@@ -200,7 +200,6 @@ fn subnav(ctx: &Ctx, view_all_base: String) -> Subnav {
             readmode_toggle: None,
             actions: Vec::new(),
             sort_links: Vec::new(),
-            thread: None,
             archive: false,
             mark_all_read: None,
             read_toggle: None,

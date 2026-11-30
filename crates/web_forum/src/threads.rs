@@ -172,7 +172,6 @@ async fn list_threads(
             read_toggle: read_toggle(user_id, hide_read_setting, &base_url, flags, &ctx, &params),
             readmode_toggle: None,
             actions: Vec::new(),
-            thread: None,
         },
     );
 
@@ -269,6 +268,8 @@ struct ShowTpl<'a> {
     tree: ThreadView<'a>,
     skip_links: Vec<NavLink>,
     subnav: Subnav,
+    atom_feed_url: String,
+    rss_feed_url: String,
 }
 
 #[debug_handler]
@@ -424,7 +425,6 @@ pub async fn show(
                 toggle_label,
                 paths::with_params(&message_url, &ctx.url_flags, &[("rm", Some(readmode_str(toggle_mode)))]),
             )),
-            thread: Some(&thread),
             view_all_base: Some(view_all_base),
             archive: true,
             forum_current: false,
@@ -457,6 +457,8 @@ pub async fn show(
         tree: tree_view,
         skip_links,
         subnav,
+        atom_feed_url: domain_paths::thread_atom_url(&ctx.config, forum, &thread),
+        rss_feed_url: domain_paths::thread_rss_url(&ctx.config, forum, &thread),
     }
     .into_response();
 
