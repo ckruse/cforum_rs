@@ -29,3 +29,81 @@
     }
   }
 }
+
+.cf-page-header .cf-button-nav-list {
+  ul {
+    flex-wrap: nowrap;
+    margin: 0 -0.4em;
+    padding: 0.4em;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  li {
+    flex: none;
+  }
+}
+
+@property --subnav-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --subnav-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cf-subnav-fade-start {
+  from {
+    --subnav-fade-start: 0px;
+  }
+
+  to {
+    --subnav-fade-start: 4em;
+  }
+}
+
+@keyframes cf-subnav-fade-end {
+  from {
+    --subnav-fade-end: 4em;
+  }
+
+  to {
+    --subnav-fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .cf-page-header .cf-button-nav-list ul {
+    scroll-padding-inline: 4.5em;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--subnav-fade-start),
+      #000 calc(100% - var(--subnav-fade-end)),
+      transparent
+    );
+    animation:
+      cf-subnav-fade-start linear both,
+      cf-subnav-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range:
+      0 4em,
+      calc(100% - 4em) 100%;
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-page-header .cf-button-nav-list ul {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow-x: visible;
+    mask-image: none;
+    animation: none;
+  }
+}
