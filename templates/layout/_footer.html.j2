@@ -1,6 +1,9 @@
 <footer class="cf-footer">
   <ul>
     <li>Seit 1995 – <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein">Die Energie des Verstehens</a></li>
+    <li><a href="{{ cf_domains::paths::badges_url(ctx.config) }}"{% if ctx.original_path == "/badges" %} aria-current="page"{% endif %}>Medaillen</a></li>
+    <li><a href="{{ cf_domains::paths::events_url(ctx.config) }}"{% if ctx.original_path == "/events" %} aria-current="page"{% endif %}>Termine</a></li>
+    <li><a href="{{ cf_domains::paths::tags_path(ctx.config) }}"{% if ctx.original_path == "/tags" %} aria-current="page"{% endif %}>Tags</a></li>
     <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Impressum">Impressum</a></li>
     <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Impressum#Datenschutzbestimmungen">Datenschutz</a></li>
     <li>Software: <a href="https://github.com/ckruse/cforum_rs">Classic Forum</a> V{{ cf_core::VERSION }}</li>
