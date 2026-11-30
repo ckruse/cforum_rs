@@ -1,4 +1,4 @@
-{% macro icon(name) %}<svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
+{% macro icon(name, view_box = "0 0 1792 1792") %}<svg aria-hidden="true" focusable="false" viewBox="{{ view_box }}"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
 
 <nav class="cf-personallinks" aria-label="Benutzer">
   <ul>
@@ -39,10 +39,22 @@
         </form>
       </li>
     {% when None %}
-      <li id="user-not-signed-in">nicht angemeldet</li>
-      <li id="optionen-help"><a href="{{ crate::paths::help_url(ctx) }}">Hilfe</a></li>
-      <li id="optionen-my"><a href="{{ crate::paths::login_url(ctx) }} " rel="nofollow">anmelden</a></li>
-      <li id="optionen-myadmin"><a href="{{ crate::paths::new_registration_url(ctx) }}" rel="nofollow">Benutzerkonto erstellen</a></li>
+      <li id="user-not-signed-in"><span class="desc">nicht angemeldet</span></li>
+      <li id="optionen-help">
+        <a href="{{ crate::paths::help_url(ctx) }}">
+          {{ icon("svg-help") }}<span class="desc">Hilfe</span>
+        </a>
+      </li>
+      <li id="optionen-my">
+        <a href="{{ crate::paths::login_url(ctx) }}" rel="nofollow">
+          {{ icon("svg-login") }}<span class="desc">anmelden</span>
+        </a>
+      </li>
+      <li id="optionen-myadmin">
+        <a href="{{ crate::paths::new_registration_url(ctx) }}" rel="nofollow">
+          {{ icon("svg-register", "0 0 2048 1792") }}<span class="desc">Benutzerkonto erstellen</span>
+        </a>
+      </li>
     {% endmatch %}
   </ul>
 </nav>
