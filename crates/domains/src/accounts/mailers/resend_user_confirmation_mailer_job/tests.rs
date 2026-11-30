@@ -55,7 +55,7 @@ fn txt_rogue_with_confirmation_link() {
     #[rustfmt::skip]
     let expected = "Hallo Regina!
 
-Jemand hat versucht, ein Benutzerkonto für das SELFHTML Forum mit dieser E-Mail-Adresse zu erstellen.
+Jemand hat versucht, ein Benutzerkonto für das SELFHTML-Forum mit dieser E-Mail-Adresse zu erstellen.
 
 Wenn Sie das waren, können Sie Ihren existierenden Account über den Link unten bestätigen:
 
