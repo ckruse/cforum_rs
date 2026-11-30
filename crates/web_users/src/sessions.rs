@@ -37,6 +37,7 @@ use crate::error::{self, WebError};
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 use crate::paths;
+use crate::spam;
 
 #[derive(Debug, Deserialize)]
 pub struct LoginData {
@@ -161,6 +162,7 @@ pub async fn create(
         Ok(user) => {
             // authenticated successfully, so this is no failed attempt
             state.limits.login_failures.reset(&attempt_key).await;
+            spam::RESEND_CONFIRMATION.start(&cookies, &ctx.config);
             ("Ihr Benutzer wurde noch nicht bestätigt".to_owned(), true, user.email)
         }
 

@@ -199,6 +199,11 @@ async fn resend_offer_only_after_correct_password(pool: PgPool) {
             .send(&app.router)
             .await;
         assert_eq!(StatusCode::UNAUTHORIZED, response.status(), "{case}");
+        assert_eq!(
+            offered,
+            super::set_cookie(&response, super::RESEND_CONFIRMATION_FORM).is_some(),
+            "{case}"
+        );
 
         let body = super::body_text(response).await;
         assert_eq!(offered, body.contains(r#"action="http://localhost:4001/register/resend""#), "{case}");
