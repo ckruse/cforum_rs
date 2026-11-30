@@ -43,7 +43,7 @@
         <dd><a class="u-impp" href="xmpp:{{ jabber_id }}">{{ jabber_id }}</a></dd>
         {%- endif %}
         {%- if let Some(handle) = personal.twitter_handle %}
-        <dt>Twitter-Handle</dt>
+        <dt>Twitter-Name</dt>
         <dd><a class="u-url" href="https://twitter.com/{{ handle }}" rel="nofollow">{{ handle }}</a></dd>
         {%- endif %}
         {%- if let Some(mastodon) = personal.mastodon %}
