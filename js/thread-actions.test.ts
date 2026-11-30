@@ -14,10 +14,8 @@ const icon = (action: string, label: string): string => `
 const thread = (id: number, classes: string, threadIcons: string): string => `
   <article class="cf-thread threadlist" id="t${id}">
     <header class="cf-message-header ${classes}" id="m${id}">
-      <div class="message-body">
-        <span class="message-icons">${icon(`/${id}/interesting`, "Interessant markieren")}</span>
-        <a class="message-link" href="${THREAD}/${id}">Thema ${id}</a>
-      </div>
+      <span class="message-icons">${icon(`/${id}/interesting`, "Interessant markieren")}</span>
+      <a class="message-link" href="${THREAD}/${id}">Thema ${id}</a>
       <span class="thread-icons">${threadIcons}</span>
     </header>
   </article>`;

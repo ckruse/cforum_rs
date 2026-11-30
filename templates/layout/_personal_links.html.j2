@@ -1,4 +1,4 @@
-{% macro icon(name, view_box = "0 0 1792 1792") %}<svg aria-hidden="true" focusable="false" viewBox="{{ view_box }}"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
+{% macro icon(name, view_box = "0 0 1792 1792") %}<svg aria-hidden="true" viewBox="{{ view_box }}"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ name }}"></use></svg>{% endmacro %}
 
 <nav class="cf-personallinks" aria-label="Benutzer">
   <ul>

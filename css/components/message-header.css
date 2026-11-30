@@ -54,6 +54,7 @@
   }
 
   .num-infos {
+    display: none;
     color: var(--thread-muted);
     font-size: 0.8em;
     white-space: nowrap;
@@ -169,12 +170,15 @@
     line-height: 1;
   }
 
-  .cf-message-header,
-  .message-body {
-    display: block;
+  .cf-message-header {
+    display: flow-root;
   }
 
-  .message-main,
+  .thread-icons {
+    float: inline-end;
+    margin-inline-start: 0.5rem;
+  }
+
   .message-link,
   .subject-heading,
   .subject {
@@ -228,33 +232,6 @@
     display: inline-flex;
   }
 
-  .cf-thread > .cf-message-header {
-    --thread-icons-count: 3;
-    --thread-icons-size: calc(
-      var(--thread-icons-count) * 2rem + (var(--thread-icons-count) - 1) *
-        0.25rem
-    );
-    position: relative;
-
-    &:has(.thread-icons > :last-child:nth-child(2)) {
-      --thread-icons-count: 2;
-    }
-
-    &:has(.thread-icons) .message-body::before {
-      content: "";
-      float: inline-end;
-      inline-size: var(--thread-icons-size);
-      block-size: 2rem;
-      margin-inline-start: 0.5rem;
-    }
-
-    & .thread-icons {
-      position: absolute;
-      inset-block-start: 0.25rem;
-      inset-inline-end: 0.6rem;
-    }
-  }
-
   .icon-button {
     min-inline-size: 2rem;
     min-block-size: 2rem;
@@ -277,10 +254,6 @@
       overflow-wrap: normal;
     }
 
-    .message-body {
-      display: contents;
-    }
-
     .cf-thread-forum-plate {
       order: 1;
     }
@@ -289,9 +262,10 @@
       order: 2;
     }
     .num-infos {
+      display: inline;
       order: 3;
     }
-    .message-main {
+    .message-link {
       order: 5;
     }
     .thread-icons {
@@ -306,16 +280,9 @@
       flex-shrink: 0;
     }
 
-    .message-main {
-      display: flex;
-      align-items: center;
-      gap: 0.1rem 0.3rem;
-      flex: 0 0 auto;
-      min-inline-size: 0;
-    }
-
     .message-link {
       display: flex;
+      flex: 0 0 auto;
       flex-wrap: nowrap;
       align-items: center;
       gap: 0.1rem 0.3rem;
@@ -357,18 +324,6 @@
 
     .message-icons {
       display: inline-flex;
-    }
-
-    .cf-thread > .cf-message-header {
-      position: static;
-
-      &:has(.thread-icons) .message-body::before {
-        content: none;
-      }
-
-      & .thread-icons {
-        position: static;
-      }
     }
 
     .thread-icons {

@@ -58,24 +58,20 @@
       {%- for hit in results.hits %}
       <li class="cf-thread threadlist searchresult h-cite">
         <header class="cf-message-header">
-          <div class="message-body">
-            <a class="cf-thread-forum-plate" href="{{ hit.plate.url }}">{{ hit.plate.label }}</a>
+          <a class="cf-thread-forum-plate" href="{{ hit.plate.url }}">{{ hit.plate.label }}</a>
 
-            <div class="message-main">
-              <a class="message-link u-uid u-url" href="{{ hit.url }}">
-                <h3 class="subject-heading"><span class="subject p-name">{{ hit.title }}</span></h3>
-                <span class="details">
-                  <span class="author p-author">
-                    {%- if let Some(avatar) = hit.avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
-                    {{ hit.author }}</span>
-                  {%- if let Some(published) = hit.published %}
-                  <time class="dt-published" datetime="{{ published.datetime }}">{{ published.label }}</time>
-                  {%- endif %}
-                  {%- for tag in hit.tags %} <span class="cf-tag p-category">{{ tag }}</span>{% endfor -%}
-                </span>
-              </a>
-            </div>
-          </div>
+          <a class="message-link u-uid u-url" href="{{ hit.url }}">
+            <h3 class="subject-heading"><span class="subject p-name">{{ hit.title }}</span></h3>
+            <span class="details">
+              <span class="author p-author">
+                {%- if let Some(avatar) = hit.avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+                {{ hit.author }}</span>
+              {%- if let Some(published) = hit.published %}
+              <time class="dt-published" datetime="{{ published.datetime }}">{{ published.label }}</time>
+              {%- endif %}
+              {%- for tag in hit.tags %} <span class="cf-tag p-category">{{ tag }}</span>{% endfor -%}
+            </span>
+          </a>
         </header>
 
         <ol class="search-excerpts">

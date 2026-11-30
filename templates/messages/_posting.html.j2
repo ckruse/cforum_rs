@@ -48,10 +48,10 @@
         </span>
 
         {%- if let Some(email) = email %}
-        <a class="author-email" href="mailto:{{ email }}" title="E-Mail an {{ message.author }}"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-email"></use></svg><span class="visually-hidden">E-Mail an {{ message.author }}</span></a>
+        <a class="author-email" href="mailto:{{ email }}" title="E-Mail an {{ message.author }}"><svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-email"></use></svg><span class="visually-hidden">E-Mail an {{ message.author }}</span></a>
         {%- endif %}
         {%- if let Some(homepage) = homepage %}
-        <a class="author-homepage" href="{{ homepage }}" rel="nofollow noopener" title="Homepage von {{ message.author }}"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-link"></use></svg><span class="visually-hidden">Homepage von {{ message.author }}</span></a>
+        <a class="author-homepage" href="{{ homepage }}" rel="nofollow noopener" title="Homepage von {{ message.author }}"><svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-link"></use></svg><span class="visually-hidden">Homepage von {{ message.author }}</span></a>
         {%- endif %}
 
         <span class="date">
@@ -89,7 +89,7 @@
 
   {%- if let Some(site) = problematic_site %}
   <p class="cf-problematic-site">
-    <svg aria-hidden="true" focusable="false" class="problematic-site-icon" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-problematic-site"></use></svg>
+    <svg aria-hidden="true" class="problematic-site-icon" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#svg-problematic-site"></use></svg>
     <a href="{{ site }}" rel="nofollow noopener noreferrer">Problematische Seite</a>
   </p>
   {%- endif %}

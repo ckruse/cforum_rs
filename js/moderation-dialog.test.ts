@@ -16,10 +16,8 @@ const icons = (deleted: boolean): string =>
 const thread = (deleted: boolean): string => `
   <article class="cf-thread threadlist" id="t1">
     <header class="cf-message-header${deleted ? " deleted" : ""}" id="m1">
-      <div class="message-body">
-        <span class="message-icons">${icons(deleted)}</span>
-        <a class="message-link" href="${THREAD}/1">Thema</a>
-      </div>
+      <span class="message-icons">${icons(deleted)}</span>
+      <a class="message-link" href="${THREAD}/1">Thema</a>
     </header>
   </article>`;
 

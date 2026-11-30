@@ -1,14 +1,14 @@
 {% macro action_form(action) -%}
   {%- if action.get -%}
   <a class="icon-button" href="{{ action.url }}" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
+    <svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
     <span class="visually-hidden">{{ action.label }}</span>
   </a>
   {%- else -%}
   <form method="post" action="{{ action.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
     <button type="submit" class="icon-button" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
-      <svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
+      <svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
       <span class="visually-hidden">{{ action.label }}</span>
     </button>
   </form>
@@ -16,48 +16,44 @@
 {%- endmacro %}
 
 {% if first %}<header{% else %}<div{% endif %} class="cf-message-header {{ classes }}" id="{{ id_prefix }}m{{ message.message_id }}">
-  <div class="message-body">
-    {%- if let Some(forum) = forum_plate %}
-    <a class="cf-thread-forum-plate" href="{{ paths::forum_url(ctx, Some(forum)) }}">{{ forum.short_name }}</a>
-    {%- endif %}
+  {%- if let Some(forum) = forum_plate %}
+  <a class="cf-thread-forum-plate" href="{{ paths::forum_url(ctx, Some(forum)) }}">{{ forum.short_name }}</a>
+  {%- endif %}
 
-    {%- if no_answer %}
-    <span class="no-answer" title="Beitrag geschlossen, Antworten nicht erlaubt"><svg aria-hidden="true" focusable="false" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
-    {%- endif %}
+  {%- if no_answer %}
+  <span class="no-answer" title="Beitrag geschlossen, Antworten nicht erlaubt"><svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
+  {%- endif %}
 
-    {%- if !message_actions.is_empty() %}
-    <span class="message-icons">
-      {%- for action in message_actions %}
-      {{ action_form(action) }}
-      {%- endfor %}
+  {%- if !message_actions.is_empty() %}
+  <span class="message-icons">
+    {%- for action in message_actions %}
+    {{ action_form(action) }}
+    {%- endfor %}
+  </span>
+  {%- endif %}
+
+  <a class="message-link" href="{{ url }}"{% if let Some(current) = current %} aria-current="{{ current }}"{% endif %}>
+    {%- if show_subject -%}
+      {% if first %}<h{{ heading_level }} class="subject-heading" id="{{ id_prefix }}m{{ message.message_id }}-title">{% endif %}<span class="subject" id="{{ id_prefix }}m{{ message.message_id }}-subject">{% if message.draft %}Entwurf: {% endif %}{{ message.subject }}</span>{% if first %}</h{{ heading_level }}>{% endif %}
+    {%- endif %}
+    <span class="details">
+      {#- the space goes before each tag, none trails the date -#}
+      <span class="author{% if original_poster %} original-poster{% endif %}">
+        {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+        {{ message.author }}</span>
+      <time datetime="{{ helpers::iso_datetime(message.created_at) }}">{{ helpers::posting_date(ctx, message.created_at) }}</time>
+      {%- for tag in tags %} <span class="cf-tag">{{ tag.tag_name }}</span>{% endfor -%}
     </span>
-    {%- endif %}
-
-    <div class="message-main">
-      <a class="message-link" href="{{ url }}"{% if let Some(current) = current %} aria-current="{{ current }}"{% endif %}>
-        {%- if show_subject -%}
-          {% if first %}<h{{ heading_level }} class="subject-heading" id="{{ id_prefix }}m{{ message.message_id }}-title">{% endif %}<span class="subject" id="{{ id_prefix }}m{{ message.message_id }}-subject">{% if message.draft %}Entwurf: {% endif %}{{ message.subject }}</span>{% if first %}</h{{ heading_level }}>{% endif %}
-        {%- endif %}
-        <span class="details">
-          {#- the space goes before each tag, none trails the date -#}
-          <span class="author{% if original_poster %} original-poster{% endif %}">
-            {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
-            {{ message.author }}</span>
-          <time datetime="{{ helpers::iso_datetime(message.created_at) }}">{{ helpers::posting_date(ctx, message.created_at) }}</time>
-          {%- for tag in tags %} <span class="cf-tag">{{ tag.tag_name }}</span>{% endfor -%}
-        </span>
-        {%- if !status.is_empty() %}<span class="visually-hidden"> ({{ status }})</span>{% endif -%}
-      </a>
-    {#- no whitespace: on small screens votes and count must not wrap away from the text -#}
-    </div><span class="num-infos"><span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
-      {%- if let Some(count) = count -%}
-        <span class="num-messages">{{ count }}<span class="visually-hidden"> {% if *count == 1 %}Nachricht{% else %}Nachrichten{% endif %} im Thread</span></span>
-      {%- endif -%}
-      {%- if let Some(unread) = unread -%}
-        <span class="num-unread">{{ unread }}<span class="visually-hidden"> ungelesen</span></span>
-      {%- endif -%}
-    </span>
-  </div>
+    {%- if !status.is_empty() %}<span class="visually-hidden"> ({{ status }})</span>{% endif -%}
+  {#- no whitespace: on small screens votes and count must not wrap away from the text -#}
+  </a><span class="num-infos"><span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+    {%- if let Some(count) = count -%}
+      <span class="num-messages">{{ count }}<span class="visually-hidden"> {% if *count == 1 %}Nachricht{% else %}Nachrichten{% endif %} im Thread</span></span>
+    {%- endif -%}
+    {%- if let Some(unread) = unread -%}
+      <span class="num-unread">{{ unread }}<span class="visually-hidden"> ungelesen</span></span>
+    {%- endif -%}
+  </span>
 
   {%- if !thread_actions.is_empty() %}
   <span class="thread-icons">
