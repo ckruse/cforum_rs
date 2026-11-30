@@ -13,6 +13,7 @@ import {
   editorSelector,
   eventMapSelector,
   flagFormSelector,
+  foldQuotesSelector,
   groupMemberSearchSelector,
   groupRowsSelector,
   messageVotingSelector,
@@ -125,6 +126,10 @@ if (document.querySelector(nestedSelector)) {
 
 if (document.querySelector(nestedFoldSelector)) {
   void import("./nested-fold").then(({ setupNestedFold }) => setupNestedFold());
+}
+
+if (document.querySelector(foldQuotesSelector)) {
+  void import("./fold-quotes").then(({ setupFoldQuotes }) => setupFoldQuotes());
 }
 
 if (document.querySelector(nestedMarkReadSelector)) {
