@@ -17,7 +17,7 @@
   <h1 id="edit-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
   <nav class="cf-button-nav-list" aria-label="Abschnitte">
@@ -133,7 +133,7 @@
       {{ form::checkbox("fold_read_nested", "gelesene Beiträge in der verschachtelten Ansicht einklappen", value("fold_read_nested"), "yes", "no") }}
       {{ form::checkbox("fold_quotes", "Zitate einklappen", value("fold_quotes"), "yes", "no") }}
       {{ form::checkbox("mark_nested_read_via_js", "Beiträge in der verschachtelten Ansicht beim Lesen als gelesen markieren", value("mark_nested_read_via_js"), "yes", "no") }}
-      {{ form::checkbox("hide_subjects_unchanged", "unveränderte Betreffs ausblenden", value("hide_subjects_unchanged"), "yes", "no") }}
+      {{ form::checkbox("hide_subjects_unchanged", "unveränderte Betreffe ausblenden", value("hide_subjects_unchanged"), "yes", "no") }}
       {{ form::checkbox("hide_repeating_tags", "wiederholte Tags ausblenden", value("hide_repeating_tags"), "yes", "no") }}
       {{ form::checkbox("mark_suspicious", "verdächtige Namen markieren", value("mark_suspicious"), "yes", "no") }}
       {{ choice("sort_threads", "Threads sortieren", [("newest-first", "neueste Aktivität zuerst"), ("descending", "neueste zuerst"), ("ascending", "älteste zuerst")]) }}

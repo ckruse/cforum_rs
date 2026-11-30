@@ -205,7 +205,7 @@ async fn admin_create_rejects_invalid_forums(pool: PgPool) {
         let body = super::body_text(response).await;
 
         assert!(body.contains(message), "{slug}/{permission}");
-        assert!(body.contains("Es ist etwas schief gelaufen!"));
+        assert!(body.contains("Es ist etwas schiefgelaufen!"));
     }
 
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM forums")

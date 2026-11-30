@@ -43,7 +43,7 @@
   {% if !error_list("form").is_empty() %}
     <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
   {% else if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
   <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">

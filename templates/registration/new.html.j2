@@ -6,7 +6,7 @@
   <h1 id="registration-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Uups, es ist etwas schief gegangen! Bitte überprüfen Sie die Fehler unten.</div>
+    <div class="cf-error cf-alert" role="alert">Uups, es ist etwas schiefgegangen! Bitte überprüfen Sie die Fehler unten.</div>
   {% endif %}
 
   <form class="cf-form" method="post" action="{{ paths::new_registration_url(ctx) }}" aria-labelledby="registration-title">

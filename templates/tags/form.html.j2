@@ -8,7 +8,7 @@
   <h1 id="tag-form-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie den <a href="#{{ field_id("tag_name") }}">Namen</a>.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie den <a href="#{{ field_id("tag_name") }}">Namen</a>.</div>
   {% endif %}
 
   <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="tag-form-title">

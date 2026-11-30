@@ -11,7 +11,7 @@
     <div class="cf-error cf-alert" role="alert">
       {%- let base = error_list("base") -%}
       {%- if base.is_empty() -%}
-        Es ist etwas schief gelaufen! Bitte prüfen Sie die untenstehenden Fehler.
+        Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.
       {%- else -%}
         {%- for message in base %}{{ message }}{% endfor -%}
       {%- endif -%}

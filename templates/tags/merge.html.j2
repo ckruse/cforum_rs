@@ -8,7 +8,7 @@
   <h1 id="merge-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie das <a href="#{{ field_id("existing_tag_id") }}">Ziel-Tag</a>.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie das <a href="#{{ field_id("existing_tag_id") }}">Ziel-Tag</a>.</div>
   {% endif %}
 
   <p id="merge-help">Alle {{ tag.num_messages }} Beiträge und alle Synonyme von „{{ tag.tag_name }}“ werden auf das gewählte Tag übertragen. „{{ tag.tag_name }}“ wird danach gelöscht und als Synonym des gewählten Tags angelegt.</p>

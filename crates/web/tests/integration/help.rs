@@ -62,7 +62,7 @@ async fn lists_moderators(pool: PgPool) {
 
     let body = super::body_text(response).await;
 
-    assert!(body.contains("Zur Zeit gibt es 3 Moderatoren:"));
+    assert!(body.contains("Zurzeit gibt es 3 Moderatoren:"));
     assert!(body.contains("> Chefin</a>"));
     assert!(body.contains("> Gruppenmod</a>"));
     assert!(body.contains("> Medaillenmod</a>"));

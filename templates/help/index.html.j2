@@ -74,9 +74,9 @@
       <h2 class="cf-heading" id="moderators-title">Moderatoren des SELFHTML-Forums</h2>
 
       {%- if moderators.is_empty() %}
-      <p class="cf-no-data">Zur Zeit gibt es keine Moderatoren.</p>
+      <p class="cf-no-data">Zurzeit gibt es keine Moderatoren.</p>
       {%- else %}
-      <p>Zur Zeit gibt es {{ moderators.len() }} {% if moderators.len() == 1 %}Moderator{% else %}Moderatoren{% endif %}:</p>
+      <p>Zurzeit gibt es {{ moderators.len() }} {% if moderators.len() == 1 %}Moderator{% else %}Moderatoren{% endif %}:</p>
 
       <ul class="cf-help-moderators" role="list">
         {%- for moderator in moderators %}

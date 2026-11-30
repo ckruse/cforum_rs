@@ -184,7 +184,7 @@ const SECTIONS: &[Section] = &[
         id: "spam",
         legend: "Spam-Schutz",
         fields: &[
-            field("subject_black_list", "Gesperrte Betreffs", Kind::Lines, PATTERN_HELP),
+            field("subject_black_list", "Gesperrte Betreffe", Kind::Lines, PATTERN_HELP),
             field("url_black_list", "Gesperrte URLs", Kind::Lines, PATTERN_HELP),
             field("content_black_list", "Gesperrte Inhalte", Kind::Lines, PATTERN_HELP),
             field("nick_black_list", "Gesperrte Benutzernamen", Kind::Lines, PATTERN_HELP),

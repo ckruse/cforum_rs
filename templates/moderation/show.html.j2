@@ -15,7 +15,7 @@
 
   {% if !errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">
-      Es ist etwas schief gelaufen! Bitte prüfen Sie:
+      Es ist etwas schiefgelaufen! Bitte prüfen Sie:
       <ul>
         {%- if !error_list("resolution_action").is_empty() %}<li><a href="#resolution_action">Aktion</a></li>{% endif %}
         {%- if !error_list("reason").is_empty() %}<li><a href="#reason-{{ reasons[0].as_str() }}">öffentlichen Grund</a></li>{% endif %}

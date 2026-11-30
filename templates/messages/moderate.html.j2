@@ -8,7 +8,7 @@
   <h1 id="moderate-title">{{ title }}</h1>
 
   {% if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen! Bitte prüfen Sie den <a href="#{% if error_list("reason").is_empty() %}custom_reason{% else %}reason-off-topic{% endif %}">Grund</a>.</div>
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie den <a href="#{% if error_list("reason").is_empty() %}custom_reason{% else %}reason-off-topic{% endif %}">Grund</a>.</div>
   {% endif %}
 
   <p id="moderate-details">{{ details }}</p>
