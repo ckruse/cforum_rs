@@ -33,6 +33,11 @@
     font-weight: bold;
     text-decoration: none;
     white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
   }
 
   .subject {
@@ -119,6 +124,11 @@
       block-size: 1em;
       fill: currentColor;
     }
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
+    }
   }
 
   .cf-tags-list {
@@ -138,6 +148,11 @@
     background: var(--thread-tag);
     color: var(--thread-tag-fg);
     font-size: 0.85em;
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
+    }
   }
 
   .cf-posting-state {

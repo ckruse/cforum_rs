@@ -27,6 +27,11 @@
     border-radius: var(--radius-small);
     background: var(--thread-tag);
     color: var(--thread-tag-fg);
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
+    }
   }
 
   .cnt {

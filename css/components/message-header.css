@@ -19,13 +19,13 @@
     color: var(--thread-accent);
     text-decoration: none;
 
-    &:hover .subject,
-    &:focus-visible .subject {
+    &:hover :is(.subject, .author, time, .cf-tag),
+    &:focus-visible :is(.subject, .author, time, .cf-tag) {
       text-decoration: underline;
     }
 
-    &:hover .subject,
-    &:active .subject {
+    &:hover :is(.subject, .author, time, .cf-tag),
+    &:active :is(.subject, .author, time, .cf-tag) {
       color: var(--active-link);
       text-decoration: underline;
     }
@@ -33,7 +33,12 @@
 
   .subject {
     font-weight: bold;
+  }
 
+  .subject,
+  .author,
+  time,
+  .cf-tag {
     @media (prefers-reduced-motion: no-preference) {
       transition: var(--link-transition);
     }
@@ -63,6 +68,11 @@
     font-weight: bold;
     text-decoration: none;
     white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
   }
 
   .avatar {
@@ -103,6 +113,14 @@
 
   .suspicious .author {
     text-decoration: underline wavy;
+  }
+
+  .deleted .message-link:is(:hover, :focus-visible, :active) :is(.subject, .author, time) {
+    text-decoration-line: underline line-through;
+  }
+
+  .suspicious .message-link:is(:hover, :focus-visible, :active) .author {
+    text-decoration-style: wavy;
   }
 
   .active {
