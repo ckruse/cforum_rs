@@ -117,7 +117,7 @@ impl WorkerJob<AppState> for EmailChangeMailerJob {
                 to_email,
                 to_name: user.username,
                 bcc_sender: false,
-                subject: "Ihr Link, um die neue Email-Adresse zu bestätigen".to_owned(),
+                subject: "Ihr Link, um die neue E-Mail-Adresse zu bestätigen".to_owned(),
                 html,
                 text,
             })

@@ -1,7 +1,7 @@
 Hallo {{ username }}!
 
 {% if rogue -%}
-Jemand hat versucht, ein Benutzerkonto für das SELFHTML Forum mit dieser Email-Adresse zu erstellen.
+Jemand hat versucht, ein Benutzerkonto für das SELFHTML Forum mit dieser E-Mail-Adresse zu erstellen.
 
 {% if let Some(url) = url -%}
 Wenn Sie das waren, können Sie Ihren existierenden Account über den Link unten bestätigen:
@@ -13,7 +13,7 @@ Wenn Sie das Passwort vergessen haben, können Sie es über den Link unten zurü
 {{ reset_url }}
 {%- endif %}
 
-Wenn Sie diese Email nicht ausgelöst haben, können Sie sie einfach ignorieren.
+Wenn Sie diese E-Mail nicht ausgelöst haben, können Sie sie einfach ignorieren.
 {%- else -%}
 {% if let Some(url) = url -%}
 Sie können Ihr Benutzerkonto über den Link unten bestätigen:

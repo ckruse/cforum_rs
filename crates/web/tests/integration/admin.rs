@@ -532,7 +532,7 @@ async fn admin_create_rejects_invalid_data(pool: PgPool) {
 
     assert!(body.contains("<title>Fehler: Neuer Benutzer"));
     assert!(body.contains("Der Benutzername ist bereits vergeben!"));
-    assert!(body.contains("Die Email-Adresse ist bereits vergeben!"));
+    assert!(body.contains("Die E-Mail-Adresse ist bereits vergeben!"));
     assert!(body.contains("Das Passwort muss mindestens 12 Zeichen lang sein!"));
     assert!(body.contains(r##"<a href="#user_username">Benutzername</a>"##));
 }

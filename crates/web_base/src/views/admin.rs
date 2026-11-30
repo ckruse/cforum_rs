@@ -480,7 +480,7 @@ pub fn act_label(relation: &str, act: &str) -> String {
 
 const USER_COLUMNS: [(AdminColumn, &str, bool); 8] = [
     (AdminColumn::Username, "Benutzername", false),
-    (AdminColumn::Email, "Email-Adresse", false),
+    (AdminColumn::Email, "E-Mail-Adresse", false),
     (AdminColumn::Score, "Punkte", true),
     (AdminColumn::Activity, "Aktivität (30 Tage)", true),
     (AdminColumn::CreatedAt, "Registriert", false),

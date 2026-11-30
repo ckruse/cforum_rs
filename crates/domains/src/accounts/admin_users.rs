@@ -305,7 +305,7 @@ pub async fn validate_admin_user(
     validate_email(&mut errors, "email", data.email.trim());
 
     if email_taken(data.email.trim(), except, &mut *db).await? {
-        errors.add("email", "Die Email-Adresse ist bereits vergeben!");
+        errors.add("email", "Die E-Mail-Adresse ist bereits vergeben!");
     }
 
     if except.is_none() || data.changes_password() {
@@ -322,7 +322,7 @@ fn unique_violation(err: &sqlx::Error) -> Option<CoreError> {
 
     let (field, message) = match db_err.constraint() {
         Some("users_username_idx") => ("username", "Der Benutzername ist bereits vergeben!"),
-        Some("users_email_idx") => ("email", "Die Email-Adresse ist bereits vergeben!"),
+        Some("users_email_idx") => ("email", "Die E-Mail-Adresse ist bereits vergeben!"),
         _ => return None,
     };
 

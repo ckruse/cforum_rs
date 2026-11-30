@@ -75,9 +75,9 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
             "Der Benutzername darf höchstens 60 Zeichen lang sein!",
         ),
         ("username", "LEIA", "luke@example.org", "Der Benutzername ist bereits vergeben!"),
-        ("email", "luke", "", "Bitte geben Sie eine Email-Adresse an!"),
-        ("email", "luke", "luke.example.org", "Bitte geben Sie eine gültige Email-Adresse an!"),
-        ("email", "luke", long_email.as_str(), "Die Email-Adresse darf höchstens 255 Zeichen lang sein!"),
+        ("email", "luke", "", "Bitte geben Sie eine E-Mail-Adresse an!"),
+        ("email", "luke", "luke.example.org", "Bitte geben Sie eine gültige E-Mail-Adresse an!"),
+        ("email", "luke", long_email.as_str(), "Die E-Mail-Adresse darf höchstens 255 Zeichen lang sein!"),
     ];
 
     for (field, username, email, message) in cases {

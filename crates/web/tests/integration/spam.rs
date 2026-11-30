@@ -123,7 +123,7 @@ async fn submissions_without_valid_form_cookie_look_like_success_but_do_nothing(
     assert_eq!(StatusCode::SEE_OTHER, resend.status());
     assert_eq!(Some(ROOT), super::location(&resend));
     assert_eq!(
-        Some(json!("Falls ein Benutzerkonto mit dieser Email existiert, wurde die Bestätigungsemail verschickt!")),
+        Some(json!("Falls ein Benutzerkonto mit dieser E-Mail existiert, wurde die Bestätigungs-E-Mail verschickt!")),
         super::flash(&app.store, &resend).await
     );
 
@@ -135,7 +135,7 @@ async fn submissions_without_valid_form_cookie_look_like_success_but_do_nothing(
     assert_eq!(StatusCode::SEE_OTHER, reset.status());
     assert_eq!(Some(ROOT), super::location(&reset));
     assert_eq!(
-        Some(json!("Sofern der Account existiert wurde die Email verschickt!")),
+        Some(json!("Sofern der Account existiert, wurde die E-Mail verschickt!")),
         super::flash(&app.store, &reset).await
     );
 

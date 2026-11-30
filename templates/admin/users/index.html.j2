@@ -11,7 +11,7 @@
   <search class="cf-users-search">
     <form class="cf-form cf-search-form" method="get" action="{{ cf_domains::paths::admin_users_url(ctx.config) }}" aria-label="Benutzer suchen">
       <div class="cf-cgroup">
-        <label for="user-search">Benutzername oder Email-Adresse</label>
+        <label for="user-search">Benutzername oder E-Mail-Adresse</label>
         <input type="search" id="user-search" name="s" value="{{ term }}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
       </div>
 
@@ -47,7 +47,7 @@
             </a>
             {%- if user.admin %} <span class="cf-admin-tag">Admin</span>{% endif -%}
             </th>
-            <td role="cell" class="email"><span class="cell-label" aria-hidden="true">Email-Adresse: </span>
+            <td role="cell" class="email"><span class="cell-label" aria-hidden="true">E-Mail-Adresse: </span>
               {%- if let Some(email) = user.email %}<a href="mailto:{{ email }}">{{ email }}</a>{% else %}<span class="cf-admin-system">keine</span>{% endif -%}
             </td>
             <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Punkte: </span>{{ helpers::number(user.score) }}</td>

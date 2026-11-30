@@ -85,7 +85,7 @@ pub async fn create(
     }
 
     session
-        .insert("flash", "Sofern der Account existiert wurde die Email verschickt!")
+        .insert("flash", "Sofern der Account existiert, wurde die E-Mail verschickt!")
         .await?;
 
     if let FormCheck::Rejected(reason) = form_check {

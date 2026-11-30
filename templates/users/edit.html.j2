@@ -62,14 +62,14 @@
       <h2 id="user-information-title">Benutzer-Informationen</h2>
 
       {{ form::text_field("username", "Benutzername", value("username"), "text", 60, "", true, "", "autocomplete=\"username\"") }}
-      {{ form::text_field("user_email", "Email-Adresse", value("user_email"), "email", 255, "", true, email_help(), "autocomplete=\"email\"") }}
+      {{ form::text_field("user_email", "E-Mail-Adresse", value("user_email"), "email", 255, "", true, email_help(), "autocomplete=\"email\"") }}
     </section>
 
     {%- if shows("email") %}
     <section id="personal-information" aria-labelledby="personal-information-title">
       <h2 id="personal-information-title">Persönliche Informationen</h2>
 
-      {{ form::text_field("email", "Öffentliche Email-Adresse", value("email"), "email", 0, "mail@example.com", false, "", "") }}
+      {{ form::text_field("email", "Öffentliche E-Mail-Adresse", value("email"), "email", 0, "mail@example.com", false, "", "") }}
       {{ form::text_field("url", "Homepage", value("url"), "url", 0, "https://example.com/", false, "", "") }}
       {%- if shows("norelnofollow") %}
       {{ form::checkbox("norelnofollow", "rel=nofollow von meiner Homepage-URL entfernen", value("norelnofollow"), "yes", "no") }}

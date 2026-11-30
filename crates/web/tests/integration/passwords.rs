@@ -64,7 +64,7 @@ async fn reset_request_does_not_reveal_accounts(pool: PgPool) {
         assert_eq!(StatusCode::SEE_OTHER, response.status());
         assert_eq!(Some(ROOT), super::location(response));
         assert_eq!(
-            Some(json!("Sofern der Account existiert wurde die Email verschickt!")),
+            Some(json!("Sofern der Account existiert, wurde die E-Mail verschickt!")),
             super::flash(&app.store, response).await
         );
     }

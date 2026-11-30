@@ -204,7 +204,7 @@ pub async fn update(
             session
                 .insert(
                     "flash",
-                    "Das Profil wurde gespeichert. Die neue Email-Adresse wird übernommen, sobald sie über den Link \
+                    "Das Profil wurde gespeichert. Die neue E-Mail-Adresse wird übernommen, sobald sie über den Link \
                      in der Mail bestätigt wurde.",
                 )
                 .await?;
@@ -233,9 +233,9 @@ pub async fn confirm_email(
     effects.apply(&state).await;
 
     let flash = match confirmation {
-        EmailConfirmation::Confirmed(_) => "Die neue Email-Adresse wurde bestätigt.",
+        EmailConfirmation::Confirmed(_) => "Die neue E-Mail-Adresse wurde bestätigt.",
 
-        EmailConfirmation::Taken => "Die Email-Adresse wird bereits von einem anderen Benutzerkonto verwendet.",
+        EmailConfirmation::Taken => "Die E-Mail-Adresse wird bereits von einem anderen Benutzerkonto verwendet.",
         EmailConfirmation::Invalid => "Der Bestätigungslink ist ungültig oder abgelaufen.",
     };
 

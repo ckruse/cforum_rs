@@ -233,7 +233,7 @@ pub async fn new_resend(ctx: Ctx, cookies: Cookies) -> impl IntoResponse {
 
     Resend {
         ctx,
-        title: "Bestätigungsemail erneut versenden",
+        title: "Bestätigungs-E-Mail erneut versenden",
         email: "",
     }
 }
@@ -264,7 +264,7 @@ pub async fn resend(
     }
 
     session
-        .insert("flash", "Falls ein Benutzerkonto mit dieser Email existiert, wurde die Bestätigungsemail verschickt!")
+        .insert("flash", "Falls ein Benutzerkonto mit dieser E-Mail existiert, wurde die Bestätigungs-E-Mail verschickt!")
         .await?;
 
     Ok(Redirect::to(&paths::root_url(&ctx)).into_response())

@@ -156,7 +156,7 @@ impl From<UserForm> for AdminUserData {
 
 const FIELDS: [(&str, &str); 4] = [
     ("username", "Benutzername"),
-    ("email", "Email-Adresse"),
+    ("email", "E-Mail-Adresse"),
     ("password", "Passwort"),
     ("password_confirmation", "Passwort-Bestätigung"),
 ];

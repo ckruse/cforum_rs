@@ -226,7 +226,7 @@ async fn resend_does_not_reveal_accounts(pool: PgPool) {
         assert_eq!(StatusCode::SEE_OTHER, response.status(), "{email}");
         assert_eq!(Some(ROOT), super::location(&response), "{email}");
         assert_eq!(
-            Some(json!("Falls ein Benutzerkonto mit dieser Email existiert, wurde die Bestätigungsemail verschickt!")),
+            Some(json!("Falls ein Benutzerkonto mit dieser E-Mail existiert, wurde die Bestätigungs-E-Mail verschickt!")),
             super::flash(&app.store, &response).await,
             "{email}"
         );

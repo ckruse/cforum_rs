@@ -91,9 +91,9 @@ pub(crate) async fn validate_username(
 }
 
 pub(crate) fn validate_email(errors: &mut FieldErrors, field: &str, email: &str) {
-    validations::required(errors, field, Some(email), "Bitte geben Sie eine Email-Adresse an!");
-    validations::email_format(errors, field, Some(email), "Bitte geben Sie eine gültige Email-Adresse an!");
-    validations::max_length(errors, field, Some(email), 255, "Die Email-Adresse darf höchstens 255 Zeichen lang sein!");
+    validations::required(errors, field, Some(email), "Bitte geben Sie eine E-Mail-Adresse an!");
+    validations::email_format(errors, field, Some(email), "Bitte geben Sie eine gültige E-Mail-Adresse an!");
+    validations::max_length(errors, field, Some(email), 255, "Die E-Mail-Adresse darf höchstens 255 Zeichen lang sein!");
 }
 
 pub async fn validate_registration(

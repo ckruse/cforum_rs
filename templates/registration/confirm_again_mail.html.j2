@@ -1,7 +1,7 @@
 <p>Hallo {{ username }}!</p>
 
 {% if rogue %}
-  <p>Jemand hat versucht, ein Benutzerkonto für das <a href="{{ root_url }}">SELFHTML Forum</a> mit dieser Email-Adresse zu erstellen.</p>
+  <p>Jemand hat versucht, ein Benutzerkonto für das <a href="{{ root_url }}">SELFHTML Forum</a> mit dieser E-Mail-Adresse zu erstellen.</p>
 
   {% if let Some(url) = url %}
     <p>Wenn Sie das waren, können Sie Ihren existierenden Account über den Link unten bestätigen:</p>
@@ -13,7 +13,7 @@
     <p><a href="{{ reset_url }}">{{ reset_url }}</a></p>
   {% endif %}
 
-  <p>Wenn Sie diese Email nicht ausgelöst haben, können Sie sie einfach ignorieren.</p>
+  <p>Wenn Sie diese E-Mail nicht ausgelöst haben, können Sie sie einfach ignorieren.</p>
 {% else %}
   {% if let Some(url) = url %}
     <p>Sie können Ihr Benutzerkonto über den Link unten bestätigen:</p>
