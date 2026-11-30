@@ -264,7 +264,10 @@ pub async fn resend(
     }
 
     session
-        .insert("flash", "Falls ein Benutzerkonto mit dieser E-Mail existiert, wurde die Bestätigungs-E-Mail verschickt!")
+        .insert(
+            "flash",
+            "Falls ein Benutzerkonto mit dieser E-Mail existiert, wurde die Bestätigungs-E-Mail verschickt!",
+        )
         .await?;
 
     Ok(Redirect::to(&paths::root_url(&ctx)).into_response())
