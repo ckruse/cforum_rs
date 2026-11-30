@@ -36,8 +36,7 @@ use tower_sessions::Session;
 use crate::error::{self, WebError};
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
-use crate::paths;
-use crate::spam;
+use crate::{paths, spam};
 
 #[derive(Debug, Deserialize)]
 pub struct LoginData {
