@@ -72,7 +72,7 @@
     {#- repeats the score from the footer for sighted users only #}
     <div class="cf-voting-area top" aria-hidden="true">
       <span class="votes">{{ score }}</span>
-      <a href="{{ voting_rules_url }}" class="infos" tabindex="-1">Bewertungsregeln</a>
+      <a href="{{ voting_rules_url }}" class="infos" tabindex="-1" title="Bewertungsregeln">Bewertungsregeln</a>
     </div>
     {%- endif %}
   </header>
@@ -139,7 +139,7 @@
         {%- else %}
         <span class="vote-button vote-up unavailable" aria-hidden="true"></span>
         {%- endif %}
-        <a href="{{ voting_rules_url }}" class="infos">Informationen zu den Bewertungsregeln</a>
+        <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
       </div>
     </div>
 
