@@ -145,6 +145,27 @@ async fn upvoting_needs_the_badge_and_marks_the_button_pressed(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn voting_area_is_only_shown_to_users_who_may_vote(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let upvoter = voter(&pool, 10, &badge(&pool, BadgeType::Upvote).await).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = cf_fixtures::get(&message_path(&setup, &setup.answer))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(!body.contains("cf-voting-area bottom"), "voting shown in {body}");
+
+    let session = super::logged_in_session(&app.store, &upvoter).await;
+    let response = cf_fixtures::get(&message_path(&setup, &setup.answer))
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    let body = super::body_text(response).await;
+    assert!(body.contains("cf-voting-area bottom"), "voting missing in {body}");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn downvotes_need_a_positive_score_but_may_always_be_withdrawn(pool: PgPool) {
     let setup = setup(&pool).await;
     let badge = badge(&pool, BadgeType::Downvote).await;

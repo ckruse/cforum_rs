@@ -156,6 +156,12 @@ pub struct Voting {
     pub up: Option<VoteButton>,
 }
 
+impl Voting {
+    pub fn is_empty(&self) -> bool {
+        self.accept.is_none() && !self.accepted_marker && self.down.is_none() && self.up.is_none()
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct VotingResult {
     pub score: String,

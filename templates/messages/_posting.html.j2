@@ -69,11 +69,17 @@
     </div>
 
     {%- if controls %}
-    {#- repeats the score from the footer for sighted users only #}
+    {%- if voting.is_empty() %}
+    <div class="cf-voting-area top">
+      <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+      <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
+    </div>
+    {%- else %}
     <div class="cf-voting-area top" aria-hidden="true">
       <span class="votes">{{ score }}</span>
       <a href="{{ voting_rules_url }}" class="infos" tabindex="-1" title="Bewertungsregeln">Bewertungsregeln</a>
     </div>
+    {%- endif %}
     {%- endif %}
   </header>
 
@@ -134,6 +140,7 @@
         {%- endif %}
       </div>
 
+      {%- if !voting.is_empty() %}
       <div class="cf-voting-area bottom" role="group" aria-labelledby="m{{ message.message_id }}-votes-label">
         <span class="visually-hidden" id="m{{ message.message_id }}-votes-label">Bewertung von „{{ heading }}“</span>
         {%- if let Some(button) = voting.accept %}
@@ -154,6 +161,7 @@
         {%- endif %}
         <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
       </div>
+      {%- endif %}
     </div>
 
     {%- if !forum_links.is_empty() %}
