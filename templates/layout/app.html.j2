@@ -54,6 +54,9 @@
       {% block page_header %}
         {% include "layout/_page_header.html.j2" %}
       {% endblock %}
+      {% block main_nav %}
+        {% include "layout/_main_nav.html.j2" %}
+      {% endblock %}
 
       {% block subnav %}
         {{ crate::views::subnav::Subnav::default_for(ctx)|safe }}

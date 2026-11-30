@@ -8,6 +8,15 @@
     padding-block-start: 0;
   }
 
+  .cf-page-header {
+    grid-template-areas: "user" "logo" "subnav";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cf-page-header .cf-weblog-nav {
+    grid-area: subnav;
+  }
+
   .cf-page-header .cf-weblog-logo {
     display: flex;
     flex-wrap: wrap;

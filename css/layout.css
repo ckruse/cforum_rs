@@ -3,14 +3,13 @@
     linear-gradient(to right, var(--header-bar-start), var(--header-bar));
   border-block-start: 1px solid #0070a2;
   border-block-end: 3px double white;
-  min-height: 2.25em;
-  line-height: 2.25;
-  font-size: 1.25em;
+  min-height: 2em;
+  line-height: 2;
 
   .selflinks {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 1.5em;
+    gap: 0 1em;
     list-style: none;
     margin: 0 0.5em;
     padding: 0;
@@ -28,6 +27,8 @@
 }
 
 .cf-personallinks {
+  grid-area: user;
+
   ul {
     display: flex;
     flex-wrap: wrap;
@@ -35,7 +36,7 @@
     align-items: center;
     gap: 0.25em;
     list-style: none;
-    margin: 0 0 0.5em;
+    margin: 0;
     padding: 0;
     line-height: 1.5;
   }
@@ -133,13 +134,18 @@
 }
 
 .cf-page-header {
+  display: grid;
+  grid-template-areas: "user" "logo" "nav" "subnav";
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5em;
   margin: 0.5em;
 
   .logo {
+    grid-area: logo;
     display: flex;
     align-items: center;
     gap: 1em;
-    margin: 0 0 1em;
+    margin: 0;
   }
 
   .brand {
@@ -169,10 +175,15 @@
   }
 
   .quicklinks {
+    grid-area: nav;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1em;
     background: var(--grey-background);
     border: 1px solid var(--border);
     border-radius: var(--radius-box);
-    padding: 0 0.25em 0.25em 0.5em;
+    padding: 0 0.5em;
     align-self: start;
   }
 
@@ -182,14 +193,23 @@
     padding: 0;
   }
 
+  .quicklinks .more {
+    flex-basis: 100%;
+  }
+
+  .quicklinks[data-collapsed] .more {
+    display: none;
+  }
+
   .quicklinks li {
-    padding-block: 0.3em;
-    margin-block-start: 0.3em;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: var(--target-touch);
   }
 
   .quicklinks a {
     display: block;
-    min-height: var(--target-compact);
     color: var(--nav-link);
 
     &:hover,
@@ -207,39 +227,29 @@
     display: inline-block;
   }
 
-  .quicklinks .search input[type="search"] {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: var(--target-compact);
-    padding: 0.2em 0.5em;
-    border: 1px solid var(--grey-border);
-    border-radius: var(--radius-small);
-    font: inherit;
-
-    &::placeholder {
-      color: var(--muted);
-    }
-  }
-
-  .cf-dropdown summary {
+  .cf-nav-toggle,
+  .cf-nav-dropdown-toggle {
     display: inline-flex;
     align-items: center;
     gap: 0.25em;
-    min-height: var(--target-compact);
+    min-height: var(--target-touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--nav-link);
+    font: inherit;
     cursor: pointer;
-    list-style: none;
 
     @media (prefers-reduced-motion: no-preference) {
       transition: var(--link-transition);
     }
 
-    &::-webkit-details-marker {
-      display: none;
-    }
-
     &::after {
       content: "▾" / "";
+    }
+
+    &[aria-expanded="true"]::after {
+      content: "▴" / "";
     }
 
     &:hover,
@@ -249,12 +259,16 @@
     }
   }
 
-  .cf-dropdown details[open] > summary::after {
-    content: "▴" / "";
+  .header-search {
+    display: none;
   }
 
-  .cf-dropdown .menu {
-    padding-inline-start: 1em;
+  .cf-nav-dropdown-toggle {
+    display: none;
+  }
+
+  .cf-nav-dropdown > .cf-nav-dropdown-list {
+    flex: 1 1 100%;
   }
 
   #forum-menu li {
@@ -270,12 +284,9 @@
     align-items: center;
   }
 
-  .menu li:last-child {
-    margin-inline-end: 0;
-  }
-
   .subnav {
-    margin-block-start: 0.5em;
+    grid-area: subnav;
+    min-width: 0;
   }
 
   [aria-current="page"] {
@@ -396,17 +407,21 @@ main h1 {
 }
 
 @media (min-width: 35em) {
-  .cf-top-bar .selflinks {
-    margin-inline-start: 1.75em;
+  .cf-top-bar {
+    min-height: 2.25em;
+    line-height: 2.25;
+    font-size: 1.25em;
+
+    .selflinks {
+      gap: 0 1.5em;
+      margin-inline-start: 1.75em;
+    }
   }
 
   .cf-personallinks {
-    grid-area: user;
-
     ul {
       justify-content: flex-end;
       gap: 0.25em 1em;
-      margin: 0;
     }
 
     li {
@@ -473,11 +488,11 @@ main h1 {
   }
 
   .cf-page-header {
-    display: grid;
     grid-template-areas: "user user" "logo nav" "logo subnav";
     grid-template-columns: 160px minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
-    column-gap: 1em;
+    align-items: stretch;
+    gap: 0 1em;
     margin-block-start: 0.1em;
 
     .logo {
@@ -511,8 +526,7 @@ main h1 {
     }
 
     .quicklinks {
-      grid-area: nav;
-      padding-block-start: 0.25em;
+      padding: 0.25em 0.25em 0.25em 0.5em;
 
       ul {
         display: flex;
@@ -520,10 +534,16 @@ main h1 {
         column-gap: 1em;
       }
 
-      li {
+      .more {
+        flex-basis: auto;
+      }
+
+      &[data-collapsed] .more {
         display: flex;
-        align-items: center;
-        margin: 0;
+      }
+
+      li {
+        min-height: var(--target-compact);
         padding-block: 0.3em;
       }
 
@@ -531,26 +551,29 @@ main h1 {
         display: inline-block;
       }
 
-      .search {
-        flex: 1 1 auto;
-        padding-block: 0;
-
-        form {
-          flex: 1 1 auto;
-          text-align: end;
-        }
-
-        input[type="search"] {
-          max-width: 20em;
-          line-height: 1.25;
-        }
-      }
-
-      .cf-dropdown {
+      .cf-nav-dropdown {
         position: relative;
         min-width: 0;
 
-        .menu {
+        &:not([data-dropdown]) {
+          padding-block: 0;
+        }
+
+        > .cf-nav-dropdown-list {
+          flex: 0 1 auto;
+        }
+      }
+
+      .cf-nav-dropdown-toggle {
+        min-height: var(--target-compact);
+      }
+
+      .cf-nav-dropdown[data-dropdown] {
+        .cf-nav-dropdown-toggle {
+          display: inline-flex;
+        }
+
+        .cf-nav-dropdown-list {
           display: flex;
           position: absolute;
           z-index: 10;
@@ -566,15 +589,46 @@ main h1 {
           background: var(--grey-background);
         }
 
-        .menu li {
+        .cf-nav-dropdown-list li {
           margin: 0;
           padding: 0.25em 1em;
+        }
+
+        &[data-collapsed] .cf-nav-dropdown-list {
+          display: none;
+        }
+      }
+    }
+
+    .cf-nav-toggle {
+      display: none;
+    }
+
+    .header-search {
+      display: block;
+      flex: 1 1 10em;
+      padding-block: 0.3em;
+      text-align: end;
+
+      input[type="search"] {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 20em;
+        min-height: var(--target-compact);
+        padding: 0.2em 0.5em;
+        border: 1px solid var(--grey-border);
+        border-radius: var(--radius-small);
+        font: inherit;
+        line-height: 1.25;
+
+        &::placeholder {
+          color: var(--muted);
         }
       }
     }
 
     .subnav {
-      grid-area: subnav;
+      margin-block-start: 0.5em;
     }
   }
 

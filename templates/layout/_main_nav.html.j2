@@ -1,0 +1,48 @@
+<nav class="quicklinks" aria-label="Hauptnavigation" data-nav-collapsible>
+  {% if ctx.may_create_thread() %}
+  <ul class="primary">
+    <li><a href="{{ crate::paths::new_thread_url(ctx) }}">neuer Beitrag</a></li>
+  </ul>
+  {% endif %}
+
+  <ul class="more" id="main-nav-more">
+    <li><a href="/"{% if ctx.original_path == "/" %} aria-current="page"{% endif %}>Übersicht</a></li>
+
+    <li class="cf-nav-dropdown" data-dropdown-label="Foren">
+      <ul class="cf-nav-dropdown-list" id="forum-menu" aria-label="Foren">
+        <li>
+          <a href="{{ crate::paths::forum_url(ctx, None) }}"{% if ctx.is_forum_index(None) %} aria-current="page"{% endif %}>alle Foren</a>
+          <a class="stats" href="{{ crate::paths::forum_stats_url(ctx, None) }}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für alle Foren</span></a>
+        </li>
+        {% for forum in ctx.visible_forums %}
+          <li{% if ctx.is_current_forum(forum) %} class="active"{% endif %}>
+            <a href="{{ crate::paths::forum_url(ctx, Some(forum)) }}"{% if ctx.is_forum_index(Some(forum)) %} aria-current="page"{% endif %}>{{ forum.name }}</a>
+            <a class="stats" href="{{ crate::paths::forum_stats_url(ctx, Some(forum)) }}" title="Statistiken"><svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg#stats-icon") }}"></use></svg><span class="visually-hidden">Statistiken für {{ forum.name }}</span></a>
+          </li>
+        {% endfor %}
+      </ul>
+    </li>
+
+    {% if let Some(open) = ctx.open_moderation_entries %}
+    <li class="moderation-queue"><a href="{{ cf_domains::paths::moderation_url(ctx.config) }}"{% if ctx.original_path == "/moderation" %} aria-current="page"{% endif %}>Moderations-Queue</a> <span>(<a href="{{ cf_domains::paths::moderation_open_url(ctx.config) }}"{% if ctx.original_path == "/moderation/open" %} aria-current="page"{% endif %}>{{ open }}<span class="visually-hidden"> offene Moderations-Fälle</span></a>)</span></li>
+    {% endif %}
+    {% if ctx.is_admin() %}
+    <li class="admin"><a href="{{ cf_domains::paths::admin_url(ctx.config) }}"{% if ctx.original_path == "/admin" %} aria-current="page"{% endif %}>Administration</a></li>
+    {% endif %}
+    <li class="cites"><a href="{{ cf_domains::paths::cites_url(ctx.config) }}"{% if ctx.original_path == "/cites" %} aria-current="page"{% endif %}>Zitatesammlung</a>{% if ctx.current_user.is_some() %} <span>(<a href="{{ cf_domains::paths::cites_voting_url(ctx.config) }}"{% if ctx.original_path == "/cites/voting" %} aria-current="page"{% endif %}>{{ ctx.counts.cites }}<span class="visually-hidden"> offene Abstimmungen</span></a>)</span>{% endif %}</li>
+    <li><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == "/search" %} aria-current="page"{% endif %}>Suche</a></li>
+    <li><a href="{{ crate::paths::help_url(ctx) }}"{% if ctx.original_path == "/help" %} aria-current="page"{% endif %}>Hilfe</a></li>
+  </ul>
+
+  {% if ctx.original_path != "/search" %}
+  <search class="header-search">
+    <form method="get" action="{{ crate::paths::search_url(ctx) }}">
+      {% for section in ctx.header_search_sections %}
+      <input type="hidden" name="search[sections][]" value="{{ section }}">
+      {% endfor %}
+      <label class="visually-hidden" for="search-term-nav">Suchbegriff</label>
+      <input type="search" id="search-term-nav" placeholder="Suche" name="search[term]" enterkeyhint="search">
+    </form>
+  </search>
+  {% endif %}
+</nav>

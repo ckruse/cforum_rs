@@ -1,6 +1,7 @@
 import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
 import { report, setupErrorReporting } from "./error-reporting";
+import { setupNavToggle } from "./nav-toggle";
 import {
   activityChartSelector,
   adventAuthorSelector,
@@ -31,6 +32,7 @@ import {
 
 void setupErrorReporting();
 document.documentElement.classList.add("js");
+setupNavToggle();
 settleDrafts();
 setupAlerts();
 

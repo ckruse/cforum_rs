@@ -18,6 +18,8 @@ export const moderationDialogSelector =
   ':is(.message-icons, .admin-links) a:is([href*="/delete"], [href*="/no-answer"])';
 export const flagFormSelector = "form[data-flag-form]";
 export const passwordInputSelector = 'input[type="password"]';
+export const navCollapsibleSelector = "nav[data-nav-collapsible]";
+export const dropdownMenuSelector = "li[data-dropdown-label]";
 export const activityChartSelector = ".cf-activity-chart";
 export const highlightSelector = ".cf-posting-content code[class*='language-']";
 export const mathSelector = ".cf-posting-content code.math-source";
