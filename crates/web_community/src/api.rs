@@ -81,7 +81,7 @@ pub async fn users(
 pub async fn tags(State(state): State<AppState>) -> Result<impl IntoResponse, ApiError> {
     let choices = tags::list_suggestions(&state.pool).await?;
 
-    Ok(([(header::CACHE_CONTROL, "private, max-age=300")], Json(choices)))
+    Ok(([(header::CACHE_CONTROL, "private, max-age=60")], Json(choices)))
 }
 
 #[derive(Debug, Deserialize)]
