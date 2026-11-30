@@ -1,3 +1,4 @@
+import { activatePosting, POSTING_ACTIVATED, type PostingActivated } from "./nested-navigation";
 import { nestedFoldSelector } from "./selectors";
 
 const POSTING = "article.cf-thread-message";
@@ -49,21 +50,6 @@ const allButton = (nested: Element): (() => void) => {
   return label;
 };
 
-const activate = (nested: Element, posting: Element): void => {
-  const active = nested.querySelector(`${POSTING}.active`);
-
-  if (active && active !== posting) {
-    active.classList.remove("active");
-    active.querySelector(".permalink[aria-current]")?.removeAttribute("aria-current");
-    setFolded(active, true);
-  }
-
-  posting.classList.add("active");
-  posting.querySelector(".permalink")?.setAttribute("aria-current", "true");
-  setFolded(posting, false);
-  posting.scrollIntoView();
-};
-
 const hashTarget = (nested: Element): Element | null => {
   const id = decodeURIComponent(location.hash.slice(1));
   const target = id ? document.getElementById(id) : null;
@@ -81,9 +67,18 @@ export const setupNestedFold = (): void => {
     const target = hashTarget(nested);
     if (!target) return;
 
-    activate(nested, target);
-    label();
+    activatePosting(target);
+    target.scrollIntoView();
   };
+
+  nested.addEventListener(POSTING_ACTIVATED, (event) => {
+    const { previous } = (event as PostingActivated).detail;
+    if (!(event.target instanceof Element)) return;
+
+    if (previous && previous !== event.target) setFolded(previous, true);
+    setFolded(event.target, false);
+    label();
+  });
 
   window.addEventListener("hashchange", follow);
 

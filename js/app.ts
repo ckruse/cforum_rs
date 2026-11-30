@@ -23,6 +23,7 @@ import {
   mathSelector,
   nestedFoldSelector,
   nestedMarkReadSelector,
+  nestedSelector,
   passwordInputSelector,
   postingActionsSelector,
   scrollableSelector,
@@ -116,6 +117,10 @@ if (document.querySelector(flagFormSelector)) {
 
 if (document.querySelector(passwordInputSelector)) {
   void import("./show-password").then(({ setupShowPassword }) => setupShowPassword());
+}
+
+if (document.querySelector(nestedSelector)) {
+  void import("./nested-navigation").then(({ setupNestedNavigation }) => setupNestedNavigation());
 }
 
 if (document.querySelector(nestedFoldSelector)) {
