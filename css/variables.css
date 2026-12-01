@@ -13,6 +13,10 @@
   --header-bar-start: #3a7d9b;
   --motd-heading: #2d6886;
   --primary: #337ab7;
+  --primary-hover: #286090;
+  --primary-border: #2e6da4;
+  --primary-border-hover: #204d74;
+  --primary-fg: white;
   --focus: #2070bf;
   --input-focus: #2070bf;
   --invalid: #c82333;

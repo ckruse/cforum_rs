@@ -251,7 +251,8 @@
     }
   }
 
-  a.cf-btn {
+  a.cf-btn,
+  a.cf-primary-btn {
     text-decoration: none;
   }
 
