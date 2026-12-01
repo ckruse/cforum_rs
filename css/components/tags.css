@@ -8,6 +8,11 @@
     font-size: 0.8em;
     font-weight: normal;
   }
+
+  :where(.cf-thread) > .cf-message-header .cf-tag {
+    background: var(--thread-tag-on-grey);
+    color: var(--thread-tag-fg-on-grey);
+  }
 }
 
 .cf-counted-tags-list {
