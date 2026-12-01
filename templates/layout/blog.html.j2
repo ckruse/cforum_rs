@@ -15,19 +15,19 @@
         <img src="{{ cf_domains::paths::asset_url(ctx.config, crate::views::layout::weblog_logo(ctx.holiday())) }}" width="410" height="70" alt="{{ forum.name }}">
       </a>
     </p>
-    <a href="{{ crate::paths::blog_atom_url(ctx, forum) }}" class="atom">
-      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed ({{ forum.name }})">
-    </a>
-    <a href="{{ crate::paths::blog_rss_url(ctx, forum) }}" class="rss">
-      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed ({{ forum.name }})">
-    </a>
-    <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden" class="donate">
-      <img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/donate.svg") }}" width="60" height="15" alt="Spenden">
-    </a>
   </div>
 {% endblock %}
 
 {% block main_nav %}{% endblock %}
+
+{% block footer %}
+  {%- let feed_atom_url = crate::paths::blog_atom_url(ctx, forum) %}
+  {%- let feed_rss_url = crate::paths::blog_rss_url(ctx, forum) %}
+  {%- let feed_name = forum.name.as_str() %}
+  {%- let thread_atom_url = "" %}
+  {%- let thread_rss_url = "" %}
+  {% include "layout/_footer.html.j2" %}
+{% endblock %}
 
 {% block subnav %}
   <nav class="cf-weblog-nav" aria-label="Weblog-Navigation">

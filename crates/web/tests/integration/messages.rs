@@ -157,7 +157,7 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn thread_feeds_are_linked_in_head_and_content_but_not_in_subnav(pool: PgPool) {
+async fn thread_feeds_are_linked_in_head_and_footer_but_not_in_subnav(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
     let app = App::new(pool).await;

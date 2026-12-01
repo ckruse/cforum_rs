@@ -29,17 +29,6 @@
       max-width: 100%;
       height: auto;
     }
-
-    .atom,
-    .rss,
-    .donate {
-      display: flex;
-      align-items: center;
-
-      img {
-        display: block;
-      }
-    }
   }
 
   .cf-weblog-tags {

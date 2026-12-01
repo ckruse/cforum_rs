@@ -4,6 +4,11 @@
     <li><a href="{{ cf_domains::paths::badges_url(ctx.config) }}"{% if ctx.original_path == "/badges" %} aria-current="page"{% endif %}>Medaillen</a></li>
     <li><a href="{{ cf_domains::paths::events_url(ctx.config) }}"{% if ctx.original_path == "/events" %} aria-current="page"{% endif %}>Termine</a></li>
     <li><a href="{{ cf_domains::paths::tags_path(ctx.config) }}"{% if ctx.original_path == "/tags" %} aria-current="page"{% endif %}>Tags</a></li>
+    <li><a href="{{ feed_atom_url }}">Atom-Feed<span class="visually-hidden"> ({{ feed_name }})</span></a></li>
+    <li><a href="{{ feed_rss_url }}">RSS-Feed<span class="visually-hidden"> ({{ feed_name }})</span></a></li>
+    {%- if !thread_atom_url.is_empty() %}
+    <li>Thread-Feed: <a href="{{ thread_atom_url }}">Atom<span class="visually-hidden">-Feed dieses Threads</span></a> · <a href="{{ thread_rss_url }}">RSS<span class="visually-hidden">-Feed dieses Threads</span></a></li>
+    {%- endif %}
     <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Impressum">Impressum</a></li>
     <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Impressum#Datenschutzbestimmungen">Datenschutz</a></li>
     <li>Software: <a href="https://github.com/ckruse/cforum_rs">Classic Forum</a> V{{ cf_core::VERSION }}</li>

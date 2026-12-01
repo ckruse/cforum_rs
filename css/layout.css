@@ -175,14 +175,6 @@
     object-fit: contain;
   }
 
-  .atom,
-  .rss,
-  .donate {
-    display: none;
-    min-width: var(--target-compact);
-    min-height: var(--target-compact);
-  }
-
   .quicklinks {
     grid-area: nav;
     display: flex;
@@ -547,16 +539,6 @@ main h1 {
       width: 160px;
       height: 178px;
       max-height: none;
-    }
-
-    .atom,
-    .rss,
-    .donate {
-      display: block;
-
-      img {
-        display: block;
-      }
     }
 
     .quicklinks {
