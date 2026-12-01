@@ -12,7 +12,8 @@
   <div class="logo cf-weblog-logo">
     <p class="brand">
       <a href="{{ crate::paths::blog_url(ctx, forum) }}" class="home">
-        <img src="{{ cf_domains::paths::asset_url(ctx.config, crate::views::layout::weblog_logo(ctx.holiday())) }}" width="410" height="70" alt="{{ forum.name }}">
+        {%- let logo = crate::views::layout::weblog_logo(ctx.holiday()) %}
+        <img src="{{ cf_domains::paths::asset_url(ctx.config, logo.src) }}" width="{{ logo.width }}" height="{{ logo.height }}" alt="{{ forum.name }}">
       </a>
     </p>
   </div>

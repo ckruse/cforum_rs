@@ -102,10 +102,22 @@ pub fn forum_logo_small(holiday: Option<Holiday>) -> LogoImage {
     }
 }
 
-pub fn weblog_logo(holiday: Option<Holiday>) -> &'static str {
+pub fn weblog_logo(holiday: Option<Holiday>) -> LogoImage {
     match holiday {
-        Some(Holiday::Christmas) => "/images/selfhtml-weblog-christmas.png",
-        Some(Holiday::BlueBeanie) => "/images/selfhtml-weblog-blue-beanie.png",
-        None => "/images/selfhtml-weblog.png",
+        Some(Holiday::Christmas) => LogoImage {
+            src: "images/selfhtml-weblog-christmas.svg",
+            width: 390,
+            height: 73,
+        },
+        Some(Holiday::BlueBeanie) => LogoImage {
+            src: "images/selfhtml-weblog-blue-beanie.svg",
+            width: 368,
+            height: 70,
+        },
+        None => LogoImage {
+            src: "images/selfhtml-weblog.svg",
+            width: 362,
+            height: 58,
+        },
     }
 }
