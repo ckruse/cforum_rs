@@ -12,7 +12,7 @@
 .cf-advent-calendar {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
-  gap: var(--space);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -30,9 +30,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space);
+  gap: var(--space-2);
   min-block-size: 10rem;
-  padding: var(--space);
+  padding: var(--space-2);
   border: 1px solid var(--advent-color);
   border-radius: var(--radius-box);
   overflow-wrap: anywhere;
@@ -65,12 +65,12 @@
     flex: 1 1 auto;
 
     h3 {
-      margin-block: 0 var(--space);
+      margin-block: 0 var(--space-2);
       font-size: 1.15em;
     }
 
     p {
-      margin-block: 0 var(--space);
+      margin-block: 0 var(--space-2);
     }
 
     ul,
@@ -92,7 +92,7 @@
 .cf-advent-editor .cf-editor-preview .cf-posting-content {
   min-block-size: 10rem;
   max-inline-size: 20rem;
-  padding: var(--space);
+  padding: var(--space-2);
   border: 1px solid var(--advent-color);
   border-radius: var(--radius-box);
   overflow-wrap: anywhere;
@@ -101,7 +101,7 @@
 .cf-advent-door {
   flex: 1 1 auto;
   min-block-size: max(var(--target-touch), 6rem);
-  padding: var(--space);
+  padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-small);
   background: transparent;
