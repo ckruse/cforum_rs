@@ -1323,5 +1323,9 @@ async fn thread_tree_marks_set_message_actions(pool: PgPool) {
 
     let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&user)).await;
 
-    assert_eq!(1, body.matches("class=\"icon-button is-set\" title=\"Nicht mehr interessant\"").count());
+    assert_eq!(
+        1,
+        body.matches("class=\"icon-button is-set\" title=\"Nicht mehr interessant\"")
+            .count()
+    );
 }
