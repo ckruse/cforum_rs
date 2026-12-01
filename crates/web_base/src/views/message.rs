@@ -104,6 +104,7 @@ pub struct Control {
     pub post: bool,
     pub confirm: bool,
     pub inline_answer: bool,
+    pub primary: bool,
 }
 
 impl Control {
@@ -114,6 +115,7 @@ impl Control {
             post: false,
             confirm: false,
             inline_answer: false,
+            primary: false,
         }
     }
 
@@ -124,6 +126,7 @@ impl Control {
             post: true,
             confirm: false,
             inline_answer: false,
+            primary: false,
         }
     }
 
@@ -134,6 +137,11 @@ impl Control {
 
     fn inline_answer(mut self, inline: bool) -> Self {
         self.inline_answer = inline;
+        self
+    }
+
+    fn primary(mut self) -> Self {
+        self.primary = true;
         self
     }
 }
@@ -512,7 +520,11 @@ impl<'a> PostingBuilder<'a> {
         let mut links = Vec::new();
 
         if self.may_answer(message) {
-            links.push(Control::link("Antworten", self.message_action(message, "new")).inline_answer(true));
+            links.push(
+                Control::link("Antworten", self.message_action(message, "new"))
+                    .inline_answer(true)
+                    .primary(),
+            );
 
             if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
                 links.push(
