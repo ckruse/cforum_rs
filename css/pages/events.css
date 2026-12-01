@@ -54,7 +54,7 @@
   }
 
   section h2 {
-    margin-block: 1rem 0.5rem;
+    margin-block: var(--space-4) var(--space-2);
     font-size: 1.1em;
   }
 

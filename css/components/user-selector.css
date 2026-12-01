@@ -42,7 +42,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4em;
+  gap: 0.5em;
 
   .cf-user-selector-name {
     font-weight: bold;
@@ -51,7 +51,7 @@
 
   button {
     min-block-size: var(--target-touch);
-    margin-inline-start: 0.4em;
+    margin-inline-start: 0.5em;
   }
 }
 

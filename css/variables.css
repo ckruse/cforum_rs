@@ -50,6 +50,12 @@
   --radius-box: 0 var(--corner-box) var(--corner-box);
   --radius-small: 0 var(--corner-small) var(--corner-small);
   --space: 0.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
   --link-transition: color 0.25s ease-in-out;
 }
 

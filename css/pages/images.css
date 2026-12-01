@@ -31,7 +31,7 @@
   & .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4em;
+    gap: 0.5em;
     margin-block-start: 0.5em;
 
     & .cf-btn,

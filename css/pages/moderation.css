@@ -5,8 +5,8 @@
 }
 
 .cf-moderation-queue-entry {
-  margin-block: 1rem;
-  padding: 0.6rem 0.5rem 0.25rem;
+  margin-block: var(--space-4);
+  padding: var(--space-3) var(--space-2) var(--space-1);
   border: 1px solid var(--thread-border);
   border-radius: var(--radius-box);
   background: var(--grey-background);
@@ -22,7 +22,7 @@
   .cf-flagged-message,
   .cf-resolution {
     margin-block: 0.5em;
-    padding: 0.8em 1em 1em;
+    padding: 0.75em 1em 1em;
     border: 1px solid;
     border-radius: var(--radius-box);
     overflow-wrap: anywhere;
@@ -45,7 +45,7 @@
 
     .avatar {
       vertical-align: middle;
-      margin-inline-end: 0.2em;
+      margin-inline-end: 0.25em;
     }
   }
 

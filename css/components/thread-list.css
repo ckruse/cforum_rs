@@ -1,11 +1,11 @@
 .cf-thread-list {
-  padding-block-start: 1rem;
+  padding-block-start: var(--space-4);
 }
 
 .cf-thread-list {
   .cf-thread {
     position: relative;
-    margin-block: 0 1.2rem;
+    margin-block: 0 var(--space-4);
     border: 1px solid var(--thread-border);
     border-radius: var(--radius-box);
     background: var(--background);
@@ -14,11 +14,11 @@
   ol {
     list-style: none;
     margin: 0;
-    padding-inline-start: 0.5rem;
+    padding-inline-start: var(--space-2);
   }
 
   .cf-thread > ol {
-    padding: 0.25rem 0.5rem 0.5rem 1rem;
+    padding: var(--space-1) var(--space-2) var(--space-2) var(--space-4);
   }
 
   .cf-message-list {
@@ -43,8 +43,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    padding: 0.4rem 0.6rem;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
     color: var(--muted);
     border-style: dashed;
   }
@@ -108,7 +108,7 @@
     inset-block-start: -0.8rem;
     inset-inline-start: 0.3rem;
     display: flex;
-    gap: 0.3rem;
+    gap: var(--space-1);
     color: var(--muted);
 
     & svg {
@@ -152,17 +152,17 @@ main #content:has(.cf-thread-list):not(:has(.cf-thread-message)) > h1 {
     min-inline-size: min(var(--content-width), 100%);
     max-inline-size: calc(100% + 1rem);
     overflow-x: auto;
-    padding: 1rem 0.5rem 0.5rem;
-    margin-inline: -0.5rem;
+    padding: var(--space-4) var(--space-2) var(--space-2);
+    margin-inline: calc(-1 * var(--space-2));
   }
 
   .cf-thread-list {
     ol {
-      padding-inline-start: 1rem;
+      padding-inline-start: var(--space-4);
     }
 
     .cf-thread > ol {
-      padding: 0 0.6rem 0.5rem 4.5rem;
+      padding: 0 var(--space-3) var(--space-2) 4.5rem;
     }
 
     li.cf-message-answers {
@@ -173,7 +173,7 @@ main #content:has(.cf-thread-list):not(:has(.cf-thread-message)) > h1 {
     }
 
     ol ol ol ol ol ol ol {
-      padding-inline-start: 1rem;
+      padding-inline-start: var(--space-4);
 
       & > li.cf-message-answers {
         --connector-width: 0.8rem;

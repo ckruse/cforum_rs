@@ -234,12 +234,12 @@
 
 .cf-score-value {
   display: inline-block;
-  margin-inline-end: 0.4em;
+  margin-inline-end: 0.5em;
   white-space: nowrap;
 }
 
 .cf-score-count {
-  margin-inline-end: 0.2em;
+  margin-inline-end: 0.25em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -248,7 +248,7 @@
 .cf-score-down {
   display: inline-block;
   min-inline-size: 2em;
-  padding-inline: 5px;
+  padding-inline: var(--space-1);
   line-height: 2em;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -436,7 +436,7 @@
   inset-block-end: -0.25em;
   inset-inline-end: -0.4em;
   min-inline-size: 1.5em;
-  padding: 0.1em 0.3em;
+  padding: 0.1em 0.25em;
   font-size: 0.75em;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
