@@ -1286,3 +1286,42 @@ async fn mark_nested_read_via_js_leaves_nested_view_unread(pool: PgPool) {
     assert!(!body.contains("data-mark-read"));
     assert_eq!(vec![answer.message_id], read_ids(&pool, &user).await);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn thread_tree_hides_zero_scores(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .content("Inhalt der Antwort")
+        .upvotes(2)
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), None).await;
+    let tree = &body[body.find("id=\"thread-tree\"").unwrap_or_default()..];
+
+    assert_eq!(1, tree.matches("<span class=\"votes\">").count());
+    assert!(tree.contains("<span class=\"votes\"><span aria-hidden=\"true\">2</span>"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn thread_tree_marks_set_message_actions(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .content("Inhalt der Antwort")
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    cf_domains::messages::mark_interesting(user.user_id, answer.message_id, &pool)
+        .await
+        .unwrap();
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&user)).await;
+
+    assert_eq!(1, body.matches("class=\"icon-button is-set\" title=\"Nicht mehr interessant\"").count());
+}

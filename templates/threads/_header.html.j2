@@ -1,13 +1,13 @@
 {% macro action_form(action) -%}
   {%- if action.get -%}
-  <a class="icon-button" href="{{ action.url }}" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
+  <a class="icon-button{% if action.active %} is-set{% endif %}" href="{{ action.url }}" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
     <svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
     <span class="visually-hidden">{{ action.label }}</span>
   </a>
   {%- else -%}
   <form method="post" action="{{ action.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
-    <button type="submit" class="icon-button" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
+    <button type="submit" class="icon-button{% if action.active %} is-set{% endif %}" title="{{ action.label }}"{% if show_subject %} aria-describedby="{{ id_prefix }}m{{ message.message_id }}-subject"{% endif %}>
       <svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#{{ action.icon }}"></use></svg>
       <span class="visually-hidden">{{ action.label }}</span>
     </button>
@@ -22,14 +22,6 @@
 
   {%- if no_answer %}
   <span class="no-answer" title="Beitrag geschlossen, Antworten nicht erlaubt"><svg aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ paths::asset_url(ctx.config, "/images/icons.svg") }}#no-answer"></use></svg></span>
-  {%- endif %}
-
-  {%- if !message_actions.is_empty() %}
-  <span class="message-icons">
-    {%- for action in message_actions %}
-    {{ action_form(action) }}
-    {%- endfor %}
-  </span>
   {%- endif %}
 
   <a class="message-link" href="{{ url }}"{% if let Some(current) = current %} aria-current="{{ current }}"{% endif %}>
@@ -57,6 +49,14 @@
       <span class="num-unread">{{ unread }}<span class="visually-hidden"> ungelesen</span></span>
     {%- endif -%}
   </span>
+
+  {%- if !message_actions.is_empty() %}
+  <span class="message-icons">
+    {%- for action in message_actions %}
+    {{ action_form(action) }}
+    {%- endfor %}
+  </span>
+  {%- endif %}
 
   {%- if !thread_actions.is_empty() %}
   <span class="thread-icons">
