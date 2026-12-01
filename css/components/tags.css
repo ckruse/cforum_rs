@@ -1,6 +1,6 @@
 .cf-thread-list {
   .cf-tag {
-    border: 1px solid var(--thread-tag-border);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
     padding: 0.25em 0.5em;
     background: var(--thread-tag);
@@ -23,7 +23,7 @@
   .cf-tag {
     margin-inline-end: 0.25em;
     padding: 0.25em 0.5em;
-    border: 1px solid var(--thread-tag-border);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
     background: var(--thread-tag);
     color: var(--thread-tag-fg);

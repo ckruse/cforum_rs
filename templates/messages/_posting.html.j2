@@ -21,14 +21,16 @@
 <article class="cf-thread-message {{ classes }}" id="m{{ message.message_id }}" aria-labelledby="m{{ message.message_id }}-title">
   <header class="posting-header">
     <div class="posting-head">
-      {%- if let Some(plate) = forum_plate %}
-      <a class="cf-thread-forum-plate" href="{{ plate.url }}">{{ plate.name }}</a>
+      {%- if let Some(avatar) = paths::medium_avatar_url(ctx.config, message.user.as_deref()) %}
+      <img class="avatar" src="{{ avatar }}" alt="" width="40" height="40" loading="lazy">
       {%- endif %}
-      {%- if heading_visible %}
-      <h{{ level }} class="subject" id="m{{ message.message_id }}-title"><a href="{{ permalink }}">{% if message.draft %}Entwurf: {% endif %}{{ heading }}</a></h{{ level }}>
-      {%- else %}
-      <h{{ level }} class="visually-hidden" id="m{{ message.message_id }}-title">{% if message.draft %}Entwurf: {% endif %}{{ heading }}</h{{ level }}>
-      {%- endif %}
+
+      <div class="posting-title">
+        {%- if let Some(plate) = forum_plate %}
+        <a class="cf-thread-forum-plate" href="{{ plate.url }}">{{ plate.name }}</a>
+        {%- endif %}
+        <h{{ level }} class="subject" id="m{{ message.message_id }}-title"><a href="{{ permalink }}">{% if message.draft %}Entwurf: {% endif %}{{ message.subject }}</a></h{{ level }}>
+      </div>
 
       <div class="details">
         {%- if message.deleted %}
@@ -37,10 +39,7 @@
 
         <span class="author{% if original_poster %} original-poster{% endif %}">
           {%- if let Some(user) = message.user -%}
-          <a class="author-profile" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">
-            {%- if let Some(avatar) = paths::avatar_url(ctx.config, message.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
-            {{ message.author }}
-          </a>
+          <a class="author-profile" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">{{ message.author }}</a>
           {%- else -%}
           {{ message.author }}
           {%- endif -%}
@@ -142,7 +141,7 @@
 
       {%- if !voting.is_empty() %}
       <div class="cf-voting-area bottom" role="group" aria-labelledby="m{{ message.message_id }}-votes-label">
-        <span class="visually-hidden" id="m{{ message.message_id }}-votes-label">Bewertung von „{{ heading }}“</span>
+        <span class="visually-hidden" id="m{{ message.message_id }}-votes-label">Bewertung von „{{ message.subject }}“</span>
         {%- if let Some(button) = voting.accept %}
         {{ vote_button(button) }}
         {%- elif voting.accepted_marker %}

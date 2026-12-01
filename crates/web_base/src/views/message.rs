@@ -56,8 +56,6 @@ pub struct Posting<'a> {
     ctx: &'a Ctx,
     message: &'a Message,
     level: u8,
-    heading: String,
-    heading_visible: bool,
     classes: String,
     status: String,
     original_poster: bool,
@@ -272,14 +270,6 @@ impl<'a> PostingBuilder<'a> {
         let deleted = message.deleted;
         let show_body = !deleted || self.ctx.view_all_in(self.thread.forum_id) || self.deleted_body;
 
-        let heading_visible = !(self.ctx.settings.hide_subjects_unchanged == Some(true)
-            && parent.is_some_and(|p| p.subject == message.subject));
-        let heading = if heading_visible {
-            message.subject.clone()
-        } else {
-            format!("Antwort von {}", message.author)
-        };
-
         let original_poster = !first && is_original_poster(self.root, message);
         let (mut classes, mut status) =
             message_classes(self.ctx, message, first, original_poster, first && self.has_accepted);
@@ -348,8 +338,6 @@ impl<'a> PostingBuilder<'a> {
             ctx: self.ctx,
             message,
             level,
-            heading,
-            heading_visible,
             classes: classes.join(" "),
             status: status.join(", "),
             original_poster,

@@ -1,11 +1,11 @@
 .cf-posting-content {
   margin-block: var(--space-2);
   padding: var(--space-3) var(--space-2) var(--space-4);
-  border: 1px solid var(--posting-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-box);
   background: var(--posting-background);
   color: var(--posting-fg);
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-wrap: anywhere;
   hyphens: auto;
 
@@ -177,12 +177,7 @@
 }
 
 .cf-problematic-site {
-  margin-block: 0.5rem -0.5rem;
-  padding: 0.8rem 0.5rem 1rem;
-  border: 1px solid var(--posting-border);
-  border-block-end: none;
-  border-radius: 0 var(--corner-box) 0 0;
-  background: var(--posting-background);
+  margin-block: var(--space-2);
   font-size: 0.9em;
 
   svg {
@@ -191,10 +186,13 @@
     vertical-align: middle;
     fill: var(--active-link);
   }
+}
 
-  & + .cf-posting-content {
-    border-start-end-radius: 0;
-  }
+.cf-thread-message .cf-posting-content {
+  padding-inline: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
 }
 
 .archived .cf-posting-content {
@@ -210,7 +208,7 @@
     hyphens: manual;
   }
 
-  .cf-problematic-site {
-    padding-inline: 1rem;
+  .cf-thread-message .cf-posting-content {
+    padding-inline: 0;
   }
 }

@@ -49,7 +49,7 @@
   --corner-small: 0.3em;
   --radius-box: 0 var(--corner-box) var(--corner-box);
   --radius-small: 0 var(--corner-small) var(--corner-small);
-  --space: 0.5rem;
+  --radius-pill: 999px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -63,7 +63,7 @@
   :root {
     --foreground: #f2f2f2;
     --background: #1c2023;
-    --link: #4190d1;
+    --link: #4f9ad8;
     --nav-link: #84bdf4;
     --active-link: #ffa2a2;
     --muted: #9caeb9;
@@ -104,7 +104,7 @@
   :root {
     --foreground: light-dark(#222, #f2f2f2);
     --background: light-dark(white, #1c2023);
-    --link: light-dark(#2070bf, #4190d1);
+    --link: light-dark(#2070bf, #4f9ad8);
     --nav-link: light-dark(#2070bf, #84bdf4);
     --active-link: light-dark(#990909, #ffa2a2);
     --muted: light-dark(#5f6b73, #9caeb9);
@@ -152,9 +152,8 @@
 /* Message page. cforum's quote grey (#808080), vote grey (#8a9da8) and several
  * Prism colours fail WCAG AA on their backgrounds and are darkened here. */
 :root {
-  --posting-fg: #039;
-  --posting-background: #fdfcf3;
-  --posting-border: #e7c157;
+  --posting-fg: var(--foreground);
+  --posting-background: #f4f7fa;
   --quote: #5e5e5e;
   --code-fg: #0000c0;
   --code-background: white;
@@ -176,9 +175,7 @@
 
 @media screen and (prefers-color-scheme: dark) {
   :root {
-    --posting-fg: #d4e3ff;
-    --posting-background: #26281f;
-    --posting-border: #8a7430;
+    --posting-background: #232a2f;
     --quote: #b4b4b4;
     --code-fg: #b4ccff;
     --code-background: #15181a;
@@ -201,9 +198,7 @@
 
 @supports (color: light-dark(black, white)) {
   :root {
-    --posting-fg: light-dark(#039, #d4e3ff);
-    --posting-background: light-dark(#fdfcf3, #26281f);
-    --posting-border: light-dark(#e7c157, #8a7430);
+    --posting-background: light-dark(#f4f7fa, #232a2f);
     --quote: light-dark(#5e5e5e, #b4b4b4);
     --code-fg: light-dark(#0000c0, #b4ccff);
     --code-background: light-dark(white, #15181a);
