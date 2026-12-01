@@ -18,8 +18,10 @@ describe("setupNavToggle", () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <nav data-nav-collapsible>
-        <ul class="primary"><li><a href="/new">neu</a></li></ul>
-        <ul id="more"><li><a href="/">Übersicht</a></li></ul>
+        <div class="links">
+          <ul class="primary"><li><a href="/new">neu</a></li></ul>
+          <ul id="more"><li><a href="/">Übersicht</a></li></ul>
+        </div>
       </nav>`;
     setupNavToggle();
   });
@@ -58,12 +60,14 @@ describe("dropdown menus", () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <nav data-nav-collapsible>
-        <ul id="more">
-          <li id="forums" data-dropdown-label="Foren">
-            <ul id="forum-menu" aria-label="Foren"><li><a href="/all">alle Foren</a></li></ul>
-          </li>
-          <li><a id="outside" href="/cites">Zitate</a></li>
-        </ul>
+        <div class="links">
+          <ul id="more">
+            <li id="forums" data-dropdown-label="Foren">
+              <ul id="forum-menu" aria-label="Foren"><li><a href="/all">alle Foren</a></li></ul>
+            </li>
+            <li><a id="outside" href="/cites">Zitate</a></li>
+          </ul>
+        </div>
       </nav>`;
     setupNavToggle();
   });
