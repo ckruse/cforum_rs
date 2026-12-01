@@ -90,7 +90,7 @@
   align-items: center;
   gap: 1em;
   max-inline-size: 28em;
-  margin-block: var(--space) 1em;
+  margin-block: var(--space-2) 1em;
   padding: 0.75em 1em;
   border: 1px solid var(--advent-color);
   border-radius: var(--radius-box);
