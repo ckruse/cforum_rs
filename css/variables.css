@@ -35,6 +35,8 @@
   --thread-accent: #2070bf;
   --thread-author: #526878;
   --thread-tag: #e6f2f7;
+  --thread-tag-on-grey: #dbeaf1;
+  --thread-tag-fg-on-grey: #1f5a7a;
   --thread-tag-fg: #24668a;
   --thread-tag-border: #6fa3bf;
   --thread-self: #b02a04;
@@ -95,6 +97,8 @@
     --thread-accent: #84bdf4;
     --thread-author: #afc5d1;
     --thread-tag: #243d49;
+    --thread-tag-on-grey: #243d49;
+    --thread-tag-fg-on-grey: #a8d4ea;
     --thread-tag-fg: #a8d4ea;
     --thread-tag-border: #4a7488;
     --thread-self: #ffad9b;
@@ -136,6 +140,8 @@
     --thread-accent: light-dark(#2070bf, #84bdf4);
     --thread-author: light-dark(#526878, #afc5d1);
     --thread-tag: light-dark(#e6f2f7, #243d49);
+    --thread-tag-on-grey: light-dark(#dbeaf1, #243d49);
+    --thread-tag-fg-on-grey: light-dark(#1f5a7a, #a8d4ea);
     --thread-tag-fg: light-dark(#24668a, #a8d4ea);
     --thread-tag-border: light-dark(#6fa3bf, #4a7488);
     --thread-self: light-dark(#b02a04, #ffad9b);
