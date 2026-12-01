@@ -444,5 +444,5 @@
   color: var(--foreground);
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 1em;
+  border-radius: var(--radius-pill);
 }

@@ -74,10 +74,7 @@
   }
 
   .cf-thread-message.active {
-    border-color: var(--focus);
-    box-shadow:
-      0 1px 1px rgb(0 0 0 / 0.075) inset,
-      0 0 8px color-mix(in srgb, var(--focus) 60%, transparent);
+    border-inline-start: 3px solid var(--focus);
   }
 
   .cf-message-header-unfold-button {
@@ -86,7 +83,7 @@
     min-block-size: var(--target-touch);
     margin-block-start: 0.5em;
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--radius-small);
     background: transparent;
     color: inherit;
     font-size: 0.8em;

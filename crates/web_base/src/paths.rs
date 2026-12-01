@@ -19,7 +19,7 @@
 use cf_core::config::Config;
 use cf_domains::forums::Forum;
 use cf_domains::paths as domain;
-pub use cf_domains::paths::{asset_url, avatar_url};
+pub use cf_domains::paths::{asset_url, avatar_url, medium_avatar_url};
 use cf_domains::threads::Thread;
 
 use crate::middlewares::context::Ctx;

@@ -1,9 +1,9 @@
 .cf-thread-message {
   margin-block: var(--space-4);
   padding: var(--space-3) var(--space-2) var(--space-1);
-  border: 1px solid var(--thread-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-box);
-  background: var(--grey-background);
+  background: var(--posting-background);
   max-inline-size: var(--content-width);
 
   .posting-header {
@@ -14,8 +14,26 @@
   }
 
   .posting-head {
+    display: grid;
     flex: 1 1 15em;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
     min-inline-size: 0;
+
+    & > * {
+      grid-column: 2;
+    }
+
+    & > .avatar {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      inline-size: 2rem;
+      block-size: 2rem;
+      max-block-size: none;
+      margin-inline-end: var(--space-2);
+      border-radius: 50%;
+      object-fit: cover;
+    }
   }
 
   .posting-header > .cf-voting-area {
@@ -26,17 +44,25 @@
     display: inline-block;
     margin-inline-end: var(--space-2);
     padding: 0.25em 0.5em;
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
-    background: var(--muted);
-    color: var(--plate-fg);
-    font-size: 0.9em;
+    background: var(--thread-tag);
+    color: var(--thread-tag-fg);
+    font-size: 0.8em;
     font-weight: bold;
+    line-height: 1.2;
     text-decoration: none;
+    vertical-align: 0.1em;
     white-space: nowrap;
 
     &:hover,
     &:focus-visible {
       text-decoration: underline;
+    }
+
+    &:hover,
+    &:active {
+      color: var(--active-link);
     }
   }
 
@@ -143,7 +169,7 @@
   .cf-tag {
     display: inline-block;
     padding: 0 0.5em;
-    border: 1px solid var(--thread-tag-border);
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
     background: var(--thread-tag);
     color: var(--thread-tag-fg);
@@ -263,6 +289,11 @@
 @media (min-width: 35em) {
   .cf-thread-message {
     padding: var(--space-3) var(--space-4) var(--space-1);
+
+    .posting-head > .avatar {
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+    }
 
     .button-container {
       flex-direction: row;
