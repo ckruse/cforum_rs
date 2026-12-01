@@ -53,6 +53,13 @@ pub enum Holiday {
     BlueBeanie,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogoImage {
+    pub src: &'static str,
+    pub width: u16,
+    pub height: u16,
+}
+
 pub fn holiday(date: Date) -> Option<Holiday> {
     match (date.month(), date.day()) {
         (12, _) | (1, 1..=5) => Some(Holiday::Christmas),
@@ -61,18 +68,37 @@ pub fn holiday(date: Date) -> Option<Holiday> {
     }
 }
 
-pub fn forum_logo(holiday: Option<Holiday>) -> &'static str {
-    match holiday {
-        Some(Holiday::Christmas) => "/images/selfhtml-forum-weihnachtsmuetze.png",
-        Some(Holiday::BlueBeanie) => "/images/selfhtml-forum-blue-beanie.svg",
-        None => "/images/selfhtml-forum.svg",
+pub fn forum_logo(holiday: Option<Holiday>) -> LogoImage {
+    let src = match holiday {
+        Some(Holiday::Christmas) => "images/selfhtml-forum-christmas.svg",
+        Some(Holiday::BlueBeanie) => "images/selfhtml-forum-blue-beanie.svg",
+        None => "images/selfhtml-forum.svg",
+    };
+
+    LogoImage {
+        src,
+        width: 160,
+        height: 178,
     }
 }
 
-pub fn forum_logo_small(holiday: Option<Holiday>) -> &'static str {
+pub fn forum_logo_small(holiday: Option<Holiday>) -> LogoImage {
     match holiday {
-        Some(Holiday::Christmas) => "/images/selfhtml-forum-small-weihnachtsmuetze.png",
-        Some(Holiday::BlueBeanie) | None => "/images/selfhtml-forum-small.svg",
+        Some(Holiday::Christmas) => LogoImage {
+            src: "images/selfhtml-forum-small-christmas.svg",
+            width: 177,
+            height: 61,
+        },
+        Some(Holiday::BlueBeanie) => LogoImage {
+            src: "images/selfhtml-forum-small-blue-beanie.svg",
+            width: 162,
+            height: 59,
+        },
+        None => LogoImage {
+            src: "images/selfhtml-forum-small.svg",
+            width: 156,
+            height: 48,
+        },
     }
 }
 
