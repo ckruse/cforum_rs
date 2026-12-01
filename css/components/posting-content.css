@@ -1,6 +1,6 @@
 .cf-posting-content {
-  margin-block: 0.5rem;
-  padding: 0.8rem 0.5rem 1rem;
+  margin-block: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-4);
   border: 1px solid var(--posting-border);
   border-radius: var(--radius-box);
   background: var(--posting-background);
@@ -73,7 +73,7 @@
   h4,
   h5,
   h6 {
-    margin-block: 0.8em;
+    margin-block: 0.75em;
     font-weight: bold;
   }
 
@@ -108,7 +108,7 @@
   th,
   td {
     border: 1px solid;
-    padding: 0.1em 0.3em;
+    padding: 0.25em;
   }
 
   dt {
@@ -122,8 +122,8 @@
   }
 
   blockquote {
-    margin-inline: 0 0.25rem;
-    padding-inline-start: 0.5rem;
+    margin-inline: 0 var(--space-1);
+    padding-inline-start: var(--space-2);
     border-inline-start: 0.3em solid var(--thread-border);
     color: var(--quote);
   }
@@ -146,7 +146,7 @@
     display: block;
     min-block-size: var(--target-touch);
     margin-block-end: 1em;
-    padding: 0 0.5rem;
+    padding: 0 var(--space-2);
     border: none;
     background: transparent;
     color: var(--link);
@@ -206,7 +206,7 @@
 
 @media (min-width: 35em) {
   .cf-posting-content {
-    padding-inline: 1rem;
+    padding-inline: var(--space-4);
     hyphens: manual;
   }
 

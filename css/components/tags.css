@@ -2,7 +2,7 @@
   .cf-tag {
     border: 1px solid var(--thread-tag-border);
     border-radius: var(--radius-small);
-    padding: 0.15rem 0.35rem;
+    padding: 0.25em 0.5em;
     background: var(--thread-tag);
     color: var(--thread-tag-fg);
     font-size: 0.8em;
@@ -22,7 +22,7 @@
 
   .cf-tag {
     margin-inline-end: 0.25em;
-    padding: 0.15rem 0.35rem;
+    padding: 0.25em 0.5em;
     border: 1px solid var(--thread-tag-border);
     border-radius: var(--radius-small);
     background: var(--thread-tag);
@@ -36,7 +36,7 @@
 
   .cnt {
     display: inline-block;
-    padding: 0.1em 0.6em 0;
+    padding: 0.1em 0.5em 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
     color: var(--muted);

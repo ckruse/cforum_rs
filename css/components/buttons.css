@@ -2,7 +2,7 @@
 .cf-primary-btn,
 .cf-destructive-btn {
   display: inline-block;
-  padding: 6px 12px;
+  padding: var(--space-2) var(--space-3);
   margin-block-end: 0;
   min-height: var(--target-compact);
   font-family: var(--font);
@@ -89,7 +89,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.25rem;
+  padding: var(--space-1);
   cursor: pointer;
   background: transparent;
   border: 1px solid transparent;

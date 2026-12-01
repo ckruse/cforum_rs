@@ -5,7 +5,7 @@ ul.search-explanation {
 
 .cf-search-results {
   .cf-thread > .search-excerpts {
-    padding: 0.25rem 0.6rem 0.5rem;
+    padding: var(--space-1) var(--space-3) var(--space-2);
   }
 
   .search-excerpts {
@@ -15,7 +15,7 @@ ul.search-explanation {
   }
 
   .search-excerpts li + li {
-    margin-block-start: 0.25rem;
+    margin-block-start: var(--space-1);
   }
 
   .search-excerpts mark {
