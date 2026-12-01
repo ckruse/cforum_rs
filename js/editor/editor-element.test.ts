@@ -110,6 +110,12 @@ const previewHtml = (): string =>
 describe("cf-editor preview", () => {
   let requests: string[];
   let pending: (() => void)[];
+  let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+
+  const intersect = async (visible: boolean): Promise<void> => {
+    observed?.([{ isIntersecting: visible }]);
+    await vi.advanceTimersByTimeAsync(0);
+  };
 
   const respond = async (): Promise<void> => {
     for (const release of pending.splice(0)) {
@@ -133,6 +139,18 @@ describe("cf-editor preview", () => {
 
     vi.useFakeTimers();
     vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          observed = callback;
+        }
+
+        observe(): void {}
+
+        disconnect(): void {}
+      },
+    );
+    vi.stubGlobal(
       "fetch",
       vi.fn((_url: string, init: RequestInit) => {
         const { content } = JSON.parse(String(init.body)) as { content: string };
@@ -145,6 +163,7 @@ describe("cf-editor preview", () => {
     );
 
     setup('data-preview="posting"');
+    await intersect(true);
     await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
     await respond();
     requests = [];
@@ -171,6 +190,20 @@ describe("cf-editor preview", () => {
 
     expect(requests).toEqual(["running 1", "running 3"]);
     expect(previewHtml()).toBe("<p>running 3</p>");
+  });
+
+  it("waits until the preview scrolls into view", async () => {
+    await intersect(false);
+    await type(textarea(), "hidden");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+
+    expect(requests).toEqual([]);
+
+    await intersect(true);
+    await respond();
+
+    expect(requests).toEqual(["hidden"]);
+    expect(previewHtml()).toBe("<p>hidden</p>");
   });
 
   it("keeps a minimum interval between requests", async () => {
