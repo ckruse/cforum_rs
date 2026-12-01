@@ -19,6 +19,8 @@ interface Tool {
 type CounterState = "short" | "ok" | "near" | "long";
 
 const SIDE_BY_SIDE = "(min-width: 60em)";
+const PREVIEW_DEBOUNCE = 700;
+const PREVIEW_INTERVAL = 1500;
 const HELP_URL = "https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge";
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp"];
 const LANGUAGES = [
@@ -149,7 +151,10 @@ export class CfEditor extends HTMLElement {
   subjectSuggestions?: Suggestions;
   private counter!: HTMLElement;
   private previewContent?: HTMLElement;
-  private previewAbort?: AbortController;
+  private previewRendered?: string;
+  private previewRunning = false;
+  private previewDirty = false;
+  private previewStarted = 0;
   private lastAnnounced = "";
   private dropzone?: HTMLElement;
   private uploadStatus?: HTMLElement;
@@ -932,7 +937,7 @@ export class CfEditor extends HTMLElement {
     if (this.previewVisible()) {
       void this.updatePreview();
     }
-  }, 400);
+  }, PREVIEW_DEBOUNCE);
 
   private async updatePreview(): Promise<void> {
     const kind = this.previewKind;
@@ -942,11 +947,44 @@ export class CfEditor extends HTMLElement {
       return;
     }
 
-    this.previewAbort?.abort();
-    const abort = new AbortController();
-    this.previewAbort = abort;
+    if (this.previewRunning) {
+      this.previewDirty = true;
+      return;
+    }
 
-    const { renderPreview } = await import("./preview");
-    await renderPreview(target, this.textarea.value, kind, abort.signal);
+    this.previewRunning = true;
+
+    try {
+      do {
+        this.previewDirty = false;
+
+        if (this.textarea.value === this.previewRendered) {
+          continue;
+        }
+
+        const { isCached, renderPreview } = await import("./preview");
+        const pause = this.previewStarted + PREVIEW_INTERVAL - Date.now();
+
+        if (pause > 0 && !isCached(this.textarea.value, kind)) {
+          await new Promise((resolve) => setTimeout(resolve, pause));
+        }
+
+        const content = this.textarea.value;
+
+        if (content === this.previewRendered) {
+          continue;
+        }
+
+        if (!isCached(content, kind)) {
+          this.previewStarted = Date.now();
+        }
+
+        if (await renderPreview(target, content, kind)) {
+          this.previewRendered = content;
+        }
+      } while (this.previewDirty);
+    } finally {
+      this.previewRunning = false;
+    }
   }
 }
