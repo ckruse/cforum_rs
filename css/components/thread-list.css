@@ -18,7 +18,8 @@
   }
 
   .cf-thread > ol {
-    padding: var(--space-1) var(--space-2) var(--space-2) var(--space-4);
+    padding-block: var(--space-1) var(--space-2);
+    padding-inline: var(--space-4) var(--space-2);
   }
 
   .cf-message-list {
@@ -163,7 +164,8 @@
     }
 
     .cf-thread > ol {
-      padding: 0 var(--space-3) var(--space-2) 4.5rem;
+      padding-block: 0 var(--space-2);
+      padding-inline: var(--space-4) var(--space-3);
     }
 
     li.cf-message-answers {
