@@ -96,7 +96,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
                 CACHE_LONG,
             ),
         )
-        .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("images/favicon.ico")))
+        .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("favicon.ico")))
         .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
         .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")));
 
