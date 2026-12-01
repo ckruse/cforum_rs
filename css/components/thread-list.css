@@ -123,11 +123,6 @@
   }
 }
 
-main #content:has(.cf-thread-list):not(:has(.cf-thread-message)) > h1 {
-  border: 0;
-  padding-block-start: 0;
-}
-
 .cf-thread-list {
   li.cf-message-answers {
     --connector-y: 1rem;
