@@ -28,14 +28,17 @@
 }
 
 .cf-thread-nested {
+  --answer-indent-full: 1em;
+  --answer-indent-reduced: var(--space-1);
+
   .answers {
     margin: 0;
-    padding-inline-start: 1em;
+    padding-inline-start: var(--answer-indent-full);
     list-style: none;
   }
 
   .answers .answers .answers .answers .answers .answers {
-    padding-inline-start: var(--space-1);
+    padding-inline-start: var(--answer-indent-reduced);
   }
 
   .cf-thread-message.active {
@@ -85,17 +88,13 @@
 }
 
 @media (min-width: 35em) {
-  .cf-thread-nested .answers {
-    padding-inline-start: 2em;
+  .cf-thread-nested {
+    --answer-indent-full: 2em;
   }
 
   .cf-thread-nested .cf-message-header-unfold-button {
     inline-size: auto;
     min-block-size: var(--target-compact);
     padding: 0.25em 1em;
-  }
-
-  .cf-thread-nested .answers .answers .answers .answers .answers .answers {
-    padding-inline-start: var(--space-1);
   }
 }

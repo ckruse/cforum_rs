@@ -3,6 +3,9 @@
 }
 
 .cf-thread-list {
+  --answer-indent-full: 1.4rem;
+  --answer-indent-reduced: 0.4rem;
+
   .cf-thread {
     position: relative;
     margin-block: 0 var(--space-4);
@@ -14,7 +17,7 @@
   ol {
     list-style: none;
     margin: 0;
-    padding-inline-start: var(--space-2);
+    padding-inline-start: max(0px, var(--answer-indent-full) - 0.9rem);
   }
 
   .cf-thread > ol {
@@ -131,7 +134,7 @@
   }
 
   ol ol ol ol ol ol ol {
-    padding-inline-start: 0;
+    padding-inline-start: max(0px, var(--answer-indent-reduced) - 0.4rem);
 
     & > li.cf-message-answers {
       --connector-width: 0.3rem;
@@ -159,8 +162,11 @@
   }
 
   .cf-thread-list {
+    --answer-indent-full: 2.1rem;
+    --answer-indent-reduced: var(--answer-indent-full);
+
     ol {
-      padding-inline-start: var(--space-4);
+      padding-inline-start: max(0px, var(--answer-indent-full) - 1.1rem);
     }
 
     .cf-thread > ol {
@@ -176,7 +182,7 @@
     }
 
     ol ol ol ol ol ol ol {
-      padding-inline-start: var(--space-4);
+      padding-inline-start: max(0px, var(--answer-indent-reduced) - 1.1rem);
 
       & > li.cf-message-answers {
         --connector-width: 0.8rem;
