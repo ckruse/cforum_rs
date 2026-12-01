@@ -52,6 +52,7 @@ pub struct Action {
     pub label: &'static str,
     pub icon: &'static str,
     pub get: bool,
+    pub active: bool,
 }
 
 impl Action {
@@ -61,6 +62,7 @@ impl Action {
             label,
             icon,
             get: false,
+            active: false,
         }
     }
 
@@ -70,7 +72,13 @@ impl Action {
             label,
             icon,
             get: true,
+            active: false,
         }
+    }
+
+    fn active(mut self) -> Self {
+        self.active = true;
+        self
     }
 }
 
@@ -529,6 +537,7 @@ pub fn message_actions(
             "Nicht mehr interessant",
             "svg-mark-boring",
         )
+        .active()
     } else {
         Action::post(
             paths::message_action_url(config, flags, forum, thread, message.message_id, "interesting"),
@@ -544,6 +553,7 @@ pub fn message_actions(
                 "Abonnement beenden",
                 "svg-unsubscribe",
             )
+            .active()
         } else {
             Action::post(
                 paths::message_action_url(config, flags, forum, thread, message.message_id, "subscribe"),

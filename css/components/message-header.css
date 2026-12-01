@@ -256,8 +256,7 @@
     .cf-thread-forum-plate {
       order: 1;
     }
-    .no-answer,
-    .message-icons {
+    .no-answer {
       order: 2;
     }
     .num-infos {
@@ -271,8 +270,14 @@
     .message-link {
       order: 5;
     }
-    .thread-icons {
+    .cf-message-answers > .cf-message-header > .num-infos {
       order: 6;
+    }
+    .message-icons {
+      order: 7;
+    }
+    .thread-icons {
+      order: 8;
     }
 
     .cf-thread-forum-plate,
@@ -343,6 +348,24 @@
         height: 1rem;
       }
     }
+  }
+}
+
+@media (min-width: 35em) and (hover: hover) and (pointer: fine) {
+  .cf-thread-list .cf-message-header:not(:hover, :focus-within) .message-icons .icon-button:not(.is-set) {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cf-thread-list .message-icons .icon-button {
+      transition: opacity 0.15s ease-in-out;
+    }
+  }
+}
+
+@media (hover: none) {
+  .cf-thread-list .message-icons {
+    color: var(--muted);
   }
 }
 
