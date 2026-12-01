@@ -21,6 +21,7 @@ type CounterState = "short" | "ok" | "near" | "long";
 const SIDE_BY_SIDE = "(min-width: 60em)";
 const PREVIEW_DEBOUNCE = 700;
 const PREVIEW_INTERVAL = 1500;
+const PREVIEW_MARGIN = "100px";
 const HELP_URL = "https://wiki.selfhtml.org/wiki/SELFHTML:Forum/Formatierung_der_Beitr%C3%A4ge";
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp"];
 const LANGUAGES = [
@@ -151,6 +152,9 @@ export class CfEditor extends HTMLElement {
   subjectSuggestions?: Suggestions;
   private counter!: HTMLElement;
   private previewContent?: HTMLElement;
+  private previewBox?: HTMLElement;
+  private previewObserver?: IntersectionObserver;
+  private previewInView = !("IntersectionObserver" in window);
   private previewRendered?: string;
   private previewRunning = false;
   private previewDirty = false;
@@ -167,10 +171,12 @@ export class CfEditor extends HTMLElement {
     }
 
     this.watchDrags();
+    this.watchPreview();
   }
 
   disconnectedCallback(): void {
     this.dragWatch?.abort();
+    this.previewObserver?.disconnect();
   }
 
   private setup(): boolean {
@@ -887,6 +893,7 @@ export class CfEditor extends HTMLElement {
     box.className = "cf-editor-preview";
     box.setAttribute("aria-labelledby", heading.id);
     box.append(heading, this.previewContent);
+    this.previewBox = box;
 
     const setView = (view: "write" | "preview"): void => {
       this.dataset.view = view;
@@ -929,8 +936,37 @@ export class CfEditor extends HTMLElement {
     this.schedulePreview();
   }
 
+  private watchPreview(): void {
+    if (!this.previewBox || !("IntersectionObserver" in window)) {
+      return;
+    }
+
+    this.previewObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+
+        if (!entry) {
+          return;
+        }
+
+        const entered = entry.isIntersecting && !this.previewInView;
+        this.previewInView = entry.isIntersecting;
+
+        if (entered) {
+          void this.updatePreview();
+        }
+      },
+      { rootMargin: PREVIEW_MARGIN },
+    );
+
+    this.previewObserver.observe(this.previewBox);
+  }
+
   private previewVisible(): boolean {
-    return this.dataset.view === "preview" || window.matchMedia(SIDE_BY_SIDE).matches;
+    return (
+      (this.dataset.view === "preview" || window.matchMedia(SIDE_BY_SIDE).matches) &&
+      this.previewInView
+    );
   }
 
   private readonly schedulePreview = debounce(() => {
