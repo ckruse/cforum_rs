@@ -1,9 +1,11 @@
 <div class="logo">
   <p class="brand">
     <a href="/" class="home">
+      {%- let logo = crate::views::layout::forum_logo(ctx.holiday()) %}
+      {%- let logo_small = crate::views::layout::forum_logo_small(ctx.holiday()) %}
       <picture>
-        <source media="(min-width: 35em)" srcset="{{ cf_domains::paths::asset_url(ctx.config, crate::views::layout::forum_logo(ctx.holiday())) }}">
-        <img src="{{ cf_domains::paths::asset_url(ctx.config, crate::views::layout::forum_logo_small(ctx.holiday())) }}" width="160" height="96" alt="SELFHTML-Forum – Ergänzung zur Dokumentation">
+        <source media="(min-width: 35em)" srcset="{{ cf_domains::paths::asset_url(ctx.config, logo.src) }}" width="{{ logo.width }}" height="{{ logo.height }}">
+        <img src="{{ cf_domains::paths::asset_url(ctx.config, logo_small.src) }}" width="{{ logo_small.width }}" height="{{ logo_small.height }}" alt="SELFHTML-Forum – Ergänzung zur Dokumentation">
       </picture>
     </a>
   </p>
