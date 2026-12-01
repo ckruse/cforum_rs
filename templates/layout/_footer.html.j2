@@ -1,8 +1,8 @@
 <footer class="cf-footer">
   <ul>
     <li>Seit 1995 – <a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein">Die Energie des Verstehens</a></li>
+    <li class="search"><a href="{{ crate::paths::search_url(ctx) }}"{% if ctx.original_path == "/search" %} aria-current="page"{% endif %}>Suche</a></li>
     <li><a href="{{ cf_domains::paths::badges_url(ctx.config) }}"{% if ctx.original_path == "/badges" %} aria-current="page"{% endif %}>Medaillen</a></li>
-    <li><a href="{{ cf_domains::paths::events_url(ctx.config) }}"{% if ctx.original_path == "/events" %} aria-current="page"{% endif %}>Termine</a></li>
     <li><a href="{{ cf_domains::paths::tags_path(ctx.config) }}"{% if ctx.original_path == "/tags" %} aria-current="page"{% endif %}>Tags</a></li>
     <li><a href="{{ feed_atom_url }}">Atom-Feed<span class="visually-hidden"> ({{ feed_name }})</span></a></li>
     <li><a href="{{ feed_rss_url }}">RSS-Feed<span class="visually-hidden"> ({{ feed_name }})</span></a></li>

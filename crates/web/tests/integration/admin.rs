@@ -94,7 +94,7 @@ async fn portal_shows_figures_subnav_and_recent_audit_entries(pool: PgPool) {
     let body = super::body_text(response).await;
 
     assert!(body.contains(r#"<span class="figure">2</span>"#));
-    assert!(body.contains(r#"<a href="http://localhost:4001/admin" aria-current="page">Administration</a>"#));
+    assert!(body.contains(r#"<a href="http://localhost:4001/admin" aria-current="page">Verwaltung</a>"#));
     assert!(body.contains("Tags zusammengeführt"));
     assert!(body.contains("Tag #42"));
     assert!(body.contains("Chefin"));
@@ -235,7 +235,7 @@ async fn header_links_administration_only_for_admins(pool: PgPool) {
     let admin_body = super::body_text(get(&app, Some(&admin), "/").await).await;
     let user_body = super::body_text(get(&app, Some(&user), "/").await).await;
 
-    assert!(admin_body.contains(r#"<li class="admin"><a href="http://localhost:4001/admin">Administration</a></li>"#));
+    assert!(admin_body.contains(r#"<li class="admin"><a href="http://localhost:4001/admin">Verwaltung</a></li>"#));
     assert!(!user_body.contains(r#"<li class="admin">"#));
 }
 

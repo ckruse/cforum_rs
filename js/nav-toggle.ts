@@ -11,7 +11,7 @@ const closeOnEscape = (target: HTMLElement, menu: Disclosure): void => {
 };
 
 const enhanceNav = (nav: HTMLElement): void => {
-  const list = nav.querySelector<HTMLElement>(":scope > ul[id]");
+  const list = nav.querySelector<HTMLElement>(":scope > .links > ul[id]");
   if (!list) return;
 
   const menu = disclosure(nav, list, "Menü", "cf-nav-toggle");
