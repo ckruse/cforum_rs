@@ -67,14 +67,20 @@
     }
   }
 
-  .connected a {
-    color: var(--connected);
+  .connected #username {
+    position: relative;
+  }
 
-    &:hover,
-    &:active {
-      color: var(--active-link);
-      text-decoration: underline;
-    }
+  .connected #username::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(50% + 2px);
+    inset-inline-start: calc(50% + 3px);
+    inline-size: 10px;
+    block-size: 10px;
+    border: 2px solid var(--background);
+    border-radius: 50%;
+    background: var(--online);
   }
 
   .btn-link {
@@ -441,8 +447,7 @@ main h1 {
 
     a,
     button,
-    .new a,
-    .connected a {
+    .new a {
       color: #fff;
 
       &:hover,
@@ -459,6 +464,12 @@ main h1 {
 
     .new a {
       font-weight: bold;
+    }
+
+    .connected #username::after {
+      inset-inline-start: 11px;
+      border-color: var(--header-bar);
+      background: var(--online-on-bar);
     }
 
     li {
@@ -676,4 +687,12 @@ body {
 
 main {
   flex: 1 1 auto;
+}
+
+@media (forced-colors: active) {
+  .cf-personallinks .connected #username::after {
+    forced-color-adjust: none;
+    border-color: Canvas;
+    background: CanvasText;
+  }
 }
