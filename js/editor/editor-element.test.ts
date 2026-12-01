@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CfEditor, imageProblem } from "./editor-element";
 import { mentionNames } from "./suggestions";
@@ -19,6 +19,8 @@ const setup = (attributes = ""): HTMLTextAreaElement => {
 
   return document.querySelector("textarea")!;
 };
+
+const PREVIEW_SETTLE = 2000;
 
 const fileDrag = (type: string): Event =>
   Object.assign(new Event(type), { dataTransfer: { types: ["Files"] } });
@@ -92,5 +94,110 @@ describe("image problems", () => {
 describe("mention names", () => {
   it("puts thread participants first without duplicates", () => {
     expect(mentionNames(["Rolf", "Alice"], ["Rolfi", "Rolf"], "rol")).toEqual(["Rolf", "Rolfi"]);
+  });
+});
+
+const type = async (textarea: HTMLTextAreaElement, value: string): Promise<void> => {
+  textarea.value = value;
+  textarea.dispatchEvent(new Event("input"));
+  await vi.advanceTimersByTimeAsync(0);
+};
+
+const textarea = (): HTMLTextAreaElement => document.querySelector("textarea")!;
+const previewHtml = (): string =>
+  document.querySelector(".cf-editor-preview .cf-posting-content")!.innerHTML;
+
+describe("cf-editor preview", () => {
+  let requests: string[];
+  let pending: (() => void)[];
+
+  const respond = async (): Promise<void> => {
+    for (const release of pending.splice(0)) {
+      release();
+    }
+
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  beforeAll(async () => {
+    await import("./preview");
+
+    if (!customElements.get("cf-editor")) {
+      customElements.define("cf-editor", CfEditor);
+    }
+  });
+
+  beforeEach(async () => {
+    requests = [];
+    pending = [];
+
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        const { content } = JSON.parse(String(init.body)) as { content: string };
+        requests.push(content);
+
+        return new Promise<Response>((resolve) => {
+          pending.push(() => resolve(new Response(JSON.stringify({ html: `<p>${content}</p>` }))));
+        });
+      }),
+    );
+
+    setup('data-preview="posting"');
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await respond();
+    requests = [];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends a single follow-up for changes during a running request", async () => {
+    await type(textarea(), "running 1");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await type(textarea(), "running 2");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await type(textarea(), "running 3");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+
+    expect(requests).toEqual(["running 1"]);
+
+    await respond();
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await respond();
+
+    expect(requests).toEqual(["running 1", "running 3"]);
+    expect(previewHtml()).toBe("<p>running 3</p>");
+  });
+
+  it("keeps a minimum interval between requests", async () => {
+    await type(textarea(), "interval 1");
+    await vi.advanceTimersByTimeAsync(700);
+    await respond();
+    await type(textarea(), "interval 2");
+    await vi.advanceTimersByTimeAsync(700);
+
+    expect(requests).toEqual(["interval 1"]);
+
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(requests).toEqual(["interval 1", "interval 2"]);
+  });
+
+  it("serves earlier content from the cache", async () => {
+    await type(textarea(), "cache 1");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await respond();
+    await type(textarea(), "cache 2");
+    await vi.advanceTimersByTimeAsync(PREVIEW_SETTLE);
+    await respond();
+    await type(textarea(), "cache 1");
+    await vi.advanceTimersByTimeAsync(700);
+
+    expect(requests).toEqual(["cache 1", "cache 2"]);
+    expect(previewHtml()).toBe("<p>cache 1</p>");
   });
 });
