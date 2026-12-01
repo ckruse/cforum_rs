@@ -1,10 +1,12 @@
 .cf-top-bar {
-  background: var(--header-bar)
-    linear-gradient(to right, var(--header-bar-start), var(--header-bar));
-  border-block-start: 1px solid #0070a2;
-  border-block-end: 3px double white;
-  min-height: 2em;
-  line-height: 2;
+  .selflinks-nav {
+    background: var(--header-bar)
+      linear-gradient(to right, var(--header-bar-start), var(--header-bar));
+    border-block-start: 1px solid #0070a2;
+    border-block-end: 3px double white;
+    min-height: 2em;
+    line-height: 2;
+  }
 
   .selflinks {
     display: flex;
@@ -15,7 +17,7 @@
     padding: 0;
   }
 
-  a {
+  .selflinks a {
     display: inline-block;
     color: #fff;
 
@@ -23,11 +25,16 @@
     &:active {
       text-decoration: underline;
     }
+
+    &:focus-visible {
+      outline-color: #fff;
+      box-shadow: none;
+    }
   }
 }
 
 .cf-personallinks {
-  grid-area: user;
+  margin: 0.5em 0.5em 0;
 
   ul {
     display: flex;
@@ -135,7 +142,7 @@
 
 .cf-page-header {
   display: grid;
-  grid-template-areas: "user" "logo" "nav" "subnav";
+  grid-template-areas: "logo" "nav" "subnav";
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5em;
   margin: 0.5em;
@@ -410,9 +417,24 @@ main h1 {
 
 @media (min-width: 35em) {
   .cf-top-bar {
-    min-height: 2.25em;
-    line-height: 2.25;
-    font-size: 1.25em;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 2em;
+    padding-inline-end: 2em;
+    background: var(--header-bar)
+      linear-gradient(to right, var(--header-bar-start), var(--header-bar));
+    border-block-start: 1px solid #0070a2;
+    border-block-end: 3px double white;
+
+    .selflinks-nav {
+      min-height: 2.25em;
+      line-height: 2.25;
+      font-size: 1.25em;
+      background: none;
+      border: 0;
+    }
 
     .selflinks {
       gap: 0 1.5em;
@@ -421,9 +443,33 @@ main h1 {
   }
 
   .cf-personallinks {
+    margin: 0;
+
     ul {
       justify-content: flex-end;
       gap: 0.25em 1em;
+    }
+
+    a,
+    button,
+    .new a,
+    .connected a {
+      color: #fff;
+
+      &:hover,
+      &:active {
+        color: #fff;
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline-color: #fff;
+        box-shadow: none;
+      }
+    }
+
+    .new a {
+      font-weight: bold;
     }
 
     li {
@@ -442,10 +488,6 @@ main h1 {
       display: none;
     }
 
-    .avatar {
-      border-radius: 0;
-    }
-
     .desc,
     .score,
     .count {
@@ -459,18 +501,7 @@ main h1 {
 
     .score,
     .count {
-      color: var(--foreground);
-    }
-
-    .new a {
-      color: var(--link);
-      font-weight: normal;
-
-      &:hover,
-      &:active {
-        color: var(--active-link);
-        text-decoration: underline;
-      }
+      color: #fff;
     }
 
     .new .count {
@@ -490,12 +521,12 @@ main h1 {
   }
 
   .cf-page-header {
-    grid-template-areas: "user user" "logo nav" "logo subnav";
+    grid-template-areas: "logo nav" "logo subnav";
     grid-template-columns: 160px minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
     align-items: stretch;
     gap: 0 1em;
-    margin-block-start: 0.1em;
+    margin-block-start: 1em;
 
     .logo {
       grid-area: logo;
