@@ -151,6 +151,12 @@
     margin-inline: calc(-1 * var(--space-2));
   }
 
+  .cf-thread-message + .cf-thread-list {
+    display: grid;
+    inline-size: calc(min(var(--content-width), 100%) + 2 * var(--space-2));
+    min-inline-size: 0;
+  }
+
   .cf-thread-list {
     ol {
       padding-inline-start: var(--space-4);
