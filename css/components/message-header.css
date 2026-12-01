@@ -211,8 +211,7 @@
     content: "\A0·\A0" / "";
   }
 
-  .num-messages::before,
-  .num-unread::before {
+  .num-infos > :not(:first-child)::before {
     content: "\A0|\A0" / "";
   }
 
@@ -264,6 +263,10 @@
     .num-infos {
       display: inline;
       order: 3;
+    }
+
+    .num-infos:empty {
+      display: none;
     }
     .message-link {
       order: 5;
