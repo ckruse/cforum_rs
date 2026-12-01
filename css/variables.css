@@ -30,7 +30,8 @@
   --success-border: #c3e6cb;
   --alert-shadow: #666;
   --sticky: #a00;
-  --connected: #c32e04;
+  --online: #18803a;
+  --online-on-bar: #4ade80;
   --thread-border: #d5d5d5;
   --thread-accent: #2070bf;
   --thread-author: #526878;
@@ -92,7 +93,7 @@
     --success-border: #3c6b4a;
     --alert-shadow: black;
     --sticky: #ff8a8a;
-    --connected: #ff8f70;
+    --online: #4ade80;
     --thread-border: #52636b;
     --thread-accent: #84bdf4;
     --thread-author: #afc5d1;
@@ -135,7 +136,7 @@
     --success-border: light-dark(#c3e6cb, #3c6b4a);
     --alert-shadow: light-dark(#666, black);
     --sticky: light-dark(#a00, #ff8a8a);
-    --connected: light-dark(#c32e04, #ff8f70);
+    --online: light-dark(#18803a, #4ade80);
     --thread-border: light-dark(#d5d5d5, #52636b);
     --thread-accent: light-dark(#2070bf, #84bdf4);
     --thread-author: light-dark(#526878, #afc5d1);
