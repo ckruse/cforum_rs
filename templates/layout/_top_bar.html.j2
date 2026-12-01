@@ -1,8 +1,12 @@
-<nav class="cf-top-bar" aria-label="SELFHTML-Angebote">
-  <ul class="selflinks">
-    <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML">SELFHTML</a></li>
-    <li><a href="{{ crate::paths::root_url(ctx) }}">Forum</a></li>
-    <li><a href="https://blog.selfhtml.org/">Blog</a></li>
-    <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein">Verein</a></li>
-  </ul>
-</nav>
+<div class="cf-top-bar">
+  <nav class="selflinks-nav" aria-label="SELFHTML-Angebote">
+    <ul class="selflinks">
+      <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML">SELFHTML</a></li>
+      <li><a href="{{ crate::paths::root_url(ctx) }}">Forum</a></li>
+      <li><a href="https://blog.selfhtml.org/">Blog</a></li>
+      <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein">Verein</a></li>
+      <li><a href="https://wiki.selfhtml.org/wiki/SELFHTML:Verein/Spenden">Spenden</a></li>
+    </ul>
+  </nav>
+  {% include "layout/_personal_links.html.j2" %}
+</div>

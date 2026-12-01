@@ -3,13 +3,8 @@
     font-size: 1.2rem;
   }
 
-  main h1 {
-    border-top: 0;
-    padding-block-start: 0;
-  }
-
   .cf-page-header {
-    grid-template-areas: "user" "logo" "subnav";
+    grid-template-areas: "logo" "subnav";
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -218,9 +213,9 @@
 @media (min-width: 35em) {
   .weblog {
     .cf-page-header {
-      grid-template-areas: "user" "logo" "subnav";
+      grid-template-areas: "logo" "subnav";
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto;
+      grid-template-rows: auto auto;
 
       .cf-weblog-logo,
       .cf-weblog-nav {
