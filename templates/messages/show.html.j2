@@ -12,14 +12,17 @@
   {{ subnav|safe }}
 {% endblock %}
 
+{% block footer %}
+  {%- let feed_atom_url = cf_domains::paths::atom_url(ctx.config, ctx.current_forum.as_deref()) %}
+  {%- let feed_rss_url = cf_domains::paths::rss_url(ctx.config, ctx.current_forum.as_deref()) %}
+  {%- let feed_name = ctx.forum_name() %}
+  {%- let thread_atom_url = atom_feed_url.as_str() %}
+  {%- let thread_rss_url = rss_feed_url.as_str() %}
+  {% include "layout/_footer.html.j2" %}
+{% endblock %}
+
 {% block content %}
-  <div class="cf-page-title">
-    <h1 id="page-title"><span class="author">{{ heading_author }}:</span> <span class="title">{{ heading_title }}</span></h1>
-    <p class="cf-thread-feeds">
-      <a href="{{ atom_feed_url }}"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-atom.svg") }}" width="50" height="15" alt="Atom-Feed dieses Threads"></a>
-      <a href="{{ rss_feed_url }}"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/feed-rss.svg") }}" width="45" height="15" alt="RSS-Feed dieses Threads"></a>
-    </p>
-  </div>
+  <h1 id="page-title" class="visually-hidden"><span class="author">{{ heading_author }}:</span> <span class="title">{{ heading_title }}</span></h1>
 
   <nav class="cf-skip-links" aria-label="Sprunglinks">
     <ul>

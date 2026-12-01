@@ -73,7 +73,14 @@
       </div>
     </main>
 
-    {% include "layout/_footer.html.j2" %}
+    {% block footer %}
+      {%- let feed_atom_url = cf_domains::paths::atom_url(ctx.config, ctx.current_forum.as_deref()) %}
+      {%- let feed_rss_url = cf_domains::paths::rss_url(ctx.config, ctx.current_forum.as_deref()) %}
+      {%- let feed_name = ctx.forum_name() %}
+      {%- let thread_atom_url = "" %}
+      {%- let thread_rss_url = "" %}
+      {% include "layout/_footer.html.j2" %}
+    {% endblock %}
 
     <template id="new-marker"><svg class="new-svg" aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ cf_domains::paths::asset_url(ctx.config, "images/icons.svg") }}#svg-new"></use></svg><span class="visually-hidden"> neu</span></template>
   </body>
