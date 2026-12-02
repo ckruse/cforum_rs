@@ -17,7 +17,7 @@
   {%- if headers.is_empty() %}
   <p class="cf-no-data">in keinem Beitrag verwendet</p>
   {%- else %}
-  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="messages-title">
+  <div class="cf-thread-list" role="region" aria-labelledby="messages-title">
     <ol class="cf-message-list">
       {%- for header in headers %}
       <li class="cf-thread threadlist">{{ header|safe }}</li>

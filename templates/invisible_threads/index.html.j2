@@ -10,7 +10,7 @@
 
   {{ pager::pagination(page_links, "Seiten oben") }}
 
-  <div class="cf-thread-list" tabindex="0" role="region" aria-label="Threads">
+  <div class="cf-thread-list" role="region" aria-label="Threads">
     {%- for thread in threads %}
     {{ thread|safe }}
     {%- endfor %}

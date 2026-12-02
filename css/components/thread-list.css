@@ -149,16 +149,12 @@
     display: inline-grid;
     grid-template-columns: minmax(max-content, 1fr);
     min-inline-size: min(var(--content-width), 100%);
-    max-inline-size: calc(100% + 1rem);
-    overflow-x: auto;
     padding: var(--space-4) var(--space-2) var(--space-2);
     margin-inline: calc(-1 * var(--space-2));
   }
 
   .cf-thread-message + .cf-thread-list {
-    display: grid;
-    inline-size: calc(min(var(--content-width), 100%) + 2 * var(--space-2));
-    min-inline-size: 0;
+    min-inline-size: calc(min(var(--content-width), 100%) + 2 * var(--space-2));
   }
 
   .cf-thread-list {
