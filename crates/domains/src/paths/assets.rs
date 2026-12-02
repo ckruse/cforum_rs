@@ -88,6 +88,10 @@ pub fn asset_version(config: &Config, file: &str) -> Option<String> {
         return None;
     }
 
+    if file.split_once('/').is_some_and(|(dir, _)| BUNDLE_DIRS.contains(&dir)) {
+        return None;
+    }
+
     #[cfg(not(debug_assertions))]
     let version = VERSIONS.get().and_then(|versions| versions.get(file)).cloned();
 
