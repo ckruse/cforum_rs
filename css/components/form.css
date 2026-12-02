@@ -73,7 +73,7 @@
   :is(input, select, textarea):is(:user-invalid) {
     border: 2px solid var(--invalid);
     padding-inline-start: 2.25rem;
-    background-image: url("/assets/images/bad.svg");
+    background-image: url("../../static/images/bad.svg");
     background-repeat: no-repeat;
     background-position: left 0.5625rem center;
     background-size: 1.125rem 1.125rem;

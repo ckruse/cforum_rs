@@ -1,3 +1,14 @@
+import boldIcon from "../../static/images/bold.svg?url";
+import italicIcon from "../../static/images/italic.svg?url";
+import strikethroughIcon from "../../static/images/strikethrough.svg?url";
+import headerIcon from "../../static/images/header.svg?url";
+import linkIcon from "../../static/images/link.svg?url";
+import imageIcon from "../../static/images/image.svg?url";
+import listUlIcon from "../../static/images/list-ul.svg?url";
+import listOlIcon from "../../static/images/list-ol.svg?url";
+import codeIcon from "../../static/images/code.svg?url";
+import quoteLeftIcon from "../../static/images/quote-left.svg?url";
+import smileOIcon from "../../static/images/smile-o.svg?url";
 import { announce } from "../announce";
 import { Combobox } from "../combobox";
 import { debounce, postFile } from "../utils";
@@ -40,58 +51,58 @@ const LANGUAGES = [
 const TOOLS: Tool[] = [
   {
     label: "Fett",
-    icon: "bold",
+    icon: boldIcon,
     shortcut: "B",
     run: (editor) => editor.edit((state) => ops.toggleInline(state, "**", "fetter Text")),
   },
   {
     label: "Kursiv",
-    icon: "italic",
+    icon: italicIcon,
     shortcut: "I",
     run: (editor) => editor.edit((state) => ops.toggleInline(state, "*", "kursiver Text")),
   },
   {
     label: "Durchgestrichen",
-    icon: "strikethrough",
+    icon: strikethroughIcon,
     run: (editor) => editor.edit((state) => ops.toggleInline(state, "~~", "Text")),
   },
   {
     label: "Überschrift",
-    icon: "header",
+    icon: headerIcon,
     run: (editor) => editor.edit(ops.toggleHeading),
   },
   {
     label: "Link",
-    icon: "link",
+    icon: linkIcon,
     shortcut: "K",
     run: (editor) => editor.openLinkDialog(),
   },
   {
     label: "Bild",
-    icon: "image",
+    icon: imageIcon,
     needsUpload: true,
     run: (editor) => editor.openImageDialog(),
   },
   {
     label: "Liste",
-    icon: "list-ul",
+    icon: listUlIcon,
     run: (editor) => editor.edit(ops.toggleList),
   },
   {
     label: "Nummerierte Liste",
-    icon: "list-ol",
+    icon: listOlIcon,
     run: (editor) => editor.edit(ops.toggleNumberedList),
   },
-  { label: "Code", icon: "code", run: (editor) => editor.edit(ops.toggleCode) },
+  { label: "Code", icon: codeIcon, run: (editor) => editor.edit(ops.toggleCode) },
   { label: "Codeblock", text: "{ }", run: (editor) => editor.openCodeDialog() },
   {
     label: "Zitat",
-    icon: "quote-left",
+    icon: quoteLeftIcon,
     run: (editor) => editor.edit(ops.toggleQuote),
   },
   {
     label: "Emoji",
-    icon: "smile-o",
+    icon: smileOIcon,
     run: (editor) => editor.openEmojiDialog(),
   },
 ];
@@ -347,7 +358,7 @@ export class CfEditor extends HTMLElement {
 
     if (tool.icon) {
       const icon = document.createElement("img");
-      icon.src = `${this.dataset.icons ?? "/assets/images/"}${tool.icon}.svg`;
+      icon.src = tool.icon;
       icon.alt = "";
 
       const label = document.createElement("span");

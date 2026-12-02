@@ -95,7 +95,7 @@
     inline-size: var(--arrow-size);
     block-size: var(--arrow-size);
     background: var(--thread-connector);
-    mask: url("/assets/images/tree-arrow.svg") no-repeat center / 100% 100%;
+    mask: url("../../static/images/tree-arrow.svg") no-repeat center / 100% 100%;
   }
 
   li.cf-message-answers:not(:last-child)::after {

@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/assets/fonts/source-sans-pro-v11-greek_latin-ext_cyrillic_vietnamese_latin_cyrillic-ext-regular.woff2")
+  src: url("../static/fonts/source-sans-pro-v11-greek_latin-ext_cyrillic_vietnamese_latin_cyrillic-ext-regular.woff2")
     format("woff2");
 }
 
@@ -12,7 +12,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/assets/fonts/source-sans-pro-v11-greek_latin-ext_cyrillic_vietnamese_latin_cyrillic-ext-700.woff2")
+  src: url("../static/fonts/source-sans-pro-v11-greek_latin-ext_cyrillic_vietnamese_latin_cyrillic-ext-700.woff2")
     format("woff2");
 }
 

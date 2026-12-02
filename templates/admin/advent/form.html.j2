@@ -21,7 +21,7 @@
     {{ form_fields::text_field("subject", "Betreff", data.subject, "text", 255, "", true, "", "autocomplete=\"off\" data-editor-suggestions") }}
     {{ form_fields::text_field("link", "Link", data.link, "url", 255, "https://", false, "Optional. Der Betreff wird auf diese Adresse verlinkt.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
 
-    <cf-editor class="cf-advent-editor"{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="advent" data-icons="{{ cf_domains::paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+    <cf-editor class="cf-advent-editor"{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="advent"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
       <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
         <label for="{{ field_id("content") }}">Inhalt{{ form_fields::field_errors("content") }}</label>
         <textarea id="{{ field_id("content") }}" name="content" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form_fields::described("content", "") }}>

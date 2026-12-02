@@ -27,72 +27,72 @@
     overflow: hidden;
     color: transparent;
     font-size: 0;
-    background-image: url("/assets/images/voting-area-icons.svg#info-standard");
+    background-image: url("../../static/images/voting-area-icons.svg#info-standard");
 
     &:hover,
     &:focus-visible {
-      background-image: url("/assets/images/voting-area-icons.svg#info-red");
+      background-image: url("../../static/images/voting-area-icons.svg#info-red");
     }
   }
 
   .vote-up {
-    background-image: url("/assets/images/voting-area-icons.svg#vote-up-inactive");
+    background-image: url("../../static/images/voting-area-icons.svg#vote-up-inactive");
 
     &:hover,
     &:focus-visible {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-up-inactive-hover");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-up-inactive-hover");
     }
 
     &[aria-pressed="true"] {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-up-active");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-up-active");
     }
 
     &[aria-pressed="true"]:hover,
     &[aria-pressed="true"]:focus-visible {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-up-active-hover");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-up-active-hover");
     }
   }
 
   .vote-down {
-    background-image: url("/assets/images/voting-area-icons.svg#vote-down-inactive");
+    background-image: url("../../static/images/voting-area-icons.svg#vote-down-inactive");
 
     &:hover,
     &:focus-visible {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-down-inactive-hover");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-down-inactive-hover");
     }
 
     &[aria-pressed="true"] {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-down-active");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-down-active");
     }
 
     &[aria-pressed="true"]:hover,
     &[aria-pressed="true"]:focus-visible {
-      background-image: url("/assets/images/voting-area-icons.svg#vote-down-active-hover");
+      background-image: url("../../static/images/voting-area-icons.svg#vote-down-active-hover");
     }
   }
 
   .vote-up.unavailable {
-    background-image: url("/assets/images/voting-area-icons.svg#vote-up-disabled");
+    background-image: url("../../static/images/voting-area-icons.svg#vote-up-disabled");
     cursor: default;
   }
 
   .vote-down.unavailable {
-    background-image: url("/assets/images/voting-area-icons.svg#vote-down-disabled");
+    background-image: url("../../static/images/voting-area-icons.svg#vote-down-disabled");
     cursor: default;
   }
 
   .accept {
-    background-image: url("/assets/images/voting-area-icons.svg#accept-inactive");
+    background-image: url("../../static/images/voting-area-icons.svg#accept-inactive");
 
     &:hover,
     &:focus-visible,
     &[aria-pressed="true"] {
-      background-image: url("/assets/images/voting-area-icons.svg#accept-active");
+      background-image: url("../../static/images/voting-area-icons.svg#accept-active");
     }
   }
 
   .accept.accepted-answer {
-    background-image: url("/assets/images/voting-area-icons.svg#accept-active");
+    background-image: url("../../static/images/voting-area-icons.svg#accept-active");
     cursor: default;
   }
 }

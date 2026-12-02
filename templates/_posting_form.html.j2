@@ -15,7 +15,7 @@
   {% endif %}
 </fieldset>
 
-<cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}" data-preview="posting" data-icons="{{ paths::asset_url(ctx.config, "images/") }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
+<cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}" data-preview="posting"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
   <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
     <label for="message_content">Beitragstext{{ form::field_errors("content") }}</label>
     <textarea id="message_content" name="content" class="big" rows="20" maxlength="{{ posting.max_length }}"{% if posting.min_length > 0 %} minlength="{{ posting.min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
