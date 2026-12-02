@@ -13,6 +13,7 @@
   max-inline-size: var(--content-width);
 
   > .cf-thread-message {
+    --message-padding-inline: 0;
     margin: 0;
     padding: 0;
     border: 0;

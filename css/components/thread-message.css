@@ -1,6 +1,7 @@
 .cf-thread-message {
+  --message-padding-inline: var(--space-2);
   margin-block: var(--space-4);
-  padding: var(--space-3) var(--space-2) var(--space-1);
+  padding: var(--space-3) var(--message-padding-inline) var(--space-1);
   border: 1px solid transparent;
   border-radius: var(--radius-box);
   background: var(--posting-background);
@@ -289,7 +290,7 @@
 
 @media (min-width: 35em) {
   .cf-thread-message {
-    padding: var(--space-3) var(--space-4) var(--space-1);
+    --message-padding-inline: var(--space-4);
 
     .posting-head > .avatar {
       inline-size: 2.5rem;
