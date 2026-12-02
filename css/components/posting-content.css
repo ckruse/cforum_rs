@@ -189,10 +189,13 @@
 }
 
 .cf-thread-message .cf-posting-content {
-  padding-inline: 0;
+  min-block-size: 5em;
+  margin-inline: calc(-1 * var(--message-padding-inline));
+  padding: var(--space-3) var(--message-padding-inline);
   border: none;
+  border-block: 1px solid var(--thread-border);
   border-radius: 0;
-  background-color: transparent;
+  background-color: var(--background);
 }
 
 .archived .cf-posting-content {
@@ -206,9 +209,5 @@
   .cf-posting-content {
     padding-inline: var(--space-4);
     hyphens: manual;
-  }
-
-  .cf-thread-message .cf-posting-content {
-    padding-inline: 0;
   }
 }

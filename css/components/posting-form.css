@@ -1,7 +1,6 @@
 .cf-thread-message.preview {
   margin-block-end: 1.5em;
   border-inline-start: 4px solid var(--primary);
-  padding-inline-start: 0.75em;
 }
 
 .cf-posting-role {

@@ -126,6 +126,7 @@
 
 .cf-thread-message.cf-weblog-article,
 .cf-thread-nested .cf-thread-message.cf-weblog-article.active {
+  --message-padding-inline: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -134,6 +135,7 @@
   font-size: 1.3rem;
 
   .cf-posting-content {
+    min-block-size: auto;
     border: 0;
     border-radius: 0;
     background: transparent;
