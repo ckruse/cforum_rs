@@ -119,7 +119,7 @@
       {{ form::checkbox("open_close_close_when_read", "gelesene Threads zuklappen", value("open_close_close_when_read"), "yes", "no") }}
       {{ form::text_field("own_css_file", "Eigene CSS-Datei", value("own_css_file"), "url", 0, "https://example.com/forum.css", false, "", "") }}
       {{ form::text_field("own_js_file", "Eigene JavaScript-Datei", value("own_js_file"), "url", 0, "https://example.com/forum.js", false, "", "") }}
-      {{ form::textarea("own_css", "Eigenes CSS", value("own_css"), "", "Eigenes CSS und JavaScript sind auf dieser Seite abgeschaltet.", "class=\"code\"") }}
+      {{ form::textarea("own_css", "Eigenes CSS", value("own_css"), "", "Eigenes CSS und JavaScript sind auf dieser Seite und auf der Seite zum Löschen des Kontos abgeschaltet, damit du dich nicht aussperren kannst.", "class=\"code\"") }}
       {{ form::textarea("own_js", "Eigenes JavaScript", value("own_js"), "", "", "class=\"code\"") }}
       {{ form::text_field("date_format_index", "Datumsformat in der Übersicht", value("date_format_index"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
       {{ form::text_field("date_format_post", "Datumsformat in Beiträgen", value("date_format_post"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
