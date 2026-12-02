@@ -17,12 +17,14 @@
  */
 
 use axum::Router;
-use axum::http::{HeaderValue, header};
-use axum::middleware::{from_fn, from_fn_with_state};
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use cf_core::CoreError;
 use cf_domains::AppState;
+use cf_domains::paths::asset_version;
 use sqlx::PgPool;
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
@@ -43,6 +45,28 @@ use cf_web_base::{SESSION_COOKIE, error, middlewares, telemetry, thread_queries,
 use crate::error::WebError;
 
 const CACHE_LONG: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
+const CACHE_REVALIDATE: HeaderValue = HeaderValue::from_static("no-cache");
+
+async fn asset_cache(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let file = request.uri().path().trim_start_matches('/');
+    let requested = request
+        .uri()
+        .query()
+        .and_then(|query| query.split('&').find_map(|pair| pair.strip_prefix("v=")));
+
+    let current = requested.and_then(|_| asset_version(&state.config, file));
+    let versioned = requested.is_some() && requested == current.as_deref();
+
+    let mut response = next.run(request).await;
+    let status = response.status();
+
+    if status.is_success() || status == StatusCode::NOT_MODIFIED {
+        let value = if versioned { CACHE_LONG } else { CACHE_REVALIDATE };
+        response.headers_mut().insert(header::CACHE_CONTROL, value);
+    }
+
+    response
+}
 
 pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut sessions = SessionManagerLayer::new(store)
@@ -87,7 +111,13 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut router = Router::new()
         .nest_service("/assets/css", bundles("css"))
         .nest_service("/assets/js", bundles("js"))
-        .nest_service("/assets", ServeDir::new(state.config.static_dir.clone()))
+        .nest_service("/assets/media", bundles("media"))
+        .nest_service(
+            "/assets",
+            ServiceBuilder::new()
+                .layer(from_fn_with_state(state.clone(), asset_cache))
+                .service(ServeDir::new(state.config.static_dir.clone())),
+        )
         .nest_service(
             "/uploads",
             SetResponseHeader::overriding(

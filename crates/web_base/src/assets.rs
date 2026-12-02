@@ -37,6 +37,9 @@ pub enum AssetError {
 
     #[error("{0} has no entry {1:?}")]
     MissingEntry(PathBuf, &'static str),
+
+    #[error("could not read static assets in {0}: {1}")]
+    Versions(PathBuf, std::io::Error),
 }
 
 #[derive(Deserialize)]
@@ -69,6 +72,9 @@ pub fn check(config: &Config) -> Result<(), AssetError> {
 
     #[cfg(not(debug_assertions))]
     let _ = LOADED.set(manifest);
+
+    cf_domains::paths::load_asset_versions(config)
+        .map_err(|err| AssetError::Versions(config.static_dir.clone(), err))?;
 
     Ok(())
 }

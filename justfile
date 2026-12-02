@@ -4,7 +4,7 @@ deps:
     npm ci --ignore-scripts
 
 clean-assets:
-    rm -rf static/css static/js
+    rm -rf static/css static/js static/media
 
 assets: clean-assets
     npm run --silent build
