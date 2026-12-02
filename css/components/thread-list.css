@@ -61,12 +61,17 @@
     --connector-y: 0.9rem;
     --connector-width: 0.6rem;
     --arrow-size: 7px;
+    --connector-radius: 0.4rem;
     --line-y: round(var(--connector-y), 1px);
     position: relative;
     padding-inline-start: 0.9rem;
   }
 
-  li.cf-message-answers:not(:last-child) {
+  li.cf-message-answers:not(:last-child) > .cf-message-header::before {
+    content: "";
+    position: absolute;
+    inset-block: round(var(--line-y) - var(--connector-radius), 1px) 0;
+    inset-inline-start: 0;
     border-inline-start: 1px dotted var(--thread-connector);
   }
 
@@ -80,11 +85,7 @@
     inline-size: calc(var(--connector-width) - var(--arrow-size) / 2);
     border-inline-start: 1px dotted var(--thread-connector);
     border-block-end: 1px dotted var(--thread-connector);
-    border-end-start-radius: 0.4rem;
-  }
-
-  li.cf-message-answers:not(:last-child)::before {
-    inset-inline-start: -1px;
+    border-end-start-radius: var(--connector-radius);
   }
 
   li.cf-message-answers::after {
@@ -96,10 +97,6 @@
     block-size: var(--arrow-size);
     background: var(--thread-connector);
     mask: url("../../static/images/tree-arrow.svg") no-repeat center / 100% 100%;
-  }
-
-  li.cf-message-answers:not(:last-child)::after {
-    margin-inline-start: -1px;
   }
 
   li.cf-message-answers:only-child::before,
