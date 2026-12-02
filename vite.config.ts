@@ -95,13 +95,17 @@ export default defineConfig({
     target: "es2022",
     cssMinify: "lightningcss",
     modulePreload: false,
+    assetsInlineLimit: 0,
     sourcemap: "hidden",
     rolldownOptions: {
       input: { app: "js/app.ts", style: "css/app.css" },
       output: {
         entryFileNames: "js/[name]-[hash].js",
         chunkFileNames: "js/[name]-[hash].js",
-        assetFileNames: "css/[name]-[hash][extname]",
+        assetFileNames: ({ names }) =>
+          names.some((name) => name.endsWith(".css"))
+            ? "css/[name]-[hash][extname]"
+            : "media/[name]-[hash][extname]",
       },
     },
   },

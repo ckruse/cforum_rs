@@ -197,7 +197,7 @@
 
 .archived .cf-posting-content {
   padding-block-start: 30px;
-  background-image: url("/assets/images/archived.svg");
+  background-image: url("../../static/images/archived.svg");
   background-position: top right;
   background-repeat: no-repeat;
 }

@@ -4,6 +4,7 @@
 /node_modules/
 /static/css/
 /static/js/
+/static/media/
 /mails/
 /cache/
 /.zed/

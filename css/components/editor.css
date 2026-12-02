@@ -393,7 +393,7 @@ cf-posting-form button[data-busy] {
     }
 
     &.loading {
-      background: url("/assets/images/ajax-loader.svg") no-repeat center scroll
+      background: url("../../static/images/ajax-loader.svg") no-repeat center scroll
         transparent;
       background-size: contain;
 
