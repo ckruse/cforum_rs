@@ -18,7 +18,7 @@
   {%- else %}
   {{ pager::pagination(page_links, "Seiten oben") }}
 
-  <div class="cf-thread-list" tabindex="0" role="region" aria-labelledby="{{ texts.heading_id }}">
+  <div class="cf-thread-list" role="region" aria-labelledby="{{ texts.heading_id }}">
     <ol class="cf-message-list">
       {%- for header in headers %}
       <li class="cf-thread threadlist">{{ header|safe }}</li>

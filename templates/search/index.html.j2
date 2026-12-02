@@ -50,7 +50,7 @@
 
   {{ pager::pagination(page_links, "Seiten oben") }}
 
-  <div class="cf-thread-list cf-search-results" tabindex="0" role="region" aria-labelledby="results">
+  <div class="cf-thread-list cf-search-results" role="region" aria-labelledby="results">
     {%- if results.hits.is_empty() %}
     <p class="cf-no-data">Wir konnten leider keine passenden Ergebnisse zu Ihrer Suche finden.</p>
     {%- else %}
