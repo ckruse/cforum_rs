@@ -5,10 +5,16 @@ import { setupMessageVoting } from "./message-voting";
 
 const ACTION = "https://forum.example.org/self/2025/nov/24/thema/2";
 
-const button = (action: string, cls: string, pressed: boolean, label = ""): string => `
+const button = (
+  action: string,
+  cls: string,
+  pressed: boolean,
+  label = "",
+  pressedTitle = "",
+): string => `
   <form method="post" action="${ACTION}/${action}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="/self">
-    <button type="submit" class="vote-button ${cls}" aria-pressed="${pressed}" title="${label}">
+    <button type="submit" class="vote-button ${cls}" aria-pressed="${pressed}" title="${pressed ? pressedTitle : label}" data-title="${label}" data-pressed-title="${pressedTitle}">
       <span class="visually-hidden">${label}</span>
     </button>
   </form>`;
@@ -21,10 +27,10 @@ const setup = () => {
     <article class="cf-thread-message" id="m2">
       <div class="cf-voting-area top" aria-hidden="true"><span class="votes">–</span></div>
       <div class="cf-voting-area bottom">
-        ${button("accept", "accept", false, "Als Lösung akzeptieren")}
-        ${button("downvote", "vote-down", false)}
+        ${button("accept", "accept", false, "Als Lösung akzeptieren", "Als Lösung akzeptiert")}
+        ${button("downvote", "vote-down", false, "negativ bewerten", "negativ bewertet")}
         <span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span>
-        ${button("upvote", "vote-up", false)}
+        ${button("upvote", "vote-up", true, "positiv bewerten", "positiv bewertet")}
       </div>
     </article>`;
 };
@@ -74,7 +80,12 @@ describe("message voting", () => {
     expect(document.querySelector(".cf-voting-area.top .votes")!.textContent).toBe("−1");
     expect(document.querySelector("#tree-m2 .votes")!.textContent).toBe("−1Bewertung: −1");
     expect(down.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".vote-up")!.getAttribute("aria-pressed")).toBe("false");
+    expect(down.title).toBe("negativ bewertet");
+    expect(down.textContent!.trim()).toBe("negativ bewerten");
+
+    const up = document.querySelector<HTMLButtonElement>(".vote-up")!;
+    expect(up.getAttribute("aria-pressed")).toBe("false");
+    expect(up.title).toBe("positiv bewerten");
     expect(document.getElementById("user-score")!.textContent).toBe("9");
     expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
     expect(down.hasAttribute("aria-disabled")).toBe(false);
@@ -95,6 +106,7 @@ describe("message voting", () => {
     const accept = await click("button.accept");
 
     expect(accept.getAttribute("aria-pressed")).toBe("true");
+    expect(accept.title).toBe("Als Lösung akzeptiert");
     expect(accept.textContent!.trim()).toBe("Als Lösung akzeptieren");
     expect(accept.form!.action).toBe(`${ACTION}/unaccept`);
     expect(document.getElementById("m2")!.classList.contains("accepted-answer")).toBe(true);

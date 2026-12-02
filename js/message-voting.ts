@@ -2,6 +2,7 @@ import { showSuccess } from "./alerts";
 import { announce } from "./announce";
 import { messageVotingSelector } from "./selectors";
 import { postForm } from "./utils";
+import { setPressed } from "./vote-button";
 
 export interface Score {
   score: string;
@@ -28,7 +29,7 @@ const showAcceptance = (article: HTMLElement, tree: Element | null, result: Voti
   const button = article.querySelector<HTMLButtonElement>(`${messageVotingSelector} button.accept`);
 
   if (button?.form) {
-    button.setAttribute("aria-pressed", String(result.accepted));
+    setPressed(button, result.accepted);
     button.form.action = result.accept_url;
   }
 
@@ -51,8 +52,8 @@ const showResult = (article: HTMLElement, result: VotingResult): void => {
 
   showMessageScore(article.id, result);
 
-  article.querySelector(".vote-up")?.setAttribute("aria-pressed", String(result.vote === "up"));
-  article.querySelector(".vote-down")?.setAttribute("aria-pressed", String(result.vote === "down"));
+  setPressed(article.querySelector(".vote-up"), result.vote === "up");
+  setPressed(article.querySelector(".vote-down"), result.vote === "down");
 
   showAcceptance(article, tree, result);
 

@@ -121,12 +121,14 @@ fn voting(ctx: &Ctx, cite: &Cite, return_to: &str) -> Option<CiteVoting> {
     Some(CiteVoting {
         down: VoteButton {
             label: "negativ bewerten",
+            pressed_title: "negativ bewertet – erneut klicken zum Zurücknehmen",
             url: url.clone(),
             class: "vote-down",
             pressed: own_vote == Some(CiteVoteType::Down),
         },
         up: VoteButton {
             label: "positiv bewerten",
+            pressed_title: "positiv bewertet – erneut klicken zum Zurücknehmen",
             url,
             class: "vote-up",
             pressed: own_vote == Some(CiteVoteType::Up),

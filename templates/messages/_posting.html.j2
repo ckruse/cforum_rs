@@ -12,7 +12,7 @@
 {%- macro vote_button(button) -%}
   <form method="post" action="{{ button.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
-    <button type="submit" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="m{{ message.message_id }}-title" title="{{ button.label }}">
+    <button type="submit" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="m{{ message.message_id }}-title" title="{{ button.title() }}" data-title="{{ button.label }}" data-pressed-title="{{ button.pressed_title }}">
       <span class="visually-hidden">{{ button.label }}</span>
     </button>
   </form>
