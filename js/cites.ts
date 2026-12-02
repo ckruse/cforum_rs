@@ -1,6 +1,7 @@
 import { announce } from "./announce";
 import { citeFormSelector } from "./selectors";
 import { postForm } from "./utils";
+import { setPressed } from "./vote-button";
 
 const MESSAGE_PATH = /^[\w-]+\/\d{4,}\/[a-z]{3}\/\d{1,2}\/[^/]+\/\d+$/;
 
@@ -42,8 +43,8 @@ const showResult = (cite: Element, result: VoteResult): void => {
   if (score) score.textContent = result.score;
   if (title) title.textContent = result.score_title;
 
-  cite.querySelector(".vote-up")?.setAttribute("aria-pressed", String(result.vote === "up"));
-  cite.querySelector(".vote-down")?.setAttribute("aria-pressed", String(result.vote === "down"));
+  setPressed(cite.querySelector(".vote-up"), result.vote === "up");
+  setPressed(cite.querySelector(".vote-down"), result.vote === "down");
 
   announce(result.message);
 };

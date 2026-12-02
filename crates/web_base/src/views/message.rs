@@ -149,9 +149,16 @@ impl Control {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoteButton {
     pub label: &'static str,
+    pub pressed_title: &'static str,
     pub url: String,
     pub class: &'static str,
     pub pressed: bool,
+}
+
+impl VoteButton {
+    pub fn title(&self) -> &'static str {
+        if self.pressed { self.pressed_title } else { self.label }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -609,6 +616,7 @@ impl<'a> PostingBuilder<'a> {
 
             Some(VoteButton {
                 label: "Als Lösung akzeptieren",
+                pressed_title: "Als Lösung akzeptiert – erneut klicken zum Zurücknehmen",
                 url: self.message_action(message, action),
                 class: "accept",
                 pressed: message.flags.accepted,
@@ -620,6 +628,7 @@ impl<'a> PostingBuilder<'a> {
         let down = if self.may_vote(message, VoteType::Down) {
             Some(VoteButton {
                 label: "negativ bewerten",
+                pressed_title: "negativ bewertet – erneut klicken zum Zurücknehmen",
                 url: self.message_action(message, "downvote"),
                 class: "vote-down",
                 pressed: message.own_vote == Some(VoteType::Down),
@@ -631,6 +640,7 @@ impl<'a> PostingBuilder<'a> {
         let up = if self.may_vote(message, VoteType::Up) {
             Some(VoteButton {
                 label: "positiv bewerten",
+                pressed_title: "positiv bewertet – erneut klicken zum Zurücknehmen",
                 url: self.message_action(message, "upvote"),
                 class: "vote-up",
                 pressed: message.own_vote == Some(VoteType::Up),

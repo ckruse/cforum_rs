@@ -105,3 +105,19 @@ fn moderation_text_keeps_custom_reasons() {
         moderation_text(&message(true, Some("Doppelpost")))
     );
 }
+
+#[test]
+fn vote_button_title_follows_pressed_state() {
+    let mut button = VoteButton {
+        label: "Als Lösung akzeptieren",
+        pressed_title: "Als Lösung akzeptiert – erneut klicken zum Zurücknehmen",
+        url: String::new(),
+        class: "accept",
+        pressed: false,
+    };
+
+    assert_eq!("Als Lösung akzeptieren", button.title());
+
+    button.pressed = true;
+    assert_eq!("Als Lösung akzeptiert – erneut klicken zum Zurücknehmen", button.title());
+}

@@ -39,12 +39,12 @@ const setup = () => {
       <div class="cf-voting-area">
         <form method="post" action="/cites/1/vote">
           <input type="hidden" name="return_to" value="/cites/voting">
-          <button type="submit" name="type" value="down" class="vote-down" aria-pressed="false"></button>
+          <button type="submit" name="type" value="down" class="vote-down" aria-pressed="true" title="negativ bewertet" data-title="negativ bewerten" data-pressed-title="negativ bewertet"></button>
         </form>
         <span class="votes"><span aria-hidden="true">0</span><span class="visually-hidden">Bewertung: 0</span></span>
         <form method="post" action="/cites/1/vote">
           <input type="hidden" name="return_to" value="/cites/voting">
-          <button type="submit" name="type" value="up" class="vote-up" aria-pressed="false"></button>
+          <button type="submit" name="type" value="up" class="vote-up" aria-pressed="false" title="positiv bewerten" data-title="positiv bewerten" data-pressed-title="positiv bewertet"></button>
         </form>
       </div>
     </article>`;
@@ -80,7 +80,11 @@ describe("cite voting", () => {
     expect(body.get("return_to")).toBe("/cites/voting");
     expect(form.ownerDocument.querySelector(".votes")!.textContent).toBe("+1Bewertung: +1");
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".vote-down")!.getAttribute("aria-pressed")).toBe("false");
+    expect(button.title).toBe("positiv bewertet");
+
+    const down = document.querySelector<HTMLButtonElement>(".vote-down")!;
+    expect(down.getAttribute("aria-pressed")).toBe("false");
+    expect(down.title).toBe("negativ bewerten");
   });
 
   it("falls back to a plain submit on errors", async () => {
