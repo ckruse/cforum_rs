@@ -44,6 +44,7 @@
   --thread-highlight: #4d6b12;
   --plate-fg: white;
   --active-posting: #006da3;
+  --active-posting-background: #e8f4fa;
   --font: "Source Sans Pro", "Segoe UI", Calibri, sans-serif;
   --monospace: "Source Code Pro", Consolas, monospace;
   --content-width: 45em;
@@ -106,6 +107,7 @@
     --thread-highlight: #bdd886;
     --plate-fg: #1c2023;
     --active-posting: #5cc8f5;
+    --active-posting-background: #173343;
   }
 }
 
@@ -149,6 +151,7 @@
     --thread-highlight: light-dark(#4d6b12, #bdd886);
     --plate-fg: light-dark(white, #1c2023);
     --active-posting: light-dark(#006da3, #5cc8f5);
+    --active-posting-background: light-dark(#e8f4fa, #173343);
   }
 }
 

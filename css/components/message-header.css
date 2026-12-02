@@ -138,6 +138,16 @@
     }
   }
 
+  .cf-message-header.active {
+    background: var(--active-posting-background);
+    border-inline-start: 3px solid var(--active-posting);
+  }
+
+  .cf-message-answers > .cf-message-header.active {
+    border-radius: var(--radius-small);
+    padding-inline: var(--space-1);
+  }
+
   .no-answer,
   .message-icons,
   .thread-icons {
@@ -377,6 +387,10 @@
       & time {
         color: Highlight;
       }
+    }
+
+    .cf-message-header.active {
+      border-inline-start-color: Highlight;
     }
   }
 }
