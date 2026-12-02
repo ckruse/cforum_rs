@@ -46,6 +46,7 @@ mod admin_settings;
 mod advent;
 mod api;
 mod archive;
+mod assets;
 mod badges;
 mod blog;
 mod blog_authoring;

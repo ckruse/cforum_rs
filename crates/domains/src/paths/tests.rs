@@ -271,3 +271,64 @@ fn message_links_point_to_the_blog_for_blog_forums() {
         message_link(&config, Some(&forum("self")), &thread, &message(2, Some(1)))
     );
 }
+
+fn static_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("cf-assets-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    for sub in ["images", "css", "js", "media"] {
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+        std::fs::write(dir.join(sub).join("icons.svg"), "hello").unwrap();
+    }
+
+    dir
+}
+
+fn asset_config(name: &str) -> Config {
+    Config {
+        static_dir: static_dir(name),
+        ..config("https://forum.example/")
+    }
+}
+
+#[test]
+fn asset_url_appends_content_version() {
+    assert_eq!(
+        "https://forum.example/assets/images/icons.svg?v=2cf24dba5f",
+        asset_url(&asset_config("version"), "/images/icons.svg")
+    );
+}
+
+#[test]
+fn asset_url_keeps_fragment_after_version() {
+    assert_eq!(
+        "https://forum.example/assets/images/icons.svg?v=2cf24dba5f#svg-help",
+        asset_url(&asset_config("fragment"), "images/icons.svg#svg-help")
+    );
+}
+
+#[test]
+fn asset_url_without_version_for_unknown_files_and_directories() {
+    let config = asset_config("unknown");
+
+    assert_eq!("https://forum.example/assets/images/missing.svg#x", asset_url(&config, "images/missing.svg#x"));
+    assert_eq!("https://forum.example/assets/images/", asset_url(&config, "images/"));
+}
+
+#[test]
+fn asset_versions_skip_bundle_directories() {
+    let versions = super::assets::scan(&static_dir("scan")).unwrap();
+
+    assert_eq!(
+        vec![("images/icons.svg".to_owned(), "2cf24dba5f".to_owned())],
+        versions.into_iter().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn asset_version_ignores_parent_segments() {
+    let config = asset_config("parent");
+
+    assert_eq!(None, asset_version(&config, "css/../images/icons.svg"));
+    assert_eq!(Some("2cf24dba5f".to_owned()), asset_version(&config, "images/icons.svg"));
+}

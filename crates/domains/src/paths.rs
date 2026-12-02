@@ -27,8 +27,12 @@ use crate::tags::Tag;
 use crate::tags::synonyms::Synonym;
 use crate::threads::Thread;
 
+mod assets;
+
 #[cfg(test)]
 mod tests;
+
+pub use assets::{asset_version, load_asset_versions};
 
 fn root_url_internal(config: &Config, capacity: usize) -> String {
     let url = config.base_url.as_str();
@@ -149,10 +153,26 @@ pub fn resend_confirmation_url(config: &Config) -> String {
 
 pub fn asset_url(config: &Config, file: impl AsRef<str>) -> String {
     let file = file.as_ref().trim_start_matches('/');
-    let mut url = root_url_internal(config, 7 + file.len());
+    let (path, fragment) = match file.split_once('#') {
+        Some((path, fragment)) => (path, Some(fragment)),
+        None => (file, None),
+    };
+
+    let version = asset_version(config, path);
+    let mut url = root_url_internal(config, 10 + file.len() + version.as_ref().map_or(0, String::len));
 
     url.push_str("assets/");
-    url.push_str(file);
+    url.push_str(path);
+
+    if let Some(version) = version {
+        url.push_str("?v=");
+        url.push_str(&version);
+    }
+
+    if let Some(fragment) = fragment {
+        url.push('#');
+        url.push_str(fragment);
+    }
 
     url
 }
