@@ -198,10 +198,6 @@
     padding: 0;
   }
 
-  .quicklinks .links {
-    display: contents;
-  }
-
   .quicklinks .more {
     flex-basis: 100%;
   }
@@ -423,7 +419,7 @@ main h1 {
     align-items: center;
     justify-content: space-between;
     gap: 0 2em;
-    padding-inline-end: 2em;
+    padding-inline: 2em;
     background: var(--header-bar)
       linear-gradient(to right, var(--header-bar-start), var(--header-bar));
     border-block-start: 1px solid #0070a2;
@@ -439,7 +435,7 @@ main h1 {
 
     .selflinks {
       gap: 0 1.5em;
-      margin-inline-start: 1.75em;
+      margin-inline: 0;
     }
   }
 
@@ -556,7 +552,6 @@ main h1 {
 
     .quicklinks {
       padding: 0.25em 0.25em 0.25em 0.5em;
-      flex-wrap: nowrap;
 
       ul {
         display: flex;
@@ -564,15 +559,7 @@ main h1 {
         column-gap: 1em;
       }
 
-      .links {
-        display: flex;
-        flex: 1 1 auto;
-        flex-wrap: wrap;
-        column-gap: 1em;
-        min-inline-size: 0;
-      }
-
-      .links > ul,
+      > ul,
       &[data-collapsed] .more {
         display: contents;
       }
@@ -645,9 +632,7 @@ main h1 {
 
     .header-search {
       display: block;
-      flex: 0 1 20em;
-      min-inline-size: 10em;
-      align-self: start;
+      flex: 1 0 12em;
       padding-block: 0.25em;
       text-align: end;
 
