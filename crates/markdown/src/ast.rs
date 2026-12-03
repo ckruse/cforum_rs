@@ -18,6 +18,7 @@
 
 use std::sync::LazyLock;
 
+use comrak::arena_tree::NodeEdge;
 use comrak::nodes::{AstNode, Attributes, NodeValue};
 use comrak::{Arena, Node};
 use regex::Regex;
@@ -30,6 +31,8 @@ static IAL_ITEM: LazyLock<Regex> = LazyLock::new(|| {
 });
 static INLINE_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{:([^}]+)\}").unwrap());
 static BLOCK_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\{:([^}]+)\}\s*$").unwrap());
+
+const MAX_DEPTH: usize = 100;
 
 type Pairs = Vec<(String, String)>;
 
@@ -347,5 +350,59 @@ fn fence_classes(root: Node<'_>) {
                 code.info = lang;
             }
         }
+    }
+}
+
+pub fn limit_depth<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
+    let mut depth = 0;
+    let mut too_deep = Vec::new();
+
+    for edge in root.traverse() {
+        match edge {
+            NodeEdge::Start(node) => {
+                depth += 1;
+
+                if depth == MAX_DEPTH && node.first_child().is_some() {
+                    too_deep.push(node);
+                }
+            }
+
+            NodeEdge::End(_) => depth -= 1,
+        }
+    }
+
+    for node in too_deep {
+        flatten(arena, node);
+    }
+}
+
+fn flatten<'a>(arena: &'a Arena<'a>, node: Node<'a>) {
+    let mut text = String::new();
+
+    for descendant in node.descendants().skip(1) {
+        match &descendant.data().value {
+            NodeValue::Text(literal) => text.push_str(literal),
+            NodeValue::Code(code) => text.push_str(&code.literal),
+            NodeValue::Math(math) => text.push_str(&math.literal),
+            NodeValue::HtmlInline(html) => text.push_str(html),
+            NodeValue::CodeBlock(code) => text.push_str(&code.literal),
+            NodeValue::SoftBreak | NodeValue::LineBreak => text.push('\n'),
+            _ => {}
+        }
+    }
+
+    while let Some(child) = node.first_child() {
+        child.detach();
+    }
+
+    let text_node = arena.alloc(AstNode::from(NodeValue::Text(text.into())));
+    let value = node.data().value.clone();
+
+    if value.contains_inlines() || !value.block() {
+        node.append(text_node);
+    } else {
+        let paragraph = arena.alloc(AstNode::from(NodeValue::Paragraph));
+        paragraph.append(text_node);
+        node.append(paragraph);
     }
 }
