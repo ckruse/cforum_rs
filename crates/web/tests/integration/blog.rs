@@ -135,6 +135,26 @@ async fn article_shows_content_comments_and_neighbours(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deleted_articles_hide_their_text(pool: PgPool) {
+    let blog = blog_forum(&pool, "weblog", BLOG_HOST).await;
+    let deleted = article(&pool, &blog, "/2024/nov/05/deleted", "Gelöscht", utc(2024, 11, 5)).await;
+    sqlx::query!(
+        r#"UPDATE messages SET deleted = true, flags = jsonb_set(flags, '{reason}', '"spam"') WHERE thread_id = $1"#,
+        deleted.thread_id
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let app = App::new(pool).await;
+
+    let (status, _, body) = get(&app, BLOG_HOST, "/2024/nov/05/deleted").await;
+
+    assert_eq!(StatusCode::OK, status);
+    assert!(body.contains("gelöscht"), "{body}");
+    assert!(!body.contains("Zweiter Absatz von Gelöscht"), "{body}");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn numeric_months_redirect_to_month_names(pool: PgPool) {
     let blog = blog_forum(&pool, "weblog", BLOG_HOST).await;
     article(&pool, &blog, "/2024/nov/05/post", "Artikel", utc(2024, 11, 5)).await;
