@@ -157,7 +157,7 @@ peg::parser! {
             }
 
         rule code_args()
-            = ([' ' | '\t' | '='] [^ ']' | '<']*)?
+            = ([' ' | '\t' | '='] [^ ']' | '<']*<,1024>)?
 
         rule code_body(start: usize)
             = #{|_, pos| match code_ends.get(&start) {

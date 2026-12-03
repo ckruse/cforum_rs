@@ -127,10 +127,14 @@ pub fn restore(text: &str) -> std::borrow::Cow<'_, str> {
 }
 
 fn is_autolink(text: &str) -> bool {
-    let Some(end) = text.find('>') else {
+    let Some(end) = text[1..].find(|c: char| c == '<' || c == '>' || c <= ' ') else {
         return false;
     };
-    let inner = &text[1..end];
+    let inner = &text[1..end + 1];
+
+    if !text[end + 1..].starts_with('>') {
+        return false;
+    }
 
     is_url_autolink(inner) || is_email_autolink(inner)
 }

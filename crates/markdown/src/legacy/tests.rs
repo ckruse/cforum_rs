@@ -317,6 +317,12 @@ fn unclosed_code_is_linear() {
 }
 
 #[test]
+fn unclosed_code_arguments_are_linear() {
+    let content = "[code x".repeat(50_000) + "]";
+    assert!(md(&content).starts_with(r"\[code x\[code x"));
+}
+
+#[test]
 fn many_declined_directives_are_linear() {
     let content = "[link:a".repeat(50_000) + "]";
     assert!(md(&content).starts_with(r"\[link\:a\[link\:a"));
