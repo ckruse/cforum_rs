@@ -16,11 +16,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
+use cf_core::{CoreError, time};
 use cf_jobs::EnqueueOpts;
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use jiff_sqlx::{DateTime, ToSqlx};
 use serde::Serialize;
 use sqlx::types::Json;
@@ -116,7 +114,7 @@ pub async fn update_message(
     new_tags.dedup();
 
     let tags_changed = old_tags != new_tags || !tags.unknown.is_empty();
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
+    let now = time::now_utc().to_sqlx();
 
     if opts.delete_versions {
         sqlx::query!("DELETE FROM message_versions WHERE message_id = $1", message_id)

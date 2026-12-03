@@ -672,6 +672,7 @@ dependencies = [
  "sqlx",
  "tower",
  "tower-cookies",
+ "url",
 ]
 
 [[package]]

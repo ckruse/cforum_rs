@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use cf_domains::accounts;
 use cf_fixtures::{MessageBuilder, UserBuilder};
 use jiff::civil::date;
@@ -64,7 +65,7 @@ async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
         MessageBuilder::new().user_id(chatty.user_id).create(&db).await;
     }
 
-    let today = Timestamp::now().to_zoned_datetime(TimeZone::UTC).date();
+    let today = time::now_utc().date();
     let candidates = accounts::inactivity_candidates(2, 2, today, &db).await.unwrap();
 
     assert_eq!(vec![quiet.user_id], candidates);

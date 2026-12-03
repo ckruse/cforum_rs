@@ -17,7 +17,6 @@
  */
 
 use cf_core::config::Config;
-use url::Url;
 
 use crate::messages::Message;
 use crate::settings::Options;
@@ -39,12 +38,10 @@ pub fn mail_html(config: &Config, settings: &Options, message: &Message) -> Stri
 }
 
 pub fn settings_markdown_config(config: &Config, settings: &Options) -> cf_markdown::Config {
-    let base = Url::parse(&config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
-
     cf_markdown::Config {
         follow_allowlist: cf_markdown::allowlist(settings.links_white_list.as_deref().unwrap_or_default()),
         link_target_blank: settings.target_blank_for_posting_links == Some(true),
-        base,
+        base: config.base_url.clone(),
         html: false,
         header_start_index: 3,
     }

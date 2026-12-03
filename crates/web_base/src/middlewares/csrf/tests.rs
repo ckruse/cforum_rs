@@ -69,6 +69,6 @@ async fn expected_origin_uses_host_of_host_forum(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
 
     assert_eq!(Some("http://blog.localhost:4001"), expected_origin(&state, Some(&blog)).as_deref());
-    assert_eq!(state.config.origin(), expected_origin(&state, Some(&forum)).as_deref());
-    assert_eq!(state.config.origin(), expected_origin(&state, None).as_deref());
+    assert_eq!(Some(state.config.origin()), expected_origin(&state, Some(&forum)).as_deref());
+    assert_eq!(Some(state.config.origin()), expected_origin(&state, None).as_deref());
 }

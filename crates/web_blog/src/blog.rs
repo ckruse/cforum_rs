@@ -39,14 +39,17 @@ use crate::{page_cache, paths};
 mod tests;
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
-const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const DEFAULT_DATE_FORMAT: &str = "%d. %B %Y";
 const MORE_MARKERS: [&str; 2] = ["<!--more-->", "</p>"];
 
 static EMPTY_PARAGRAPH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<p>\s*</p>").unwrap());
 
 pub fn cacheable(ctx: &Ctx, response: Response, archived: bool) -> Response {
-    let max_age = if archived { Some(ARCHIVED_MAX_AGE) } else { None };
+    let max_age = if archived {
+        Some(page_cache::ARCHIVED_MAX_AGE)
+    } else {
+        None
+    };
 
     let policy = CachePolicy {
         ttl: Some(CACHE_TTL),
@@ -206,11 +209,6 @@ pub fn month_name(month: u8) -> &'static str {
         .unwrap_or_default()
 }
 
-pub fn parse_month(value: &str) -> Option<u8> {
-    let index = domain_paths::MONTHS.iter().position(|m| *m == value)?;
-    u8::try_from(index + 1).ok()
-}
-
 pub fn numeric_month(value: &str) -> Option<&'static str> {
     if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -218,12 +216,4 @@ pub fn numeric_month(value: &str) -> Option<&'static str> {
 
     let month = value.parse::<usize>().ok()?;
     domain_paths::MONTHS.get(month.checked_sub(1)?).copied()
-}
-
-pub fn parse_year(value: &str) -> Option<i16> {
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-
-    value.parse().ok()
 }

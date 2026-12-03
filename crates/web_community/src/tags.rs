@@ -41,7 +41,7 @@ use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::thread_queries::visibility;
 use crate::view_options::ViewOptions;
-use crate::views::feeds::atom_tag_feed;
+use crate::views::feeds::{ATOM_CONTENT_TYPE, atom_tag_feed};
 use crate::views::subnav::{NavLink, PageNav, Subnav};
 use crate::views::threads::ThreadListBuilder;
 use crate::{page_cache, robots};
@@ -53,7 +53,6 @@ use utils::TagAction;
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const RELATED_TAGS: i64 = 10;
 const FEED_ENTRIES: i64 = 50;
-const ATOM_CONTENT_TYPE: &str = "application/atom+xml; charset=utf-8";
 
 fn cache_policy() -> CachePolicy {
     CachePolicy {

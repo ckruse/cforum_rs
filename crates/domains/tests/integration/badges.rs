@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use cf_domains::badges::{
     NewMessageBadgeDistributorJob, ScoreBadgeDistributorJob, VoteBadgeDistributorJob, YearlingBadgeDistributorJob,
 };
@@ -24,9 +25,8 @@ use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::settings::Options;
 use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, ScoreBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
+use jiff::ToSpan;
 use jiff::civil::DateTime;
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -246,7 +246,7 @@ async fn distribute_yearlings(db: &PgPool) {
 }
 
 fn registered_two_years_ago() -> DateTime {
-    Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime() - 2.years() - 1.day()
+    time::now_utc() - 2.years() - 1.day()
 }
 
 fn in_year_after(registered: DateTime) -> DateTime {

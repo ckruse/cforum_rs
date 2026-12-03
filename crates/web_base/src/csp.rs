@@ -54,8 +54,7 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> Stri
     let config = &state.config;
     let forum = config.origin();
 
-    let mut base = vec!["'self'".to_owned()];
-    base.extend(forum.map(str::to_owned));
+    let base = vec!["'self'".to_owned(), forum.to_owned()];
 
     let mut script = admin_sources(state, |options| options.js_ressource.as_deref());
     let mut style = admin_sources(state, |options| options.css_ressource.as_deref());
@@ -75,7 +74,7 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> Stri
             .map(|host| config.origin_for_host(host)),
     );
 
-    let mut connect: Vec<String> = forum.and_then(websocket).into_iter().collect();
+    let mut connect: Vec<String> = websocket(forum).into_iter().collect();
 
     if geocoder {
         connect.push(MAP_GEOCODER.to_owned());

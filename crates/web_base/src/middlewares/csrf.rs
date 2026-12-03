@@ -32,7 +32,7 @@ mod tests;
 pub fn expected_origin(state: &AppState, host_forum: Option<&Forum>) -> Option<String> {
     match host_forum.and_then(|forum| forum.host.as_deref()) {
         Some(host) => Some(state.config.origin_for_host(host)),
-        None => state.config.origin().map(str::to_owned),
+        None => Some(state.config.origin().to_owned()),
     }
 }
 

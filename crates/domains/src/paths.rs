@@ -243,6 +243,19 @@ pub const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
 
+pub fn parse_year(value: &str) -> Option<i16> {
+    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+
+    value.parse().ok()
+}
+
+pub fn parse_month(value: &str) -> Option<u8> {
+    let index = MONTHS.iter().position(|m| *m == value)?;
+    u8::try_from(index + 1).ok()
+}
+
 pub fn archive_url(config: &Config, forum: Option<&Forum>) -> String {
     let mut url = forum_url(config, forum);
     url.push_str("/archive");

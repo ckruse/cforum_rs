@@ -17,10 +17,12 @@
  */
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::response::Response;
 use cf_domains::forums::Forum;
 use cf_domains::page_cache::CachePolicy;
+use cf_domains::paths::MONTHS;
 
 use crate::middlewares::context::Ctx;
 use crate::view_options::{Dim, DimSet};
@@ -28,9 +30,7 @@ use crate::view_options::{Dim, DimSet};
 #[cfg(test)]
 mod tests;
 
-const MONTHS: [&str; 12] = [
-    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
-];
+pub const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageKind {

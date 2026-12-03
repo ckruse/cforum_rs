@@ -253,7 +253,7 @@ fn validate_host(errors: &mut FieldErrors, host: &str, forum_type: Option<ForumT
         errors.add("host", "Bitte geben Sie einen gültigen Host ohne Schema und Pfad an (z. B. blog.example.org)!");
     }
 
-    if config.host().is_some_and(|main| main.eq_ignore_ascii_case(host)) {
+    if config.host().eq_ignore_ascii_case(host) {
         errors.add("host", "Der Host darf nicht der Host des Forums sein!");
     }
 }

@@ -28,11 +28,8 @@ use cf_domains::{AppState, paths as domain_paths};
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 use crate::thread_queries::base_query;
-use crate::views::feeds::{atom_index_feed, rss_index_feed};
+use crate::views::feeds::{ATOM_CONTENT_TYPE, RSS_CONTENT_TYPE, atom_index_feed, rss_index_feed};
 use crate::{blog, helpers};
-
-const ATOM_CONTENT_TYPE: &str = "application/atom+xml; charset=utf-8";
-const RSS_CONTENT_TYPE: &str = "application/rss+xml; charset=utf-8";
 
 #[debug_handler]
 pub async fn legacy(ctx: Ctx) -> Result<Response, WebError> {

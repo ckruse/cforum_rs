@@ -19,7 +19,6 @@
 use cf_core::CoreError;
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 use super::load_message;
 use crate::messages::{Message, MessageFormat};
@@ -77,8 +76,7 @@ async fn index_message_images(state: &AppState, message_id: i64) -> Result<(), J
 fn image_filenames(state: &AppState, message: &Message) -> Vec<String> {
     let sources = match message.format {
         MessageFormat::Cforum => {
-            let base = Url::parse(&state.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
-            cf_markdown::image_sources(&cf_markdown::legacy::to_markdown(&message.content, &base))
+            cf_markdown::image_sources(&cf_markdown::legacy::to_markdown(&message.content, &state.config.base_url))
         }
 
         _ => cf_markdown::image_sources(&message.content),

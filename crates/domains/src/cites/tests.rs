@@ -18,12 +18,13 @@
 
 use cf_core::config::Config;
 use pretty_assertions::assert_eq;
+use url::Url;
 
 use super::*;
 
 fn config() -> Config {
     Config {
-        base_url: "https://forum.example.org/".to_owned(),
+        base_url: Url::parse("https://forum.example.org/").unwrap(),
         ..cf_fixtures::config()
     }
 }

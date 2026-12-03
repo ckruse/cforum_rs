@@ -94,14 +94,14 @@ pub async fn month(
     Path((year, month)): Path<(String, String)>,
 ) -> Result<Response, WebError> {
     let forum = blog::blog_forum(&ctx)?;
-    let year = blog::parse_year(&year).ok_or(WebError::NotFound)?;
+    let year = domain_paths::parse_year(&year).ok_or(WebError::NotFound)?;
 
     if let Some(name) = blog::numeric_month(&month) {
         let url = blog::blog_path_url(&ctx, &forum, &format!("{year}/{name}"));
         return Ok(helpers::redirect(StatusCode::MOVED_PERMANENTLY, &url));
     }
 
-    let month = blog::parse_month(&month).ok_or(WebError::NotFound)?;
+    let month = domain_paths::parse_month(&month).ok_or(WebError::NotFound)?;
     let (from, to) = archive::month_bounds(year, month).ok_or(WebError::NotFound)?;
 
     let Ok(page) = vopts.page() else {

@@ -16,10 +16,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use cf_core::CoreError;
+use cf_core::{CoreError, time};
 use cf_jobs::{CronJob, Job, WorkerJob};
-use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp, civil};
+use jiff::{SignedDuration, civil};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
@@ -323,7 +322,7 @@ async fn archive_thread(
         .fetch_optional(&mut *tx)
         .await?;
 
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
+    let now = time::now_utc();
 
     let Some(thread) = thread.filter(|thread| still_applies(criterion, Locked::new(thread), now)) else {
         return Ok(None);

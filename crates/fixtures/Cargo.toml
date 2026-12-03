@@ -18,3 +18,4 @@ serde_urlencoded.workspace = true
 sqlx.workspace = true
 tower-cookies.workspace = true
 tower.workspace = true
+url.workspace = true
