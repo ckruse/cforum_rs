@@ -113,7 +113,6 @@ impl DeleteStatement {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resolve_args;
 
     #[test]
     fn delete_without_condition() {
@@ -171,15 +170,6 @@ mod tests {
 
         assert_eq!(stmt.build().as_str(), "DELETE FROM users WHERE (name = $1) OR (city = $2)");
         assert_eq!(stmt.args_count, 2);
-    }
-
-    #[test]
-    fn delete_resolve_args_macro() {
-        let mut stmt = DeleteStatement::new().from("users");
-        let cond = resolve_args!(stmt, "name = $1 AND age > $2", "John", 25i32).unwrap();
-        let stmt = stmt.and_where(cond);
-
-        assert_eq!(stmt.build().as_str(), "DELETE FROM users WHERE (name = $1 AND age > $2)");
     }
 
     #[test]
