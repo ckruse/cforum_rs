@@ -27,15 +27,6 @@ use sqlx::PgPool;
 
 use super::{App, NEW_MAIL_FORM};
 
-async fn get(app: &App, path: &str, user: &User) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
 async fn post(app: &App, path: &str, user: &User, form: &[(&str, &str)]) -> Response<Body> {
     let session = super::logged_in_session(&app.store, user).await;
 
@@ -91,7 +82,7 @@ async fn foreign_threads_are_not_found(pool: PgPool) {
     let mail = PrivMessageBuilder::new().owner(&owner).create(&pool).await;
     let app = App::new(pool).await;
 
-    let response = get(&app, &format!("/mails/{}", mail.thread_id), &other).await;
+    let response = super::get_as(&app, &other, &format!("/mails/{}", mail.thread_id)).await;
 
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
@@ -147,7 +138,7 @@ async fn show_marks_the_thread_read(pool: PgPool) {
     let mail = received_mail(&pool, &owner, &sender).await;
     let app = App::new(pool.clone()).await;
 
-    let response = get(&app, &format!("/mails/{}", mail.thread_id), &owner).await;
+    let response = super::get_as(&app, &owner, &format!("/mails/{}", mail.thread_id)).await;
 
     assert_eq!(StatusCode::OK, response.status());
     assert_eq!(vec![("Frage".to_owned(), mail.body, true)], mails_of(&pool, &owner).await);
@@ -161,10 +152,12 @@ async fn answers_quote_the_parent_unless_disabled(pool: PgPool) {
     let app = App::new(pool).await;
 
     let quoted =
-        super::body_text(get(&app, &format!("/mails/new?parent_id={}", mail.priv_message_id), &owner).await).await;
-    let unquoted =
-        super::body_text(get(&app, &format!("/mails/new?parent_id={}&quote=no", mail.priv_message_id), &owner).await)
+        super::body_text(super::get_as(&app, &owner, &format!("/mails/new?parent_id={}", mail.priv_message_id)).await)
             .await;
+    let unquoted = super::body_text(
+        super::get_as(&app, &owner, &format!("/mails/new?parent_id={}&quote=no", mail.priv_message_id)).await,
+    )
+    .await;
 
     assert!(quoted.contains("&#62; Erste Zeile\n&#62;\n&#62; Zweite Zeile"));
     assert!(quoted.contains("RE: Frage"));
@@ -196,9 +189,10 @@ async fn new_mail_form_enhances_the_recipient_field(pool: PgPool) {
     let recipient = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
 
-    let blank = super::body_text(get(&app, "/mails/new", &sender).await).await;
+    let blank = super::body_text(super::get_as(&app, &sender, "/mails/new").await).await;
     let prefilled =
-        super::body_text(get(&app, &format!("/mails/new?recipient_id={}", recipient.user_id), &sender).await).await;
+        super::body_text(super::get_as(&app, &sender, &format!("/mails/new?recipient_id={}", recipient.user_id)).await)
+            .await;
 
     assert!(blank.contains(r#"data-user-selector="single" aria-describedby"#));
     assert!(prefilled.contains(r#"data-user-selector="single" data-avatar="#));

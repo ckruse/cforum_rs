@@ -16,8 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
+use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
@@ -102,16 +101,8 @@ async fn setup(pool: &PgPool) -> Setup {
     }
 }
 
-async fn get(app: &App, path: &str, user: &User) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
 async fn get_body(app: &App, path: &str, user: &User) -> String {
-    let response = get(app, path, user).await;
+    let response = super::get_as(app, user, path).await;
     assert_eq!(StatusCode::OK, response.status(), "{path}");
 
     super::body_text(response).await
@@ -157,11 +148,11 @@ async fn posting_view_on_all_hides_deleted_messages_of_other_forums(pool: PgPool
     let app = App::new(pool).await;
 
     let other = format!("/all{}/{}?view_all=yes", s.other_deleted.slug, s.other_deleted.message_id);
-    let response = get(&app, &other, &s.moderator).await;
+    let response = super::get_as(&app, &s.moderator, &other).await;
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 
     let moderated = format!("/all{}/{}?view_all=yes", s.moderated_deleted.slug, s.moderated_deleted.message_id);
-    let response = get(&app, &moderated, &s.moderator).await;
+    let response = super::get_as(&app, &s.moderator, &moderated).await;
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
 
     let in_forum =
@@ -171,7 +162,7 @@ async fn posting_view_on_all_hides_deleted_messages_of_other_forums(pool: PgPool
 
     let in_other_forum =
         format!("/{}{}/{}?view_all=yes", s.other.slug, s.other_deleted.slug, s.other_deleted.message_id);
-    let response = get(&app, &in_other_forum, &s.moderator).await;
+    let response = super::get_as(&app, &s.moderator, &in_other_forum).await;
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
 

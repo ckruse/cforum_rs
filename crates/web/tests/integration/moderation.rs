@@ -266,16 +266,6 @@ async fn index_links_closer_of_solved_entries(pool: PgPool) {
     )));
 }
 
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
 async fn stored_entry(pool: &PgPool, entry_id: i64) -> (bool, Option<String>, Option<i64>, Option<String>) {
     sqlx::query_as(
         "SELECT cleared, resolution_action, closer_id, closer_name FROM moderation_queue WHERE \
@@ -346,7 +336,8 @@ async fn update_requires_action_and_resolution(pool: PgPool) {
     let (_, entry_id) = flagged(&pool, &own, "Offener Fall", false).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(&app, &moderator, &format!("/moderation/{entry_id}"), &[("resolution_action", "")]).await;
+    let response =
+        super::post_as(&app, &moderator, &format!("/moderation/{entry_id}"), &[("resolution_action", "")]).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
@@ -364,7 +355,7 @@ async fn update_without_intervention_solves_entry(pool: PgPool) {
     let (message, entry_id) = flagged(&pool, &own, "Offener Fall", false).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -408,7 +399,7 @@ async fn update_delete_removes_message_and_answers(pool: PgPool) {
         .await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -447,7 +438,7 @@ async fn update_close_forbids_answers(pool: PgPool) {
     let (message, entry_id) = flagged(&pool, &own, "Streit", false).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -479,7 +470,7 @@ async fn update_no_archive_flags_thread(pool: PgPool) {
     let (message, entry_id) = flagged(&pool, &own, "Nicht archivieren", false).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -505,7 +496,7 @@ async fn update_does_not_change_solved_entries(pool: PgPool) {
     let (_, entry_id) = flagged(&pool, &own, "Gelöster Fall", true).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -529,7 +520,7 @@ async fn forum_moderators_may_not_delete_without_public_reason(pool: PgPool) {
     let (_, entry_id) = flagged(&pool, &own, "Offener Fall", false).await;
 
     let app = App::new(pool.clone()).await;
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),
@@ -557,7 +548,7 @@ async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     let body = super::body_text(get(&app, Some(&moderator), &format!("/moderation/{with_flag_entry}")).await).await;
     assert!(body.contains("name=\"no_archive\" type=\"checkbox\""));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{with_flag_entry}"),
@@ -573,7 +564,7 @@ async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(thread_no_archive(&pool, with_flag).await, Some("yes".to_owned()));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{without_flag_entry}"),
@@ -600,7 +591,7 @@ async fn answers_do_not_offer_forbidding_archiving(pool: PgPool) {
     let body = super::body_text(get(&app, Some(&moderator), &format!("/moderation/{entry_id}")).await).await;
     assert!(!body.contains("name=\"no_archive\""));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &moderator,
         &format!("/moderation/{entry_id}"),

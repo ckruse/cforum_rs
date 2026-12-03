@@ -16,9 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
-use cf_domains::accounts::User;
+use axum::http::StatusCode;
 use cf_domains::advent;
 use cf_fixtures::{AdventDayBuilder, UserBuilder};
 use jiff::civil::date;
@@ -26,29 +24,6 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
-
-async fn get(app: &App, user: &User, path: &str) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_advent_is_forbidden_for_normal_users(pool: PgPool) {
@@ -64,17 +39,17 @@ async fn admin_advent_is_forbidden_for_normal_users(pool: PgPool) {
         "/admin/advent-calendars/2026",
         edit.as_str(),
     ] {
-        assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &user, path).await.status(), "GET {path}");
     }
 
     for path in ["/admin/advent-calendars", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_year_page_shows_days_and_empty_slots(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let day = AdventDayBuilder::new()
         .date(date(2026, 12, 2))
         .subject("Zweites Türchen")
@@ -82,11 +57,11 @@ async fn admin_year_page_shows_days_and_empty_slots(pool: PgPool) {
         .await;
     let app = App::new(pool).await;
 
-    let body = super::body_text(get(&app, &admin, "/admin/advent-calendars").await).await;
+    let body = super::body_text(super::get_as(&app, &admin, "/admin/advent-calendars").await).await;
 
     assert!(body.contains(r#"<a href="http://localhost:4001/admin/advent-calendars/2026">Adventskalender 2026</a>"#));
 
-    let body = super::body_text(get(&app, &admin, "/admin/advent-calendars/2026").await).await;
+    let body = super::body_text(super::get_as(&app, &admin, "/admin/advent-calendars/2026").await).await;
 
     assert!(body.contains("Zweites Türchen"));
     assert!(body.contains(&format!(r#"href="http://localhost:4001/admin/advent-calendars/2026/{}/edit""#, day.id)));
@@ -97,14 +72,14 @@ async fn admin_year_page_shows_days_and_empty_slots(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_day(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let form = super::body_text(get(&app, &admin, "/admin/advent-calendars/new?date=2026-12-04").await).await;
+    let form = super::body_text(super::get_as(&app, &admin, "/admin/advent-calendars/new?date=2026-12-04").await).await;
 
     assert!(form.contains(r#"value="2026-12-04""#));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/advent-calendars",
@@ -129,10 +104,10 @@ async fn admin_creates_day(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_input(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/advent-calendars",
@@ -156,17 +131,17 @@ async fn admin_create_rejects_invalid_input(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_day_after_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let day = AdventDayBuilder::new().date(date(2026, 12, 6)).create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/advent-calendars/2026/{}/delete", day.id);
 
-    let response = post(&app, &admin, &path, &[]).await;
+    let response = super::post_as(&app, &admin, &path, &[]).await;
 
     assert_eq!(StatusCode::OK, response.status());
     assert!(advent::get_day(day.id, &pool).await.unwrap().is_some());
 
-    let response = post(&app, &admin, &path, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &admin, &path, &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert!(advent::get_day(day.id, &pool).await.unwrap().is_none());

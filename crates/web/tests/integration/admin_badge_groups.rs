@@ -16,37 +16,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
-use cf_domains::accounts::User;
+use axum::http::StatusCode;
 use cf_fixtures::{BadgeBuilder, BadgeGroupBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
-
-async fn get(app: &App, user: &User, path: &str) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
 
 async fn group_badge_ids(pool: &PgPool, badge_group_id: i64) -> Vec<i64> {
     sqlx::query_scalar("SELECT badge_id FROM badges_badge_groups WHERE badge_group_id = $1 ORDER BY badge_id")
@@ -65,24 +40,25 @@ async fn admin_badge_groups_are_forbidden_for_normal_users(pool: PgPool) {
     let delete = format!("/admin/badge-groups/{badge_group_id}/delete");
 
     for path in ["/admin/badge-groups", "/admin/badge-groups/new", edit.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &user, path).await.status(), "GET {path}");
     }
 
     for path in ["/admin/badge-groups", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_badge_group_and_lands_on_edit_page(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let chosen = BadgeBuilder::new().name("Ehrennadel").create(&pool).await;
     let other = BadgeBuilder::new().name("Anstecker").create(&pool).await;
     let app = App::new(pool.clone()).await;
     let chosen_id = chosen.badge_id.to_string();
 
     let response =
-        post(&app, &admin, "/admin/badge-groups", &[("name", "Auszeichnungen"), ("badge_ids", &chosen_id)]).await;
+        super::post_as(&app, &admin, "/admin/badge-groups", &[("name", "Auszeichnungen"), ("badge_ids", &chosen_id)])
+            .await;
 
     let badge_group_id: i64 =
         sqlx::query_scalar("SELECT badge_group_id FROM badge_groups WHERE name = 'Auszeichnungen'")
@@ -99,7 +75,7 @@ async fn admin_creates_badge_group_and_lands_on_edit_page(pool: PgPool) {
     );
     assert_eq!(vec![chosen.badge_id], group_badge_ids(&pool, badge_group_id).await);
 
-    let body = super::body_text(get(&app, &admin, &edit).await).await;
+    let body = super::body_text(super::get_as(&app, &admin, &edit).await).await;
 
     assert!(body.contains(r#"value="Auszeichnungen""#));
     assert!(body.contains(&format!(
@@ -112,20 +88,21 @@ async fn admin_creates_badge_group_and_lands_on_edit_page(pool: PgPool) {
     )));
     assert!(body.contains("Medaillen-Gruppe löschen"));
 
-    let index = super::body_text(get(&app, &admin, "/admin/badge-groups").await).await;
+    let index = super::body_text(super::get_as(&app, &admin, "/admin/badge-groups").await).await;
 
     assert!(index.contains(">Auszeichnungen</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_duplicate_name_and_keeps_selection(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let badge = BadgeBuilder::new().create(&pool).await;
     BadgeGroupBuilder::new().name("Vergeben").create(&pool).await;
     let app = App::new(pool).await;
     let badge_id = badge.badge_id.to_string();
 
-    let response = post(&app, &admin, "/admin/badge-groups", &[("name", "vergeben"), ("badge_ids", &badge_id)]).await;
+    let response =
+        super::post_as(&app, &admin, "/admin/badge-groups", &[("name", "vergeben"), ("badge_ids", &badge_id)]).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
@@ -139,7 +116,7 @@ async fn admin_create_rejects_duplicate_name_and_keeps_selection(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_badge_group(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let old = BadgeBuilder::new().create(&pool).await;
     let new = BadgeBuilder::new().create(&pool).await;
     let badge_group_id = BadgeGroupBuilder::new()
@@ -152,7 +129,7 @@ async fn admin_updates_badge_group(pool: PgPool) {
     let path = format!("/admin/badge-groups/{badge_group_id}/edit");
     let new_id = new.badge_id.to_string();
 
-    let response = post(&app, &admin, &path, &[("name", "Neu"), ("badge_ids", &new_id)]).await;
+    let response = super::post_as(&app, &admin, &path, &[("name", "Neu"), ("badge_ids", &new_id)]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(
@@ -164,7 +141,7 @@ async fn admin_updates_badge_group(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_badge_group_after_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let first = BadgeBuilder::new().create(&pool).await;
     let second = BadgeBuilder::new().create(&pool).await;
     let badge_group_id = BadgeGroupBuilder::new()
@@ -177,12 +154,12 @@ async fn admin_deletes_badge_group_after_confirmation(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/badge-groups/{badge_group_id}/delete");
 
-    let list = super::body_text(get(&app, &admin, "/admin/badge-groups").await).await;
+    let list = super::body_text(super::get_as(&app, &admin, "/admin/badge-groups").await).await;
 
     assert!(list.contains(&format!(r#"action="http://localhost:4001{path}""#)));
     assert!(list.contains(r#"data-confirm="Medaillen-Gruppe wirklich löschen?""#));
 
-    let confirm = post(&app, &admin, &path, &[]).await;
+    let confirm = super::post_as(&app, &admin, &path, &[]).await;
 
     assert_eq!(StatusCode::OK, confirm.status());
 
@@ -191,7 +168,7 @@ async fn admin_deletes_badge_group_after_confirmation(pool: PgPool) {
     assert!(confirm.contains("Die Gruppe enthält 2 Medaillen"));
     assert!(confirm.contains(r#"<input type="hidden" name="confirmed" value="1">"#));
 
-    let response = post(&app, &admin, &path, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &admin, &path, &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/badge-groups"), super::location(&response));

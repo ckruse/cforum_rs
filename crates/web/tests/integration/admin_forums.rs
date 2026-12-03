@@ -41,20 +41,6 @@ async fn get(app: &App, user: Option<&User>, path: &str) -> Response<Body> {
     request.send(&app.router).await
 }
 
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
-
 async fn load_forum(pool: &PgPool, forum_id: i64) -> Forum {
     sqlx::query_as("SELECT * FROM forums WHERE forum_id = $1")
         .bind(forum_id)
@@ -100,13 +86,13 @@ async fn admin_forums_are_forbidden_for_normal_users(pool: PgPool) {
     }
 
     for path in ["/admin/forums", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let second = ForumBuilder::new().name("Zweites").position(2).create(&pool).await;
     ForumBuilder::new()
         .name("Erstes")
@@ -138,7 +124,7 @@ async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_forum_form_suggests_next_position(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     ForumBuilder::new().position(4).create(&pool).await;
     let app = App::new(pool).await;
 
@@ -151,10 +137,10 @@ async fn new_forum_form_suggests_next_position(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_forum(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &admin, "/admin/forums", &forum_form("selfhtml", "read")).await;
+    let response = super::post_as(&app, &admin, "/admin/forums", &forum_form("selfhtml", "read")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/forums"), super::location(&response));
@@ -186,7 +172,7 @@ async fn admin_creates_forum(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_forums(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     ForumBuilder::new().slug("vergeben").create(&pool).await;
     let app = App::new(pool.clone()).await;
 
@@ -198,7 +184,7 @@ async fn admin_create_rejects_invalid_forums(pool: PgPool) {
         ("x", "read", "Der Slug muss mindestens 2 Zeichen lang sein!"),
         ("passt", "moderate", "Bitte wählen Sie ein gültiges Standard-Recht aus!"),
     ] {
-        let response = post(&app, &admin, "/admin/forums", &forum_form(slug, permission)).await;
+        let response = super::post_as(&app, &admin, "/admin/forums", &forum_form(slug, permission)).await;
 
         assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{slug}/{permission}");
 
@@ -218,7 +204,7 @@ async fn admin_create_rejects_invalid_forums(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_forum(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().slug("alt").create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/forums/{}/edit", forum.forum_id);
@@ -228,7 +214,7 @@ async fn admin_updates_forum(pool: PgPool) {
     assert!(body.contains(r#"value="alt""#));
     assert!(body.contains("Forum löschen"));
 
-    let response = post(&app, &admin, &path, &forum_form("neu", "known-write")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "known-write")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(
@@ -246,7 +232,7 @@ async fn admin_updates_forum(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn slug_is_locked_while_forum_has_threads(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().slug("alt").create(&pool).await;
     ThreadBuilder::new().forum(&forum).create(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -257,19 +243,19 @@ async fn slug_is_locked_while_forum_has_threads(pool: PgPool) {
     assert!(body.contains("solange das Forum Threads enthält."));
     assert!(body.contains(" readonly "));
 
-    let response = post(&app, &admin, &path, &forum_form("neu", "read")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "read")).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert_eq!("alt", load_forum(&pool, forum.forum_id).await.slug);
 
-    let response = post(&app, &admin, &path, &forum_form("alt", "read")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("alt", "read")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()
         .slug("weg")
         .name("Weg")
@@ -285,7 +271,7 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
     assert!(body.contains("Ja, Forum löschen"));
     assert!(body.contains("Zur Bestätigung den Slug „weg“ eingeben"));
 
-    let response = post(&app, &admin, &path, &[("confirmation", "falsch")]).await;
+    let response = super::post_as(&app, &admin, &path, &[("confirmation", "falsch")]).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert!(
@@ -295,7 +281,7 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
     );
     assert!(!load_forum(&pool, forum.forum_id).await.in_deletion);
 
-    let response = post(&app, &admin, &path, &[("confirmation", "weg")]).await;
+    let response = super::post_as(&app, &admin, &path, &[("confirmation", "weg")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some(serde_json::json!("Das Forum „Weg“ wird gelöscht.")), super::flash(&app.store, &response).await);
@@ -323,9 +309,9 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
 
     for response in [
         get(&app, Some(&admin), &edit).await,
-        post(&app, &admin, &edit, &forum_form("weg", "read")).await,
+        super::post_as(&app, &admin, &edit, &forum_form("weg", "read")).await,
         get(&app, Some(&admin), &path).await,
-        post(&app, &admin, &path, &[("confirmation", "weg")]).await,
+        super::post_as(&app, &admin, &path, &[("confirmation", "weg")]).await,
     ] {
         assert_eq!(StatusCode::SEE_OTHER, response.status());
         assert_eq!(Some("http://localhost:4001/admin/forums"), super::location(&response));
@@ -416,10 +402,11 @@ fn blog_form<'a>(slug: &'a str, forum_type: &'a str, host: &'a str) -> Vec<(&'a 
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_blog_with_normalized_host(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &admin, "/admin/forums", &blog_form("weblog", "blog", " Blog.Example.org:8080 ")).await;
+    let response =
+        super::post_as(&app, &admin, "/admin/forums", &blog_form("weblog", "blog", " Blog.Example.org:8080 ")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 
@@ -433,7 +420,7 @@ async fn admin_creates_blog_with_normalized_host(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_rejects_invalid_hosts(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     ForumBuilder::new()
         .slug("vergeben")
         .forum_type(forums::ForumType::Blog)
@@ -449,7 +436,7 @@ async fn admin_rejects_invalid_hosts(pool: PgPool) {
         ("blog", "Taken.Example.org", "Der Host ist bereits vergeben!"),
         ("blog", "LOCALHOST:4001", "Der Host darf nicht der Host des Forums sein!"),
     ] {
-        let response = post(&app, &admin, "/admin/forums", &blog_form("neu", forum_type, host)).await;
+        let response = super::post_as(&app, &admin, "/admin/forums", &blog_form("neu", forum_type, host)).await;
 
         assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{forum_type}/{host}");
 

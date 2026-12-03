@@ -19,11 +19,10 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -46,17 +45,6 @@ async fn setup(pool: &PgPool) -> Setup {
     let message = MessageBuilder::new().thread(&thread).create(pool).await;
 
     Setup { forum, message }
-}
-
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
 }
 
 async fn post(app: &App, setup: &Setup, user: &User, action: &str, form: &[(&str, &str)]) -> Response<Body> {
@@ -119,7 +107,7 @@ async fn strangers_may_not_forbid_answers(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_forbid_and_allow_answers(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = post(&app, &setup, &moderator, "no-answer", &[("reason", "off-topic")]).await;
@@ -136,7 +124,7 @@ async fn moderators_forbid_and_allow_answers(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn json_requests_forbid_and_allow_answers(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = post_json(&app, &setup, &moderator, "no-answer", &[("reason", "spam")]).await;
@@ -155,7 +143,7 @@ async fn json_requests_forbid_and_allow_answers(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn json_requests_delete_and_restore(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = post_json(&app, &setup, &moderator, "delete", &[("reason", "spam")]).await;
@@ -174,7 +162,7 @@ async fn json_requests_delete_and_restore(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn restoring_returns_to_the_given_page(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     post(&app, &setup, &moderator, "delete", &[("reason", "spam")]).await;

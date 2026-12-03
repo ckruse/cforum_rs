@@ -19,11 +19,10 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -46,17 +45,6 @@ async fn setup(pool: &PgPool) -> Setup {
     let message = MessageBuilder::new().thread(&thread).create(pool).await;
 
     Setup { forum, message }
-}
-
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
 }
 
 async fn delete(app: &App, setup: &Setup, user: &User, form: &[(&str, &str)]) -> Response<Body> {
@@ -93,7 +81,7 @@ async fn strangers_may_not_delete(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_delete_with_public_reason(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = delete(&app, &setup, &moderator, &[("reason", "custom"), ("custom_reason", "Doppelpost")]).await;
@@ -105,7 +93,7 @@ async fn moderators_delete_with_public_reason(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_admins_delete_without_public_reason(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = delete(&app, &setup, &moderator, &[("reason", "none")]).await;
@@ -117,7 +105,7 @@ async fn only_admins_delete_without_public_reason(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
     let session = super::logged_in_session(&app.store, &moderator).await;
     let root_path = format!("/{}{SLUG}/{}/delete", setup.forum.slug, setup.message.parent_id.unwrap());

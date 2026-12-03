@@ -81,16 +81,6 @@ async fn get(app: &App, path: &str, user: Option<&User>) -> Response<Body> {
     request.send(&app.router).await
 }
 
-async fn post(app: &App, path: &str, user: &User, fields: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .cookie(super::session_cookie(session))
-        .form(fields)
-        .send(&app.router)
-        .await
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_lists_visible_messages_and_related_tags(pool: PgPool) {
     let forum = forum(&pool).await;
@@ -148,7 +138,7 @@ async fn maintenance_needs_rights(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, get(&app, "/tags/css/edit", Some(&creator)).await.status());
     assert_eq!(StatusCode::FORBIDDEN, get(&app, "/tags/css/synonyms/new", Some(&creator)).await.status());
 
-    let response = post(&app, "/tags/css/delete", &creator, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &creator, "/tags/css/delete", &[("confirmed", "1")]).await;
     assert_eq!(StatusCode::FORBIDDEN, response.status());
     assert!(tags::get_tag_by_id(tag.tag_id, &pool).await.unwrap().is_some());
 }
@@ -159,20 +149,25 @@ async fn create_and_update(pool: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&pool).await;
     TagBuilder::new().tag_name("css").create(&pool).await;
 
-    let response = post(&app, "/tags", &admin, &[("tag_name", "CSS"), ("suggest", "false"), ("suggest", "true")]).await;
+    let response =
+        super::post_as(&app, &admin, "/tags", &[("tag_name", "CSS"), ("suggest", "false"), ("suggest", "true")]).await;
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert!(super::body_text(response).await.contains("ist bereits vergeben"));
 
-    let response = post(&app, "/tags", &admin, &[("tag_name", "HTML 5"), ("suggest", "false")]).await;
+    let response = super::post_as(&app, &admin, "/tags", &[("tag_name", "HTML 5"), ("suggest", "false")]).await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/tags/html-5"), super::location(&response));
 
     let created = tags::get_tag_by_slug("html-5", &pool).await.unwrap().unwrap();
     assert!(!created.suggest);
 
-    let response =
-        post(&app, "/tags/html-5/edit", &admin, &[("tag_name", "HTML5"), ("suggest", "false"), ("suggest", "true")])
-            .await;
+    let response = super::post_as(
+        &app,
+        &admin,
+        "/tags/html-5/edit",
+        &[("tag_name", "HTML5"), ("suggest", "false"), ("suggest", "true")],
+    )
+    .await;
     assert_eq!(Some("http://localhost:4001/tags/html5"), super::location(&response));
 
     let updated = tags::get_tag_by_id(created.tag_id, &pool).await.unwrap().unwrap();
@@ -207,10 +202,12 @@ async fn merge_and_delete(pool: PgPool) {
     let html5 = TagBuilder::new().tag_name("html5").create(&pool).await;
     tagged(&pool, &html5, &thread(&pool, &forum, "Semantik", false).await).await;
 
-    let response = post(&app, "/tags/html5/merge", &admin, &[("existing_tag_id", &html5.tag_id.to_string())]).await;
+    let response =
+        super::post_as(&app, &admin, "/tags/html5/merge", &[("existing_tag_id", &html5.tag_id.to_string())]).await;
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
-    let response = post(&app, "/tags/html5/merge", &admin, &[("existing_tag_id", &html.tag_id.to_string())]).await;
+    let response =
+        super::post_as(&app, &admin, "/tags/html5/merge", &[("existing_tag_id", &html.tag_id.to_string())]).await;
     assert_eq!(Some("http://localhost:4001/tags/html"), super::location(&response));
     assert_eq!(StatusCode::NOT_FOUND, get(&app, "/tags/html5", None).await.status());
 
@@ -221,7 +218,7 @@ async fn merge_and_delete(pool: PgPool) {
             .unwrap();
     assert_eq!(vec![html5.tag_id, html.tag_id], merged);
 
-    let response = post(&app, "/tags/html/delete", &admin, &[]).await;
+    let response = super::post_as(&app, &admin, "/tags/html/delete", &[]).await;
     assert_eq!(StatusCode::OK, response.status());
     assert!(
         super::body_text(response)
@@ -229,7 +226,7 @@ async fn merge_and_delete(pool: PgPool) {
             .contains("von 1 Beiträgen entfernt, 1 Synonyme")
     );
 
-    let response = post(&app, "/tags/html/delete", &admin, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &admin, "/tags/html/delete", &[("confirmed", "1")]).await;
     assert_eq!(Some("http://localhost:4001/tags"), super::location(&response));
     assert_eq!(None, tags::get_tag_by_id(html.tag_id, &pool).await.unwrap());
 }
@@ -241,15 +238,15 @@ async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
     let html = TagBuilder::new().tag_name("html").create(&pool).await;
     TagBuilder::new().tag_name("css").create(&pool).await;
 
-    let response = post(&app, "/tags/html/synonyms/new", &user, &[("synonym", "CSS")]).await;
+    let response = super::post_as(&app, &user, "/tags/html/synonyms/new", &[("synonym", "CSS")]).await;
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
-    let response = post(&app, "/tags/html/synonyms/new", &user, &[("synonym", "Hypertext")]).await;
+    let response = super::post_as(&app, &user, "/tags/html/synonyms/new", &[("synonym", "Hypertext")]).await;
     assert_eq!(Some("http://localhost:4001/tags/html"), super::location(&response));
 
     let synonym = synonyms::list_synonyms(html.tag_id, &pool).await.unwrap().remove(0);
     let path = format!("/tags/html/synonyms/{}/edit", synonym.tag_synonym_id);
-    post(&app, &path, &user, &[("synonym", "HyperText Markup")]).await;
+    super::post_as(&app, &user, &path, &[("synonym", "HyperText Markup")]).await;
 
     let names = synonyms::list_synonyms(html.tag_id, &pool)
         .await
@@ -260,7 +257,7 @@ async fn synonyms_can_be_maintained_with_badge(pool: PgPool) {
     assert_eq!(vec!["HyperText Markup".to_owned()], names);
 
     let path = format!("/tags/html/synonyms/{}/delete", synonym.tag_synonym_id);
-    let response = post(&app, &path, &user, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &user, &path, &[("confirmed", "1")]).await;
     assert_eq!(Some("http://localhost:4001/tags/html"), super::location(&response));
     assert!(synonyms::list_synonyms(html.tag_id, &pool).await.unwrap().is_empty());
 }
@@ -277,7 +274,7 @@ async fn retag_needs_badge_and_open_thread(pool: PgPool) {
     tagged(&pool, &css, &open).await;
     let path = format!("/self{SLUG}/{}/retag", open.message_id);
 
-    let response = post(&app, &path, &user, &[("tags", "unbekannt")]).await;
+    let response = super::post_as(&app, &user, &path, &[("tags", "unbekannt")]).await;
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert!(
         super::body_text(response)
@@ -285,7 +282,7 @@ async fn retag_needs_badge_and_open_thread(pool: PgPool) {
             .contains("Folgende Tags sind unbekannt: unbekannt")
     );
 
-    let response = post(&app, &path, &user, &[("tags", "HTML"), ("tags", "")]).await;
+    let response = super::post_as(&app, &user, &path, &[("tags", "HTML"), ("tags", "")]).await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 
     let names = tags::list_for_messages(&[open.message_id], &pool)

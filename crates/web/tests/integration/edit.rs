@@ -19,14 +19,10 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::{Message, MessageFormat};
-use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder,
-    UserBuilder,
-};
+use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -127,17 +123,6 @@ async fn versions(pool: &PgPool, message: &Message) -> Vec<Version> {
         .unwrap()
 }
 
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn owners_edit_their_messages_and_keep_the_old_version(pool: PgPool) {
     let setup = setup(&pool).await;
@@ -187,7 +172,7 @@ async fn strangers_may_not_edit(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_change_the_author(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = request(&app, &path(&setup, "edit"), &moderator, Some(&form("Rolf"))).await;
