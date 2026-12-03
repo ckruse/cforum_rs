@@ -23,10 +23,10 @@ use axum::{Json, debug_handler};
 use cf_domains::AppState;
 use cf_domains::messages::votes::{self, VoteType};
 use cf_web_base::form::Form;
+use cf_web_base::message_targets::{AcceptTarget, DownvoteTarget, MessageTarget, UpvoteTarget};
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use super::utils::{AcceptTarget, DownvoteTarget, MessageTarget, UpvoteTarget};
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::CurrentUser;

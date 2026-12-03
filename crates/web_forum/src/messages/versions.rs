@@ -23,10 +23,10 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::AppState;
 use cf_domains::messages::{update, versions as message_versions};
+use cf_web_base::message_targets::{DeleteVersionTarget, VersionsTarget};
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use super::utils::{DeleteVersionTarget, VersionsTarget};
 use crate::error::WebError;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;

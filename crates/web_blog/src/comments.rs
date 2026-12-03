@@ -16,30 +16,25 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::sync::Arc;
-
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
-use axum::extract::{FromRequestParts, Query, State};
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{self, CreateOptions};
 use cf_domains::messages::update::{self, Editor, UpdateOptions};
-use cf_domains::messages::{Message, MessageRef};
-use cf_domains::policies::{AnswerMessage, CreateTag, EditMessage, ModerateForum, Policy};
+use cf_domains::policies::{CreateTag, ModerateForum, Policy};
 use cf_domains::settings::QuoteByDefault;
-use cf_domains::threads::Thread;
 use cf_domains::{AppState, accounts, tags};
 use cf_web_base::form::Form;
 use cf_web_base::identity;
 use cf_web_base::message_input::MessageInput;
+use cf_web_base::message_targets::{AnswerTarget, EditTarget, MessageTarget};
 use cf_web_base::middlewares::client_ip::ClientIp;
-use cf_web_base::middlewares::thread_slug::{MessageId, ThreadSlug};
 use cf_web_base::spam::{self, FormCheck};
 use cf_web_base::views::posting_form::{Authorship, PostingFormFields};
 use serde::Deserialize;
@@ -49,10 +44,9 @@ use tower_sessions::Session;
 use crate::error::WebError;
 use crate::helpers::hit_post_limit;
 use crate::middlewares::context::Ctx;
-use crate::thread_queries::base_query;
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::views::subnav::NavLink;
-use crate::{blog, paths, robots};
+use crate::{paths, robots};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -64,7 +58,7 @@ pub struct NewParams {
 #[template(path = "blog/comment.html.j2")]
 struct CommentTpl {
     ctx: Ctx,
-    forum: Arc<Forum>,
+    forum: Forum,
     view_all: Option<NavLink>,
     title: String,
     posting: PostingFormFields,
@@ -83,151 +77,78 @@ impl CommentTpl {
     }
 }
 
-pub struct Target {
-    ctx: Ctx,
-    forum: Arc<Forum>,
-    thread: Thread,
-    mid: i64,
-}
+fn render<C>(target: &MessageTarget<C>, title: String, action: &str, posting: PostingFormFields) -> CommentTpl {
+    let ctx = &target.ctx;
+    let cancel_url = target.message_url();
 
-impl FromRequestParts<AppState> for Target {
-    type Rejection = WebError;
+    let parent = if action == "new" && posting.preview.is_none() {
+        let root = target.thread.root().unwrap_or(target.message());
+        let builder = PostingBuilder::new(ctx, &target.thread, root, target.mid, &cancel_url).without_controls();
+        Some(builder.posting(target.message(), None, 2, false).to_string())
+    } else {
+        None
+    };
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let ctx = Ctx::from_request_parts(parts, state).await?;
-        let ThreadSlug(slug) = ThreadSlug::from_request_parts(parts, state).await?;
-        let MessageId(mid) = MessageId::from_request_parts(parts, state).await?;
-        let forum = blog::blog_forum(&ctx)?;
-
-        let thread = base_query(&ctx)
-            .slug(slug)
-            .message_id(mid)
-            .hide_invisible(false)
-            .with_messages(true)
-            .with_tags(true)
-            .fetch_optional(&state.pool)
-            .await?
-            .ok_or(WebError::NotFound)?;
-
-        if !thread.messages.iter().any(|m| m.message_id == mid) {
-            return Err(WebError::NotFound);
-        }
-
-        Ok(Self {
-            ctx,
-            forum,
-            thread,
-            mid,
-        })
+    CommentTpl {
+        posting,
+        action_url: target.action_url(action),
+        ctx: ctx.clone(),
+        forum: target.forum.clone(),
+        view_all: None,
+        title,
+        cancel_url,
+        parent,
     }
 }
 
-impl Target {
-    fn message(&self) -> &Message {
-        self.thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == self.mid)
-            .expect("message is part of the thread")
-    }
+fn answer_form(
+    target: &AnswerTarget,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> CommentTpl {
+    let message = target.message();
+    let title = if message.parent_id.is_none() {
+        format!("Kommentar zu „{}“ verfassen", message.subject)
+    } else {
+        format!("Antwort auf „{}“ verfassen", message.subject)
+    };
 
-    fn message_ref(&self) -> MessageRef<'_> {
-        MessageRef {
-            forum: &self.forum,
-            thread: &self.thread,
-            message: self.message(),
-        }
-    }
+    let posting = PostingFormFields::new(
+        &target.ctx.settings,
+        Authorship::New(&target.ctx),
+        form_data,
+        errors,
+        unknown_tags,
+        preview,
+    );
 
-    fn action_url(&self, action: &str) -> String {
-        paths::blog_message_action_url(&self.ctx, &self.forum, &self.thread, self.mid, action)
-    }
+    render(target, title, "new", posting)
+}
 
-    fn comment_url(&self, message_id: i64) -> String {
-        paths::blog_comment_url(&self.ctx, &self.forum, &self.thread, message_id)
-    }
+fn edit_form(
+    target: &EditTarget,
+    form_data: MessageInput,
+    errors: FieldErrors,
+    unknown_tags: Vec<String>,
+    preview: Option<String>,
+) -> CommentTpl {
+    let authorship = Authorship::Existing {
+        editable: ModerateForum::new(target.ctx.actor(), &target.forum).allowed(),
+    };
 
-    fn check_answer(&self) -> Result<(), WebError> {
-        AnswerMessage::new(self.ctx.actor(), &self.forum, &self.thread, self.message()).check()?;
-        Ok(())
-    }
+    let posting = PostingFormFields::new(&target.ctx.settings, authorship, form_data, errors, unknown_tags, preview);
 
-    fn check_edit(&self) -> Result<(), WebError> {
-        EditMessage::new(self.ctx.actor(), &self.forum, &self.thread, self.message(), &self.ctx.settings).check()?;
-        Ok(())
-    }
-
-    fn render(&self, title: String, action: &str, posting: PostingFormFields) -> CommentTpl {
-        let ctx = &self.ctx;
-        let cancel_url = self.comment_url(self.mid);
-
-        let parent = if action == "new" && posting.preview.is_none() {
-            let root = self.thread.root().unwrap_or(self.message());
-            let builder = PostingBuilder::new(ctx, &self.thread, root, self.mid, &cancel_url).without_controls();
-            Some(builder.posting(self.message(), None, 2, false).to_string())
-        } else {
-            None
-        };
-
-        CommentTpl {
-            posting,
-            action_url: self.action_url(action),
-            ctx: ctx.clone(),
-            forum: self.forum.clone(),
-            view_all: None,
-            title,
-            cancel_url,
-            parent,
-        }
-    }
-
-    fn answer_form(
-        &self,
-        form_data: MessageInput,
-        errors: FieldErrors,
-        unknown_tags: Vec<String>,
-        preview: Option<String>,
-    ) -> CommentTpl {
-        let message = self.message();
-        let title = if message.parent_id.is_none() {
-            format!("Kommentar zu „{}“ verfassen", message.subject)
-        } else {
-            format!("Antwort auf „{}“ verfassen", message.subject)
-        };
-
-        let posting = PostingFormFields::new(
-            &self.ctx.settings,
-            Authorship::New(&self.ctx),
-            form_data,
-            errors,
-            unknown_tags,
-            preview,
-        );
-
-        self.render(title, "new", posting)
-    }
-
-    fn edit_form(
-        &self,
-        form_data: MessageInput,
-        errors: FieldErrors,
-        unknown_tags: Vec<String>,
-        preview: Option<String>,
-    ) -> CommentTpl {
-        let authorship = Authorship::Existing {
-            editable: ModerateForum::new(self.ctx.actor(), &self.forum).allowed(),
-        };
-
-        let posting = PostingFormFields::new(&self.ctx.settings, authorship, form_data, errors, unknown_tags, preview);
-
-        self.render("Kommentar bearbeiten".to_owned(), "edit", posting)
-    }
+    render(target, "Kommentar bearbeiten".to_owned(), "edit", posting)
 }
 
 #[debug_handler(state = AppState)]
-pub async fn new(cookies: Cookies, target: Target, Query(params): Query<NewParams>) -> Result<Response, WebError> {
-    target.check_answer()?;
-
+pub async fn new(
+    cookies: Cookies,
+    target: AnswerTarget,
+    Query(params): Query<NewParams>,
+) -> Result<Response, WebError> {
     let ctx = &target.ctx;
     let with_quote = params
         .with_quote
@@ -236,7 +157,7 @@ pub async fn new(cookies: Cookies, target: Target, Query(params): Query<NewParam
     spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
     let form_data = MessageInput::for_answer(ctx, &cookies, target.message(), with_quote);
 
-    Ok((robots::NOINDEX, target.answer_form(form_data, FieldErrors::new(), Vec::new(), None)).into_response())
+    Ok((robots::NOINDEX, answer_form(&target, form_data, FieldErrors::new(), Vec::new(), None)).into_response())
 }
 
 #[debug_handler]
@@ -245,13 +166,11 @@ pub async fn create(
     session: Session,
     cookies: Cookies,
     ClientIp(ip): ClientIp,
-    target: Target,
+    target: AnswerTarget,
     Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
-    target.check_answer()?;
-
     let ctx = &target.ctx;
-    let parent_url = target.comment_url(target.mid);
+    let parent_url = target.message_url();
 
     if !data.website.is_empty() {
         spam::NEW_ANSWER.log_rejection("honeypot", ip);
@@ -267,7 +186,7 @@ pub async fn create(
             let mut errors = FieldErrors::new();
             errors.add("form", spam::EXPIRED_MESSAGE);
 
-            let form = target.answer_form(data, errors, Vec::new(), None);
+            let form = answer_form(&target, data, errors, Vec::new(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
@@ -286,7 +205,7 @@ pub async fn create(
     let errors = create::validate(&input, &tags, settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
-        let form = target.answer_form(data, errors, tags.unknown.clone(), None);
+        let form = answer_form(&target, data, errors, tags.unknown.clone(), None);
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
     }
 
@@ -294,9 +213,7 @@ pub async fn create(
 
     if data.preview {
         let preview = preview_html(ctx, &input.content, &mentions);
-        return Ok(target
-            .answer_form(data, errors, Vec::new(), Some(preview))
-            .into_response());
+        return Ok(answer_form(&target, data, errors, Vec::new(), Some(preview)).into_response());
     }
 
     if let Err(retry_after) = hit_post_limit(&state, ctx, ip).await {
@@ -317,7 +234,7 @@ pub async fn create(
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
-            let form = target.answer_form(data, errors, tags.unknown.clone(), None);
+            let form = answer_form(&target, data, errors, tags.unknown.clone(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
@@ -334,18 +251,15 @@ pub async fn create(
 
     session.insert("flash", "Kommentar erfolgreich gespeichert.").await?;
 
-    Ok(Redirect::to(&target.comment_url(message_id)).into_response())
+    let comment_url = paths::blog_comment_url(ctx, &target.forum, &target.thread, message_id);
+    Ok(Redirect::to(&comment_url).into_response())
 }
 
 #[debug_handler(state = AppState)]
-pub async fn edit(target: Target) -> Result<Response, WebError> {
-    target.check_edit()?;
-
+pub async fn edit(target: EditTarget) -> Result<Response, WebError> {
     let form_data = MessageInput::for_edit(&target.ctx, target.message());
 
-    Ok(target
-        .edit_form(form_data, FieldErrors::new(), Vec::new(), None)
-        .into_response())
+    Ok(edit_form(&target, form_data, FieldErrors::new(), Vec::new(), None).into_response())
 }
 
 #[debug_handler]
@@ -353,12 +267,10 @@ pub async fn update(
     State(state): State<AppState>,
     session: Session,
     ClientIp(ip): ClientIp,
-    target: Target,
+    target: EditTarget,
     Form(data): Form<MessageInput>,
 ) -> Result<Response, WebError> {
-    target.check_edit()?;
-
-    let comment_url = target.comment_url(target.mid);
+    let comment_url = target.message_url();
 
     if !data.website.is_empty() {
         tracing::info!(form = "edit_comment", reason = "honeypot", %ip, "spam rejected");
@@ -379,7 +291,7 @@ pub async fn update(
         update::validate(&input, message, &tags, settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
-        let form = target.edit_form(data, errors, tags.unknown.clone(), None);
+        let form = edit_form(&target, data, errors, tags.unknown.clone(), None);
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
     }
 
@@ -387,9 +299,7 @@ pub async fn update(
 
     if data.preview {
         let preview = preview_html(ctx, &input.content, &mentions);
-        return Ok(target
-            .edit_form(data, errors, Vec::new(), Some(preview))
-            .into_response());
+        return Ok(edit_form(&target, data, errors, Vec::new(), Some(preview)).into_response());
     }
 
     let editor = Editor {
@@ -413,7 +323,7 @@ pub async fn update(
         Ok(effects) => effects.apply(&state).await,
 
         Err(CoreError::Validation(errors)) => {
-            let form = target.edit_form(data, errors, tags.unknown.clone(), None);
+            let form = edit_form(&target, data, errors, tags.unknown.clone(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 

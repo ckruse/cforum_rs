@@ -20,7 +20,6 @@ mod compose;
 mod moderation;
 mod personal;
 mod split;
-mod utils;
 mod versions;
 mod voting;
 

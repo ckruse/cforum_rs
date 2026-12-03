@@ -30,10 +30,10 @@ use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::policies::{ModerateMessage, Policy};
 use cf_domains::threads::moderation::offers_no_archive;
 use cf_web_base::form::Form;
+use cf_web_base::message_targets::{FlagTarget, ModerateTarget};
 use serde::Deserialize;
 use tower_sessions::Session;
 
-use super::utils::{FlagTarget, ModerateTarget};
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::CurrentUser;
