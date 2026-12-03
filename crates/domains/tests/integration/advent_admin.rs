@@ -19,6 +19,8 @@
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::advent::{self, DayData};
+use cf_domains::effects::Effects;
+use cf_domains::page_cache::Site;
 use cf_fixtures::{AdventDayBuilder, UserBuilder};
 use jiff::civil::date;
 use pretty_assertions::assert_eq;
@@ -59,7 +61,7 @@ async fn create_day_uses_the_chosen_user_as_author_and_audits(db: PgPool) {
     let author = UserBuilder::new().username("Wichtel").create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let day = advent::create_day(&data("2026-12-03", "wichtel", "überschrieben"), admin.user_id, &mut conn)
+    let (day, effects) = advent::create_day(&data("2026-12-03", "wichtel", "überschrieben"), admin.user_id, &mut conn)
         .await
         .unwrap();
 
@@ -68,6 +70,7 @@ async fn create_day_uses_the_chosen_user_as_author_and_audits(db: PgPool) {
     assert_eq!(Some(author.user_id), day.user_id);
     assert_eq!(None, day.link);
     assert_eq!(vec!["create".to_owned()], audit_acts(&db, day.id).await);
+    assert_eq!(Effects::new().page(Site::Forum, "/"), effects);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -123,7 +126,7 @@ async fn update_day_keeps_its_own_date_and_audits(db: PgPool) {
         ..data("2026-12-07", "", " Jemand ")
     };
 
-    let updated = advent::update_day(day.id, &input, admin.user_id, &mut conn)
+    let (updated, _) = advent::update_day(day.id, &input, admin.user_id, &mut conn)
         .await
         .unwrap()
         .unwrap();

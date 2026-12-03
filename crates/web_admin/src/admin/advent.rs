@@ -270,8 +270,8 @@ pub async fn create(
     let data = DayData::from(form);
     let mut conn = state.pool.acquire().await?;
 
-    let day = match advent::create_day(&data, admin.user_id, &mut conn).await {
-        Ok(day) => day,
+    let (day, effects) = match advent::create_day(&data, admin.user_id, &mut conn).await {
+        Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
             let page = FormTpl::new(ctx, None, data, errors);
@@ -280,6 +280,8 @@ pub async fn create(
 
         Err(err) => return Err(err.into()),
     };
+
+    effects.apply(&state).await;
 
     session
         .insert("flash", format!("Der Adventskalender-Tag „{}“ wurde angelegt.", day.subject))
@@ -314,7 +316,7 @@ pub async fn update(
     let data = DayData::from(form);
     let mut conn = state.pool.acquire().await?;
 
-    let updated = match advent::update_day(day.id, &data, admin.user_id, &mut conn).await {
+    let (updated, effects) = match advent::update_day(day.id, &data, admin.user_id, &mut conn).await {
         Ok(Some(updated)) => updated,
         Ok(None) => return Err(WebError::NotFound),
 
@@ -325,6 +327,8 @@ pub async fn update(
 
         Err(err) => return Err(err.into()),
     };
+
+    effects.apply(&state).await;
 
     session
         .insert("flash", format!("Der Adventskalender-Tag „{}“ wurde gespeichert.", updated.subject))
@@ -380,9 +384,11 @@ pub async fn delete(
 
     let mut conn = state.pool.acquire().await?;
 
-    let Some(deleted) = advent::delete_day(day.id, admin.user_id, &mut conn).await? else {
+    let Some((deleted, effects)) = advent::delete_day(day.id, admin.user_id, &mut conn).await? else {
         return Err(WebError::NotFound);
     };
+
+    effects.apply(&state).await;
 
     session
         .insert("flash", format!("Der Adventskalender-Tag „{}“ wurde gelöscht.", deleted.subject))

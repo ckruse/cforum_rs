@@ -24,6 +24,8 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 use super::{DAYS, Day};
 use crate::accounts;
 use crate::auditing::{self, Act, Auditable};
+use crate::effects::Effects;
+use crate::page_cache::Site;
 
 const DATE_TAKEN: &str = "Für dieses Datum gibt es bereits einen Eintrag!";
 const MAX_LENGTH: usize = 255;
@@ -248,7 +250,11 @@ fn unique_violation(err: sqlx::Error) -> CoreError {
     CoreError::Validation(errors)
 }
 
-pub async fn create_day(data: &DayData, actor_id: i64, db: &mut PgConnection) -> Result<Day, CoreError> {
+fn portal_changed() -> Effects {
+    Effects::new().page(Site::Forum, "/")
+}
+
+pub async fn create_day(data: &DayData, actor_id: i64, db: &mut PgConnection) -> Result<(Day, Effects), CoreError> {
     let mut tx = db.begin().await?;
     let valid = validate(data, None, &mut tx).await?;
 
@@ -274,7 +280,7 @@ pub async fn create_day(data: &DayData, actor_id: i64, db: &mut PgConnection) ->
 
     tx.commit().await?;
 
-    Ok(day)
+    Ok((day, portal_changed()))
 }
 
 pub async fn update_day(
@@ -282,7 +288,7 @@ pub async fn update_day(
     data: &DayData,
     actor_id: i64,
     db: &mut PgConnection,
-) -> Result<Option<Day>, CoreError> {
+) -> Result<Option<(Day, Effects)>, CoreError> {
     let mut tx = db.begin().await?;
 
     let exists = sqlx::query_scalar!("SELECT id FROM advent_calendar_days WHERE id = $1 FOR UPDATE", id)
@@ -320,10 +326,10 @@ pub async fn update_day(
 
     tx.commit().await?;
 
-    Ok(Some(day))
+    Ok(Some((day, portal_changed())))
 }
 
-pub async fn delete_day(id: i64, actor_id: i64, db: &mut PgConnection) -> Result<Option<Day>, CoreError> {
+pub async fn delete_day(id: i64, actor_id: i64, db: &mut PgConnection) -> Result<Option<(Day, Effects)>, CoreError> {
     let mut tx = db.begin().await?;
 
     let day = sqlx::query_as!(
@@ -342,5 +348,5 @@ pub async fn delete_day(id: i64, actor_id: i64, db: &mut PgConnection) -> Result
 
     tx.commit().await?;
 
-    Ok(Some(day))
+    Ok(Some((day, portal_changed())))
 }
