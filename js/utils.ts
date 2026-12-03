@@ -119,7 +119,11 @@ export const pageUrl = (): string =>
 
 export const getDocument = async (url: string): Promise<Document | null> => {
   try {
-    const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "cf-background": "1" },
+    });
 
     if (!response.ok) {
       return null;

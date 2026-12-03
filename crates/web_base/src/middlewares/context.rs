@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use axum::extract::{FromRequestParts, Request, State};
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use cf_core::config::Config;
@@ -39,10 +40,12 @@ use crate::error::WebError;
 use crate::middlewares::url_rewrite::{HostForum, OriginalPath};
 use crate::url_flags::{UrlFlags, url_flags};
 use crate::view_options::cookie;
-use crate::{telemetry, views};
+use crate::{helpers, telemetry, views};
 
 #[cfg(test)]
 mod tests;
+
+const BACKGROUND_HEADER: &str = "cf-background";
 
 pub const ANONYMOUS_COOKIE: &str = "cforum_user";
 
@@ -266,7 +269,11 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         settings,
         counts: counts(&state, current_user.as_deref()).await,
         unread_messages,
-        flash: take_flash(&session).await,
+        flash: if background_request(request.headers()) {
+            None
+        } else {
+            take_flash(&session).await
+        },
         can_moderate,
         open_moderation_entries,
         anonymous_uuid: anonymous_uuid(&request, !anonymous),
@@ -330,6 +337,14 @@ fn lock(state: &AppState, forum: Option<&Forum>) -> Option<Lock> {
 
 fn lock_exempt(path: &str) -> bool {
     matches!(path, "/login" | "/logout")
+}
+
+fn background_request(headers: &HeaderMap) -> bool {
+    headers.contains_key(BACKGROUND_HEADER)
+        || headers
+            .get(header::UPGRADE)
+            .is_some_and(|value| value.as_bytes().eq_ignore_ascii_case(b"websocket"))
+        || helpers::wants_json(headers)
 }
 
 async fn take_flash(session: &Session) -> Option<String> {
