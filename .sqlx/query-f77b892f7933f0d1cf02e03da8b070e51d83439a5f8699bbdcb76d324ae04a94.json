@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM cites_votes WHERE cite_id = $1 AND user_id = $2 AND vote_type = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f77b892f7933f0d1cf02e03da8b070e51d83439a5f8699bbdcb76d324ae04a94"
+}
