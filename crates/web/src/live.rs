@@ -28,11 +28,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use cf_domains::accounts::ContextCount;
 use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::rate_limit::ip_key;
 use cf_domains::{AppState, accounts};
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 
+use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::{Ctx, unread_messages};
 use crate::middlewares::csrf;
 use crate::thread_queries;
@@ -337,6 +339,7 @@ enum ClientFrame {
 pub async fn socket(
     State(state): State<AppState>,
     ctx: Ctx,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response {
@@ -354,7 +357,7 @@ pub async fn socket(
         Ok(ws) => ws
             .max_frame_size(MAX_FRAME_SIZE)
             .max_message_size(MAX_FRAME_SIZE)
-            .on_upgrade(move |socket| run(state, ctx, socket)),
+            .on_upgrade(move |socket| run(state, ctx, ip_key(ip), socket)),
         Err(rejection) => rejection.into_response(),
     }
 }
@@ -368,6 +371,7 @@ struct Connection {
     pending: Option<PendingCounts>,
     cache: Option<CountsCache>,
     access_seen: u64,
+    limit_key: String,
 }
 
 async fn sleep_until_pending(deadline: Option<Instant>) {
@@ -377,7 +381,7 @@ async fn sleep_until_pending(deadline: Option<Instant>) {
     }
 }
 
-async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
+async fn run(state: AppState, ctx: Ctx, limit_key: String, socket: WebSocket) {
     let mut events = state.live.subscribe();
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut awaiting_pong = false;
@@ -386,6 +390,7 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
         viewer: Viewer::new(&ctx),
         subs: Subscriptions::default(),
         access_seen: ctx.access_generation,
+        limit_key,
         state,
         ctx,
         socket,
@@ -445,6 +450,10 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
 
 impl Connection {
     async fn handle_client(&mut self, text: &str) -> ControlFlow<()> {
+        if self.state.limits.live_frames_ip.hit(&self.limit_key).await.is_err() {
+            return self.close().await;
+        }
+
         match serde_json::from_str::<ClientFrame>(text) {
             Ok(ClientFrame::Subscribe(topic)) => self.subscribe(&topic).await,
             Ok(ClientFrame::Unsubscribe(topic)) => {
