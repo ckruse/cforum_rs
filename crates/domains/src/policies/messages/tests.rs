@@ -414,6 +414,19 @@ fn moderators_and_authors_edit_articles() {
 }
 
 #[test]
+fn authors_cannot_edit_deleted_articles() {
+    let blog = Forum {
+        r#type: ForumType::Blog,
+        ..forum()
+    };
+    let mut thread = discussion();
+    thread.messages[0].deleted = true;
+
+    assert!(!may_edit_article(signed_in(&user(OWNER, &[])), &blog, &thread, 1));
+    assert!(may_edit_article(signed_in(&user(3, &[BadgeType::ModeratorTools])), &blog, &thread, 1));
+}
+
+#[test]
 fn articles_are_only_edited_in_blogs() {
     let admin = admin();
     let thread = discussion();

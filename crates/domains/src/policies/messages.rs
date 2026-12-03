@@ -158,6 +158,7 @@ impl<'a> EditArticle<'a> {
 
         user.is_some_and(|user| self.message.user_id == Some(user.user_id))
             && session_access_forum(user, self.forum, Access::Write)
+            && !self.message.deleted
     }
 }
 
