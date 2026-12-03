@@ -355,12 +355,12 @@ impl<'a> PostingBuilder<'a> {
             score: score_str(message),
             score_title: score_title(message),
             email,
-            homepage: message.homepage.as_deref().and_then(web_url),
+            homepage: message.homepage.as_deref().and_then(helpers::web_url),
             date: helpers::posting_date_post(self.ctx, &message.created_at),
             versions_url,
             moderation: moderation_text(message),
             problematic_site: if show_body {
-                message.problematic_site.as_deref().and_then(web_url)
+                message.problematic_site.as_deref().and_then(helpers::web_url)
             } else {
                 None
             },
@@ -852,17 +852,6 @@ fn mention_highlights(ctx: &Ctx, user_id: i64, name: &str) -> (String, String) {
     }
 
     (classes.join(" "), status.join(", "))
-}
-
-fn web_url(url: &str) -> Option<&str> {
-    let url = url.trim();
-    let lower = url.to_ascii_lowercase();
-
-    if lower.starts_with("https://") || lower.starts_with("http://") {
-        Some(url)
-    } else {
-        None
-    }
 }
 
 fn moderation_text(message: &Message) -> Option<String> {

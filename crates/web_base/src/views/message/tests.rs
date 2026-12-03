@@ -69,15 +69,6 @@ fn message(deleted: bool, reason: Option<&str>) -> Message {
 }
 
 #[test]
-fn web_url_accepts_only_http_urls() {
-    assert_eq!(Some("https://example.org/"), web_url(" https://example.org/ "));
-    assert_eq!(Some("HTTP://example.org/"), web_url("HTTP://example.org/"));
-    assert_eq!(None, web_url("javascript:alert(1)"));
-    assert_eq!(None, web_url("example.org"));
-    assert_eq!(None, web_url(""));
-}
-
-#[test]
 fn moderation_text_without_reason_is_none() {
     assert_eq!(None, moderation_text(&message(true, None)));
     assert_eq!(None, moderation_text(&message(true, Some(""))));

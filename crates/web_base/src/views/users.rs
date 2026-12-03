@@ -23,7 +23,6 @@ use cf_domains::messages::MessageWithThread;
 use cf_domains::paths as domain_paths;
 use cf_domains::profiles::{Column, MonthCount, ScoreEntry};
 use cf_domains::settings::{self, Options};
-use url::Url;
 
 use crate::helpers::{self, MONTH_NAMES};
 use crate::middlewares::context::Ctx;
@@ -251,10 +250,6 @@ pub fn chart_description(months: &[Month]) -> String {
         last.name,
         helpers::number(&max)
     )
-}
-
-pub fn linkable_url(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some())
 }
 
 pub fn description_html(ctx: &Ctx, user_id: i64, text: &str) -> Option<String> {
