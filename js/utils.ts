@@ -180,3 +180,15 @@ export const isPlainClick = (event: MouseEvent): boolean =>
 
 export const isUnreadAction = (form: HTMLFormElement): boolean =>
   new URL(form.action).pathname.endsWith("/unread");
+
+export const storage = (): Storage | undefined => {
+  try {
+    const store = window.localStorage;
+    const probe = "cf_storage_probe";
+    store.setItem(probe, probe);
+    store.removeItem(probe);
+    return store;
+  } catch {
+    return undefined;
+  }
+};

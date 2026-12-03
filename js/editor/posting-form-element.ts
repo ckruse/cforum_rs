@@ -1,6 +1,6 @@
 import { announce } from "../announce";
 import { markSubmitted } from "../drafts";
-import { debounce } from "../utils";
+import { debounce, storage } from "../utils";
 import {
   collectFields,
   differs,
@@ -32,6 +32,7 @@ const restoreTagFields = (form: HTMLFormElement, tags: string[]): void => {
 export class CfPostingForm extends HTMLElement {
   form!: HTMLFormElement;
   private key = "";
+  private store?: Storage;
   private dirty = false;
   private submitting = false;
   private initial = "";
@@ -94,6 +95,7 @@ export class CfPostingForm extends HTMLElement {
 
     this.form = form;
     this.key = this.dataset.draftKey ?? form.action;
+    this.store = storage();
 
     queueMicrotask(() => {
       this.initial = JSON.stringify(collectFields(form));
@@ -150,13 +152,17 @@ export class CfPostingForm extends HTMLElement {
   };
 
   private save(): void {
+    if (!this.store) {
+      return;
+    }
+
     if (!this.dirty) {
-      removeDraft(localStorage, this.key);
+      removeDraft(this.store, this.key);
       return;
     }
 
     const now = Date.now();
-    writeDraft(localStorage, this.key, collectFields(this.form), now);
+    writeDraft(this.store, this.key, collectFields(this.form), now);
     this.dispatchEvent(new CustomEvent<number>("cf:draft-saved", { detail: now }));
   }
 
@@ -192,7 +198,13 @@ export class CfPostingForm extends HTMLElement {
   }
 
   private offerDraft(): void {
-    const draft = readDraft(localStorage, this.key);
+    const store = this.store;
+
+    if (!store) {
+      return;
+    }
+
+    const draft = readDraft(store, this.key);
 
     if (!draft || !differs(draft.fields, collectFields(this.form))) {
       return;
@@ -225,7 +237,7 @@ export class CfPostingForm extends HTMLElement {
     });
 
     discard.addEventListener("click", () => {
-      removeDraft(localStorage, this.key);
+      removeDraft(store, this.key);
       banner.remove();
       announce("Entwurf verworfen");
       this.focusStart();
