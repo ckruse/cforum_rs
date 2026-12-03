@@ -138,6 +138,21 @@ async fn create_answer_rejects_parent_deleted_in_the_meantime(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn create_answer_rejects_thread_archived_in_the_meantime(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+
+    sqlx::query!("UPDATE threads SET archived = true WHERE thread_id = $1", thread.thread_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    let result = try_answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+
+    assert!(matches!(result, Err(CoreError::Forbidden)));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn autosubscribe_modes_pick_their_target(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let own = UserBuilder::new().create(&db).await;
