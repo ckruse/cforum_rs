@@ -108,18 +108,12 @@ fn format_posting_date_uses_short_format_for_today() {
 fn format_posting_date_uses_full_format_for_yesterday_within_24_hours() {
     let value = jiff::civil::date(2026, 1, 9).at(19, 0, 0, 0).into();
 
-    assert_eq!(
-        "09.01.2026 20:00",
-        format_posting_date(&value, Some("%d.%m.%Y %H:%M"), utc_timestamp(10, 9, 0))
-    );
+    assert_eq!("09.01.2026 20:00", format_posting_date(&value, Some("%d.%m.%Y %H:%M"), utc_timestamp(10, 9, 0)));
 }
 
 #[test]
 fn format_posting_date_compares_days_in_local_time() {
     let value = jiff::civil::date(2026, 1, 9).at(22, 30, 0, 0).into();
 
-    assert_eq!(
-        "09.01.2026 23:30",
-        format_posting_date(&value, Some("%d.%m.%Y %H:%M"), utc_timestamp(9, 23, 30))
-    );
+    assert_eq!("09.01.2026 23:30", format_posting_date(&value, Some("%d.%m.%Y %H:%M"), utc_timestamp(9, 23, 30)));
 }
