@@ -90,7 +90,13 @@ impl<T: Copy> Source<T> {
     fn for_ctx(self, ctx: &Ctx) -> Option<T> {
         match self {
             Source::Query(value) => Some(value),
-            Source::Cookie(value) => ctx.current_user.is_none().then_some(value),
+            Source::Cookie(value) => {
+                if ctx.current_user.is_none() {
+                    Some(value)
+                } else {
+                    None
+                }
+            }
         }
     }
 }

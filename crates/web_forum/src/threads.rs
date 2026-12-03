@@ -186,7 +186,7 @@ async fn list_threads(
                 thread_page.pages,
                 &base_url,
                 flags,
-                &[("unread", params.unread.then_some("yes"))],
+                &[("unread", if params.unread { Some("yes") } else { None })],
             )
         } else {
             vec![]
@@ -322,14 +322,18 @@ pub async fn show(
     let fold = nested && ctx.settings.fold_read_nested == Some(true);
     let mark_via_js = nested && ctx.settings.mark_nested_read_via_js == Some(true);
 
-    let read_before: Option<HashSet<i64>> = fold.then(|| {
-        thread
-            .messages
-            .iter()
-            .filter(|m| m.is_read)
-            .map(|m| m.message_id)
-            .collect()
-    });
+    let read_before: Option<HashSet<i64>> = if fold {
+        Some(
+            thread
+                .messages
+                .iter()
+                .filter(|m| m.is_read)
+                .map(|m| m.message_id)
+                .collect(),
+        )
+    } else {
+        None
+    };
 
     if let Some(user) = ctx.current_user.as_ref()
         && !thread.archived
@@ -453,8 +457,11 @@ pub async fn show(
         archived: thread.archived,
         thread_view: mode == StandardView::ThreadView,
         fold,
-        mark_read_url: (mark_via_js && !thread.archived)
-            .then(|| paths::thread_action_url(&ctx.config, &ctx.url_flags, forum, &thread, "mark-read")),
+        mark_read_url: if mark_via_js && !thread.archived {
+            Some(paths::thread_action_url(&ctx.config, &ctx.url_flags, forum, &thread, "mark-read"))
+        } else {
+            None
+        },
         posting,
         answers,
         tree: tree_view,

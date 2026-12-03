@@ -54,16 +54,23 @@ pub fn entry_view(ctx: &Ctx, item: &EntryWithMessage, return_to: &str, with_solv
         .posting(message, None, 2, true)
         .to_string();
 
-    let solved = entry.cleared.then(|| Solved {
-        closer: entry.closer_name.clone().unwrap_or_default(),
-        closer_url: entry.closer_id.map(|id| paths::user_url(ctx, id)),
-        closer_avatar: domain_paths::avatar_url(&ctx.config, closer.as_deref()),
-        action: entry.resolution_action.map(|a| a.label()).unwrap_or_default(),
-        resolution: entry.resolution.clone().filter(|r| !r.trim().is_empty()),
-    });
+    let solved = if entry.cleared {
+        Some(Solved {
+            closer: entry.closer_name.clone().unwrap_or_default(),
+            closer_url: entry.closer_id.map(|id| paths::user_url(ctx, id)),
+            closer_avatar: domain_paths::avatar_url(&ctx.config, closer.as_deref()),
+            action: entry.resolution_action.map(|a| a.label()).unwrap_or_default(),
+            resolution: entry.resolution.clone().filter(|r| !r.trim().is_empty()),
+        })
+    } else {
+        None
+    };
 
-    let solve_url = (with_solve_link && !entry.cleared)
-        .then(|| domain_paths::moderation_entry_url(&ctx.config, entry.moderation_queue_entry_id));
+    let solve_url = if with_solve_link && !entry.cleared {
+        Some(domain_paths::moderation_entry_url(&ctx.config, entry.moderation_queue_entry_id))
+    } else {
+        None
+    };
 
     EntryView {
         entry_id: entry.moderation_queue_entry_id,
