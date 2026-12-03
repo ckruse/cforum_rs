@@ -73,6 +73,17 @@ fn does_not_allow_xss() {
 }
 
 #[test]
+fn links_only_allowed_schemes() {
+    let html = html("[a](tel:123) [b](java\tscript:x) [c](#m1) [d](bild.png) [e](mailto:a@example.org)");
+
+    assert!(!html.contains("href=\"tel"), "{html}");
+    assert!(!html.contains("href=\"java"), "{html}");
+    assert!(html.contains("href=\"#m1\""), "{html}");
+    assert!(html.contains("href=\"bild.png\""), "{html}");
+    assert!(html.contains("href=\"mailto:a@example.org\""), "{html}");
+}
+
+#[test]
 fn marks_up_code_blocks_for_the_highlighter() {
     assert_eq!(
         html("~~~ css\n#foo { color: red; }\n~~~"),

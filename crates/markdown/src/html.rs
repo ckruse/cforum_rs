@@ -21,7 +21,7 @@ use comrak::nodes::{ListType, NodeCodeBlock, NodeLink, NodeValue, TableAlignment
 use url::Url;
 
 use crate::protect::restore;
-use crate::{Config, Mention, ast};
+use crate::{Config, Mention, ast, links};
 
 const FOOTNOTE_LABEL: &str = "Fußnote";
 const FOOTNOTE_BACKREF_LABEL: &str = "Zurück zum Text";
@@ -433,7 +433,7 @@ impl<'c> Renderer<'c> {
     fn link(&self, node: Node<'_>, link: &NodeLink, out: &mut String) {
         let url = link_url(&link.url);
 
-        if !valid_link(&url) {
+        if !links::allowed(&url) {
             out.push('[');
             self.inlines(node, out);
             out.push_str("](");
@@ -514,7 +514,7 @@ impl<'c> Renderer<'c> {
         let url = link_url(&link.url);
         let alt = alt_text(node);
 
-        if !valid_link(&url) {
+        if !links::allowed(&url) {
             out.push_str("![");
             out.push_str(&escape(&alt));
             out.push_str("](");
@@ -580,17 +580,6 @@ fn alt_text(node: Node<'_>) -> String {
 
 fn link_url(url: &str) -> String {
     decode_entities(&restore(url))
-}
-
-fn valid_link(url: &str) -> bool {
-    let url = url.trim().to_lowercase();
-    let bad = ["vbscript:", "javascript:", "file:", "data:"]
-        .iter()
-        .any(|proto| url.starts_with(proto));
-
-    !bad || ["gif", "png", "jpeg", "webp"]
-        .iter()
-        .any(|kind| url.starts_with(&format!("data:image/{kind};")))
 }
 
 fn normalize_link(url: &str) -> String {
