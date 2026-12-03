@@ -26,6 +26,7 @@ use crate::accounts::HasAvatar;
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::live::Affected;
+use crate::page_cache::Site;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct AdminListedGroup {
@@ -321,7 +322,9 @@ async fn replace_assignments(group_id: i64, valid: &ValidGroup<'_>, db: &mut PgC
 }
 
 fn access_changed(user_ids: Vec<i64>) -> Effects {
-    Effects::new().access_changed(Affected::Users(user_ids))
+    Effects::new()
+        .access_changed(Affected::Users(user_ids))
+        .page(Site::Forum, "/help")
 }
 
 pub async fn create_group(

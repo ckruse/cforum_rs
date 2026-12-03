@@ -27,6 +27,7 @@ use super::{HasAvatar, User, authentication, delete_all_tokens, validate_email, 
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::live::Affected;
+use crate::page_cache::Site;
 use crate::profiles::PUBLIC_AFTER_DAYS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -449,6 +450,8 @@ pub async fn update_admin_user(
 
     if updated.username != user.username {
         effects = effects.all_pages();
+    } else if updated.admin != user.admin || updated.active != user.active {
+        effects = effects.page(Site::Forum, "/help");
     }
 
     Ok((updated, effects))

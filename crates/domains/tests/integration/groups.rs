@@ -20,6 +20,7 @@ use cf_core::CoreError;
 use cf_domains::effects::Effects;
 use cf_domains::groups::{self, GroupData, PermissionRow, PermissionType};
 use cf_domains::live::Affected;
+use cf_domains::page_cache::Site;
 use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -70,7 +71,12 @@ async fn create_group_stores_members_permissions_and_audit(db: PgPool) {
         (vec![rey.user_id, finn.user_id], vec![(forum.forum_id, "moderate".to_owned())]),
         assignments(&db, group.group_id).await
     );
-    assert_eq!(Effects::new().access_changed(Affected::Users(vec![rey.user_id, finn.user_id])), effects);
+    assert_eq!(
+        Effects::new()
+            .access_changed(Affected::Users(vec![rey.user_id, finn.user_id]))
+            .page(Site::Forum, "/help"),
+        effects
+    );
 
     let contents: serde_json::Value =
         sqlx::query_scalar("SELECT contents FROM auditing WHERE relation = 'groups' AND relid = $1 AND act = 'create'")
@@ -136,7 +142,12 @@ async fn update_group_replaces_assignments_and_affects_old_and_new_members(db: P
     assert_eq!("Leser", updated.name);
     assert_eq!((vec![finn.user_id], vec![(forum.forum_id, "read".to_owned())]), assignments(&db, group.group_id).await);
 
-    assert_eq!(Effects::new().access_changed(Affected::Users(vec![rey.user_id, finn.user_id])), effects);
+    assert_eq!(
+        Effects::new()
+            .access_changed(Affected::Users(vec![rey.user_id, finn.user_id]))
+            .page(Site::Forum, "/help"),
+        effects
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -153,7 +164,12 @@ async fn delete_group_removes_assignments_and_affects_members(db: PgPool) {
         .unwrap()
         .unwrap();
 
-    assert_eq!(Effects::new().access_changed(Affected::Users(vec![rey.user_id])), effects);
+    assert_eq!(
+        Effects::new()
+            .access_changed(Affected::Users(vec![rey.user_id]))
+            .page(Site::Forum, "/help"),
+        effects
+    );
     assert_eq!((Vec::new(), Vec::new()), assignments(&db, group.group_id).await);
     assert!(groups::get_group(group.group_id, &db).await.unwrap().is_none());
 }
