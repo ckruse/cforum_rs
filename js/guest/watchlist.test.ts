@@ -48,6 +48,16 @@ describe("setupWatchlist", () => {
     expect(list().querySelector(".cf-watch-gone")).toBeNull();
   });
 
+  it("keeps threads that failed to load without offering to forget them", async () => {
+    setWatched(localStorage, "1", { url: "/t1", subject: "Thread 1", added: 0 });
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+
+    await setupWatchlist(list(), localStorage);
+
+    expect(list().textContent).toContain("konnte nicht geladen werden");
+    expect(list().querySelector("button")).toBeNull();
+  });
+
   it("marks the list as busy while loading", async () => {
     setWatched(localStorage, "1", {
       url: "/t1",
