@@ -35,6 +35,10 @@ use crate::{helpers, paths};
 
 #[debug_handler(state = AppState)]
 pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    if action.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     messages::subscribe(action.user_id, action.mid, &action.pool).await?;
 
     action
@@ -44,6 +48,10 @@ pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> R
 
 #[debug_handler(state = AppState)]
 pub async fn unsubscribe(action: RemoveAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
+    if action.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     messages::unsubscribe(action.user_id, action.mid, &action.pool).await?;
 
     action

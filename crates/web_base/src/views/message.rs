@@ -593,7 +593,7 @@ impl<'a> PostingBuilder<'a> {
                 .push(Control::post("Beitrag als interessant markieren", self.message_action(message, "interesting")));
         }
 
-        if !self.parent_subscribed(message) {
+        if !self.thread.archived && !self.parent_subscribed(message) {
             if message.is_subscribed {
                 actions.push(Control::post("Baum deabonnieren", self.message_action(message, "unsubscribe")));
             } else {
@@ -657,20 +657,25 @@ impl<'a> PostingBuilder<'a> {
         }
 
         let mut actions = Vec::new();
+        let archived = self.thread.archived;
 
         if message.parent_id.is_none() && !self.reduced_controls {
-            if self.thread.sticky {
-                actions.push(Control::post("Thread lösen", self.thread_action("unsticky")));
-            } else {
-                actions.push(Control::post("Thread anpinnen", self.thread_action("sticky")));
+            if !archived {
+                if self.thread.sticky {
+                    actions.push(Control::post("Thread lösen", self.thread_action("unsticky")));
+                } else {
+                    actions.push(Control::post("Thread anpinnen", self.thread_action("sticky")));
+                }
             }
 
             actions.push(Control::link("Thread verschieben", self.thread_action("move")));
 
-            if self.thread.flags.no_archive {
-                actions.push(Control::post("Thread archivieren", self.thread_action("do-archive")));
-            } else {
-                actions.push(Control::post("Thread nicht archivieren", self.thread_action("no-archive")));
+            if !archived {
+                if self.thread.flags.no_archive {
+                    actions.push(Control::post("Thread archivieren", self.thread_action("do-archive")));
+                } else {
+                    actions.push(Control::post("Thread nicht archivieren", self.thread_action("no-archive")));
+                }
             }
         }
 
@@ -680,6 +685,10 @@ impl<'a> PostingBuilder<'a> {
             );
         } else {
             actions.push(Control::link("diesen Beitrag löschen", self.message_action(message, "delete")));
+        }
+
+        if archived {
+            return actions;
         }
 
         if message.flags.no_answer() {

@@ -154,3 +154,28 @@ async fn deleting_without_reason_redirects_to_the_parent(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert!(super::location(&response).is_some_and(|l| l.contains(&parent)), "{:?}", super::location(&response));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderators_delete_in_archived_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    sqlx::query("UPDATE threads SET archived = true WHERE thread_id = $1")
+        .bind(setup.message.thread_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let moderator = super::moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &moderator).await;
+    let root_path = format!("/{}{SLUG}/{}/delete", setup.forum.slug, setup.message.parent_id.unwrap());
+
+    let root_page = cf_fixtures::get(&root_path)
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert!(!super::body_text(root_page).await.contains("name=\"no_archive\""));
+
+    let response = delete(&app, &setup, &moderator, &[("reason", "spam")]).await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert!(stored(&pool, &setup.message).await.0);
+}

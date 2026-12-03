@@ -121,6 +121,23 @@ async fn moderators_toggle_sticky_and_archive(pool: PgPool) {
     }
 }
 
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderators_may_not_sticky_archived_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    sqlx::query("UPDATE threads SET archived = true WHERE thread_id = $1")
+        .bind(setup.thread.thread_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let moderator = super::moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(&app, &setup, &moderator, "sticky", &[]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(stored(&pool, &setup.thread).await, (false, false));
+}
+
 async fn target_forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
         .slug("html")

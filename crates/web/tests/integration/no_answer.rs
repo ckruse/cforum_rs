@@ -174,3 +174,20 @@ async fn restoring_returns_to_the_given_page(pool: PgPool) {
         Some(format!("http://localhost:4001/self#t{}", setup.message.thread_id).as_str())
     );
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderators_may_not_forbid_answers_in_archived_threads(pool: PgPool) {
+    let setup = setup(&pool).await;
+    sqlx::query("UPDATE threads SET archived = true WHERE thread_id = $1")
+        .bind(setup.message.thread_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let moderator = super::moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(&app, &setup, &moderator, "no-answer", &[("reason", "off-topic")]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(stored(&pool, &setup.message).await, (None, None));
+}

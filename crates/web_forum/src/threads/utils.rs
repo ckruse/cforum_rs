@@ -55,7 +55,11 @@ pub struct Personal;
 pub struct Moderate;
 
 impl ThreadCheck for Personal {
-    fn check(_ctx: &Ctx, _forum: &Forum, _thread: &Thread) -> Result<(), WebError> {
+    fn check(_ctx: &Ctx, _forum: &Forum, thread: &Thread) -> Result<(), WebError> {
+        if thread.archived {
+            return Err(WebError::Forbidden);
+        }
+
         Ok(())
     }
 }

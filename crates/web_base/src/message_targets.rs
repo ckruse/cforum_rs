@@ -134,12 +134,16 @@ impl TargetCheck for Split {
     const REQUIRE_LOGIN: bool = true;
     const WITH_TAGS: bool = true;
 
-    fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
         if message.parent_id.is_none() {
             return Err(WebError::NotFound);
         }
 
         ModerateForum::new(ctx.actor(), forum).check()?;
+
+        if thread.archived {
+            return Err(WebError::Forbidden);
+        }
 
         Ok(())
     }
