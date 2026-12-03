@@ -1,6 +1,6 @@
 import { syncPostings, syncTree } from "./posting-sync";
 import { fetchThreadEntry } from "./thread-entry";
-import { getDocument } from "./utils";
+import { getDocument, pageUrl } from "./utils";
 
 const HEADER_CONTROLS = ":is(.thread-icons, .message-icons) :is(button, a[href])";
 const FOOTER_GROUPS = ":is(.controls, .admin-links)";
@@ -82,7 +82,7 @@ export const refreshHeader = async (
     return true;
   }
 
-  const doc = await getDocument(location.href);
+  const doc = await getDocument(pageUrl());
 
   if (!doc) {
     location.reload();
@@ -124,7 +124,7 @@ export const applyPostingDocument = (
 };
 
 export const refreshPosting = async (articleId: string, position: Position): Promise<boolean> => {
-  const doc = await getDocument(location.href);
+  const doc = await getDocument(pageUrl());
 
   if (!doc) {
     location.reload();

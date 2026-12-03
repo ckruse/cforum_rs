@@ -184,7 +184,7 @@ const onClick = async (event: MouseEvent): Promise<void> => {
 
   cache.set(href, entry);
   close(false);
-  history.pushState({ inlineForm: href }, "", href);
+  history.pushState({ inlineForm: href, page: location.href }, "", href);
   show(entry);
   quoteSelection(entry, selection);
 };
