@@ -452,6 +452,16 @@ fn only_admins_retag_archived_messages() {
 
     assert!(!may_retag(signed_in(&moderator), &thread, 2));
     assert!(may_retag(signed_in(&admin), &thread, 2));
+
+    let inactive = Forum {
+        active: false,
+        ..forum()
+    };
+    let thread = discussion();
+    let message = &thread.messages[1];
+    let settings = Options::default();
+    assert!(!RetagMessage::new(signed_in(&moderator), &inactive, &thread, message, &settings).allowed());
+    assert!(RetagMessage::new(signed_in(&admin), &inactive, &thread, message, &settings).allowed());
 }
 
 #[test]
@@ -513,6 +523,13 @@ fn nobody_votes_on_own_closed_or_archived_messages() {
     let mut archived = discussion();
     archived.archived = true;
     assert!(!may_vote(signed_in(&other), &archived, 2, VoteType::Up));
+
+    let inactive = Forum {
+        active: false,
+        ..forum()
+    };
+    let thread = discussion();
+    assert!(!VoteMessage::new(signed_in(&other), &inactive, &thread, &thread.messages[1], VoteType::Up).allowed());
 }
 
 #[test]
@@ -566,6 +583,13 @@ fn nobody_accepts_in_closed_or_archived_threads() {
     let mut archived = discussion();
     archived.archived = true;
     assert!(!may_accept(signed_in(&starter), &archived, 2));
+
+    let inactive = Forum {
+        active: false,
+        ..forum()
+    };
+    let thread = discussion();
+    assert!(!AcceptMessage::new(signed_in(&starter), &inactive, &thread, &thread.messages[1]).allowed());
 }
 
 #[test]
