@@ -73,7 +73,7 @@ pub fn allowlist(lines: &[String]) -> Option<Regex> {
 
 pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &[Mention]) -> String {
     let markdown = protect::sanitize(markdown);
-    let markdown = mentions::markup(&markdown, mentions);
+    let (markdown, sites) = mentions::tokenize(&markdown, Some(mentions));
     let markdown = fixes::manual_fixes(&markdown);
     let (body, signature) = signature::split(&markdown);
 
@@ -85,6 +85,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
     let body = protect::protect(body, config.html);
     let root = parse_document(&arena, &body, &options);
     ast::postprocess(&arena, root);
+    mentions::link(&arena, root, &sites);
     renderer.document(root, &mut out);
 
     if let Some(signature) = signature {
@@ -92,6 +93,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
         let root = parse_document(&arena, &signature, &options);
 
         ast::postprocess(&arena, root);
+        mentions::link(&arena, root, &sites);
         out.push_str("<div class=\"signature\">-- <br>\n");
 
         let start = out.len();

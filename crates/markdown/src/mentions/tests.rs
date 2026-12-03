@@ -17,15 +17,17 @@
  */
 
 use pretty_assertions::assert_eq;
+use url::Url;
 
 use super::*;
+use crate::{Config, render};
 
 const MENTIONS: [Mention; 2] = [
     Mention {
         name: "dedlfix",
         user_id: 27,
         classes: ".highlighted-user",
-        status: "hervorgehobener Autor",
+        status: "",
     },
     Mention {
         name: "Rolf B",
@@ -35,36 +37,67 @@ const MENTIONS: [Mention; 2] = [
     },
 ];
 
+const DEDLFIX: &str = "<a href=\"/users/27\" class=\"mention registered-user highlighted-user\" rel=\"nofollow \
+                       noopener noreferrer\">@dedlfix</a>";
+
+fn markup(markdown: &str, mentions: &[Mention]) -> String {
+    let config = Config {
+        follow_allowlist: None,
+        link_target_blank: false,
+        base: Url::parse("https://forum.selfhtml.org/").unwrap(),
+        html: false,
+        header_start_index: 1,
+    };
+
+    render(markdown, &config, None, mentions)
+}
+
 #[test]
 fn links_mentions_with_their_classes() {
     assert_eq!(
         markup("Hallo @dedlfix und @Rolf B.", &MENTIONS),
-        "Hallo [@dedlfix](/users/27){: .mention .registered-user .highlighted-user} und [@Rolf B](/users/3833){: \
-         .mention .registered-user }."
+        format!(
+            "<p>Hallo {DEDLFIX} und <a href=\"/users/3833\" class=\"mention registered-user\" rel=\"nofollow noopener \
+             noreferrer\">@Rolf B</a>.</p>\n"
+        )
     );
 }
 
 #[test]
-fn matches_mid_word_like_cforum() {
-    assert!(markup("foo@dedlfix", &MENTIONS).contains("[@dedlfix]"));
+fn needs_a_boundary_before_the_at_sign() {
+    assert_eq!(markup("foo@dedlfix", &MENTIONS), "<p>foo@dedlfix</p>\n");
+    assert_eq!(
+        markup("https://mastodon.social/@dedlfix a@dedlfix.de", &MENTIONS),
+        "<p>https://mastodon.social/@dedlfix a@dedlfix.de</p>\n"
+    );
+    assert_eq!(markup("(@dedlfix)", &MENTIONS), format!("<p>({DEDLFIX})</p>\n"));
 }
 
 #[test]
 fn needs_the_end_of_the_name() {
-    assert_eq!(markup("@dedlfixer", &MENTIONS), "@dedlfixer");
+    assert_eq!(markup("@dedlfixer", &MENTIONS), "<p>@dedlfixer</p>\n");
 }
 
 #[test]
-fn skips_double_at_signs_and_code() {
-    assert_eq!(markup("@@dedlfix", &MENTIONS), "@@dedlfix");
-    assert_eq!(markup("`@dedlfix`", &MENTIONS), "`@dedlfix`");
-    assert_eq!(markup("~~~\n@dedlfix\n~~~", &MENTIONS), "~~~\n@dedlfix\n~~~");
+fn skips_double_at_signs_escapes_and_code() {
+    assert_eq!(markup("@@dedlfix", &MENTIONS), "<p>@@dedlfix</p>\n");
+    assert_eq!(markup("`@dedlfix`", &MENTIONS), "<p><code>@dedlfix</code></p>\n");
+    assert_eq!(markup("``@dedlfix``", &MENTIONS), "<p><code>@dedlfix</code></p>\n");
+    assert_eq!(markup("\\@dedlfix @dedlfix", &MENTIONS), format!("<p>@dedlfix {DEDLFIX}</p>\n"));
+    assert!(!markup("~~~\n@dedlfix\n~~~", &MENTIONS).contains("mention"));
+}
+
+#[test]
+fn skips_links() {
+    assert_eq!(
+        markup("[@dedlfix](https://x.de/@dedlfix)", &MENTIONS),
+        "<p><a href=\"https://x.de/@dedlfix\" rel=\"nofollow noopener noreferrer\">@dedlfix</a></p>\n"
+    );
 }
 
 #[test]
 fn does_not_hide_mentions_after_an_unterminated_code_block() {
-    assert!(markup("~~~\n@dedlfix", &MENTIONS).contains("[@dedlfix]"));
-    assert!(markup("`a @dedlfix", &MENTIONS).contains("[@dedlfix]"));
+    assert!(markup("`a @dedlfix", &MENTIONS).contains(DEDLFIX));
 }
 
 #[test]
@@ -84,36 +117,21 @@ fn prefers_the_longest_matching_name() {
         },
     ];
 
-    assert_eq!(
-        markup("@Max Mustermann und @Max", &mentions),
-        "[@Max Mustermann](/users/2){: .mention .registered-user } und [@Max](/users/1){: .mention .registered-user }"
-    );
+    let html = markup("@Max Mustermann und @Max", &mentions);
+
+    assert!(html.contains(">@Max Mustermann</a> und <a href=\"/users/1\""));
 }
 
 #[test]
-fn skips_backtick_code_blocks() {
-    assert!(
-        markup("```js\n@dedlfix\n```\n@dedlfix", &MENTIONS)
-            .ends_with("\n[@dedlfix](/users/27){: .mention .registered-user .highlighted-user}")
-    );
-}
-
-#[test]
-fn closes_code_blocks_only_with_a_matching_fence() {
-    assert_eq!(markup("````\n```\n@dedlfix\n````", &MENTIONS), "````\n```\n@dedlfix\n````");
-    assert_eq!(markup("~~~\n```\n@dedlfix\n~~~", &MENTIONS), "~~~\n```\n@dedlfix\n~~~");
-}
-
-#[test]
-fn escapes_markdown_in_names() {
+fn keeps_markdown_in_names() {
     let mentions = [Mention {
-        name: "*a_b]{c",
+        name: "_a_",
         user_id: 5,
         classes: "",
         status: "",
     }];
 
-    assert_eq!(markup("@*a_b]{c", &mentions), "[@\\*a\\_b\\]\\{c](/users/5){: .mention .registered-user }");
+    assert!(markup("@_a_ und `@_a_`", &mentions).ends_with(">@_a_</a> und <code>@_a_</code></p>\n"));
 }
 
 fn candidate(text: &str, in_quote: bool) -> MentionCandidate {
@@ -140,9 +158,11 @@ fn candidates_mark_quoted_lines() {
 }
 
 #[test]
-fn candidates_skip_code_and_escaped_mentions() {
+fn candidates_skip_code_links_and_escaped_mentions() {
     assert_eq!(
-        mention_candidates("`@code` und \\@escaped und @@doppelt\n```\n@fenced\n```\n@frei `x`"),
+        mention_candidates(
+            "`@code` ``@code`` \\@escaped @@doppelt a@b.de https://x.de/@url\n```\n@fenced\n```\n@frei `x`"
+        ),
         vec![candidate("frei", false)]
     );
 }
