@@ -746,31 +746,20 @@ pub async fn create(
 
     let forum_url = paths::forum_url(&ctx, ctx.current_forum.as_deref());
 
-    if !data.website.is_empty() {
-        spam::NEW_THREAD.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&forum_url).into_response());
-    }
-
-    match spam::NEW_THREAD.check(&cookies, &ctx.config) {
+    match spam::NEW_THREAD.verify(&cookies, &ctx.config, &data.website, ip) {
         FormCheck::Valid => {}
 
         FormCheck::Expired => {
             spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
 
-            let mut errors = FieldErrors::new();
-            errors.add("form", spam::EXPIRED_MESSAGE);
-
             return Ok((
                 StatusCode::UNPROCESSABLE_ENTITY,
-                new_thread_form(ctx.clone(), &ctx.settings, data, errors, Vec::new(), None),
+                new_thread_form(ctx.clone(), &ctx.settings, data, spam::expired_errors(), Vec::new(), None),
             )
                 .into_response());
         }
 
-        FormCheck::Rejected(reason) => {
-            spam::NEW_THREAD.log_rejection(reason, ip);
-            return Ok(Redirect::to(&forum_url).into_response());
-        }
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&forum_url).into_response()),
     }
 
     let Some(forum) = target_forum(&ctx, data.forum_id) else {

@@ -172,28 +172,17 @@ pub async fn create(
     let ctx = &target.ctx;
     let parent_url = target.message_url();
 
-    if !data.website.is_empty() {
-        spam::NEW_ANSWER.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&parent_url).into_response());
-    }
-
-    match spam::NEW_ANSWER.check(&cookies, &ctx.config) {
+    match spam::NEW_ANSWER.verify(&cookies, &ctx.config, &data.website, ip) {
         FormCheck::Valid => {}
 
         FormCheck::Expired => {
             spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
 
-            let mut errors = FieldErrors::new();
-            errors.add("form", spam::EXPIRED_MESSAGE);
-
-            let form = answer_form(&target, data, errors, Vec::new(), None);
+            let form = answer_form(&target, data, spam::expired_errors(), Vec::new(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
-        FormCheck::Rejected(reason) => {
-            spam::NEW_ANSWER.log_rejection(reason, ip);
-            return Ok(Redirect::to(&parent_url).into_response());
-        }
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&parent_url).into_response()),
     }
 
     let settings = &ctx.settings;

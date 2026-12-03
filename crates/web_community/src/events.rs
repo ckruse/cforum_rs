@@ -295,29 +295,18 @@ pub async fn create(
     let event_url = domain_paths::event_url(&ctx.config, event.event_id);
 
     if ctx.current_user.is_none() {
-        if !form.homepage.is_empty() {
-            spam::EVENT_ATTENDEE.log_rejection("honeypot", ip);
-            return Ok(Redirect::to(&event_url).into_response());
-        }
-
-        match spam::EVENT_ATTENDEE.check(&cookies, &ctx.config) {
+        match spam::EVENT_ATTENDEE.verify(&cookies, &ctx.config, &form.homepage, ip) {
             FormCheck::Valid => {}
 
             FormCheck::Expired => {
                 let url = domain_paths::attendees_url(&ctx.config, event.event_id);
                 spam::EVENT_ATTENDEE.start_at(&cookies, &ctx.config, &url);
 
-                let mut errors = FieldErrors::new();
-                errors.add("form", spam::EXPIRED_MESSAGE);
-
-                let form = new_form(ctx, &event, form.into(), errors);
+                let form = new_form(ctx, &event, form.into(), spam::expired_errors());
                 return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
             }
 
-            FormCheck::Rejected(reason) => {
-                spam::EVENT_ATTENDEE.log_rejection(reason, ip);
-                return Ok(Redirect::to(&event_url).into_response());
-            }
+            FormCheck::Rejected(_) => return Ok(Redirect::to(&event_url).into_response()),
         }
     }
 

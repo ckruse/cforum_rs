@@ -369,11 +369,6 @@ pub async fn create(
 ) -> Result<Response, WebError> {
     let mails_url = paths::mails_url(&ctx);
 
-    if !data.website.is_empty() {
-        spam::NEW_MAIL.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&mails_url).into_response());
-    }
-
     let parent = match data.parent_id {
         Some(parent_id) => Some(
             priv_messages::get(user.user_id, parent_id, &state.pool)
@@ -383,23 +378,18 @@ pub async fn create(
         None => None,
     };
 
-    match spam::NEW_MAIL.check(&cookies, &ctx.config) {
+    match spam::NEW_MAIL.verify(&cookies, &ctx.config, &data.website, ip) {
         FormCheck::Valid => {}
 
         FormCheck::Expired => {
             spam::NEW_MAIL.start(&cookies, &ctx.config);
 
-            let mut errors = FieldErrors::new();
-            errors.add("form", spam::EXPIRED_MESSAGE);
-
             let parent = parent.map(|mail| MailView::new(&ctx, mail));
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, mail_form(ctx, data, errors, parent, None)).into_response());
+            let form = mail_form(ctx, data, spam::expired_errors(), parent, None);
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
-        FormCheck::Rejected(reason) => {
-            spam::NEW_MAIL.log_rejection(reason, ip);
-            return Ok(Redirect::to(&mails_url).into_response());
-        }
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&mails_url).into_response()),
     }
 
     let max_length = ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
