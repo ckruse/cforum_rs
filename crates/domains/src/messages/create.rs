@@ -27,7 +27,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::jobs::{IndexMessageImagesJob, NotifyNewMessageJob};
-use super::{Message, MessageRef, lock_thread_shared};
+use super::{Message, MessageRef, lock_open_thread};
 use crate::auditing::{self, Act};
 use crate::badges::NewMessageBadgeDistributorJob;
 use crate::effects::Effects;
@@ -220,7 +220,7 @@ pub async fn create_answer(
     let (thread, parent) = (target.thread, target.message);
     let mut tx = db.begin().await?;
 
-    lock_thread_shared(thread.thread_id, &mut tx).await?;
+    lock_open_thread(thread.thread_id, &mut tx).await?;
 
     validate(input, tags, opts.settings, opts.create_tags, &mut tx)
         .await?
