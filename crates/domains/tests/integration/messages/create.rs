@@ -19,7 +19,7 @@
 use cf_core::CoreError;
 use cf_domains::accounts::User;
 use cf_domains::messages::create::{self, CreateOptions, NewMessage};
-use cf_domains::messages::{Message, MessageRef};
+use cf_domains::messages::{Message, MessageRef, deletion};
 use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::{Thread, ThreadQuery, moderation};
@@ -46,6 +46,16 @@ async fn thread_with_answer(db: &PgPool) -> (Thread, Message) {
 }
 
 async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscribe, db: &PgPool) -> i64 {
+    try_answer(thread, parent, user, mode, db).await.unwrap()
+}
+
+async fn try_answer(
+    thread: &Thread,
+    parent: &Message,
+    user: &User,
+    mode: Autosubscribe,
+    db: &PgPool,
+) -> Result<i64, CoreError> {
     let input = NewMessage {
         subject: "Antwort".to_owned(),
         author: user.username.clone(),
@@ -73,11 +83,10 @@ async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscr
     };
 
     let mut conn = db.acquire().await.unwrap();
-    let (message_id, _) = create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn)
-        .await
-        .unwrap();
 
-    message_id
+    create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn)
+        .await
+        .map(|(message_id, _)| message_id)
 }
 
 async fn subscriptions(db: &PgPool, user: &User) -> Vec<i64> {
@@ -103,6 +112,29 @@ async fn create_answer_stores_the_parent(db: PgPool) {
 
     assert_eq!(Some(parent.message_id), parent_id);
     assert!(subscriptions(&db, &user).await.is_empty());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn create_answer_rejects_parent_deleted_in_the_meantime(db: PgPool) {
+    let (thread, parent) = thread_with_answer(&db).await;
+    let user = UserBuilder::new().create(&db).await;
+    let moderator = UserBuilder::new().create(&db).await;
+
+    let (forum, _) = locate(&parent, &db).await;
+    let target = MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &parent,
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let _ = deletion::delete(target, None, false, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    let result = try_answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+
+    assert!(matches!(result, Err(CoreError::Forbidden)));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

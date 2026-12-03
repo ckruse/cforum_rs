@@ -20,7 +20,7 @@ use cf_core::CoreError;
 use sqlx::{Connection, PgConnection};
 
 use super::jobs::IndexMessageImagesJob;
-use super::{Message, MessageRef, subtree_ids};
+use super::{Message, MessageRef, lock_thread_exclusive, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
@@ -36,6 +36,8 @@ pub async fn delete(
 ) -> Result<Effects, CoreError> {
     let message = target.message;
     let mut tx = db.begin().await?;
+
+    lock_thread_exclusive(target.thread.thread_id, &mut tx).await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
     let answer_ids = subtree

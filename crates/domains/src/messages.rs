@@ -491,6 +491,22 @@ pub async fn mark_all_read(user_id: i64, forum_ids: &[i64], db: impl PgExecutor<
     Ok(result.rows_affected())
 }
 
+pub(crate) async fn lock_thread_shared(thread_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query_scalar!("SELECT thread_id FROM threads WHERE thread_id = $1 FOR SHARE", thread_id)
+        .fetch_optional(db)
+        .await?;
+
+    Ok(())
+}
+
+pub(crate) async fn lock_thread_exclusive(thread_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query_scalar!("SELECT thread_id FROM threads WHERE thread_id = $1 FOR UPDATE", thread_id)
+        .fetch_optional(db)
+        .await?;
+
+    Ok(())
+}
+
 pub(crate) async fn subtree_ids(message_id: i64, db: &mut PgConnection) -> Result<Vec<i64>, CoreError> {
     let ids = sqlx::query_scalar!(
         r#"
