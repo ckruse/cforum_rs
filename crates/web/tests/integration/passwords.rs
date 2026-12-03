@@ -145,7 +145,7 @@ async fn update_validates_password(pool: PgPool) {
         .send(&app.router)
         .await;
 
-    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert!(super::body_text(response).await.contains("stimmen nicht überein"));
     assert!(can_log_in("old-password", &pool).await);
 
