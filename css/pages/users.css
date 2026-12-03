@@ -446,3 +446,44 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
 }
+
+.cf-push-settings {
+  max-width: var(--content-width);
+}
+
+.cf-push-devices {
+  margin: 0 0 1em;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25em;
+    padding-block: 0.5em;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .device-label {
+    font-weight: bold;
+  }
+
+  .device-dates {
+    color: var(--muted);
+  }
+}
+
+@media (min-width: 35em) {
+  .cf-push-devices li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1em;
+    align-items: center;
+
+    .cf-inline-form {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+}

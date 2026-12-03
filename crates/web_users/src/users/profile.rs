@@ -37,6 +37,7 @@ use super::editable_user;
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 use crate::paths;
+use crate::push::PushSettings;
 use crate::thread_queries::visibility;
 use crate::views::users as views;
 
@@ -78,6 +79,7 @@ struct EditTpl {
     sections: Sections,
     values: HashMap<String, String>,
     errors: FieldErrors,
+    push: Option<PushSettings>,
 }
 
 impl EditTpl {
@@ -121,6 +123,14 @@ async fn sections(state: &AppState, ctx: &Ctx, user: &User) -> Result<Sections, 
     })
 }
 
+async fn push_settings(state: &AppState, user: &User, own: bool) -> Result<Option<PushSettings>, WebError> {
+    if !own {
+        return Ok(None);
+    }
+
+    crate::push::settings(state, user.user_id).await
+}
+
 fn edit_page(
     ctx: &Ctx,
     user: User,
@@ -128,6 +138,7 @@ fn edit_page(
     sections: Sections,
     values: HashMap<String, String>,
     errors: FieldErrors,
+    push: Option<PushSettings>,
 ) -> EditTpl {
     EditTpl {
         title: format!("Profil und Einstellungen von „{}“ bearbeiten", user.username),
@@ -138,6 +149,7 @@ fn edit_page(
         sections,
         values,
         errors,
+        push,
     }
 }
 
@@ -152,8 +164,9 @@ pub async fn edit(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
         None => global.as_ref().clone(),
     };
     let values = views::profile_values(&user, &options);
+    let push = push_settings(&state, &user, own).await?;
 
-    Ok(edit_page(&ctx, user, own, sections, values, FieldErrors::new()).into_response())
+    Ok(edit_page(&ctx, user, own, sections, values, FieldErrors::new(), push).into_response())
 }
 
 #[debug_handler]
@@ -186,7 +199,8 @@ pub async fn update(
         Ok(updated) => updated,
 
         Err(CoreError::Validation(errors)) => {
-            let page = edit_page(&ctx, user, own, sections, values, errors);
+            let push = push_settings(&state, &user, own).await?;
+            let page = edit_page(&ctx, user, own, sections, values, errors, push);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
         }
 

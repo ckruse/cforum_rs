@@ -1,3 +1,5 @@
+import { announce } from "../announce";
+import { notificationsSupported } from "../live/system-notification";
 import { enhanceDropdown } from "../nav-toggle";
 import { readPrefs, savePrefs, watchedThreads, type Prefs } from "./store";
 
@@ -17,7 +19,9 @@ const ORDERS: [string, string][] = [
   ["ascending", "aufsteigend"],
 ];
 
-const PREFS: [keyof Prefs, string][] = [
+type FlagPref = Exclude<keyof Prefs, "systemNotify">;
+
+const PREFS: [FlagPref, string][] = [
   ["markNew", "neue Beiträge markieren"],
   ["closeRead", "gelesene Threads zuklappen"],
   ["hideRead", "gelesene Threads ausblenden"],
@@ -65,6 +69,46 @@ const radios = (
     ...options.map(([value, label]) => choice("radio", name, value, label, value === current)),
   );
 
+const NOTIFY_HINT_ID = "display-menu-notify-hint";
+const NOTIFY_LABEL = "Systemmitteilung bei Antworten in gemerkten Threads";
+const NOTIFY_HINT = "Nur solange das Forum in einem Tab geöffnet ist.";
+const NOTIFY_BLOCKED =
+  "Systemmitteilungen sind in den Browser-Einstellungen für das Forum blockiert.";
+const NOTIFY_DISMISSED = "Systemmitteilungen wurden nicht erlaubt.";
+
+const notifyChoice = (enabled: boolean): Node[] => {
+  if (!notificationsSupported()) return [];
+
+  const blocked = Notification.permission === "denied";
+  const label = choice("checkbox", "systemNotify", "yes", NOTIFY_LABEL, enabled && !blocked);
+  const box = label.querySelector("input") as HTMLInputElement;
+  const hint = element(
+    "p",
+    { className: "hint", id: NOTIFY_HINT_ID },
+    blocked ? NOTIFY_BLOCKED : NOTIFY_HINT,
+  );
+
+  box.setAttribute("aria-describedby", NOTIFY_HINT_ID);
+
+  box.addEventListener("change", async () => {
+    if (!box.checked) return;
+
+    const permission =
+      Notification.permission === "default"
+        ? await Notification.requestPermission()
+        : Notification.permission;
+
+    if (permission === "granted") return;
+
+    box.checked = false;
+
+    if (permission === "denied") hint.textContent = NOTIFY_BLOCKED;
+    announce(permission === "denied" ? NOTIFY_BLOCKED : NOTIFY_DISMISSED);
+  });
+
+  return [label, hint];
+};
+
 const watchedLabel = (store: Storage): string => {
   const count = watchedThreads(store).size;
   return count > 0 ? `Gemerkte Threads (${count})` : "Gemerkte Threads";
@@ -93,6 +137,7 @@ export const setupDisplayMenu = (store: Storage): void => {
       {},
       element("legend", {}, "In diesem Browser"),
       ...PREFS.map(([key, label]) => choice("checkbox", key, "yes", label, prefs[key])),
+      ...notifyChoice(prefs.systemNotify),
     ),
     element("button", { type: "submit", className: "cf-btn" }, "Speichern"),
   );
@@ -105,6 +150,7 @@ export const setupDisplayMenu = (store: Storage): void => {
       closeRead: flag("closeRead"),
       hideRead: flag("hideRead"),
       foldQuotes: flag("foldQuotes"),
+      systemNotify: flag("systemNotify"),
     });
 
     if (data.get("readmode") === readmode && data.get("order") === order) {

@@ -77,8 +77,16 @@ async fn notify(state: &AppState, cite_id: i64) -> Result<(), JobError> {
     let mut effects = Effects::new();
 
     for (user_id, setting) in notifications::cite_watchers(cite.creator_user_id, &mut *tx).await? {
-        let notification_id =
-            notifications::create(user_id, &subject, &path, cite.cite_id, ObjectType::CiteCreate, &mut *tx).await?;
+        let notification_id = notifications::create(
+            user_id,
+            &subject,
+            &path,
+            cite.cite_id,
+            ObjectType::CiteCreate,
+            &state.config,
+            &mut tx,
+        )
+        .await?;
 
         effects =
             effects.notification(user_id, subject.clone(), paths::notification_url(&state.config, notification_id));

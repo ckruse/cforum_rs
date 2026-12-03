@@ -38,3 +38,6 @@ export const eventGeocoderSelector = "[data-event-geocoder]";
 export const foldQuotesSelector = "body[data-fold-quotes]";
 export const localThreadsSelector = "body[data-guest] .cf-thread-list[data-threadlist]";
 export const guestSelector = "body[data-guest]";
+export const manifestSelector = 'link[rel="manifest"]';
+export const pushSettingsSelector = "[data-push-settings]";
+export const logoutFormSelector = "form[data-push-unsubscribe-url]";

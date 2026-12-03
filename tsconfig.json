@@ -14,5 +14,6 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["js", "vite.config.ts"]
+  "include": ["js", "vite.config.ts", "vite.sw.config.ts"],
+  "exclude": ["js/sw"]
 }

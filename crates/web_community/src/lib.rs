@@ -23,8 +23,8 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use cf_domains::AppState;
 use cf_web_base::{
-    assets, error, helpers, message_input, middlewares, page_cache, paths, return_url, robots, search_filter, spam,
-    thread_queries, view_options, views,
+    assets, error, helpers, image_upload, message_input, middlewares, page_cache, paths, return_url, robots,
+    search_filter, spam, thread_queries, view_options, views,
 };
 
 mod advent;
@@ -37,6 +37,7 @@ mod images;
 mod mails;
 mod notifications;
 mod portal;
+mod pwa;
 mod search;
 mod tags;
 
@@ -45,6 +46,8 @@ pub fn router(state: &AppState) -> Router<AppState> {
 
     Router::new()
         .route("/", get(portal::index))
+        .route("/manifest.webmanifest", get(pwa::manifest))
+        .route("/offline", get(pwa::offline))
         .route("/notifications", get(notifications::index))
         .route("/notifications/batch", post(notifications::batch))
         .route("/notifications/{id}", get(notifications::show))

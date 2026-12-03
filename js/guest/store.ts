@@ -25,6 +25,7 @@ export interface Prefs {
   closeRead: boolean;
   hideRead: boolean;
   foldQuotes: boolean;
+  systemNotify: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -32,6 +33,7 @@ export const DEFAULT_PREFS: Prefs = {
   closeRead: false,
   hideRead: false,
   foldQuotes: false,
+  systemNotify: false,
 };
 
 export const storage = (): Storage | undefined => {
@@ -120,6 +122,7 @@ export const readPrefs = (store: Storage): Prefs => {
     closeRead: flag("closeRead"),
     hideRead: flag("hideRead"),
     foldQuotes: flag("foldQuotes"),
+    systemNotify: flag("systemNotify"),
   };
 };
 

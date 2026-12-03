@@ -136,6 +136,14 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
                 .service(ServeDir::new(state.config.static_dir.clone())),
         )
         .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("favicon.ico")))
+        .route_service(
+            "/sw.js",
+            SetResponseHeader::overriding(
+                ServeFile::new(state.config.static_dir.join("sw.js")),
+                header::CACHE_CONTROL,
+                CACHE_REVALIDATE,
+            ),
+        )
         .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
         .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
         .layer(from_fn(utf8_charset));

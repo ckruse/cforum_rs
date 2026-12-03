@@ -25,6 +25,7 @@ use cf_domains::AppState;
 use cf_web_base::middlewares::rate_limit;
 use cf_web_base::{assets, error, helpers, middlewares, paths, robots, spam, thread_queries, view_options, views};
 
+mod push;
 mod sessions;
 mod users;
 
@@ -39,6 +40,9 @@ pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/login", get(sessions::new).post(sessions::create.layer(login_limit)))
         .route("/logout", post(sessions::logout))
+        .route("/push/subscriptions", post(push::subscribe))
+        .route("/push/subscriptions/unsubscribe", post(push::unsubscribe))
+        .route("/push/subscriptions/{id}/delete", post(push::delete))
         .route("/register/new", get(users::register::new).post(users::register::create.layer(register_limit)))
         .route("/register/success", get(users::register::created))
         .route(

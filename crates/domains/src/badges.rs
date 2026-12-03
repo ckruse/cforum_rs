@@ -340,6 +340,7 @@ async fn insert_grant(
         &paths::badge_url(config, &badge.slug),
         badge.badge_id,
         ObjectType::Badge,
+        config,
         &mut *db,
     )
     .await

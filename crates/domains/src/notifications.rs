@@ -17,12 +17,14 @@
  */
 
 use cf_core::CoreError;
+use cf_core::config::Config;
 use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
 use serde::Deserialize;
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::CountResult;
+use crate::push::{self, PushTarget};
 use crate::settings::Notify;
 
 const MAX_SUBJECT_LENGTH: usize = 250;
@@ -278,11 +280,12 @@ pub async fn create(
     path: &str,
     oid: i64,
     otype: ObjectType,
-    db: impl PgExecutor<'_>,
+    config: &Config,
+    db: &mut PgConnection,
 ) -> Result<i64, CoreError> {
     let subject = subject.chars().take(MAX_SUBJECT_LENGTH).collect::<String>();
 
-    sqlx::query_scalar!(
+    let notification_id = sqlx::query_scalar!(
         r#"
         INSERT INTO notifications (recipient_id, subject, path, oid, otype, created_at, updated_at)
         VALUES ($1, $2, $3, $4, $5, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
@@ -294,9 +297,12 @@ pub async fn create(
         oid,
         otype as _
     )
-    .fetch_one(db)
-    .await
-    .map_err(CoreError::from)
+    .fetch_one(&mut *db)
+    .await?;
+
+    push::enqueue(config, recipient_id, PushTarget::Notification(notification_id), db).await?;
+
+    Ok(notification_id)
 }
 
 pub async fn new_thread_watchers(db: impl PgExecutor<'_>) -> Result<Vec<(i64, Notify)>, CoreError> {

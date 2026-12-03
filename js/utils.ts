@@ -29,6 +29,26 @@ export const postJson = <T>(url: string, body: unknown, signal?: AbortSignal): P
     body: JSON.stringify(body),
   });
 
+export const sendJson = async (
+  url: string,
+  body: unknown,
+  init: RequestInit = {},
+): Promise<boolean> => {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      ...init,
+    });
+
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
 const formBody = (form: HTMLFormElement, submitter?: HTMLButtonElement): URLSearchParams => {
   const body = new URLSearchParams();
 

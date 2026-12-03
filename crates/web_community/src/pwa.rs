@@ -1,0 +1,85 @@
+/* Copyright 2026 Christian Kruse
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+use askama::Template;
+use askama_web::WebTemplate;
+use axum::debug_handler;
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
+use serde_json::json;
+
+use crate::middlewares::context::Ctx;
+
+const MANIFEST_CACHE: &str = "public, max-age=3600";
+
+#[derive(Template, WebTemplate)]
+#[template(path = "pwa/offline.html.j2")]
+pub struct OfflineTpl {
+    ctx: Ctx,
+}
+
+#[debug_handler]
+pub async fn manifest(ctx: Ctx) -> Response {
+    let manifest = json!({
+        "id": "/",
+        "name": "SELFHTML Forum",
+        "short_name": "SELFHTML",
+        "description": "Das SELFHTML-Forum als Ergänzung zu Wiki und Weblog",
+        "lang": "de",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "theme_color": "#2d6886",
+        "background_color": "#ffffff",
+        "icons": [
+            { "src": cf_domains::paths::asset_url(&ctx.config, "images/icon-192.png"), "sizes": "192x192", "type": "image/png" },
+            { "src": cf_domains::paths::asset_url(&ctx.config, "images/icon-512.png"), "sizes": "512x512", "type": "image/png" },
+            { "src": cf_domains::paths::asset_url(&ctx.config, "images/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        ],
+        "shortcuts": [
+            { "name": "Neuer Thread", "url": "/all/new" },
+            { "name": "Benachrichtigungen", "url": "/notifications" },
+            { "name": "Private Nachrichten", "url": "/mails" },
+        ],
+        "share_target": {
+            "action": "/share",
+            "method": "POST",
+            "enctype": "multipart/form-data",
+            "params": {
+                "title": "title",
+                "text": "text",
+                "url": "url",
+                "files": [{ "name": "image", "accept": ["image/png", "image/jpeg", "image/gif", "image/webp"] }],
+            },
+        },
+    });
+
+    (
+        [
+            (header::CONTENT_TYPE, "application/manifest+json"),
+            (header::CACHE_CONTROL, MANIFEST_CACHE),
+        ],
+        manifest.to_string(),
+    )
+        .into_response()
+}
+
+#[debug_handler]
+pub async fn offline(ctx: Ctx) -> OfflineTpl {
+    OfflineTpl { ctx }
+}

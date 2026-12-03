@@ -17,11 +17,12 @@
  */
 
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 use cf_domains::AppState;
 use cf_web_base::{
-    assets, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, robots, search_filter,
-    spam, thread_queries, url_flags, view_options, views,
+    assets, error, helpers, identity, image_upload, message_input, middlewares, page_cache, paths, return_url, robots,
+    search_filter, spam, thread_queries, url_flags, view_options, views,
 };
 
 mod archive;
@@ -49,6 +50,7 @@ pub fn router() -> Router<AppState> {
         .route("/subscriptions", get(marked::subscriptions))
         .route("/watched", get(watched::index))
         .route("/view-options", post(display_options::update))
+        .route("/share", post(threads::share).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)))
         .nest(
             "/moderation",
             Router::new()

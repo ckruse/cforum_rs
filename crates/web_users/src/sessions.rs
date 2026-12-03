@@ -198,6 +198,12 @@ pub async fn logout(
     cookies: Cookies,
     ctx: Ctx,
 ) -> Result<Response, WebError> {
+    if let Some(user_id) = ctx.user_id()
+        && let Err(e) = crate::push::forget_session_devices(&state, &session, user_id).await
+    {
+        tracing::error!(e = ?e, "error removing push subscriptions of session");
+    }
+
     session.flush().await?;
 
     if let Some(user_id) = ctx.user_id() {

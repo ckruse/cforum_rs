@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT owner_id AS \"owner_id!\", sender_name, subject, thread_id\n                    FROM priv_messages\n                    WHERE priv_message_id = $1 AND owner_id IS NOT NULL AND NOT is_read\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner_id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "priv_messages",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sender_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "priv_messages",
+            "name": "sender_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "priv_messages",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "thread_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "priv_messages",
+            "name": "thread_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ebefcccc2a37fa33b5665c508ffa24bf84486faf6972250f1b6e49b2cf7ba2e8"
+}

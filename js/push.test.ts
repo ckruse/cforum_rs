@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { decodeKey, isAppleMobile, setupPushSettings } from "./push";
+
+const section = (devices = ""): HTMLElement => {
+  document.body.innerHTML = `
+    <section data-push-settings data-vapid-key="AQID" data-subscribe-url="/push/subscriptions" data-unsubscribe-url="/push/subscriptions/unsubscribe">
+      <p data-push-status>Systembenachrichtigungen benötigen JavaScript.</p>
+      <p data-push-actions hidden><button type="button" data-push-toggle>Auf diesem Gerät aktivieren</button></p>
+      <ul>${devices}</ul>
+    </section>`;
+
+  return document.querySelector<HTMLElement>("[data-push-settings]") as HTMLElement;
+};
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const fakeSubscription = (endpoint: string, onUnsubscribe: () => void) => ({
+  endpoint,
+  options: { applicationServerKey: decodeKey("AQID").buffer },
+  toJSON: () => ({ endpoint, keys: { p256dh: "p", auth: "a" } }),
+  unsubscribe: vi.fn(async () => {
+    onUnsubscribe();
+    return true;
+  }),
+});
+
+const stubPush = (
+  endpoint: string | null,
+  permission: NotificationPermission = "default",
+  newEndpoint = "https://push.example.org/new",
+) => {
+  let subscription: ReturnType<typeof fakeSubscription> | null = null;
+  const clear = () => {
+    subscription = null;
+  };
+
+  if (endpoint) subscription = fakeSubscription(endpoint, clear);
+
+  const registration = {
+    pushManager: {
+      getSubscription: vi.fn(async () => subscription),
+      subscribe: vi.fn(async () => {
+        subscription = fakeSubscription(newEndpoint, clear);
+        return subscription;
+      }),
+    },
+  };
+
+  vi.stubGlobal("PushManager", {});
+  vi.stubGlobal("Notification", { permission, requestPermission: vi.fn(async () => "granted") });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 204 })),
+  );
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: {
+      getRegistration: vi.fn(async () => registration),
+      ready: Promise.resolve(registration),
+    },
+  });
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "serviceWorker");
+});
+
+describe("decodeKey", () => {
+  it("decodes base64url without padding", () => {
+    expect([...decodeKey("AQID")]).toEqual([1, 2, 3]);
+    expect([...decodeKey("-_8")]).toEqual([251, 255]);
+  });
+});
+
+describe("isAppleMobile", () => {
+  it("detects iPhone and iPad", () => {
+    expect(isAppleMobile("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)")).toBe(true);
+    expect(isAppleMobile("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)")).toBe(true);
+    expect(isAppleMobile("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(false);
+  });
+
+  it("detects iPads posing as Macs by their touch points", () => {
+    const ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+
+    expect(isAppleMobile(ua, 5)).toBe(true);
+    expect(isAppleMobile(ua, 0)).toBe(false);
+  });
+});
+
+describe("setupPushSettings", () => {
+  it("explains missing support and keeps the button hidden", async () => {
+    const element = section();
+
+    setupPushSettings(element);
+    await flush();
+
+    expect(element.querySelector("[data-push-status]")?.textContent).toBe(
+      "Dieser Browser unterstützt keine Systembenachrichtigungen.",
+    );
+    expect(element.querySelector<HTMLElement>("[data-push-actions]")?.hidden).toBe(true);
+  });
+
+  it("marks the registered device and offers deactivation", async () => {
+    stubPush("https://push.example.org/a", "granted");
+    const element = section(`
+      <li data-push-endpoint="https://push.example.org/a"><span class="device-label">Firefox auf Android</span></li>
+      <li data-push-endpoint="https://push.example.org/b"><span class="device-label">Chrome auf Windows</span></li>`);
+
+    setupPushSettings(element);
+    await flush();
+
+    const labels = [...element.querySelectorAll(".device-label")].map((label) => label.textContent);
+
+    expect(labels).toEqual(["Firefox auf Android (dieses Gerät)", "Chrome auf Windows"]);
+    expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
+      "Auf diesem Gerät deaktivieren",
+    );
+  });
+
+  it("reports the device as active right after activating it", async () => {
+    stubPush(null);
+    const element = section();
+
+    setupPushSettings(element);
+    await flush();
+
+    element.querySelector<HTMLButtonElement>("[data-push-toggle]")?.click();
+    await flush();
+    await flush();
+
+    expect(fetch).toHaveBeenCalledWith("/push/subscriptions", expect.anything());
+    expect(element.querySelector("[data-push-status]")?.textContent).toBe(
+      "Systembenachrichtigungen sind auf diesem Gerät aktiv.",
+    );
+    expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
+      "Auf diesem Gerät deaktivieren",
+    );
+  });
+
+  it("reports the device as inactive right after deactivating it", async () => {
+    stubPush("https://push.example.org/a", "granted");
+    const element = section(`
+      <li data-push-endpoint="https://push.example.org/a"><span class="device-label">Firefox auf Android</span></li>`);
+
+    setupPushSettings(element);
+    await flush();
+
+    element.querySelector<HTMLButtonElement>("[data-push-toggle]")?.click();
+    await flush();
+    await flush();
+
+    expect(fetch).toHaveBeenCalledWith("/push/subscriptions/unsubscribe", expect.anything());
+    expect(element.querySelector("[data-push-status]")?.textContent).toBe(
+      "Systembenachrichtigungen sind auf diesem Gerät nicht aktiv.",
+    );
+    expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
+      "Auf diesem Gerät aktivieren",
+    );
+  });
+
+  it("explains blocked permissions", async () => {
+    stubPush(null, "denied");
+    const element = section();
+
+    setupPushSettings(element);
+    await flush();
+
+    expect(element.querySelector("[data-push-status]")?.textContent).toContain("blockiert");
+    expect(element.querySelector<HTMLElement>("[data-push-actions]")?.hidden).toBe(true);
+  });
+});

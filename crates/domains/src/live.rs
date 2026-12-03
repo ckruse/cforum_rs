@@ -16,8 +16,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::sync::Arc;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::broadcast;
 
@@ -86,6 +87,31 @@ pub enum Affected {
 pub struct Live {
     sender: broadcast::Sender<Arc<LiveEvent>>,
     access_generation: Arc<AtomicU64>,
+    online: Arc<Mutex<HashMap<i64, usize>>>,
+}
+
+#[derive(Debug)]
+pub struct PresenceGuard {
+    user_id: i64,
+    online: Arc<Mutex<HashMap<i64, usize>>>,
+}
+
+impl Drop for PresenceGuard {
+    fn drop(&mut self) {
+        let mut online = lock(&self.online);
+
+        if let Some(count) = online.get_mut(&self.user_id) {
+            *count = count.saturating_sub(1);
+
+            if *count == 0 {
+                online.remove(&self.user_id);
+            }
+        }
+    }
+}
+
+fn lock(online: &Mutex<HashMap<i64, usize>>) -> MutexGuard<'_, HashMap<i64, usize>> {
+    online.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Default for Live {
@@ -95,6 +121,7 @@ impl Default for Live {
         Self {
             sender,
             access_generation: Arc::new(AtomicU64::new(0)),
+            online: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -119,6 +146,19 @@ impl Live {
 
     pub fn subscribe(&self) -> broadcast::Receiver<Arc<LiveEvent>> {
         self.sender.subscribe()
+    }
+
+    pub fn connect(&self, user_id: i64) -> PresenceGuard {
+        *lock(&self.online).entry(user_id).or_default() += 1;
+
+        PresenceGuard {
+            user_id,
+            online: self.online.clone(),
+        }
+    }
+
+    pub fn is_online(&self, user_id: i64) -> bool {
+        lock(&self.online).contains_key(&user_id)
     }
 }
 

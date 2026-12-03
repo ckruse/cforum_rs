@@ -76,6 +76,7 @@ mod notifications;
 mod passwords;
 mod portal;
 mod profile;
+mod pwa;
 mod registrations;
 mod remember_me;
 mod search;

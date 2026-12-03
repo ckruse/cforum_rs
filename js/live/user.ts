@@ -1,6 +1,7 @@
 import { showNotice } from "../alerts";
 import { onStatus, subscribe, type LiveFrame } from "./connection";
 import { markFavicon } from "./favicon";
+import { notifySystem, updateAppBadge } from "./system-notification";
 
 interface Counts {
   notifications: number;
@@ -37,6 +38,13 @@ export const applyCounts = (counts: Counts, title: string): void => {
   if (score) score.textContent = counts.score;
 
   document.title = `${counts.title}${title}`;
+  updateAppBadge(counts.notifications + counts.mails);
+};
+
+const announceNew = (message: string, path: string): void => {
+  showNotice(message, path);
+  markFavicon();
+  notifySystem(message, path).catch(() => undefined);
 };
 
 export const setupUserLive = (userId: string): void => {
@@ -49,16 +57,14 @@ export const setupUserLive = (userId: string): void => {
         break;
 
       case "notification:new":
-        showNotice(String(frame.subject), String(frame.path));
-        markFavicon();
+        announceNew(String(frame.subject), String(frame.path));
         break;
 
       case "mail:new":
-        showNotice(
+        announceNew(
           `Neue private Nachricht von ${String(frame.sender)}: „${String(frame.subject)}“`,
           String(frame.path),
         );
-        markFavicon();
         break;
     }
   });

@@ -1,0 +1,199 @@
+import { announce } from "./announce";
+import { sendJson } from "./utils";
+
+type PushState = "unsupported" | "apple-mobile" | "denied" | "inactive" | "active";
+
+const STATUS: Record<PushState, string> = {
+  unsupported: "Dieser Browser unterstützt keine Systembenachrichtigungen.",
+  "apple-mobile":
+    "Auf iPhone und iPad funktionieren Systembenachrichtigungen nur, wenn das Forum über „Teilen“ → „Zum Home-Bildschirm“ installiert und von dort geöffnet wurde.",
+  denied:
+    "Systembenachrichtigungen sind für das Forum in den Browser-Einstellungen blockiert. Erlauben Sie sie dort, um sie hier aktivieren zu können.",
+  inactive: "Systembenachrichtigungen sind auf diesem Gerät nicht aktiv.",
+  active: "Systembenachrichtigungen sind auf diesem Gerät aktiv.",
+};
+
+const BUTTON: Partial<Record<PushState, string>> = {
+  inactive: "Auf diesem Gerät aktivieren",
+  active: "Auf diesem Gerät deaktivieren",
+};
+
+export const pushSupported = (): boolean =>
+  "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+export const isAppleMobile = (userAgent: string, maxTouchPoints = 0): boolean =>
+  /\b(iPhone|iPad|iPod)\b/.test(userAgent) ||
+  (/\bMacintosh\b/.test(userAgent) && maxTouchPoints > 1);
+
+export const decodeKey = (key: string): Uint8Array<ArrayBuffer> => {
+  const base64 = key.replaceAll("-", "+").replaceAll("_", "/");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+};
+
+const sameKey = (subscription: PushSubscription, key: Uint8Array): boolean => {
+  const current = subscription.options.applicationServerKey;
+  if (!current) return false;
+
+  const bytes = new Uint8Array(current);
+  return bytes.length === key.length && bytes.every((byte, index) => byte === key[index]);
+};
+
+export const currentSubscription = async (): Promise<PushSubscription | null> => {
+  if (!pushSupported()) return null;
+
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ?? null;
+};
+
+const subscribeDevice = async (
+  key: Uint8Array<ArrayBuffer>,
+  url: string,
+): Promise<string | null> => {
+  const registration = await navigator.serviceWorker.ready;
+  const existing = await registration.pushManager.getSubscription();
+
+  if (existing && !sameKey(existing, key)) await existing.unsubscribe();
+
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: key,
+  });
+
+  return (await sendJson(url, subscription.toJSON())) ? subscription.endpoint : null;
+};
+
+const unsubscribeDevice = async (url: string): Promise<string | null | undefined> => {
+  const subscription = await currentSubscription();
+  if (!subscription) return undefined;
+
+  const { endpoint } = subscription;
+  await subscription.unsubscribe();
+
+  return (await sendJson(url, { endpoint })) ? endpoint : null;
+};
+
+const markCurrentDevice = (section: HTMLElement, endpoint: string | undefined): void => {
+  for (const item of section.querySelectorAll<HTMLElement>("[data-push-endpoint]")) {
+    const current = endpoint !== undefined && item.dataset.pushEndpoint === endpoint;
+    const label = item.querySelector(".device-label");
+    const marker = label?.querySelector("[data-current-device]");
+
+    if (current && label && !marker) {
+      const hint = document.createElement("span");
+      hint.dataset.currentDevice = "";
+      hint.textContent = " (dieses Gerät)";
+      label.append(hint);
+    } else if (!current) {
+      marker?.remove();
+    }
+  }
+};
+
+const detectState = async (known: ReadonlySet<string>): Promise<PushState> => {
+  if (!pushSupported()) {
+    return isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)
+      ? "apple-mobile"
+      : "unsupported";
+  }
+
+  if (Notification.permission === "denied") return "denied";
+
+  const subscription = await currentSubscription();
+
+  return subscription && known.has(subscription.endpoint) ? "active" : "inactive";
+};
+
+const registeredEndpoints = (section: HTMLElement): Set<string> =>
+  new Set(
+    [...section.querySelectorAll<HTMLElement>("[data-push-endpoint]")].flatMap((item) =>
+      item.dataset.pushEndpoint ? [item.dataset.pushEndpoint] : [],
+    ),
+  );
+
+export const setupPushSettings = (section: HTMLElement): void => {
+  const status = section.querySelector<HTMLElement>("[data-push-status]");
+  const actions = section.querySelector<HTMLElement>("[data-push-actions]");
+  const button = section.querySelector<HTMLButtonElement>("[data-push-toggle]");
+  const { vapidKey, subscribeUrl, unsubscribeUrl } = section.dataset;
+
+  if (!status || !actions || !button || !vapidKey || !subscribeUrl || !unsubscribeUrl) return;
+
+  let state: PushState = "unsupported";
+  const known = registeredEndpoints(section);
+
+  const render = async (message?: string): Promise<void> => {
+    state = await detectState(known);
+    status.textContent = message ?? STATUS[state];
+
+    const label = BUTTON[state];
+    actions.hidden = label === undefined;
+    if (label) button.textContent = label;
+
+    markCurrentDevice(section, (await currentSubscription())?.endpoint);
+  };
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.dataset.busy = "";
+
+    try {
+      if (state === "active") {
+        const endpoint = await unsubscribeDevice(unsubscribeUrl);
+        if (endpoint) known.delete(endpoint);
+
+        await render(endpoint === null ? "Das Gerät konnte nicht abgemeldet werden." : undefined);
+      } else {
+        const permission = await Notification.requestPermission();
+        const endpoint =
+          permission === "granted"
+            ? await subscribeDevice(decodeKey(vapidKey), subscribeUrl)
+            : null;
+
+        if (endpoint) known.add(endpoint);
+
+        await render(
+          endpoint ? undefined : "Systembenachrichtigungen konnten nicht aktiviert werden.",
+        );
+      }
+    } catch {
+      await render("Systembenachrichtigungen konnten nicht aktiviert werden.");
+    } finally {
+      button.disabled = false;
+      delete button.dataset.busy;
+      announce(status.textContent ?? "");
+    }
+  });
+
+  void render();
+};
+
+const LOGOUT_TIMEOUT = 1500;
+
+export const setupLogoutUnsubscribe = (form: HTMLFormElement): void => {
+  const url = form.dataset.pushUnsubscribeUrl;
+  if (!url || !pushSupported()) return;
+
+  let leaving = false;
+
+  form.addEventListener("submit", (event) => {
+    if (leaving) return;
+
+    event.preventDefault();
+    leaving = true;
+
+    const unsubscribe = currentSubscription().then(async (subscription) => {
+      if (!subscription) return;
+
+      const { endpoint } = subscription;
+      await subscription.unsubscribe();
+      await sendJson(url, { endpoint }, { keepalive: true });
+    });
+
+    const timeout = new Promise((resolve) => setTimeout(resolve, LOGOUT_TIMEOUT));
+
+    void Promise.race([unsubscribe, timeout])
+      .catch(() => undefined)
+      .finally(() => form.requestSubmit());
+  });
+};

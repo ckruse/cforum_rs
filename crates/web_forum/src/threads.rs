@@ -58,8 +58,10 @@ use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{Params, ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{identity, page_cache, paths, robots};
 
+mod share;
 mod utils;
 
+pub use share::share;
 use utils::{
     ModerateThreadAction, PersonalThreadAction, auto_open_state, check_create_access, list_base_url, list_query,
     live_list, mark_shown_read, move_page, move_targets, new_thread_form, target_forum,
