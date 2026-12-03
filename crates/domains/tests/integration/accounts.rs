@@ -23,6 +23,7 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::DateTime;
 use sqlx::PgPool;
 
+mod activity;
 mod authors;
 mod change_password;
 mod clean_tokens_job;
