@@ -19,7 +19,11 @@ describe("setupWatchlist", () => {
 
   it("loads watched threads, newest first, and keeps gone ones as links", async () => {
     for (const id of ["1", "2", "3"]) {
-      setWatched(localStorage, id, { url: `/t${id}`, subject: `Thread ${id}`, added: 0 });
+      setWatched(localStorage, id, {
+        url: `/t${id}`,
+        subject: `Thread ${id}`,
+        added: 0,
+      });
     }
 
     vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
@@ -42,5 +46,58 @@ describe("setupWatchlist", () => {
 
     list().querySelector<HTMLButtonElement>(".cf-watch-gone button")?.click();
     expect(list().querySelector(".cf-watch-gone")).toBeNull();
+  });
+
+  it("marks the list as busy while loading", async () => {
+    setWatched(localStorage, "1", {
+      url: "/t1",
+      subject: "Thread 1",
+      added: 0,
+    });
+
+    const response = new Response(entry(1, "2026-01-01T00:00:00Z"), { status: 200 });
+    const resolvers: ((value: Response) => void)[] = [];
+    vi.spyOn(globalThis, "fetch").mockReturnValue(
+      new Promise<Response>((resolve) => resolvers.push(resolve)),
+    );
+
+    const loading = setupWatchlist(list(), localStorage);
+
+    expect(list().getAttribute("aria-busy")).toBe("true");
+    expect(list().querySelector("p.empty")?.textContent).toBe("Merkliste wird geladen …");
+
+    for (const resolve of resolvers) resolve(response);
+    await loading;
+
+    expect(list().hasAttribute("aria-busy")).toBe(false);
+    expect(list().querySelector("p.empty")).toBeNull();
+  });
+
+  it("names gone threads in their buttons and keeps focus in the list", async () => {
+    for (const id of ["3", "4"]) {
+      setWatched(localStorage, id, {
+        url: `/t${id}`,
+        subject: `Thread ${id}`,
+        added: 0,
+      });
+    }
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+
+    await setupWatchlist(list(), localStorage);
+
+    const buttons = [...list().querySelectorAll<HTMLButtonElement>(".cf-watch-gone button")];
+
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "nicht mehr merken: Thread 3",
+      "nicht mehr merken: Thread 4",
+    ]);
+
+    buttons[0]?.click();
+    expect(document.activeElement?.textContent).toBe("Thread 4");
+
+    buttons[1]?.click();
+    expect(document.activeElement?.matches("p.empty")).toBe(true);
+    expect(document.activeElement?.textContent).toBe("Sie haben sich noch keine Threads gemerkt.");
   });
 });

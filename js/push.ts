@@ -127,14 +127,22 @@ export const setupPushSettings = (section: HTMLElement): void => {
     status.textContent = message ?? STATUS[state];
 
     const label = BUTTON[state];
+    const hadFocus = document.activeElement === button;
     actions.hidden = label === undefined;
     if (label) button.textContent = label;
+
+    if (hadFocus && actions.hidden) {
+      status.tabIndex = -1;
+      status.focus();
+    }
 
     markCurrentDevice(section, (await currentSubscription())?.endpoint);
   };
 
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    if (button.getAttribute("aria-disabled") === "true") return;
+
+    button.setAttribute("aria-disabled", "true");
     button.dataset.busy = "";
 
     try {
@@ -159,7 +167,7 @@ export const setupPushSettings = (section: HTMLElement): void => {
     } catch {
       await render("Systembenachrichtigungen konnten nicht aktiviert werden.");
     } finally {
-      button.disabled = false;
+      button.removeAttribute("aria-disabled");
       delete button.dataset.busy;
       announce(status.textContent ?? "");
     }
