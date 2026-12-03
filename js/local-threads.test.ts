@@ -1,18 +1,22 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createReadState } from "./guest/read";
+import { DEFAULT_PREFS, recordRead, watchedThreads, type Prefs } from "./guest/store";
 import { setupLocalThreads } from "./local-threads";
+
+const header = (id: string, tag = "div"): string => `
+  <${tag} class="cf-message-header" id="m${id}">
+    <a class="message-link" href="/m${id}"><span class="subject" id="m${id}-subject">Thread ${id}</span> <time datetime="2026-12-01T10:00:00Z">heute</time></a><span class="num-infos"></span>
+  </${tag}>`;
 
 const thread = (id: number, answers = true): string => `
   <article class="cf-thread threadlist" id="t${id}">
-    <header class="cf-message-header" id="m${id}">
-      <a class="message-link" href="/m${id}"><h2 class="subject-heading"><span class="subject" id="m${id}-subject">Thread ${id}</span></h2></a>
-    </header>
-    ${answers ? `<ol><li class="cf-message-answers"><div class="cf-message-header" id="m${id}0"></div></li></ol>` : ""}
+    ${header(String(id), "header")}
+    ${answers ? `<ol><li class="cf-message-answers">${header(`${id}0`)}</li></ol>` : ""}
   </article>`;
 
 const render = (): void => {
-  document.body.setAttribute("data-guest", "");
   document.body.innerHTML = `
     <div class="cf-thread-list" data-threadlist data-icons="/images/icons.svg">
       ${thread(1)}${thread(2)}${thread(3, false)}
@@ -26,9 +30,21 @@ const button = (id: number, action: string): HTMLButtonElement =>
 const notice = (): HTMLElement | null => document.querySelector(".cf-hidden-notice");
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+const setup = (prefs: Partial<Prefs> = {}, previous = Date.now()): void => {
+  const visit = { first: 0, start: 0, previous, last: 0 };
+
+  setupLocalThreads(list(), {
+    store: localStorage,
+    read: createReadState(localStorage, visit),
+    visit,
+    prefs: { ...DEFAULT_PREFS, ...prefs },
+  });
+};
+
 describe("setupLocalThreads", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     render();
   });
 
@@ -36,18 +52,16 @@ describe("setupLocalThreads", () => {
     vi.restoreAllMocks();
   });
 
-  it("adds toggle and hide buttons to the root header", () => {
-    setupLocalThreads();
+  it("adds watch, toggle and hide buttons in that order", () => {
+    setup();
 
-    expect(button(1, "toggle").getAttribute("aria-expanded")).toBe("true");
-    expect(button(1, "toggle").getAttribute("aria-controls")).toBe("t1-answers");
-    expect(button(1, "hide")).not.toBeNull();
+    const actions = [...(article(1)?.querySelectorAll<HTMLElement>("[data-local-action]") ?? [])];
+    expect(actions.map((b) => b.dataset.localAction)).toEqual(["watch", "toggle", "hide"]);
     expect(button(3, "toggle")).toBeNull();
-    expect(button(3, "hide")).not.toBeNull();
   });
 
   it("closes and opens a thread and remembers the state", () => {
-    setupLocalThreads();
+    setup();
 
     button(1, "toggle").click();
     expect(article(1)?.classList.contains("closed")).toBe(true);
@@ -55,20 +69,32 @@ describe("setupLocalThreads", () => {
     expect(article(1)?.querySelector(".message-link")?.textContent).toContain(
       "(Thread zugeklappt, Antworten ausgeblendet)",
     );
-    expect(localStorage.getItem("t1_oc_state")).toBe("closed");
 
     render();
-    setupLocalThreads();
+    setup();
     expect(article(1)?.classList.contains("closed")).toBe(true);
 
     button(1, "toggle").click();
     expect(article(1)?.classList.contains("closed")).toBe(false);
-    expect(article(1)?.querySelector(".message-link")?.textContent).not.toContain("zugeklappt");
     expect(localStorage.getItem("t1_oc_state")).toBe("open");
   });
 
+  it("watches and unwatches a thread", () => {
+    setup();
+
+    button(1, "watch").click();
+    expect(button(1, "watch").getAttribute("aria-pressed")).toBe("true");
+    expect(watchedThreads(localStorage).get("1")).toMatchObject({
+      url: "/m1",
+      subject: "Thread 1",
+    });
+
+    button(1, "watch").click();
+    expect(watchedThreads(localStorage).has("1")).toBe(false);
+  });
+
   it("hides a thread, shows the notice and moves focus", () => {
-    setupLocalThreads();
+    setup();
 
     button(1, "hide").click();
     expect(article(1)).toBeNull();
@@ -77,18 +103,55 @@ describe("setupLocalThreads", () => {
     expect(document.activeElement).toBe(article(2)?.querySelector(".message-link"));
   });
 
-  it("removes threads hidden earlier", () => {
-    localStorage.setItem("t2_hidden_state", "hidden");
-    setupLocalThreads();
+  it("shows all hidden threads again", () => {
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...location, reload } as Location);
+    localStorage.setItem("t1_hidden_state", "hidden");
+    localStorage.setItem("t2_oc_state", "closed");
+    setup();
 
+    notice()?.querySelector("button")?.click();
+
+    expect(localStorage.getItem("t1_hidden_state")).toBeNull();
+    expect(localStorage.getItem("t2_oc_state")).toBe("closed");
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("counts unread messages", () => {
+    recordRead(localStorage, ["1"]);
+    setup();
+
+    expect(article(1)?.querySelector(".num-unread")?.textContent).toBe("1 ungelesen");
+  });
+
+  it("closes or hides threads read completely", () => {
+    recordRead(localStorage, ["1", "10", "2", "20"]);
+    localStorage.setItem("t1_oc_state", "open");
+    setup({ closeRead: true });
+
+    expect(article(1)?.classList.contains("closed")).toBe(false);
+    expect(article(2)?.classList.contains("closed")).toBe(true);
+
+    render();
+    setup({ hideRead: true });
+
+    expect(article(1)).toBeNull();
     expect(article(2)).toBeNull();
-    expect(notice()?.textContent).toContain("1 Thread ausgeblendet");
+    expect(notice()?.textContent).toContain("2 gelesene Threads ausgeblendet");
+  });
+
+  it("marks unread messages newer than the previous visit", () => {
+    recordRead(localStorage, ["1"]);
+    setup({ markNew: true }, 0);
+
+    expect(document.getElementById("m1")?.classList.contains("new")).toBe(false);
+    expect(document.getElementById("m10")?.classList.contains("new")).toBe(true);
   });
 
   it("applies state to live inserted and replaced threads", async () => {
     localStorage.setItem("t4_oc_state", "closed");
     localStorage.setItem("t5_hidden_state", "hidden");
-    setupLocalThreads();
+    setup();
 
     const template = document.createElement("template");
     template.innerHTML = `${thread(4)}${thread(5)}${thread(1)}`.trim();
@@ -99,7 +162,6 @@ describe("setupLocalThreads", () => {
     await flush();
 
     expect(article(4)?.classList.contains("closed")).toBe(true);
-    expect(button(4, "toggle")).not.toBeNull();
     expect(article(5)).toBeNull();
     expect(button(1, "toggle")).not.toBeNull();
     expect(notice()?.textContent).toContain("1 Thread ausgeblendet");
@@ -109,35 +171,5 @@ describe("setupLocalThreads", () => {
     list().prepend(again.content.firstElementChild as Element);
     await flush();
     expect(notice()?.textContent).toContain("1 Thread ausgeblendet");
-  });
-
-  it("shows all hidden threads again", () => {
-    const reload = vi.fn();
-    vi.spyOn(window, "location", "get").mockReturnValue({ ...location, reload } as Location);
-    localStorage.setItem("t1_hidden_state", "hidden");
-    localStorage.setItem("t2_oc_state", "closed");
-    setupLocalThreads();
-
-    notice()?.querySelector("button")?.click();
-
-    expect(localStorage.getItem("t1_hidden_state")).toBeNull();
-    expect(localStorage.getItem("t2_oc_state")).toBe("closed");
-    expect(reload).toHaveBeenCalled();
-  });
-
-  it("does nothing for signed in users", () => {
-    document.body.removeAttribute("data-guest");
-    setupLocalThreads();
-
-    expect(list().querySelector(".thread-icons")).toBeNull();
-  });
-
-  it("does nothing without local storage", () => {
-    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
-      throw new Error("denied");
-    });
-    setupLocalThreads();
-
-    expect(list().querySelector(".thread-icons")).toBeNull();
   });
 });

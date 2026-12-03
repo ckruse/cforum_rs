@@ -1,21 +1,26 @@
 import { announce } from "./announce";
-import { localThreadsSelector } from "./selectors";
+import { createdAtOf, type ReadState } from "./guest/read";
+import { setWatched, watchedThreads, type Prefs, type Visit } from "./guest/store";
+import { markNew } from "./live/markers";
 
 const THREAD = "article.cf-thread";
+const HEADER = ".cf-message-header[id]";
 const HIDDEN_SUFFIX = "_hidden_state";
 const OPEN_CLOSE_SUFFIX = "_oc_state";
+const SHOW_READ_KEY = "cf_guest_show_read";
+const CLOSED_STATUS = "local-closed-status";
 
-const storage = (): Storage | undefined => {
-  try {
-    const store = window.localStorage;
-    const probe = "cf_storage_probe";
-    store.setItem(probe, probe);
-    store.removeItem(probe);
-    return store;
-  } catch {
-    return undefined;
-  }
-};
+export interface LocalThreadsOptions {
+  store: Storage;
+  read: ReadState;
+  visit: Visit;
+  prefs: Prefs;
+}
+
+interface Notice {
+  line: HTMLElement;
+  label: HTMLElement;
+}
 
 const icon = (sprite: string, name: string): SVGSVGElement => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -57,7 +62,8 @@ const answersOf = (thread: Element): HTMLElement | null =>
 const rootHeader = (thread: Element): HTMLElement | null =>
   thread.querySelector<HTMLElement>(":scope > header.cf-message-header");
 
-const CLOSED_STATUS = "local-closed-status";
+const threadLink = (thread: Element | null): HTMLElement | null =>
+  thread?.querySelector<HTMLElement>(":scope > header.cf-message-header .message-link") ?? null;
 
 const setClosed = (
   sprite: string,
@@ -84,17 +90,83 @@ const setClosed = (
   }
 };
 
-const threadLink = (thread: Element | null): HTMLElement | null =>
-  thread?.querySelector<HTMLElement>(":scope > header.cf-message-header .message-link") ?? null;
+const setWatchButton = (sprite: string, button: HTMLButtonElement, watched: boolean): void => {
+  button.setAttribute("aria-pressed", String(watched));
+  button.classList.toggle("is-set", watched);
+  button
+    .querySelector("use")
+    ?.setAttribute("href", `${sprite}#svg-${watched ? "unsubscribe" : "subscribe"}`);
+};
 
-export const setupLocalThreads = (): void => {
-  const list = document.querySelector<HTMLElement>(localThreadsSelector);
-  const store = storage();
-  if (!list || !store) return;
+const showUnread = (header: HTMLElement, unread: number): void => {
+  const infos = header.querySelector(":scope > .num-infos");
+  infos?.querySelector(":scope > .num-unread")?.remove();
+  if (!infos || unread === 0) return;
 
+  const count = document.createElement("span");
+  count.className = "num-unread";
+  count.textContent = String(unread);
+
+  const label = document.createElement("span");
+  label.className = "visually-hidden";
+  label.textContent = " ungelesen";
+
+  count.append(label);
+  infos.append(count);
+};
+
+const takeShowRead = (): boolean => {
+  try {
+    const show = sessionStorage.getItem(SHOW_READ_KEY) === "yes";
+    sessionStorage.removeItem(SHOW_READ_KEY);
+    return show;
+  } catch {
+    return false;
+  }
+};
+
+const revealRead = (): void => {
+  try {
+    sessionStorage.setItem(SHOW_READ_KEY, "yes");
+  } catch {
+    return;
+  }
+
+  location.reload();
+};
+
+const noticeLine = (action: string, onClick: () => void): Notice => {
+  const line = document.createElement("p");
+  line.className = "cf-hidden-notice";
+
+  const label = document.createElement("span");
+
+  const separator = document.createElement("span");
+  separator.setAttribute("aria-hidden", "true");
+  separator.textContent = "·";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cf-btn btn-link";
+  button.textContent = action;
+  button.addEventListener("click", onClick);
+
+  line.append(label, separator, button);
+  return { line, label };
+};
+
+const threadsText = (count: number, one: string, many: string): string =>
+  count === 1 ? `1 ${one}Thread ausgeblendet` : `${count} ${many}Threads ausgeblendet`;
+
+export const setupLocalThreads = (
+  list: HTMLElement,
+  { store, read, visit, prefs }: LocalThreadsOptions,
+): void => {
   const sprite = list.dataset.icons ?? "";
+  const showRead = takeShowRead();
   const hidden = new Set<string>();
-  let notice: HTMLElement | undefined;
+  const hiddenRead = new Set<string>();
+  const notices = new Map<string, Notice>();
 
   const resetHidden = (): void => {
     const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
@@ -106,37 +178,45 @@ export const setupLocalThreads = (): void => {
     location.reload();
   };
 
-  const updateNotice = (): void => {
-    if (hidden.size === 0) {
-      notice?.remove();
-      notice = undefined;
+  const updateNotice = (
+    kind: string,
+    count: number,
+    text: string,
+    action: string,
+    onClick: () => void,
+  ): void => {
+    let notice = notices.get(kind);
+
+    if (count === 0) {
+      notice?.line.remove();
+      notices.delete(kind);
       return;
     }
 
     if (!notice) {
-      notice = document.createElement("p");
-      notice.className = "cf-hidden-notice";
-
-      const text = document.createElement("span");
-      const separator = document.createElement("span");
-      separator.setAttribute("aria-hidden", "true");
-      separator.textContent = "·";
-
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "cf-btn btn-link";
-      button.textContent = "wieder einblenden";
-      button.addEventListener("click", resetHidden);
-
-      notice.append(text, separator, button);
-      list.before(notice);
+      notice = noticeLine(action, onClick);
+      notices.set(kind, notice);
+      list.before(notice.line);
     }
 
-    const text = notice.querySelector("span");
-    if (text) {
-      text.textContent =
-        hidden.size === 1 ? "1 Thread ausgeblendet" : `${hidden.size} Threads ausgeblendet`;
-    }
+    notice.label.textContent = text;
+  };
+
+  const updateNotices = (): void => {
+    updateNotice(
+      "hidden",
+      hidden.size,
+      threadsText(hidden.size, "", ""),
+      "wieder einblenden",
+      resetHidden,
+    );
+    updateNotice(
+      "read",
+      hiddenRead.size,
+      threadsText(hiddenRead.size, "gelesener ", "gelesene "),
+      "anzeigen",
+      revealRead,
+    );
   };
 
   const apply = (thread: HTMLElement): void => {
@@ -146,24 +226,55 @@ export const setupLocalThreads = (): void => {
       return;
     }
 
+    read.decorate(thread);
+
+    const watched = watchedThreads(store).has(thread.id.slice(1));
+    const headers = [...thread.querySelectorAll<HTMLElement>(HEADER)];
+    const allRead = headers.every(read.isRead);
+
+    if (prefs.hideRead && !showRead && allRead && !watched) {
+      thread.remove();
+      hiddenRead.add(thread.id);
+      return;
+    }
+
     const header = rootHeader(thread);
-    if (!header || header.querySelector("[data-local-action]")) return;
+    if (!header) return;
+
+    showUnread(header, headers.filter((h) => !read.isKnown(h)).length);
+
+    if (prefs.markNew) {
+      const fresh = headers.filter(
+        (h) => (createdAtOf(h) ?? 0) > visit.previous && !read.isRead(h),
+      );
+      markNew(
+        fresh.map((h) => h.id),
+        true,
+      );
+    }
+
+    if (header.querySelector("[data-local-action]")) return;
 
     const subject = header.querySelector<HTMLElement>(".subject")?.id || undefined;
     const icons = document.createElement("span");
     icons.className = "thread-icons";
 
+    const watch = iconButton(sprite, "svg-subscribe", "Thread merken", "watch", subject);
+    setWatchButton(sprite, watch, watched);
+    icons.append(watch);
+
     const answers = answersOf(thread);
 
     if (answers) {
       const toggle = iconButton(sprite, "svg-folder-open", "Antworten anzeigen", "toggle", subject);
+      const state = store.getItem(`${thread.id}${OPEN_CLOSE_SUFFIX}`);
       answers.id ||= `${thread.id}-answers`;
       toggle.setAttribute("aria-controls", answers.id);
       setClosed(
         sprite,
         thread,
         toggle,
-        store.getItem(`${thread.id}${OPEN_CLOSE_SUFFIX}`) === "closed",
+        state === "closed" || (!state && prefs.closeRead && allRead),
       );
       icons.append(toggle);
     }
@@ -178,6 +289,26 @@ export const setupLocalThreads = (): void => {
     setClosed(sprite, thread, button, closed);
   };
 
+  const toggleWatch = (thread: HTMLElement, button: HTMLButtonElement): void => {
+    const watched = button.getAttribute("aria-pressed") !== "true";
+
+    setWatched(
+      store,
+      thread.id.slice(1),
+      watched
+        ? {
+            url: threadLink(thread)?.getAttribute("href") ?? "",
+            subject: rootHeader(thread)?.querySelector(".subject")?.textContent.trim() ?? "",
+            added: Date.now(),
+          }
+        : null,
+    );
+    setWatchButton(sprite, button, watched);
+
+    announce(watched ? "Thread gemerkt" : "Thread nicht mehr gemerkt");
+    document.dispatchEvent(new CustomEvent("cf:watch-changed"));
+  };
+
   const hideThread = (thread: HTMLElement): void => {
     const threads = [...list.querySelectorAll<HTMLElement>(`:scope > ${THREAD}`)];
     const index = threads.indexOf(thread);
@@ -186,9 +317,9 @@ export const setupLocalThreads = (): void => {
     store.setItem(`${thread.id}${HIDDEN_SUFFIX}`, "hidden");
     thread.remove();
     hidden.add(thread.id);
-    updateNotice();
+    updateNotices();
 
-    (threadLink(neighbour) ?? notice?.querySelector("button"))?.focus();
+    (threadLink(neighbour) ?? notices.get("hidden")?.line.querySelector("button"))?.focus();
     announce("Thread ausgeblendet");
   };
 
@@ -202,12 +333,20 @@ export const setupLocalThreads = (): void => {
 
     event.preventDefault();
 
-    if (button.dataset.localAction === "toggle") toggleThread(thread, button);
-    else hideThread(thread);
+    switch (button.dataset.localAction) {
+      case "toggle":
+        toggleThread(thread, button);
+        break;
+      case "watch":
+        toggleWatch(thread, button);
+        break;
+      default:
+        hideThread(thread);
+    }
   });
 
   for (const thread of list.querySelectorAll<HTMLElement>(`:scope > ${THREAD}`)) apply(thread);
-  updateNotice();
+  updateNotices();
 
   new MutationObserver((records) => {
     for (const { addedNodes } of records) {
@@ -216,6 +355,6 @@ export const setupLocalThreads = (): void => {
       }
     }
 
-    updateNotice();
+    updateNotices();
   }).observe(list, { childList: true });
 };

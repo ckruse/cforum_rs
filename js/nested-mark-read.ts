@@ -81,24 +81,20 @@ export const sendSeen = async (url: string, ids: string[]): Promise<SeenResult> 
 const messageId = (element: Element): string | undefined =>
   element.closest(POSTING)?.id.replace(/^m/, "");
 
-export const setupNestedMarkRead = (): void => {
-  const nested = document.querySelector<HTMLElement>(nestedMarkReadSelector);
-  const url = nested?.dataset.markRead;
-  if (!nested || !url || !("IntersectionObserver" in window)) return;
-
+export const observePostings = (
+  nested: HTMLElement,
+  send: (ids: string[]) => Promise<SeenResult>,
+): ((force?: boolean) => Promise<void>) => {
   const contents = new Map<string, Element>();
 
-  const reporter = createReporter(
-    (ids) => sendSeen(url, ids),
-    (id) => {
-      document.getElementById(`m${id}`)?.classList.add("visited");
-      document.getElementById(`tree-m${id}`)?.classList.add("visited");
+  const reporter = createReporter(send, (id) => {
+    document.getElementById(`m${id}`)?.classList.add("visited");
+    document.getElementById(`tree-m${id}`)?.classList.add("visited");
 
-      const content = contents.get(id);
-      if (content) observer.unobserve(content);
-      contents.delete(id);
-    },
-  );
+    const content = contents.get(id);
+    if (content) observer.unobserve(content);
+    contents.delete(id);
+  });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -136,5 +132,14 @@ export const setupNestedMarkRead = (): void => {
     }
   }).observe(nested, { childList: true, subtree: true });
 
-  window.addEventListener("pagehide", () => void reporter.flush(true));
+  return reporter.flush;
+};
+
+export const setupNestedMarkRead = (): void => {
+  const nested = document.querySelector<HTMLElement>(nestedMarkReadSelector);
+  const url = nested?.dataset.markRead;
+  if (!nested || !url || !("IntersectionObserver" in window)) return;
+
+  const flush = observePostings(nested, (ids) => sendSeen(url, ids));
+  window.addEventListener("pagehide", () => void flush(true));
 };

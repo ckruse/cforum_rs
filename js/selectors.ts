@@ -37,3 +37,4 @@ export const eventMapSelector = "[data-event-map]";
 export const eventGeocoderSelector = "[data-event-geocoder]";
 export const foldQuotesSelector = "body[data-fold-quotes]";
 export const localThreadsSelector = "body[data-guest] .cf-thread-list[data-threadlist]";
+export const guestSelector = "body[data-guest]";

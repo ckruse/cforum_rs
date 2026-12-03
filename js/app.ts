@@ -21,7 +21,7 @@ import {
   moderationDialogSelector,
   highlightSelector,
   liveSelector,
-  localThreadsSelector,
+  guestSelector,
   markUnreadSelector,
   mathSelector,
   nestedFoldSelector,
@@ -106,8 +106,8 @@ if (document.querySelector(threadActionsSelector)) {
   void import("./thread-actions").then(({ setupThreadActions }) => setupThreadActions());
 }
 
-if (document.querySelector(localThreadsSelector)) {
-  void import("./local-threads").then(({ setupLocalThreads }) => setupLocalThreads());
+if (document.querySelector(guestSelector)) {
+  void import("./guest/index").then(({ setupGuest }) => setupGuest());
 }
 
 if (document.querySelector(markUnreadSelector)) {
