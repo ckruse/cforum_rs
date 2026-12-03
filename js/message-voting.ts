@@ -44,7 +44,8 @@ export const showMessageScore = (id: string, result: Score): void => {
   showScore(document.getElementById(`tree-${id}`)?.querySelector(".votes"), result);
 
   const top = article?.querySelector(".cf-voting-area.top .votes");
-  if (top) top.textContent = result.score;
+  if (top?.querySelector('[aria-hidden="true"]')) showScore(top, result);
+  else if (top) top.textContent = result.score;
 };
 
 const showResult = (article: HTMLElement, result: VotingResult): void => {
