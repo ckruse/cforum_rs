@@ -37,4 +37,3 @@ jiff-sqlx.workspace = true
 jiff.workspace = true
 pretty_assertions.workspace = true
 rss.workspace = true
-tokio.workspace = true
