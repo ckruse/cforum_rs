@@ -80,3 +80,22 @@ async fn keeps_user_not_marked_for_deletion(db: PgPool) {
 
     assert!(user_exists(user.user_id, &db).await);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn delete_user_skips_user_already_in_deletion(db: PgPool) {
+    let user = UserBuilder::new().in_deletion(true).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let effects = accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
+        .await
+        .unwrap();
+
+    let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE job_name = $1")
+        .bind(DeleteUserJob::NAME)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(effects, Effects::new());
+    assert_eq!(0, jobs);
+}

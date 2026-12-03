@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT user_id\n            FROM users\n            WHERE\n                confirmed_at IS NULL\n                AND GREATEST(created_at, confirmation_sent_at) + INTERVAL '48 hours' <= NOW() AT TIME ZONE 'utc'\n                AND NOT in_deletion\n            ORDER BY user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3df10d4718b5928a909d10236f0bc07e1f5ca213709601efbe38e69b56675287"
+}

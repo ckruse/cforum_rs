@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE users\n        SET active = false, in_deletion = true, session_version = session_version + 1\n        WHERE user_id = $1\n        RETURNING *\n        ",
+  "query": "\n        UPDATE users\n        SET active = false, in_deletion = true, session_version = session_version + 1\n        WHERE user_id = $1 AND NOT in_deletion\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -312,5 +312,5 @@
       false
     ]
   },
-  "hash": "8cdc804464de65b6f35124ab021e7d0fb5f20ddcabc14845296953840b425c71"
+  "hash": "14ea792f830c11ac7c0c6534a66dac234264652d6d4b03ff2b055484ebf3edcf"
 }
