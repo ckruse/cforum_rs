@@ -33,11 +33,11 @@ use crate::blog::{self, Article};
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::thread_queries::visibility;
 use crate::view_options::ViewOptions;
 use crate::views::archive::{ArchiveYear, archive_years};
 use crate::views::subnav::NavLink;
+use crate::{page_cache, paths};
 
 #[derive(Template, WebTemplate)]
 #[template(path = "blog/archive.html.j2")]
@@ -71,7 +71,7 @@ pub async fn years(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     }
     .into_response();
 
-    Ok(blog::cacheable(&ctx, response, false))
+    Ok(page_cache::cacheable(&ctx, response, page_cache::ARCHIVE_INDEX_POLICY))
 }
 
 #[derive(Template, WebTemplate)]
@@ -142,5 +142,5 @@ pub async fn month(
     }
     .into_response();
 
-    Ok(blog::cacheable(&ctx, response, false))
+    Ok(page_cache::cacheable(&ctx, response, page_cache::ARCHIVE_INDEX_POLICY))
 }

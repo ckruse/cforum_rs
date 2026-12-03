@@ -62,7 +62,7 @@ pub async fn atom_show(
     let xml = atom_thread_feed(&ctx, &thread)?;
     let response = ([(header::CONTENT_TYPE, ATOM_CONTENT_TYPE)], xml).into_response();
 
-    Ok(page_cache::cacheable(&ctx, response, thread_cache_policy(&thread)))
+    Ok(page_cache::cacheable(&ctx, response, page_cache::thread_policy(thread.archived)))
 }
 
 #[debug_handler]
@@ -75,7 +75,7 @@ pub async fn rss_show(
     let xml = rss_thread_feed(&ctx, &thread)?;
     let response = ([(header::CONTENT_TYPE, RSS_CONTENT_TYPE)], xml).into_response();
 
-    Ok(page_cache::cacheable(&ctx, response, thread_cache_policy(&thread)))
+    Ok(page_cache::cacheable(&ctx, response, page_cache::thread_policy(thread.archived)))
 }
 
 async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<ThreadPage, WebError> {
@@ -105,18 +105,5 @@ fn index_cache_policy() -> CachePolicy {
     CachePolicy {
         ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
-    }
-}
-
-fn thread_cache_policy(thread: &Thread) -> CachePolicy {
-    let max_age = if thread.archived {
-        Some(page_cache::ARCHIVED_MAX_AGE)
-    } else {
-        None
-    };
-
-    CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
-        max_age,
     }
 }

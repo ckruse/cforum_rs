@@ -31,7 +31,13 @@ use crate::view_options::{Dim, DimSet};
 mod tests;
 
 pub const DEFAULT_TTL: Duration = Duration::from_secs(10 * 60);
+pub const ARCHIVED_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 pub const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+pub const ARCHIVE_INDEX_POLICY: CachePolicy = CachePolicy {
+    ttl: Some(ARCHIVED_TTL),
+    max_age: None,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageKind {
@@ -147,6 +153,20 @@ fn is_month(value: &str) -> bool {
 
 fn is_day(value: &str) -> bool {
     (1..=2).contains(&value.len()) && is_number(value)
+}
+
+pub fn thread_policy(archived: bool) -> CachePolicy {
+    if archived {
+        CachePolicy {
+            ttl: Some(ARCHIVED_TTL),
+            max_age: Some(ARCHIVED_MAX_AGE),
+        }
+    } else {
+        CachePolicy {
+            ttl: Some(DEFAULT_TTL),
+            max_age: None,
+        }
+    }
 }
 
 pub fn cacheable(ctx: &Ctx, mut response: Response, policy: CachePolicy) -> Response {
