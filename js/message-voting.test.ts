@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { setupMessageVoting } from "./message-voting";
+import { setupMessageVoting, showMessageScore } from "./message-voting";
 
 const ACTION = "https://forum.example.org/self/2025/nov/24/thema/2";
 
@@ -140,5 +140,18 @@ describe("message voting", () => {
     await click(".vote-up");
 
     expect(submit).toHaveBeenCalled();
+  });
+
+  it("keeps the screen reader text in a top area without voting controls", () => {
+    document.body.innerHTML = `
+      <article class="cf-thread-message" id="m3">
+        <div class="cf-voting-area top"><span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span></div>
+      </article>`;
+
+    showMessageScore("m3", result);
+
+    const votes = document.querySelector(".cf-voting-area.top .votes");
+    expect(votes?.querySelector('[aria-hidden="true"]')?.textContent).toBe("−1");
+    expect(votes?.querySelector(".visually-hidden")?.textContent).toBe("Bewertung: −1");
   });
 });
