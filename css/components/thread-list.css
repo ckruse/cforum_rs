@@ -2,6 +2,20 @@
   padding-block-start: var(--space-4);
 }
 
+.cf-hidden-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+  margin-block: var(--space-4) 0;
+  font-size: 0.875em;
+  color: var(--muted);
+
+  & + .cf-thread-list {
+    padding-block-start: var(--space-5);
+  }
+}
+
 .cf-thread-list {
   --answer-indent-full: 1.4rem;
   --answer-indent-reduced: 0.4rem;
@@ -41,20 +55,6 @@
 
   .cf-thread.closed > ol {
     display: none;
-  }
-
-  .cf-thread-hidden {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    color: var(--muted);
-    border-style: dashed;
-  }
-
-  .cf-hidden-notice {
-    color: var(--muted);
   }
 
   li.cf-message-answers {
