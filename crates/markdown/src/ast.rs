@@ -86,14 +86,22 @@ fn parse_ial(ial: &str) -> Pairs {
 
     for captures in IAL_ITEM.captures_iter(ial) {
         let (key, value) = if let Some(class) = captures.get(1) {
-            let classes = class.as_str().replace('.', " ").trim().to_owned();
+            let classes = class
+                .as_str()
+                .split('.')
+                .filter(|class| allowed_class(class))
+                .collect::<Vec<_>>()
+                .join(" ");
+
+            if classes.is_empty() {
+                continue;
+            }
+
             let existing = pairs.iter().find(|(k, _)| k == "class").map(|(_, v)| v.clone());
             let value = format!("{} {}", existing.unwrap_or_default(), classes)
                 .trim_start()
                 .to_owned();
             ("class", value)
-        } else if let Some(id) = captures.get(2) {
-            ("id", id.as_str()[1..].to_owned())
         } else if let Some(lang) = captures.get(3) {
             ("lang", lang.as_str()[1..].to_owned())
         } else {
@@ -108,6 +116,11 @@ fn parse_ial(ial: &str) -> Pairs {
     }
 
     pairs
+}
+
+fn allowed_class(class: &str) -> bool {
+    matches!(class, "good" | "bad" | "code-links")
+        || class.strip_prefix("language-").is_some_and(|lang| !lang.is_empty())
 }
 
 fn merge_ial(node: Node<'_>, ial: &Pairs) {
