@@ -20,8 +20,7 @@ use url::Url;
 
 use super::entities;
 use super::grammar::{self, Link, Token};
-
-const ALLOWED_SCHEMES: [&str; 4] = ["http", "https", "ftp", "mailto"];
+use crate::links::SCHEMES;
 
 pub struct Emitter<'a> {
     base: &'a Url,
@@ -381,7 +380,7 @@ fn split_title<'p>(param: &'p str, marker: &str) -> Option<(&'p str, Option<&'p 
 fn valid_url(url: &str) -> bool {
     url.starts_with(['/', '?'])
         || url.starts_with("..")
-        || Url::parse(url).is_ok_and(|url| ALLOWED_SCHEMES.contains(&url.scheme()))
+        || Url::parse(url).is_ok_and(|url| SCHEMES.contains(&url.scheme()))
 }
 
 fn id(digits: &str) -> Option<u64> {

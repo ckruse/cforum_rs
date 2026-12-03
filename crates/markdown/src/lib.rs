@@ -25,6 +25,7 @@ mod fixes;
 mod html;
 mod images;
 pub mod legacy;
+mod links;
 mod mentions;
 mod plain;
 mod protect;
