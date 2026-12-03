@@ -21,8 +21,9 @@ use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Json, debug_handler};
 use cf_domains::AppState;
-use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::messages::votes::{self, VoteType};
 use cf_web_base::form::Form;
+use serde::Deserialize;
 use tower_sessions::Session;
 
 use super::utils::{AcceptTarget, DownvoteTarget, MessageTarget, UpvoteTarget};
@@ -32,6 +33,14 @@ use crate::middlewares::auth::CurrentUser;
 use crate::return_url::ReturnTo;
 use crate::views::message::voting_result;
 
+#[derive(Debug, Deserialize)]
+pub struct VoteForm {
+    #[serde(default)]
+    return_to: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::yes_no")]
+    withdraw: bool,
+}
+
 #[debug_handler(state = AppState)]
 pub async fn upvote(
     State(state): State<AppState>,
@@ -39,16 +48,10 @@ pub async fn upvote(
     session: Session,
     headers: HeaderMap,
     target: UpvoteTarget,
-    Form(params): Form<ReturnTo>,
+    Form(form): Form<VoteForm>,
 ) -> Result<Response, WebError> {
-    let mut conn = state.pool.acquire().await?;
-    let (result, effects) =
-        votes::vote(target.message_ref(), user.user_id, VoteType::Up, &target.ctx.settings, &mut conn).await?;
-
-    effects.apply(&state).await;
-
-    let message = vote_message(result);
-    voting_response(&state, &session, &headers, &target, user.user_id, message, params.return_to.as_deref()).await
+    let message = change_vote(&state, &target, user.user_id, VoteType::Up, form.withdraw).await?;
+    voting_response(&state, &session, &headers, &target, user.user_id, message, form.return_to.as_deref()).await
 }
 
 #[debug_handler(state = AppState)]
@@ -58,23 +61,36 @@ pub async fn downvote(
     session: Session,
     headers: HeaderMap,
     target: DownvoteTarget,
-    Form(params): Form<ReturnTo>,
+    Form(form): Form<VoteForm>,
 ) -> Result<Response, WebError> {
-    let mut conn = state.pool.acquire().await?;
-    let (result, effects) =
-        votes::vote(target.message_ref(), user.user_id, VoteType::Down, &target.ctx.settings, &mut conn).await?;
-
-    effects.apply(&state).await;
-
-    let message = vote_message(result);
-    voting_response(&state, &session, &headers, &target, user.user_id, message, params.return_to.as_deref()).await
+    let message = change_vote(&state, &target, user.user_id, VoteType::Down, form.withdraw).await?;
+    voting_response(&state, &session, &headers, &target, user.user_id, message, form.return_to.as_deref()).await
 }
 
-fn vote_message(result: VoteResult) -> &'static str {
-    match result {
-        VoteResult::Cast => "Die Bewertung wurde gespeichert.",
-        VoteResult::Withdrawn => "Die Bewertung wurde zurückgenommen.",
+async fn change_vote<C>(
+    state: &AppState,
+    target: &MessageTarget<C>,
+    user_id: i64,
+    vote_type: VoteType,
+    withdraw: bool,
+) -> Result<&'static str, WebError> {
+    let mut conn = state.pool.acquire().await?;
+
+    if withdraw {
+        votes::withdraw(target.message_ref(), user_id, vote_type, &mut conn)
+            .await?
+            .apply(state)
+            .await;
+
+        return Ok("Die Bewertung wurde zurückgenommen.");
     }
+
+    votes::vote(target.message_ref(), user_id, vote_type, &target.ctx.settings, &mut conn)
+        .await?
+        .apply(state)
+        .await;
+
+    Ok("Die Bewertung wurde gespeichert.")
 }
 
 #[debug_handler(state = AppState)]

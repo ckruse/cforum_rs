@@ -140,22 +140,31 @@ async fn loads_relations_only_when_requested(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn vote_sets_takes_back_and_replaces_votes(db: PgPool) {
+async fn vote_sets_replaces_and_withdraws_votes(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let cite = CiteBuilder::new().create(&db).await;
-    let mut conn = db.acquire().await.unwrap();
 
-    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Up, &mut conn)
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Up, &db)
         .await
         .unwrap();
     assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Up)]);
 
-    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &mut conn)
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &db)
         .await
         .unwrap();
     assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Down)]);
 
-    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &mut conn)
+    cites::vote(cite.cite_id, user.user_id, CiteVoteType::Down, &db)
+        .await
+        .unwrap();
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Down)]);
+
+    cites::withdraw_vote(cite.cite_id, user.user_id, CiteVoteType::Up, &db)
+        .await
+        .unwrap();
+    assert_eq!(vote_types(cite.cite_id, &db).await, vec![Some(CiteVoteType::Down)]);
+
+    cites::withdraw_vote(cite.cite_id, user.user_id, CiteVoteType::Down, &db)
         .await
         .unwrap();
     assert_eq!(vote_types(cite.cite_id, &db).await, vec![]);

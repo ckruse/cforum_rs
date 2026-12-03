@@ -91,6 +91,16 @@ async fn post(app: &App, setup: &Setup, user: &User, message: &Message, action: 
         .await
 }
 
+async fn withdraw(app: &App, setup: &Setup, user: &User, message: &Message, action: &str) -> Response<Body> {
+    let session = super::logged_in_session(&app.store, user).await;
+
+    cf_fixtures::post(&format!("{}/{action}", message_path(setup, message)))
+        .form(&[("withdraw", "yes")])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
 async fn post_json(app: &App, setup: &Setup, user: &User, message: &Message, action: &str) -> serde_json::Value {
     let session = super::logged_in_session(&app.store, user).await;
 
@@ -130,6 +140,10 @@ async fn upvoting_needs_the_badge_and_marks_the_button_pressed(pool: PgPool) {
 
     let response = post(&app, &setup, &stranger, &setup.root, "upvote").await;
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+
+    let response = post(&app, &setup, &upvoter, &setup.root, "upvote").await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!((1, 0), counters(&pool, &setup.root).await);
 
     let response = post(&app, &setup, &upvoter, &setup.root, "upvote").await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
@@ -180,7 +194,7 @@ async fn downvotes_need_a_positive_score_but_may_always_be_withdrawn(pool: PgPoo
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!((0, 1), counters(&pool, &setup.root).await);
 
-    let response = post(&app, &setup, &downvoter, &setup.root, "downvote").await;
+    let response = withdraw(&app, &setup, &downvoter, &setup.root, "downvote").await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!((0, 0), counters(&pool, &setup.root).await);
 }
