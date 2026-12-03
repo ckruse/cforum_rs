@@ -159,7 +159,7 @@ async fn withdrawn_votes_grant_nothing(db: PgPool) {
     let vote_id = upvote(&message, voter.user_id, &db).await;
     let target = located(&message, &db).await;
     let mut conn = db.acquire().await.unwrap();
-    let _ = votes::vote(target.target(), voter.user_id, VoteType::Up, &Options::default(), &mut conn)
+    let _ = votes::withdraw(target.target(), voter.user_id, VoteType::Up, &mut conn)
         .await
         .unwrap();
     distribute(vote_id, &db).await;

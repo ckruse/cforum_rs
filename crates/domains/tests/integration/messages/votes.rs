@@ -17,7 +17,7 @@
  */
 
 use cf_domains::effects::Effects;
-use cf_domains::messages::votes::{self, VoteResult, VoteType};
+use cf_domains::messages::votes::{self, VoteType};
 use cf_domains::messages::{Message, MessageRef};
 use cf_domains::settings::Options;
 use cf_domains::threads::Thread;
@@ -78,7 +78,7 @@ async fn with_messages(mut thread: Thread, db: &PgPool) -> Thread {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
+async fn upvoting_twice_keeps_the_vote_until_withdrawn(db: PgPool) {
     let author = UserBuilder::new().create(&db).await;
     let voter = UserBuilder::new().create(&db).await;
     let message = MessageBuilder::new().user_id(author.user_id).create(&db).await;
@@ -86,10 +86,9 @@ async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
     let settings = Options::default();
     let mut conn = db.acquire().await.unwrap();
 
-    let (result, effects) = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
+    let effects = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
-    assert_eq!(VoteResult::Cast, result);
     assert_eq!(
         effects,
         Effects::new()
@@ -103,10 +102,20 @@ async fn upvoting_twice_takes_the_vote_back(db: PgPool) {
     assert_eq!((1, 0), counters(&message, &db).await);
     assert_eq!(10, score(author.user_id, &db).await);
 
-    let (result, _) = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
+    let _ = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
-    assert_eq!(VoteResult::Withdrawn, result);
+    assert_eq!((1, 0), counters(&message, &db).await);
+    assert_eq!(10, score(author.user_id, &db).await);
+
+    let _ = votes::withdraw(target.target(), voter.user_id, VoteType::Down, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!((1, 0), counters(&message, &db).await);
+
+    let _ = votes::withdraw(target.target(), voter.user_id, VoteType::Up, &mut conn)
+        .await
+        .unwrap();
     assert_eq!((0, 0), counters(&message, &db).await);
     assert_eq!(0, score(author.user_id, &db).await);
 }
@@ -123,11 +132,10 @@ async fn switching_to_a_downvote_replaces_the_upvote_and_charges_the_voter(db: P
     let _ = votes::vote(target.target(), voter.user_id, VoteType::Up, &settings, &mut conn)
         .await
         .unwrap();
-    let (result, _) = votes::vote(target.target(), voter.user_id, VoteType::Down, &settings, &mut conn)
+    let _ = votes::vote(target.target(), voter.user_id, VoteType::Down, &settings, &mut conn)
         .await
         .unwrap();
 
-    assert_eq!(VoteResult::Cast, result);
     assert_eq!((0, 1), counters(&message, &db).await);
     assert_eq!(-1, score(author.user_id, &db).await);
     assert_eq!(-1, score(voter.user_id, &db).await);
@@ -258,9 +266,8 @@ async fn concurrent_first_votes_do_not_collide(db: PgPool) {
         }
     );
 
-    let mut results = vec![first.unwrap().0, second.unwrap().0];
-    results.sort_by_key(|result| *result == VoteResult::Withdrawn);
+    let _ = first.unwrap();
+    let _ = second.unwrap();
 
-    assert_eq!(vec![VoteResult::Cast, VoteResult::Withdrawn], results);
-    assert_eq!((0, 0), counters(&message, &db).await);
+    assert_eq!((1, 0), counters(&message, &db).await);
 }

@@ -14,6 +14,7 @@ const button = (
 ): string => `
   <form method="post" action="${ACTION}/${action}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="/self">
+    <input type="hidden" name="withdraw" value="${pressed ? "yes" : "no"}">
     <button type="submit" class="vote-button ${cls}" aria-pressed="${pressed}" title="${pressed ? pressedTitle : label}" data-title="${label}" data-pressed-title="${pressedTitle}">
       <span class="visually-hidden">${label}</span>
     </button>
@@ -44,6 +45,9 @@ const result = {
   user_score: "9",
   message: "Die Bewertung wurde gespeichert.",
 };
+
+const withdraw = (submitter: HTMLButtonElement): string | undefined =>
+  submitter.form?.querySelector<HTMLInputElement>('[name="withdraw"]')?.value;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -86,6 +90,8 @@ describe("message voting", () => {
     const up = document.querySelector<HTMLButtonElement>(".vote-up")!;
     expect(up.getAttribute("aria-pressed")).toBe("false");
     expect(up.title).toBe("positiv bewerten");
+    expect(withdraw(down)).toBe("yes");
+    expect(withdraw(up)).toBe("no");
     expect(document.getElementById("user-score")!.textContent).toBe("9");
     expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
     expect(down.hasAttribute("aria-disabled")).toBe(false);

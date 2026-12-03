@@ -12,6 +12,7 @@
 {% macro vote_button(cite_id, voting, button, value) -%}
   <form method="post" action="{{ button.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ voting.return_to }}">
+    <input type="hidden" name="withdraw" value="{% if button.pressed %}yes{% else %}no{% endif %}">
     <button type="submit" name="type" value="{{ value }}" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="cite-{{ cite_id }}-title" title="{{ button.title() }}" data-title="{{ button.label }}" data-pressed-title="{{ button.pressed_title }}">
       <span class="visually-hidden">{{ button.label }}</span>
     </button>

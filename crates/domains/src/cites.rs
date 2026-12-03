@@ -300,7 +300,7 @@ pub async fn create(
     .fetch_one(&mut *tx)
     .await?;
 
-    vote(cite.cite_id, new.creator_user_id, CiteVoteType::Up, &mut tx).await?;
+    vote(cite.cite_id, new.creator_user_id, CiteVoteType::Up, &mut *tx).await?;
     auditing::audit(&cite, Act::Create, Some(new.creator_user_id), &mut tx).await?;
 
     let cite_id = cite.cite_id;
@@ -414,33 +414,42 @@ async fn remove(cite: &Cite, act: Act, user_id: Option<i64>, db: &mut PgConnecti
     Ok(notified)
 }
 
-pub async fn vote(cite_id: i64, user_id: i64, vote_type: CiteVoteType, db: &mut PgConnection) -> Result<(), CoreError> {
-    let mut tx = db.begin().await?;
-
-    let previous = sqlx::query_scalar!(
-        "DELETE FROM cites_votes WHERE cite_id = $1 AND user_id = $2 RETURNING vote_type",
+pub async fn vote(
+    cite_id: i64,
+    user_id: i64,
+    vote_type: CiteVoteType,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        INSERT INTO cites_votes (cite_id, user_id, vote_type, created_at, updated_at)
+        VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        ON CONFLICT (cite_id, user_id) DO UPDATE SET vote_type = EXCLUDED.vote_type, updated_at = EXCLUDED.updated_at
+        "#,
         cite_id,
-        user_id
+        user_id,
+        vote_type as CiteVoteType
     )
-    .fetch_optional(&mut *tx)
-    .await?
-    .flatten();
+    .execute(db)
+    .await?;
 
-    if previous != Some(vote_type) {
-        sqlx::query!(
-            r#"
-            INSERT INTO cites_votes (cite_id, user_id, vote_type, created_at, updated_at)
-            VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
-            "#,
-            cite_id,
-            user_id,
-            vote_type as CiteVoteType
-        )
-        .execute(&mut *tx)
-        .await?;
-    }
+    Ok(())
+}
 
-    tx.commit().await?;
+pub async fn withdraw_vote(
+    cite_id: i64,
+    user_id: i64,
+    vote_type: CiteVoteType,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    sqlx::query!(
+        "DELETE FROM cites_votes WHERE cite_id = $1 AND user_id = $2 AND vote_type = $3",
+        cite_id,
+        user_id,
+        vote_type as CiteVoteType
+    )
+    .execute(db)
+    .await?;
 
     Ok(())
 }

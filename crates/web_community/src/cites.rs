@@ -142,6 +142,8 @@ pub struct VoteForm {
     r#type: CiteVoteType,
     #[serde(default)]
     return_to: Option<String>,
+    #[serde(default, with = "cf_core::serde_tools::yes_no")]
+    withdraw: bool,
 }
 
 #[debug_handler]
@@ -158,8 +160,13 @@ pub async fn vote(
 
     VoteCite::new(ctx.actor(), &cite).check()?;
 
-    let mut conn = state.pool.acquire().await?;
-    cites::vote(cite.cite_id, user.user_id, form.r#type, &mut conn).await?;
+    let flash = if form.withdraw {
+        cites::withdraw_vote(cite.cite_id, user.user_id, form.r#type, &state.pool).await?;
+        "Die Bewertung wurde zurückgenommen."
+    } else {
+        cites::vote(cite.cite_id, user.user_id, form.r#type, &state.pool).await?;
+        "Die Bewertung wurde gespeichert."
+    };
 
     if helpers::wants_json(&headers) {
         let cite = CiteQuery::new()
@@ -172,7 +179,7 @@ pub async fn vote(
         return Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(vote_result(&ctx, &cite))).into_response());
     }
 
-    session.insert("flash", "Die Bewertung wurde gespeichert.").await?;
+    session.insert("flash", flash).await?;
 
     let fallback = domain_paths::cites_voting_url(&ctx.config);
     let anchor = format!("cite-{cite_id}");

@@ -36,10 +36,9 @@ pub enum VoteType {
     Down,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VoteResult {
-    Cast,
-    Withdrawn,
+struct OwnVote {
+    vote_id: i64,
+    vtype: VoteType,
 }
 
 fn scored(target: MessageRef<'_>, scored: &Message, actor_id: i64) -> Effects {
@@ -60,58 +59,91 @@ pub async fn vote(
     vote_type: VoteType,
     settings: &Options,
     db: &mut PgConnection,
-) -> Result<(VoteResult, Effects), CoreError> {
+) -> Result<Effects, CoreError> {
     let message = target.message;
     let mut tx = db.begin().await?;
 
-    sqlx::query!("SELECT 1 AS locked FROM messages WHERE message_id = $1 FOR UPDATE", message.message_id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let previous = locked_own_vote(message.message_id, user_id, &mut tx).await?;
 
-    let previous = sqlx::query!(
-        r#"SELECT vote_id, vtype AS "vtype: VoteType" FROM votes WHERE user_id = $1 AND message_id = $2"#,
-        user_id,
-        message.message_id
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
+    if previous.as_ref().is_none_or(|previous| previous.vtype != vote_type) {
+        if let Some(previous) = previous {
+            remove(message.message_id, previous, &mut tx).await?;
+        }
 
-    if let Some(previous) = &previous {
-        sqlx::query!("DELETE FROM scores WHERE vote_id = $1", previous.vote_id)
-            .execute(&mut *tx)
-            .await?;
-
-        sqlx::query!("DELETE FROM votes WHERE vote_id = $1", previous.vote_id)
-            .execute(&mut *tx)
-            .await?;
-
-        update_counter(message.message_id, previous.vtype, -1, &mut tx).await?;
+        cast(message, user_id, vote_type, settings, &mut tx).await?;
+        reindex(message.message_id, &mut tx).await?;
     }
 
-    let result = if previous.is_some_and(|p| p.vtype == vote_type) {
-        VoteResult::Withdrawn
-    } else {
-        cast(message, user_id, vote_type, settings, &mut tx).await?;
-        VoteResult::Cast
-    };
-
-    cf_jobs::enqueue(
-        IndexMessageJob {
-            message_id: message.message_id,
-        },
-        EnqueueOpts::default(),
-        &mut tx,
-    )
-    .await?;
-
-    let voted: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
-        .bind(message.message_id)
-        .fetch_one(&mut *tx)
-        .await?;
-
+    let voted = reload(message.message_id, &mut tx).await?;
     tx.commit().await?;
 
-    Ok((result, scored(target, &voted, user_id)))
+    Ok(scored(target, &voted, user_id))
+}
+
+pub async fn withdraw(
+    target: MessageRef<'_>,
+    user_id: i64,
+    vote_type: VoteType,
+    db: &mut PgConnection,
+) -> Result<Effects, CoreError> {
+    let message = target.message;
+    let mut tx = db.begin().await?;
+
+    let previous = locked_own_vote(message.message_id, user_id, &mut tx).await?;
+
+    if let Some(previous) = previous.filter(|previous| previous.vtype == vote_type) {
+        remove(message.message_id, previous, &mut tx).await?;
+        reindex(message.message_id, &mut tx).await?;
+    }
+
+    let voted = reload(message.message_id, &mut tx).await?;
+    tx.commit().await?;
+
+    Ok(scored(target, &voted, user_id))
+}
+
+async fn locked_own_vote(message_id: i64, user_id: i64, db: &mut PgConnection) -> Result<Option<OwnVote>, CoreError> {
+    sqlx::query!("SELECT 1 AS locked FROM messages WHERE message_id = $1 FOR UPDATE", message_id)
+        .fetch_one(&mut *db)
+        .await?;
+
+    let own_vote = sqlx::query_as!(
+        OwnVote,
+        r#"SELECT vote_id, vtype AS "vtype: VoteType" FROM votes WHERE user_id = $1 AND message_id = $2"#,
+        user_id,
+        message_id
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(own_vote)
+}
+
+async fn remove(message_id: i64, vote: OwnVote, db: &mut PgConnection) -> Result<(), CoreError> {
+    sqlx::query!("DELETE FROM scores WHERE vote_id = $1", vote.vote_id)
+        .execute(&mut *db)
+        .await?;
+
+    sqlx::query!("DELETE FROM votes WHERE vote_id = $1", vote.vote_id)
+        .execute(&mut *db)
+        .await?;
+
+    update_counter(message_id, vote.vtype, -1, db).await
+}
+
+async fn reindex(message_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
+    cf_jobs::enqueue(IndexMessageJob { message_id }, EnqueueOpts::default(), db).await?;
+
+    Ok(())
+}
+
+async fn reload(message_id: i64, db: &mut PgConnection) -> Result<Message, CoreError> {
+    let message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(message_id)
+        .fetch_one(db)
+        .await?;
+
+    Ok(message)
 }
 
 async fn cast(
