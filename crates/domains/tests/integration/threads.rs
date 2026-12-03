@@ -159,10 +159,7 @@ async fn unanswered_returns_threads_without_visible_answers(db: PgPool) {
             mentions: vec![],
             no_answer_admin: None,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
             reason: None,
-            custom_reason: None,
         }))
         .create(&db)
         .await;
@@ -384,9 +381,6 @@ async fn list_threads_hides_read_threads(db: PgPool) {
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
-            custom_reason: None,
         })
         .create(&db)
         .await;
@@ -718,9 +712,6 @@ async fn slug_query_respects_deleted_setting(db: PgPool) {
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
-            custom_reason: None,
         }))
         .create(&db)
         .await;

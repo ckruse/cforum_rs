@@ -95,9 +95,6 @@ async fn years_list_the_months_with_threads(pool: PgPool) {
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
-            custom_reason: None,
         }))
         .create(&pool)
         .await;
@@ -194,9 +191,6 @@ async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
-            custom_reason: None,
         })
         .create(&pool)
         .await;

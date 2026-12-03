@@ -47,9 +47,6 @@ fn deleted_with_reason() -> MessageBuilder {
         no_answer_admin: None,
         no_answer: false,
         accepted: false,
-        flagged: None,
-        flagged_dup_url: None,
-        custom_reason: None,
     })
 }
 
