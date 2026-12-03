@@ -53,17 +53,21 @@ async fn echo(ctx: Ctx) -> Json<Value> {
 }
 
 async fn load_ctx(state: &AppState, store: &MokaStore, session: Option<Id>, host: &str, uri: &str) -> Value {
-    let router = Router::new()
-        .fallback(echo)
-        .layer(from_fn_with_state(state.clone(), load))
-        .layer(from_fn_with_state(state.clone(), url_rewrite::forum_slug))
-        .layer(SessionManagerLayer::new(store.clone()));
-
     let mut request = cf_fixtures::get(uri).header(header::HOST, host);
 
     if let Some(session) = session {
         request = request.cookie(format!("id={session}"));
     }
+
+    send(state, store, request).await
+}
+
+async fn send(state: &AppState, store: &MokaStore, request: cf_fixtures::TestRequest) -> Value {
+    let router = Router::new()
+        .fallback(echo)
+        .layer(from_fn_with_state(state.clone(), load))
+        .layer(from_fn_with_state(state.clone(), url_rewrite::forum_slug))
+        .layer(SessionManagerLayer::new(store.clone()));
 
     let response = request.send(&router).await;
     let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -151,6 +155,21 @@ async fn flash_is_shown_once(pool: PgPool) {
     assert!(!record.data.contains_key("flash"));
 
     assert_eq!(Value::Null, load_ctx(&state, &store, Some(id), FORUM_HOST, "/").await["flash"]);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn background_requests_keep_the_flash(pool: PgPool) {
+    let state = cf_fixtures::app_state(pool).await;
+    let store = MokaStore::new(10);
+    let id = session(&store, HashMap::from([("flash".to_owned(), json!("hello"))])).await;
+
+    let request = cf_fixtures::get("/")
+        .header(header::HOST, FORUM_HOST)
+        .header(BACKGROUND_HEADER, "1")
+        .cookie(format!("id={id}"));
+
+    assert_eq!(Value::Null, send(&state, &store, request).await["flash"]);
+    assert_eq!(json!("hello"), load_ctx(&state, &store, Some(id), FORUM_HOST, "/").await["flash"]);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
