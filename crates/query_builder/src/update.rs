@@ -145,7 +145,6 @@ impl UpdateStatement {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::and_where;
 
     #[test]
     fn update_with_one_field() {
@@ -174,17 +173,6 @@ mod tests {
             .and_where("id = 1");
 
         assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1 WHERE (id = 1)");
-    }
-
-    #[test]
-    fn update_and_where_macro() {
-        let mut stmt = UpdateStatement::new()
-            .table("users")
-            .set("name", "Jane".to_string())
-            .unwrap();
-        stmt = and_where!(stmt, "id = $1 AND active = $2", 42i32, true).unwrap();
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1 WHERE (id = $2 AND active = $3)");
     }
 
     #[test]

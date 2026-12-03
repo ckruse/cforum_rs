@@ -191,87 +191,6 @@ macro_rules! impl_query_conversions {
 
 impl_query_conversions!(SelectStatement, InsertStatement, UpdateStatement, DeleteStatement);
 
-#[macro_export]
-macro_rules! resolve_args {
-    ($stmt:expr, $cond:expr, $($arg:expr),+ $(,)?) => {
-        (|| -> Result<sqlx::SqlStr, sqlx::error::BoxDynError> {
-            let positions: Vec<usize> = vec![
-                $( $stmt.add_arg($arg)?, )+
-            ];
-
-            let mut cond: String = $crate::sql_string($cond);
-
-            for i in (0..positions.len()).rev() {
-                cond = cond.replace(
-                    &format!("${}", i + 1),
-                    &format!("${}", positions[i]),
-                );
-            }
-
-            Ok($crate::assert_sql_safe(cond))
-        })()
-    };
-}
-
-#[macro_export]
-macro_rules! select {
-    ($stmt:expr, $field:expr, $($arg:expr),+ $(,)?) => {
-        (|| {
-            let mut stmt = $stmt;
-            let field = $crate::resolve_args!(stmt, $field, $($arg),+)?;
-            Ok::<_, sqlx::error::BoxDynError>(stmt.select(field))
-        })()
-    };
-}
-
-#[macro_export]
-macro_rules! join {
-    ($stmt:expr, $join_type:expr, $table:expr, $on:expr, $($arg:expr),+ $(,)?) => {
-        (|| {
-            let mut stmt = $stmt;
-            let on = $crate::resolve_args!(stmt, $on, $($arg),+)?;
-            let join_type = $crate::sql_string($join_type);
-            let table = $crate::sql_string($table);
-            let join_str = format!("{} {} ON {}", join_type, table, on.as_str());
-            stmt.joins.push(join_str);
-            Ok::<_, sqlx::error::BoxDynError>(stmt)
-        })()
-    };
-}
-
-#[macro_export]
-macro_rules! and_where {
-    ($stmt:expr, $cond:expr, $($arg:expr),+ $(,)?) => {
-        (|| {
-            let mut stmt = $stmt;
-            let cond = $crate::resolve_args!(stmt, $cond, $($arg),+)?;
-            Ok::<_, sqlx::error::BoxDynError>(stmt.and_where(cond))
-        })()
-    };
-}
-
-#[macro_export]
-macro_rules! or_where {
-    ($stmt:expr, $cond:expr, $($arg:expr),+ $(,)?) => {
-        (|| {
-            let mut stmt = $stmt;
-            let cond = $crate::resolve_args!(stmt, $cond, $($arg),+)?;
-            Ok::<_, sqlx::error::BoxDynError>(stmt.or_where(cond))
-        })()
-    };
-}
-
-#[macro_export]
-macro_rules! order_by {
-    ($stmt:expr, $field:expr, $($arg:expr),+ $(,)?) => {
-        (|| {
-            let mut stmt = $stmt;
-            let field = $crate::resolve_args!(stmt, $field, $($arg),+)?;
-            Ok::<_, sqlx::error::BoxDynError>(stmt.order_by(field))
-        })()
-    };
-}
-
 pub fn select() -> SelectStatement {
     SelectStatement::new()
 }
@@ -293,15 +212,6 @@ mod tests {
     use sqlx::Execute;
 
     use super::*;
-
-    #[test]
-    fn resolve_args_result_feeds_back_into_the_builder() {
-        let mut stmt = select().from("users");
-        let cond = resolve_args!(stmt, "name = $1 AND age > $2", "John", 25i32).unwrap();
-        let stmt = stmt.and_where(cond);
-
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM users WHERE (name = $1 AND age > $2)");
-    }
 
     #[test]
     fn limit_and_offset_accept_the_integer_primitives() {

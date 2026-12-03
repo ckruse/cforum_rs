@@ -408,7 +408,6 @@ mod test {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{and_where, join, or_where, order_by, select};
 
     #[test]
     fn basic_select() {
@@ -601,76 +600,6 @@ mod test {
     }
 
     #[test]
-    fn select_macro() {
-        let mut stmt = SelectStatement::new().from("users");
-        stmt = select!(stmt, "COALESCE(name, $1)", "unknown").unwrap();
-        assert_eq!(stmt.build().as_str(), "SELECT COALESCE(name, $1) FROM users");
-    }
-
-    #[test]
-    fn join_macro() {
-        let mut stmt = SelectStatement::new().select("*").from("users");
-        stmt =
-            join!(stmt, "LEFT JOIN", "orders", "users.id = orders.user_id AND orders.status = $1", "active").unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT * FROM users LEFT JOIN orders ON users.id = orders.user_id AND orders.status = $1"
-        );
-    }
-
-    #[test]
-    fn order_by_macro() {
-        let mut stmt = SelectStatement::new().select("*").from("users");
-        stmt =
-            order_by!(stmt, "CASE WHEN status = $1 THEN 0 WHEN status = $2 THEN 1 END", "active", "pending").unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT * FROM users ORDER BY CASE WHEN status = $1 THEN 0 WHEN status = $2 THEN 1 END"
-        );
-    }
-
-    #[test]
-    fn and_where_macro_heterogeneous_args() {
-        let mut stmt = SelectStatement::new().select("*").from("users");
-        stmt = and_where!(stmt, "name = $1 AND age > $2", "John", 25i32).unwrap();
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM users WHERE (name = $1 AND age > $2)");
-    }
-
-    #[test]
-    fn and_where_macro_reused_placeholder() {
-        let mut stmt = SelectStatement::new().select("*").from("users");
-        stmt = and_where!(stmt, "(name = $1 AND age > $2) OR (name = $1 AND age < $3)", "John", 25i32, 18i32).unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT * FROM users WHERE ((name = $1 AND age > $2) OR (name = $1 AND age < $3))"
-        );
-    }
-
-    #[test]
-    fn or_where_macro() {
-        let mut stmt = SelectStatement::new().select("*").from("users");
-        stmt = and_where!(stmt, "name = $1", "John").unwrap();
-        stmt = or_where!(stmt, "age > $1", 25i32).unwrap();
-
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM users WHERE (name = $1) OR (age > $2)");
-    }
-
-    #[test]
-    fn and_where_macro_with_existing_args() {
-        let mut stmt = SelectStatement::new()
-            .select("*")
-            .from("users")
-            .and_where_with_args("status = $n", vec!["active".to_string()])
-            .unwrap();
-        stmt = and_where!(stmt, "name = $1 AND age > $2", "John", 25i32).unwrap();
-
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM users WHERE (status = $1) AND (name = $2 AND age > $3)");
-    }
-
-    #[test]
     fn test_with_recursive_cte() {
         let sub_select = SelectStatement::new()
             .select("id, inserted_at")
@@ -778,22 +707,6 @@ mod test {
              0 ELSE 1 END"
         );
         assert_eq!(stmt.args_count, 7);
-    }
-
-    #[test]
-    fn and_where_macro_after_multi_arg_with_args() {
-        let mut stmt = SelectStatement::new()
-            .select("*")
-            .from("users")
-            .and_where_with_args("status = $n AND city = $n", vec!["active".to_string(), "Kiel".to_string()])
-            .unwrap();
-
-        stmt = and_where!(stmt, "name = $1 AND age > $2", "John", 25i32).unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT * FROM users WHERE (status = $1 AND city = $2) AND (name = $3 AND age > $4)"
-        );
     }
 
     #[test]
