@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT thread_id FROM threads WHERE thread_id = $1 FOR SHARE",
+  "query": "SELECT archived FROM threads WHERE thread_id = $1 FOR SHARE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "thread_id",
-        "type_info": "Int8",
+        "name": "archived",
+        "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "threads",
-            "name": "thread_id"
+            "name": "archived"
           }
         }
       }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "618c0e4a4be328d4e3916af2e53a00ebfd3013f9899d3342e73dd63cf060e4ce"
+  "hash": "cc3be1285b3399c4ee44973037898c9c18ef586e7156f3e89d9192f3ed88e2ff"
 }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET deleted = true, flags = jsonb_set(flags, '{reason}', '\"spam\"') WHERE thread_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3fd46ea2d9c214e885a70f98d1e3491ae719b49c9aaa0c387f4e55dd453eda82"
+}
