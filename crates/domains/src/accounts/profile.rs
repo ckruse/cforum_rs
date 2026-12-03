@@ -205,7 +205,7 @@ pub async fn create_email_change_token(user_id: i64, db: impl PgExecutor<'_>) ->
         UPDATE users
         SET
             confirmation_token = $1,
-            confirmation_sent_at = NOW() AT TIME ZONE 'utc',
+            email_change_sent_at = NOW() AT TIME ZONE 'utc',
             updated_at = NOW() AT TIME ZONE 'utc'
         WHERE
             user_id = $2
@@ -242,10 +242,11 @@ pub async fn confirm_email_change(
             email = unconfirmed_email,
             unconfirmed_email = NULL,
             confirmation_token = NULL,
+            email_change_sent_at = NULL,
             updated_at = NOW() AT TIME ZONE 'utc'
         WHERE
             confirmation_token = $1
-            AND confirmation_sent_at > NOW() AT TIME ZONE 'utc' - interval '24 hours'
+            AND email_change_sent_at > NOW() AT TIME ZONE 'utc' - interval '24 hours'
             AND active
             AND NOT in_deletion
             AND confirmed_at IS NOT NULL

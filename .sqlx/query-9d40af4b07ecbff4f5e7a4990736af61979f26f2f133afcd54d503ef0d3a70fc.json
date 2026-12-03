@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE users\n        SET\n            username = $1,\n            email = $2,\n            unconfirmed_email = NULL,\n            admin = $3,\n            active = $4,\n            encrypted_password = COALESCE($5, encrypted_password),\n            reset_password_token = CASE WHEN $5::text IS NULL THEN reset_password_token ELSE NULL END,\n            reset_password_sent_at = CASE WHEN $5::text IS NULL THEN reset_password_sent_at ELSE NULL END,\n            session_version = CASE WHEN $6 THEN session_version + 1 ELSE session_version END,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $7\n        RETURNING *\n        ",
+  "query": "\n        UPDATE users\n        SET\n            email = unconfirmed_email,\n            unconfirmed_email = NULL,\n            confirmation_token = NULL,\n            email_change_sent_at = NULL,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE\n            confirmation_token = $1\n            AND email_change_sent_at > NOW() AT TIME ZONE 'utc' - interval '24 hours'\n            AND active\n            AND NOT in_deletion\n            AND confirmed_at IS NOT NULL\n            AND unconfirmed_email IS NOT NULL\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -277,17 +277,22 @@
             "name": "in_deletion"
           }
         }
+      },
+      {
+        "ordinal": 25,
+        "name": "email_change_sent_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_change_sent_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Varchar",
-        "Varchar",
-        "Bool",
-        "Bool",
-        "Varchar",
-        "Bool",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -315,8 +320,9 @@
       true,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "79286e8d30b96641445dfe00d575854b03f8c4f6440fd68daebd42748fda27a7"
+  "hash": "9d40af4b07ecbff4f5e7a4990736af61979f26f2f133afcd54d503ef0d3a70fc"
 }

@@ -77,6 +77,7 @@ pub struct User {
     pub confirmation_token: Option<String>,
     pub confirmed_at: Option<DateTime>,
     pub confirmation_sent_at: Option<DateTime>,
+    pub email_change_sent_at: Option<DateTime>,
 
     pub created_at: DateTime,
     pub updated_at: DateTime,
@@ -152,6 +153,7 @@ impl Debug for User {
             .field("reset_password_sent_at", &self.reset_password_sent_at)
             .field("confirmed_at", &self.confirmed_at)
             .field("confirmation_sent_at", &self.confirmation_sent_at)
+            .field("email_change_sent_at", &self.email_change_sent_at)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
             .field("avatar_file_name", &self.avatar_file_name)

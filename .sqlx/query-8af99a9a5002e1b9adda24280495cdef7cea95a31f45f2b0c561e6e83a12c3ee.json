@@ -277,6 +277,17 @@
             "name": "in_deletion"
           }
         }
+      },
+      {
+        "ordinal": 25,
+        "name": "email_change_sent_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_change_sent_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -311,7 +322,8 @@
       true,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
   "hash": "8af99a9a5002e1b9adda24280495cdef7cea95a31f45f2b0c561e6e83a12c3ee"
