@@ -68,7 +68,7 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
     let app = App::new(pool).await;
 
     let config = &app.state.config;
-    let forum_origin = config.origin().unwrap();
+    let forum_origin = config.origin();
     let blog_origin = "http://blog.localhost:4001";
     let blog_host = "blog.localhost:4001";
     let forum_host = forum_origin.split_once("://").unwrap().1;

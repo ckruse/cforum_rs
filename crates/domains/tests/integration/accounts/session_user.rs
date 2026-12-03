@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use cf_domains::accounts::{self, SessionUserTrait, User};
 use cf_domains::badges::BadgeType;
 use cf_domains::groups::{Permission, PermissionType};
@@ -131,7 +132,7 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn confirmation_state(db: PgPool) {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
+    let now = time::now_utc();
 
     let pending = UserBuilder::new()
         .unconfirmed()

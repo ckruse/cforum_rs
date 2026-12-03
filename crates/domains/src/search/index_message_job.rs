@@ -22,7 +22,6 @@ use cf_core::CoreError;
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use url::Url;
 
 use super::{Document, relevance, remove_message_documents, sections, upsert_document};
 use crate::forums::Forum;
@@ -164,8 +163,7 @@ async fn forum_section_id(state: &AppState, forum: &Forum) -> Result<i32, JobErr
 fn plain_content(state: &AppState, message: &Message) -> String {
     match message.format {
         MessageFormat::Cforum => {
-            let base = Url::parse(&state.config.base_url).unwrap_or_else(|_| Url::parse("http://localhost/").unwrap());
-            cf_markdown::plain(&cf_markdown::legacy::to_markdown(&message.content, &base))
+            cf_markdown::plain(&cf_markdown::legacy::to_markdown(&message.content, &state.config.base_url))
         }
 
         _ => cf_markdown::plain(&message.content),

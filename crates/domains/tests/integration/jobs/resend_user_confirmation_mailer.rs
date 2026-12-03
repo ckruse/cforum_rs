@@ -16,12 +16,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use cf_domains::accounts::ResendUserConfirmationMailerJob;
 use cf_domains::{accounts, paths};
 use cf_fixtures::UserBuilder;
 use cf_jobs::{WorkerError, WorkerJob};
-use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp};
+use jiff::SignedDuration;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -54,7 +54,7 @@ async fn sends_new_link_to_unconfirmed_user(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn throttles_unconfirmed_user(pool: PgPool) {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
+    let now = time::now_utc();
 
     UserBuilder::new()
         .email("leia@example.org")

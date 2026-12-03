@@ -16,9 +16,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use pretty_assertions::assert_eq;
+use url::Url;
 
 use super::*;
 use crate::accounts::Author;
@@ -29,13 +31,13 @@ use crate::threads;
 
 fn config(base_url: &str) -> Config {
     Config {
-        base_url: base_url.to_owned(),
+        base_url: Url::parse(base_url).unwrap(),
         ..cf_fixtures::config()
     }
 }
 
 fn forum(slug: &str) -> Forum {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
+    let now = time::now_utc().to_sqlx();
 
     Forum {
         slug: slug.to_owned(),
@@ -57,7 +59,7 @@ fn forum(slug: &str) -> Forum {
 }
 
 fn thread(slug: &str) -> Thread {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
+    let now = time::now_utc().to_sqlx();
 
     Thread {
         thread_id: -1,
@@ -79,7 +81,7 @@ fn thread(slug: &str) -> Thread {
 }
 
 fn message(message_id: i64, parent_id: Option<i64>) -> Message {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
+    let now = time::now_utc().to_sqlx();
 
     Message {
         message_id,
@@ -331,4 +333,23 @@ fn asset_version_ignores_parent_segments() {
 
     assert_eq!(None, asset_version(&config, "css/../images/icons.svg"));
     assert_eq!(Some("2cf24dba5f".to_owned()), asset_version(&config, "images/icons.svg"));
+}
+
+#[test]
+fn parse_year_accepts_digits_only() {
+    assert_eq!(Some(2005), parse_year("2005"));
+
+    for invalid in ["", "20x5", "-1", "2005_1", "99999999999"] {
+        assert_eq!(None, parse_year(invalid), "{invalid}");
+    }
+}
+
+#[test]
+fn parse_month_accepts_lowercase_names() {
+    assert_eq!(Some(1), parse_month("jan"));
+    assert_eq!(Some(12), parse_month("dec"));
+
+    for invalid in ["", "01", "Jan", "foo", "january"] {
+        assert_eq!(None, parse_month(invalid), "{invalid}");
+    }
 }

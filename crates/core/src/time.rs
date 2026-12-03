@@ -16,13 +16,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use jiff::ZonedDateTime;
-use jiff::civil::{Date, Time};
+use jiff::civil::{self, Date, Time};
 use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use jiff_sqlx::DateTime;
 
 pub fn forum_tz() -> TimeZone {
     TimeZone::get("Europe/Berlin").unwrap_or(TimeZone::UTC)
+}
+
+pub fn now_utc() -> civil::DateTime {
+    Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime()
 }
 
 pub fn today() -> Date {

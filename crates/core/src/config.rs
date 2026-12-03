@@ -21,6 +21,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 
 use tower_cookies::cookie;
+use url::{Position, Url};
 
 #[derive(Clone, Debug)]
 pub enum MailTransport {
@@ -72,7 +73,7 @@ pub struct Config {
     pub bind: SocketAddr,
     pub secure_cookies: bool,
     pub cookie_domain: Option<String>,
-    pub base_url: String,
+    pub base_url: Url,
     pub avatar_url: String,
     pub thumbnail_url: String,
     pub static_dir: PathBuf,
@@ -109,6 +110,9 @@ pub enum ConfigError {
     #[error("could not parse SECURE_COOKIES: {0}")]
     SecureCookies(std::str::ParseBoolError),
 
+    #[error("could not parse BASE_URL: {0}")]
+    BaseUrl(url::ParseError),
+
     #[error("could not parse TRUSTED_PROXIES entry {0:?}: {1}")]
     TrustedProxies(String, std::net::AddrParseError),
 }
@@ -140,7 +144,8 @@ pub fn from_env() -> Result<Config, ConfigError> {
         .parse::<u32>()
         .map_err(ConfigError::MaxConnections)?;
 
-    let base_url = env::var("BASE_URL").unwrap_or_else(|_| format!("http://{host}:{port}"));
+    let base_url = Url::parse(&env::var("BASE_URL").unwrap_or_else(|_| format!("http://{host}:{port}")))
+        .map_err(ConfigError::BaseUrl)?;
     let cookie_key = env::var("COOKIE_KEY").expect("COOKIE_KEY is not set!");
 
     let mail = MailConfig {
@@ -178,7 +183,7 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .map(|s| s.parse())
             .transpose()
             .map_err(ConfigError::SecureCookies)?
-            .unwrap_or(base_url.starts_with("https://")),
+            .unwrap_or(base_url.scheme() == "https"),
         cookie_domain: env::var("COOKIE_DOMAIN").ok().filter(|s| !s.is_empty()),
         base_url,
         avatar_url: env::var("AVATAR_URL").unwrap_or_else(|_| "/uploads/users/avatars".to_owned()),
@@ -225,25 +230,17 @@ fn push_from_env(sender: &str) -> Option<PushConfig> {
     })
 }
 
-fn origin(url: &str) -> Option<&str> {
-    let (scheme, rest) = url.split_once("://")?;
-    let authority = rest.split('/').next().filter(|authority| !authority.is_empty())?;
-
-    Some(&url[..scheme.len() + 3 + authority.len()])
-}
-
 impl Config {
-    pub fn origin(&self) -> Option<&str> {
-        origin(&self.base_url)
+    pub fn origin(&self) -> &str {
+        &self.base_url[..Position::BeforePath]
     }
 
-    pub fn host(&self) -> Option<&str> {
-        let (_, host) = self.origin()?.split_once("://")?;
-        Some(host)
+    pub fn host(&self) -> &str {
+        &self.base_url[Position::BeforeHost..Position::BeforePath]
     }
 
     pub fn scheme(&self) -> &str {
-        self.base_url.split_once("://").map_or("https", |(scheme, _)| scheme)
+        self.base_url.scheme()
     }
 
     pub fn origin_for_host(&self, host: &str) -> String {

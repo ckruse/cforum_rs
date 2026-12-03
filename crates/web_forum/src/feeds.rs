@@ -32,12 +32,11 @@ use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 use crate::page_cache;
 use crate::thread_queries::{base_query, list_forum_ids};
-use crate::views::feeds::{atom_index_feed, atom_thread_feed, rss_index_feed, rss_thread_feed};
+use crate::views::feeds::{
+    ATOM_CONTENT_TYPE, RSS_CONTENT_TYPE, atom_index_feed, atom_thread_feed, rss_index_feed, rss_thread_feed,
+};
 
-const ATOM_CONTENT_TYPE: &str = "application/atom+xml; charset=utf-8";
-const RSS_CONTENT_TYPE: &str = "application/rss+xml; charset=utf-8";
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
-const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[debug_handler]
 pub async fn atom_index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
@@ -114,7 +113,11 @@ fn index_cache_policy() -> CachePolicy {
 }
 
 fn thread_cache_policy(thread: &Thread) -> CachePolicy {
-    let max_age = if thread.archived { Some(ARCHIVED_MAX_AGE) } else { None };
+    let max_age = if thread.archived {
+        Some(page_cache::ARCHIVED_MAX_AGE)
+    } else {
+        None
+    };
 
     CachePolicy {
         ttl: Some(CACHE_TTL),

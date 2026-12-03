@@ -40,9 +40,6 @@ use crate::views::subnav::{PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView};
 use crate::{page_cache, paths};
 
-#[cfg(test)]
-mod tests;
-
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 struct Month {
@@ -104,7 +101,7 @@ pub async fn years(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
 
 #[debug_handler]
 pub async fn months(State(state): State<AppState>, ctx: Ctx, Path(year): Path<String>) -> Result<Response, WebError> {
-    let year = parse_year(&year).ok_or(WebError::NotFound)?;
+    let year = domain_paths::parse_year(&year).ok_or(WebError::NotFound)?;
     let first = Date::new(year, 1, 1).map_err(|_| WebError::NotFound)?;
     let last = Date::new(year, 12, 1).map_err(|_| WebError::NotFound)?;
     let found = archive::months(&visibility(&ctx), &archive::months_between(first, last), &state.pool).await?;
@@ -140,8 +137,8 @@ pub async fn threads(
     vopts: ViewOptions,
     Path((year, month)): Path<(String, String)>,
 ) -> Result<Response, WebError> {
-    let year = parse_year(&year).ok_or(WebError::NotFound)?;
-    let month = parse_month(&month).ok_or(WebError::NotFound)?;
+    let year = domain_paths::parse_year(&year).ok_or(WebError::NotFound)?;
+    let month = domain_paths::parse_month(&month).ok_or(WebError::NotFound)?;
     let (from, to) = archive::month_bounds(year, month).ok_or(WebError::NotFound)?;
     let Ok(page) = vopts.page() else {
         return Err(WebError::NotFound);
@@ -214,19 +211,6 @@ fn cacheable(ctx: &Ctx, response: Response) -> Response {
     };
 
     page_cache::cacheable(ctx, response, policy)
-}
-
-fn parse_year(value: &str) -> Option<i16> {
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-
-    value.parse().ok()
-}
-
-fn parse_month(value: &str) -> Option<u8> {
-    let index = domain_paths::MONTHS.iter().position(|m| *m == value)?;
-    u8::try_from(index + 1).ok()
 }
 
 fn month_of(date: &Date) -> u8 {

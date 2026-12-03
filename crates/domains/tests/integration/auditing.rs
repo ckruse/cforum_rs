@@ -16,17 +16,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use cf_domains::accounts::{self, RegistrationData};
 use cf_domains::auditing::AuditingCleanupJob;
 use cf_fixtures::AuditEntryBuilder;
 use cf_jobs::WorkerJob;
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan};
+use jiff::ToSpan;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 async fn insert_entry(relid: i64, months_ago: i64, db: &PgPool) {
-    let created_at = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime() - months_ago.months();
+    let created_at = time::now_utc() - months_ago.months();
 
     AuditEntryBuilder::new()
         .relation("tags")

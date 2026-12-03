@@ -68,7 +68,6 @@ use utils::{
 };
 
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
-const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct NavLink {
     label: &'static str,
@@ -469,7 +468,11 @@ pub async fn show(
     }
     .into_response();
 
-    let max_age = if thread.archived { Some(ARCHIVED_MAX_AGE) } else { None };
+    let max_age = if thread.archived {
+        Some(page_cache::ARCHIVED_MAX_AGE)
+    } else {
+        None
+    };
 
     let policy = CachePolicy {
         ttl: Some(CACHE_TTL),

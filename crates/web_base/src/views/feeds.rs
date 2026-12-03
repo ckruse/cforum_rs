@@ -21,12 +21,12 @@ use std::sync::Arc;
 use atom_syndication::{
     ContentBuilder, Entry, EntryBuilder, FeedBuilder, FixedDateTime, LinkBuilder, Person, PersonBuilder,
 };
+use cf_core::time;
 use cf_domains::forums::Forum;
 use cf_domains::messages::{Message, MessageWithThread};
 use cf_domains::paths;
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
-use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use rss::extension::atom::AtomExtension;
@@ -39,6 +39,9 @@ use crate::views::message::{markdown_config, render_body};
 #[cfg(test)]
 mod tests;
 
+pub const ATOM_CONTENT_TYPE: &str = "application/atom+xml; charset=utf-8";
+pub const RSS_CONTENT_TYPE: &str = "application/rss+xml; charset=utf-8";
+
 const FEED_ID: &str = "tag:forum.selfhtml.org,2005:/self";
 const DEFAULT_DESCRIPTION: &str = "Forum als Ergänzung zum SELFHTML-Wiki und zur Dokumentation SELFHTML";
 
@@ -47,7 +50,7 @@ pub fn atom_index_feed(ctx: &Ctx, threads: &[Thread]) -> Result<String, WebError
         .iter()
         .max_by_key(|t| t.latest_message)
         .map(|t| t.latest_message.to_jiff())
-        .unwrap_or_else(|| Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime());
+        .unwrap_or_else(time::now_utc);
 
     let markdown = markdown_config(ctx);
     let mut entries = Vec::with_capacity(threads.len());
@@ -150,7 +153,7 @@ pub fn atom_tag_feed(ctx: &Ctx, tag: &Tag, messages: &[MessageWithThread]) -> Re
         .iter()
         .map(|tagged| tagged.message.created_at.to_jiff())
         .max()
-        .unwrap_or_else(|| Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime());
+        .unwrap_or_else(time::now_utc);
 
     let markdown = markdown_config(ctx);
 

@@ -19,10 +19,9 @@
 use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
+use cf_core::time;
 use cf_domains::AppState;
 use cf_domains::accounts::{self, LAST_VISIT_UPDATE_INTERVAL, SessionUser};
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
 
 use crate::middlewares::context::Ctx;
 
@@ -42,7 +41,7 @@ pub async fn update(State(state): State<AppState>, request: Request, next: Next)
 }
 
 fn needs_update(user: &SessionUser) -> bool {
-    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime();
+    let now = time::now_utc();
 
     user.last_visit
         .is_none_or(|ts| now.duration_since(ts.to_jiff()) >= LAST_VISIT_UPDATE_INTERVAL)

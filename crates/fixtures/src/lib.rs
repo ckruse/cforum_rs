@@ -19,13 +19,14 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cf_core::config::{Config, MailConfig, MailTransport};
+use cf_core::time;
 use cf_domains::AppState;
 use cf_jobs::{Job, JobStatus, Model};
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use jiff_sqlx::{DateTime, ToSqlx};
 use sqlx::PgPool;
 use tower_cookies::cookie;
+use url::Url;
 
 mod accounts;
 mod advent;
@@ -78,7 +79,7 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations"
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn now() -> DateTime {
-    Timestamp::now().to_zoned_datetime(TimeZone::UTC).datetime().into()
+    time::now_utc().into()
 }
 
 fn next_id() -> u64 {
@@ -92,7 +93,7 @@ pub fn config() -> Config {
         bind: "127.0.0.1:0".parse().unwrap(),
         secure_cookies: false,
         cookie_domain: None,
-        base_url: "http://localhost:4001".to_owned(),
+        base_url: Url::parse("http://localhost:4001").unwrap(),
         static_dir: "./static".into(),
         uploads_dir: "./uploads".into(),
         media_dir: std::env::temp_dir().join(format!("cf-test-media-{}-{}", std::process::id(), next_id())),
