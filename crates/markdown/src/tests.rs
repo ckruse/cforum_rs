@@ -237,6 +237,12 @@ fn renders_the_signature() {
 }
 
 #[test]
+fn renders_signature_blocks_as_text() {
+    assert_eq!(html("a\n\n-- \nfoo\n```\nbar\n```"), "<p>a</p>\n<div class=\"signature\">-- <br>\nfoo\nbar\n</div>\n");
+    assert!(!html("a\n\n-- \nfoo^[bar]").contains("fnref"));
+}
+
+#[test]
 fn marks_up_formulas_for_the_browser() {
     assert_eq!(html("Sei $$x<y$$ gegeben."), "<p>Sei <code class=\"math-source\">$$x&lt;y$$</code> gegeben.</p>\n");
     assert_eq!(html("$$a_1 * b_2 * c$$"), "<p><code class=\"math-source math-display\">$$a_1 * b_2 * c$$</code></p>\n");

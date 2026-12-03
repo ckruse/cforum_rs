@@ -38,6 +38,8 @@ pub struct ProfileData {
     pub settings: HashMap<String, String>,
 }
 
+const MAX_SIGNATURE_LENGTH: usize = 1024;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum ProfileUpdate {
     Updated,
@@ -117,6 +119,14 @@ fn validate_options(errors: &mut FieldErrors, options: &Options, conf: &Options)
     if options.autorefresh.is_some_and(|minutes| minutes < 0) {
         errors.add("autorefresh", "Der Wert darf nicht negativ sein!");
     }
+
+    validations::max_length(
+        errors,
+        "signature",
+        options.signature.as_deref(),
+        MAX_SIGNATURE_LENGTH,
+        "Die Signatur darf höchstens 1024 Zeichen lang sein!",
+    );
 }
 
 fn email_changed(user: &User, email: &str) -> bool {
