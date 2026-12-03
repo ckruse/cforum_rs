@@ -17,7 +17,7 @@
  */
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use cf_core::config::Config;
@@ -29,13 +29,20 @@ use crate::middlewares::remember_me::build_named_cookie;
 use crate::view_options::{ORDER_COOKIE, READMODE_COOKIE, ViewOptions, cookie, order_str, readmode_str};
 
 const COOKIE_DAYS: i64 = 360;
+const X_ROBOTS_TAG: HeaderName = HeaderName::from_static("x-robots-tag");
+const NOINDEX: HeaderValue = HeaderValue::from_static("noindex, follow");
 
 pub async fn load(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let options = ViewOptions::parse(request.uri().query(), request.headers());
     let cookies = pending_cookies(&options, request.headers(), &state.config);
+    let noindex = options.has_view_query();
 
     request.extensions_mut().insert(options);
     let mut response = next.run(request).await;
+
+    if noindex {
+        response.headers_mut().insert(X_ROBOTS_TAG, NOINDEX);
+    }
 
     if response.extensions().get::<Anonymous>().is_none() {
         return response;

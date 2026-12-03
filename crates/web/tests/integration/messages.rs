@@ -406,7 +406,7 @@ async fn readmode_param_switches_between_thread_and_nested_view(pool: PgPool) {
     assert!(body.contains("Inhalt der Antwort"));
     assert!(!body.contains("Inhalt der Wurzel"));
     let nav = subnav(&body);
-    assert!(nav.contains(&format!("<a href=\"{url}?rm=nested#m{mid}\">Nested-Ansicht</a>")));
+    assert!(nav.contains(&format!("<a href=\"{url}?rm=nested#m{mid}\" rel=\"nofollow\">Nested-Ansicht</a>")));
     assert!(!nav.contains("Thread-Ansicht"));
 
     let body = get_body(&app, &format!("{path}?rm=nested"), Some(&user)).await;
@@ -414,7 +414,7 @@ async fn readmode_param_switches_between_thread_and_nested_view(pool: PgPool) {
     assert!(body.contains("Inhalt der Wurzel"));
     assert!(body.contains(&format!("href=\"#m{mid}\">Zum aktuellen Beitrag")));
     let nav = subnav(&body);
-    assert!(nav.contains(&format!("<a href=\"{url}?rm=thread#m{mid}\">Thread-Ansicht</a>")));
+    assert!(nav.contains(&format!("<a href=\"{url}?rm=thread#m{mid}\" rel=\"nofollow\">Thread-Ansicht</a>")));
     assert!(!nav.contains("Nested-Ansicht"));
 
     let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, thread.message_id)), None).await;
@@ -877,6 +877,55 @@ async fn secondary_and_moderation_actions_are_grouped_for_disclosure(pool: PgPoo
 
     let body = get_body(&app, &format!("{path}&view_all=yes"), Some(&admin)).await;
     assert!(body.contains(&format!("id=\"m{}-moderation\"", thread.message_id)));
+}
+
+fn robots(response: &Response<Body>) -> Option<&str> {
+    response
+        .headers()
+        .get("x-robots-tag")
+        .and_then(|value| value.to_str().ok())
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn readmode_query_is_marked_noindex(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let app = App::new(pool).await;
+    let path = message_path(&forum, thread.message_id);
+
+    let plain = get(&app, &path, None, None).await;
+    assert_eq!(None, robots(&plain));
+
+    let variant = get(&app, &format!("{path}?rm=thread"), None, None).await;
+    assert_eq!(Some("noindex, follow"), robots(&variant));
+
+    let first = get(&app, &format!("{path}?rm=thread"), None, Some("cf_readmode=thread")).await;
+    let second = get(&app, &format!("{path}?rm=thread"), None, Some("cf_readmode=thread")).await;
+    assert_eq!(Some("noindex, follow"), robots(&first));
+    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+    assert_eq!(Some("noindex, follow"), robots(&second));
+
+    let cookie_only = get(&app, &path, None, Some("cf_readmode=thread")).await;
+    assert_eq!(
+        Some("hit"),
+        cookie_only
+            .headers()
+            .get("x-cache")
+            .and_then(|value| value.to_str().ok())
+    );
+    assert_eq!(None, robots(&cookie_only));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn message_view_links_canonical_url_without_view_params(pool: PgPool) {
+    let forum = public_forum(&pool, "show").await;
+    let thread = thread(&pool, &forum).await;
+    let app = App::new(pool).await;
+    let path = message_path(&forum, thread.message_id);
+
+    let body = get_body(&app, &format!("{path}?rm=thread"), None).await;
+
+    assert!(body.contains(&format!("<link rel=\"canonical\" href=\"http://localhost:4001{path}\">")), "{body}");
 }
 
 fn subnav(body: &str) -> &str {
