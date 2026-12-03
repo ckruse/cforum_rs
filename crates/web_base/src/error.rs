@@ -97,6 +97,16 @@ impl WebError {
         .to_owned()
     }
 
+    fn description(&self) -> String {
+        if self.status().is_server_error() && !matches!(self, Self::Locked) {
+            return "Bei der Verarbeitung deiner Anfrage ist ein Fehler aufgetreten. Bitte versuche es später noch \
+                    einmal."
+                .to_owned();
+        }
+
+        self.to_string()
+    }
+
     fn error_kind(&self) -> Option<&'static str> {
         match self {
             Self::Internal(_) => Some("WebError::Internal"),
@@ -165,7 +175,7 @@ impl WebError {
         let tpl = ErrorTemplate {
             ctx,
             title,
-            description: self.to_string(),
+            description: self.description(),
         };
 
         if let WebError::TooManyRequests(duration) = self
