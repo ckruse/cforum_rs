@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        INSERT INTO settings (forum_id, user_id, options) VALUES ($1, $2, $3)\n        RETURNING *\n        ",
+  "query": "\n        INSERT INTO settings (forum_id, user_id, options) VALUES ($1, $2, $4)\n        ON CONFLICT (forum_id, user_id) DO UPDATE\n        SET options = (settings.options - $3::text[]) || EXCLUDED.options\n        RETURNING setting_id, forum_id, user_id, options AS \"options: sqlx::types::Json<Options>\", (xmax = 0) AS \"created!\"\n        ",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "options",
+        "name": "options: sqlx::types::Json<Options>",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
@@ -46,12 +46,19 @@
             "name": "options"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "created!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Int8",
         "Int8",
+        "TextArray",
         "Jsonb"
       ]
     },
@@ -59,8 +66,9 @@
       false,
       true,
       true,
-      false
+      false,
+      null
     ]
   },
-  "hash": "aeda5a491597a04de252f25cf185035d6acf62186e0cdc7040d925c1168e2004"
+  "hash": "367488d4728ec698a548cae0b064ab9898ddc9d9f598f4d6e02fc36952eb8abc"
 }

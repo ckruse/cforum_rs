@@ -916,40 +916,29 @@ async fn upsert_options(
 ) -> Result<(Settings, bool), CoreError> {
     let (forum_id, user_id) = owner.ids();
 
-    let updated = sqlx::query_as!(
-        Settings,
+    let row = sqlx::query!(
         r#"
-        UPDATE settings
-        SET options = (COALESCE(options, '{}'::jsonb) - $3::text[]) || $4::jsonb
-        WHERE forum_id IS NOT DISTINCT FROM $1 AND user_id IS NOT DISTINCT FROM $2
-        RETURNING *
+        INSERT INTO settings (forum_id, user_id, options) VALUES ($1, $2, $4)
+        ON CONFLICT (forum_id, user_id) DO UPDATE
+        SET options = (settings.options - $3::text[]) || EXCLUDED.options
+        RETURNING setting_id, forum_id, user_id, options AS "options: sqlx::types::Json<Options>", (xmax = 0) AS "created!"
         "#,
         forum_id,
         user_id,
         removed,
         set
     )
-    .fetch_optional(&mut *db)
+    .fetch_one(db)
     .await?;
 
-    if let Some(updated) = updated {
-        return Ok((updated, false));
-    }
+    let settings = Settings {
+        setting_id: row.setting_id,
+        forum_id: row.forum_id,
+        user_id: row.user_id,
+        options: row.options,
+    };
 
-    let created = sqlx::query_as!(
-        Settings,
-        r#"
-        INSERT INTO settings (forum_id, user_id, options) VALUES ($1, $2, $3)
-        RETURNING *
-        "#,
-        forum_id,
-        user_id,
-        set
-    )
-    .fetch_one(&mut *db)
-    .await?;
-
-    Ok((created, true))
+    Ok((settings, row.created))
 }
 
 pub async fn save_user_options(
