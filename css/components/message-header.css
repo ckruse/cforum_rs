@@ -93,6 +93,14 @@
     }
   }
 
+  :where([data-guest]) & .message-link:visited {
+    color: var(--muted);
+
+    & .author {
+      color: var(--muted);
+    }
+  }
+
   .deleted .subject,
   .deleted time {
     text-decoration: line-through;
