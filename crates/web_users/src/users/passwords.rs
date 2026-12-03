@@ -217,13 +217,16 @@ pub async fn update(
         }
 
         Err(CoreError::Validation(errors)) => {
-            return Ok(Edit {
-                ctx,
-                title: "Passwort ändern",
-                token: data.token,
-                errors,
-            }
-            .into_response());
+            return Ok((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Edit {
+                    ctx,
+                    title: "Passwort ändern",
+                    token: data.token,
+                    errors,
+                },
+            )
+                .into_response());
         }
 
         Err(e) => return Err(e.into()),
