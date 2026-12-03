@@ -220,7 +220,13 @@ pub fn live_list(
     }
 }
 
-pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_ids: &[i64]) -> Result<(), WebError> {
+pub async fn mark_shown_read(
+    state: &AppState,
+    ctx: &Ctx,
+    user_id: i64,
+    thread: &Thread,
+    message_ids: &[i64],
+) -> Result<(), WebError> {
     let newly_read = messages::mark_messages_read(message_ids, user_id, &state.pool).await?;
 
     let deleted = if ctx.settings.delete_read_notifications == Some(true) {
@@ -229,9 +235,17 @@ pub async fn mark_shown_read(state: &AppState, ctx: &Ctx, user_id: i64, message_
         0
     };
 
+    let mut effects = Effects::new();
+
     if !newly_read.is_empty() || deleted > 0 {
-        Effects::new().counts_changed(user_id).apply(state).await;
+        effects = effects.counts_changed(user_id);
     }
+
+    if !newly_read.is_empty() {
+        effects = effects.thread_read(user_id, thread);
+    }
+
+    effects.apply(state).await;
 
     Ok(())
 }

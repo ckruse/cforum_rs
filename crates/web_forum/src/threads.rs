@@ -336,7 +336,7 @@ pub async fn show(
         && !mark_via_js
         && !helpers::is_js_fetch(&headers)
     {
-        mark_shown_read(&state, &ctx, user.user_id, &shown_ids).await?;
+        mark_shown_read(&state, &ctx, user.user_id, &thread, &shown_ids).await?;
 
         for message in thread.messages.iter_mut() {
             if shown_ids.contains(&message.message_id) {
@@ -549,14 +549,14 @@ pub async fn mark_read(
             .collect();
 
         if !action.thread.archived && !seen.is_empty() {
-            mark_shown_read(&state, &action.ctx, action.user_id, &seen).await?;
+            mark_shown_read(&state, &action.ctx, action.user_id, &action.thread, &seen).await?;
         }
 
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
 
     let message_ids: Vec<i64> = action.thread.messages.iter().map(|m| m.message_id).collect();
-    mark_shown_read(&state, &action.ctx, action.user_id, &message_ids).await?;
+    mark_shown_read(&state, &action.ctx, action.user_id, &action.thread, &message_ids).await?;
 
     action
         .redirect("Der Thread wurde erfolgreich als gelesen markiert.", params.return_to.as_deref())

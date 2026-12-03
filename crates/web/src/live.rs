@@ -260,6 +260,21 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
 
         LiveEvent::UnreadChanged { forum_id } if counts_unread_in(viewer, subs, *forum_id) => vec![Action::Unread],
 
+        LiveEvent::ThreadRead {
+            user_id,
+            forum_id,
+            thread_id,
+        } if subs.is_user(*user_id) => subs
+            .forum_topic(viewer, *forum_id)
+            .map(|topic| {
+                Action::Send(Frame::ThreadRead {
+                    topic: topic.to_string(),
+                    thread_id: *thread_id,
+                })
+            })
+            .into_iter()
+            .collect(),
+
         LiveEvent::AccessChanged { affected, .. } => {
             let affects_viewer = match (affected, viewer.user_id) {
                 (Affected::Everyone, _) => true,

@@ -106,6 +106,22 @@ describe("live thread list", () => {
     expect(messages).toEqual(["m90", "m91", "m92"]);
   });
 
+  it("refreshes a thread in place after it was read", async () => {
+    document.body.innerHTML = topicList(thread(8, [80]) + thread(9, [90, 91]));
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(thread(9, [90, 91], [90, 91])));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    setupLiveList(document.querySelector<HTMLElement>(".cf-thread-list")!);
+
+    FakeSocket.latest().receive({ type: "thread:read", topic: "forum:9", thread_id: 9 });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
+
+    const ids = [...document.querySelectorAll(".cf-thread")].map((element) => element.id);
+    expect(ids).toEqual(["t8", "t9"]);
+    expect(document.querySelectorAll("#t9 .cf-message-header.visited")).toHaveLength(2);
+  });
+
   it("moves answered sticky threads to the top of the list", async () => {
     document.body.innerHTML = `
       <div class="cf-thread-list" data-live-topic="forum:2" data-live-entry="/self/threads/:id/entry" data-live-insert="top" data-live-move>

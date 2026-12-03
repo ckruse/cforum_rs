@@ -173,6 +173,7 @@ export const setupLiveList = (list: HTMLElement): void => {
         break;
 
       case "thread:changed":
+      case "thread:read":
         if (document.getElementById(`t${String(frame.thread_id)}`)) {
           whenVisible(() => queue(String(frame.thread_id), { answered: false, newThread: false }));
         }
