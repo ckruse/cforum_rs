@@ -17,7 +17,7 @@
  */
 
 use cf_core::CoreError;
-use cf_domains::accounts::{self, RegistrationData};
+use cf_domains::accounts::{self, EmailConfirmation, RegistrationData};
 use cf_domains::auditing::Act;
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
@@ -227,6 +227,32 @@ async fn confirmation_mail_rate_limit_applies_to_confirmed_users(db: PgPool) {
 
     assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
     assert!(!accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn confirmation_mails_do_not_extend_email_change_tokens(db: PgPool) {
+    let user = UserBuilder::new()
+        .unconfirmed_email("new@example.org")
+        .create(&db)
+        .await;
+    let token = accounts::create_email_change_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    sqlx::query(
+        "UPDATE users SET email_change_sent_at = email_change_sent_at - interval '25 hours' WHERE user_id = $1",
+    )
+    .bind(user.user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
+
+    let mut conn = db.acquire().await.unwrap();
+    let (confirmation, _) = accounts::confirm_email_change(&token, &mut conn).await.unwrap();
+    assert!(matches!(confirmation, EmailConfirmation::Invalid));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

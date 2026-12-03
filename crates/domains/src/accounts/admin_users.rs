@@ -410,6 +410,7 @@ pub async fn update_admin_user(
             username = $1,
             email = $2,
             unconfirmed_email = NULL,
+            email_change_sent_at = NULL,
             admin = $3,
             active = $4,
             encrypted_password = COALESCE($5, encrypted_password),
