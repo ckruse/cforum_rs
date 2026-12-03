@@ -42,6 +42,7 @@ use crate::views::live::{self as views, Frame};
 mod tests;
 
 const PING_INTERVAL: Duration = Duration::from_secs(30);
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_FRAME_SIZE: usize = 4096;
 const MAX_THREADS: usize = 20;
 const COUNTS_DELAY_MS: std::ops::RangeInclusive<u64> = 2000..=5000;
@@ -543,7 +544,7 @@ impl Connection {
     }
 
     async fn close(&mut self) -> ControlFlow<()> {
-        let _ = self.socket.send(Message::Close(None)).await;
+        let _ = tokio::time::timeout(SEND_TIMEOUT, self.socket.send(Message::Close(None))).await;
         ControlFlow::Break(())
     }
 
@@ -616,9 +617,9 @@ impl Connection {
     }
 
     async fn send_raw(&mut self, message: Message) -> ControlFlow<()> {
-        match self.socket.send(message).await {
-            Ok(()) => ControlFlow::Continue(()),
-            Err(_) => ControlFlow::Break(()),
+        match tokio::time::timeout(SEND_TIMEOUT, self.socket.send(message)).await {
+            Ok(Ok(())) => ControlFlow::Continue(()),
+            Ok(Err(_)) | Err(_) => ControlFlow::Break(()),
         }
     }
 }
