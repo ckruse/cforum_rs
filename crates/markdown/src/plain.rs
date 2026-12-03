@@ -19,14 +19,14 @@
 use comrak::nodes::NodeValue;
 use comrak::{Arena, Node, parse_document};
 
-use crate::protect::{protect, restore};
+use crate::protect::{protect, restore, sanitize};
 use crate::{fixes, options};
 
 #[cfg(test)]
 mod tests;
 
 pub fn plain(markdown: &str) -> String {
-    let markdown = fixes::manual_fixes(markdown);
+    let markdown = fixes::manual_fixes(&sanitize(markdown));
     let body = protect(&markdown, false);
 
     let arena = Arena::new();

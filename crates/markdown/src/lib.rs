@@ -72,7 +72,8 @@ pub fn allowlist(lines: &[String]) -> Option<Regex> {
 }
 
 pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &[Mention]) -> String {
-    let markdown = mentions::markup(markdown, mentions);
+    let markdown = protect::sanitize(markdown);
+    let markdown = mentions::markup(&markdown, mentions);
     let markdown = fixes::manual_fixes(&markdown);
     let (body, signature) = signature::split(&markdown);
 
