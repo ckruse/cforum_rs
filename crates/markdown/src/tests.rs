@@ -332,3 +332,14 @@ fn survives_deeply_nested_markdown() {
     assert!(render(&quotes, &config(), None, &[]).contains('x'));
     assert!(render(&emphasis, &config(), None, &[]).contains('x'));
 }
+
+#[test]
+fn many_inline_ials_and_angle_brackets_are_linear() {
+    let ials = "*a*{:.good}".repeat(20_000);
+    let escaped_ials = r"\*{:.good}".repeat(20_000);
+    let brackets = "<a".repeat(50_000);
+
+    assert!(render(&ials, &config(), None, &[]).contains("<em class=\"good\">a</em>"));
+    assert!(render(&escaped_ials, &config(), None, &[]).contains('*'));
+    assert!(render(&brackets, &config(), None, &[]).contains("&lt;a"));
+}

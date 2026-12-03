@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use comrak::arena_tree::NodeEdge;
@@ -29,7 +30,7 @@ static IAL_ITEM: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
-static INLINE_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{:([^}]+)\}").unwrap());
+static INLINE_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{:([^}]{1,1024})\}").unwrap());
 static BLOCK_IAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\{:([^}]+)\}\s*$").unwrap());
 
 const MAX_DEPTH: usize = 100;
@@ -74,48 +75,48 @@ fn add_class_to(pairs: &mut Pairs, class: &str) {
     }
     classes.push(class.trim_start().trim_start_matches('.').to_owned());
 
-    let mut unique: Vec<String> = vec![];
-    for class in classes {
-        if !unique.contains(&class) {
-            unique.push(class);
-        }
-    }
+    let mut seen = HashSet::new();
+    let unique = classes
+        .into_iter()
+        .filter(|class| seen.insert(class.clone()))
+        .collect::<Vec<_>>();
 
     pairs[index].1 = unique.join(" ").trim().to_owned();
 }
 
 fn parse_ial(ial: &str) -> Pairs {
     let mut pairs: Pairs = vec![];
+    let mut classes: Vec<&str> = vec![];
 
     for captures in IAL_ITEM.captures_iter(ial) {
-        let (key, value) = if let Some(class) = captures.get(1) {
-            let classes = class
+        if let Some(class) = captures.get(1) {
+            let allowed = class
                 .as_str()
                 .split('.')
                 .filter(|class| allowed_class(class))
-                .collect::<Vec<_>>()
-                .join(" ");
+                .collect::<Vec<_>>();
 
-            if classes.is_empty() {
+            if allowed.is_empty() {
                 continue;
             }
 
-            let existing = pairs.iter().find(|(k, _)| k == "class").map(|(_, v)| v.clone());
-            let value = format!("{} {}", existing.unwrap_or_default(), classes)
-                .trim_start()
-                .to_owned();
-            ("class", value)
+            if classes.is_empty() {
+                pairs.push(("class".to_owned(), String::new()));
+            }
+            classes.extend(allowed);
         } else if let Some(lang) = captures.get(3) {
-            ("lang", lang.as_str()[1..].to_owned())
-        } else {
-            continue;
-        };
+            let value = lang.as_str()[1..].to_owned();
 
-        if let Some(pair) = pairs.iter_mut().find(|(k, _)| k == key) {
-            pair.1 = value;
-        } else {
-            pairs.push((key.to_owned(), value));
+            if let Some(pair) = pairs.iter_mut().find(|(k, _)| k == "lang") {
+                pair.1 = value;
+            } else {
+                pairs.push(("lang".to_owned(), value));
+            }
         }
+    }
+
+    if let Some(pair) = pairs.iter_mut().find(|(k, _)| k == "class") {
+        pair.1 = classes.join(" ");
     }
 
     pairs
@@ -215,6 +216,8 @@ fn block_ials(root: Node<'_>) {
 
 fn inline_ials<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
     let texts = root.descendants().filter(|n| text_of(n).is_some()).collect::<Vec<_>>();
+    let mut pieces = vec![];
+    let mut rests = HashSet::new();
 
     for node in texts {
         let text = text_of(node).unwrap_or_default();
@@ -231,32 +234,29 @@ fn inline_ials<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
             continue;
         }
 
-        // Split the text at the IALs; each IAL applies to the element before it.
         let mut current = node;
         let mut last = 0;
+        pieces.push(node);
+
         for (index, (start, end, ial)) in matches.into_iter().enumerate() {
-            // Text directly before the IAL doesn't matter, markdown-it skips text when looking
-            // for the target. A further IAL in the same text finds the previous IAL first and has
-            // no effect.
             set_text(current, &text[last..start]);
             if index == 0 {
-                apply_inline_ial(current, &ial);
+                apply_inline_ial(current, &ial, &rests);
             }
 
             let rest = arena.alloc(AstNode::from(NodeValue::Text(String::new().into())));
             current.insert_after(rest);
+            rests.insert(std::ptr::from_ref(rest));
+            pieces.push(rest);
             current = rest;
             last = end;
         }
         set_text(current, &text[last..]);
+    }
 
-        // remove the empty pieces
-        let mut sibling = node.parent().and_then(|p| p.first_child());
-        while let Some(n) = sibling {
-            sibling = n.next_sibling();
-            if text_of(n).is_some_and(|t| t.is_empty()) {
-                n.detach();
-            }
+    for piece in pieces {
+        if text_of(piece).is_some_and(|t| t.is_empty()) {
+            piece.detach();
         }
     }
 }
@@ -269,9 +269,13 @@ fn set_text(node: Node<'_>, text: &str) {
     node.data_mut().value = NodeValue::Text(text.to_owned().into());
 }
 
-fn apply_inline_ial(at: Node<'_>, ial: &Pairs) {
+fn apply_inline_ial<'a>(at: Node<'a>, ial: &Pairs, rests: &HashSet<*const AstNode<'a>>) {
     let mut sibling = at.previous_sibling();
     while let Some(node) = sibling {
+        if rests.contains(&std::ptr::from_ref(node)) {
+            return;
+        }
+
         if !is_text(node) {
             if !matches!(node.data().value, NodeValue::SoftBreak | NodeValue::LineBreak) {
                 merge_ial(node, ial);
