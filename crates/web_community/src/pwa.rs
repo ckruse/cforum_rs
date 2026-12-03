@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use askama::Template;
-use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
@@ -26,12 +24,6 @@ use serde_json::json;
 use crate::middlewares::context::Ctx;
 
 const MANIFEST_CACHE: &str = "public, max-age=3600";
-
-#[derive(Template, WebTemplate)]
-#[template(path = "pwa/offline.html.j2")]
-pub struct OfflineTpl {
-    ctx: Ctx,
-}
 
 #[debug_handler]
 pub async fn manifest(ctx: Ctx) -> Response {
@@ -77,9 +69,4 @@ pub async fn manifest(ctx: Ctx) -> Response {
         manifest.to_string(),
     )
         .into_response()
-}
-
-#[debug_handler]
-pub async fn offline(ctx: Ctx) -> OfflineTpl {
-    OfflineTpl { ctx }
 }

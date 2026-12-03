@@ -47,7 +47,6 @@ pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/", get(portal::index))
         .route("/manifest.webmanifest", get(pwa::manifest))
-        .route("/offline", get(pwa::offline))
         .route("/notifications", get(notifications::index))
         .route("/notifications/batch", post(notifications::batch))
         .route("/notifications/{id}", get(notifications::show))

@@ -1,4 +1,3 @@
-import { CACHE_NAME, OFFLINE_URL, isAssetRequest, precacheOffline, staleCaches } from "./offline";
 import {
   ICON,
   SUBSCRIBE_URL,
@@ -11,46 +10,24 @@ import {
 
 declare const self: ServiceWorkerGlobalScope;
 
+const OBSOLETE_CACHE_PREFIX = "cf-offline-";
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => precacheOffline(cache, self.location.origin))
-      .catch(() => undefined)
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(staleCaches(names).map((name) => caches.delete(name))))
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((name) => name.startsWith(OBSOLETE_CACHE_PREFIX))
+            .map((name) => caches.delete(name)),
+        ),
+      )
       .then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-
-  if (isAssetRequest(request, self.location.origin)) {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match(request);
-        return cached ?? Response.error();
-      }),
-    );
-
-    return;
-  }
-
-  if (request.mode !== "navigate" || request.method !== "GET") return;
-
-  event.respondWith(
-    fetch(request).catch(async () => {
-      const cached = await caches.match(OFFLINE_URL);
-      return cached ?? Response.error();
-    }),
   );
 });
 
