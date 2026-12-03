@@ -5,7 +5,7 @@ export interface TagChoice {
   synonyms: string[];
 }
 
-export interface TagMatch {
+interface TagMatch {
   tag: TagChoice;
   via?: string;
 }

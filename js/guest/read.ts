@@ -12,7 +12,7 @@ export interface ReadState {
   record: (ids: Iterable<string>) => void;
 }
 
-export const messageIdOf = (header: Element): string | undefined => ID.exec(header.id)?.[1];
+const messageIdOf = (header: Element): string | undefined => ID.exec(header.id)?.[1];
 
 export const createdAtOf = (header: Element): number | undefined => {
   const value = Date.parse(header.querySelector("time[datetime]")?.getAttribute("datetime") ?? "");

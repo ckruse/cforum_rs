@@ -1,5 +1,5 @@
-export const NOTIFICATION_TITLE = "SELFHTML Forum";
-export const NOTIFICATION_ICON = "/assets/images/icon-192.png";
+const NOTIFICATION_TITLE = "SELFHTML Forum";
+const NOTIFICATION_ICON = "/assets/images/icon-192.png";
 
 const userIsLooking = (): boolean => !document.hidden && document.hasFocus();
 

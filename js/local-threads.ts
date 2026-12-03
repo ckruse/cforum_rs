@@ -10,7 +10,7 @@ const OPEN_CLOSE_SUFFIX = "_oc_state";
 const SHOW_READ_KEY = "cf_guest_show_read";
 const CLOSED_STATUS = "local-closed-status";
 
-export interface LocalThreadsOptions {
+interface LocalThreadsOptions {
   store: Storage;
   read: ReadState;
   visit: Visit;

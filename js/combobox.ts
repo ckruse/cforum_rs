@@ -9,7 +9,7 @@ export interface Option<T> {
 
 let lists = 0;
 
-export const suggestionsText = (count: number): string =>
+const suggestionsText = (count: number): string =>
   count === 1
     ? "1 Vorschlag, mit Pfeiltasten wählen"
     : `${count} Vorschläge, mit Pfeiltasten wählen`;

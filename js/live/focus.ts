@@ -1,6 +1,6 @@
 const focusableSelector = "a[href], button, input, select, textarea, [tabindex]";
 
-export interface FocusPosition {
+interface FocusPosition {
   id: string;
   index: number;
 }

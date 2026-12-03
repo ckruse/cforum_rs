@@ -18,7 +18,7 @@ const BUTTON: Partial<Record<PushState, string>> = {
   active: "Auf diesem Gerät deaktivieren",
 };
 
-export const pushSupported = (): boolean =>
+const pushSupported = (): boolean =>
   "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 export const isAppleMobile = (userAgent: string, maxTouchPoints = 0): boolean =>
@@ -39,7 +39,7 @@ const sameKey = (subscription: PushSubscription, key: Uint8Array): boolean => {
   return bytes.length === key.length && bytes.every((byte, index) => byte === key[index]);
 };
 
-export const currentSubscription = async (): Promise<PushSubscription | null> => {
+const currentSubscription = async (): Promise<PushSubscription | null> => {
   if (!pushSupported()) return null;
 
   const registration = await navigator.serviceWorker.getRegistration();

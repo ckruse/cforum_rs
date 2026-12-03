@@ -31,7 +31,7 @@ export const updateEmpty = (list: HTMLElement): void => {
   }
 };
 
-export const addRow = (button: HTMLButtonElement): HTMLElement | null => {
+const addRow = (button: HTMLButtonElement): HTMLElement | null => {
   const kind = button.dataset.groupAddRow ?? "";
   const fieldset = button.closest("fieldset");
   const list = fieldset?.querySelector<HTMLElement>(`[data-group-rows="${kind}"]`);
@@ -61,7 +61,7 @@ export const addRow = (button: HTMLButtonElement): HTMLElement | null => {
   return row;
 };
 
-export const removeRow = (button: HTMLButtonElement): void => {
+const removeRow = (button: HTMLButtonElement): void => {
   const kind = button.dataset.groupRemoveRow ?? "";
   const row = button.closest("li");
   const list = row?.parentElement;

@@ -1,5 +1,5 @@
-export type Result<T> = { ok: true; value: T } | { ok: false };
-export type UploadResult<T> = { ok: true; value: T } | { ok: false; error?: string };
+type Result<T> = { ok: true; value: T } | { ok: false };
+type UploadResult<T> = { ok: true; value: T } | { ok: false; error?: string };
 
 const request = async <T>(url: string, init: RequestInit): Promise<Result<T>> => {
   try {
@@ -90,7 +90,7 @@ export const postFormForDocument = async (form: HTMLFormElement): Promise<Docume
   }
 };
 
-export interface FormResponse {
+interface FormResponse {
   status: number;
   body: string;
 }

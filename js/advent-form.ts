@@ -1,6 +1,6 @@
 import { adventAuthorSelector } from "./selectors";
 
-export const toggleAuthorFields = (user: HTMLInputElement, author: HTMLInputElement): void => {
+const toggleAuthorFields = (user: HTMLInputElement, author: HTMLInputElement): void => {
   const userGroup = user.closest<HTMLElement>(".cf-cgroup");
   const authorGroup = author.closest<HTMLElement>(".cf-cgroup");
 

@@ -28,7 +28,7 @@ const PREFS: [FlagPref, string][] = [
   ["foldQuotes", "lange Zitate einklappen"],
 ];
 
-export const cookieValue = (name: string): string => {
+const cookieValue = (name: string): string => {
   for (const part of document.cookie.split(";")) {
     const [key, ...value] = part.trim().split("=");
     if (key === name) return decodeURIComponent(value.join("="));
