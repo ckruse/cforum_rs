@@ -245,10 +245,6 @@
     display: none;
   }
 
-  .cf-single .message-icons {
-    display: inline-flex;
-  }
-
   .icon-button {
     min-inline-size: 2rem;
     min-block-size: 2rem;
