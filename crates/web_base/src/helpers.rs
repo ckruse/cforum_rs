@@ -38,6 +38,7 @@ use jiff_sqlx::DateTime;
 use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::Session;
+use url::Url;
 
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
@@ -75,6 +76,15 @@ pub fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
         .iter()
         .map(Arc::as_ref)
         .find(|f| f.forum_id == thread.forum_id)
+}
+
+pub fn web_url(url: &str) -> Option<&str> {
+    let url = url.trim();
+
+    match Url::parse(url) {
+        Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => Some(url),
+        _ => None,
+    }
 }
 
 pub async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {

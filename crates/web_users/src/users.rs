@@ -191,7 +191,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
             jabber_id: present(options.jabber_id),
             twitter_handle: present(options.twitter_handle),
             mastodon: options.mastodon.as_deref().and_then(accounts::parse_mastodon),
-            url_linkable: url.as_deref().is_some_and(views::linkable_url),
+            url_linkable: url.as_deref().and_then(helpers::web_url).is_some(),
             url,
             description: options
                 .description

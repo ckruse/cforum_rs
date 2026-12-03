@@ -117,3 +117,12 @@ fn format_posting_date_compares_days_in_local_time() {
 
     assert_eq!("09.01.2026 23:30", format_posting_date(&value, Some("%d.%m.%Y %H:%M"), utc_timestamp(9, 23, 30)));
 }
+
+#[test]
+fn web_url_accepts_only_http_urls() {
+    assert_eq!(Some("https://example.org/"), web_url(" https://example.org/ "));
+    assert_eq!(Some("HTTP://example.org/"), web_url("HTTP://example.org/"));
+    assert_eq!(None, web_url("javascript:alert(1)"));
+    assert_eq!(None, web_url("example.org"));
+    assert_eq!(None, web_url(""));
+}
