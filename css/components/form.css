@@ -130,10 +130,6 @@
   display: none;
 }
 
-.cf-moderation-form:not(:has(input[name="reason"][value="duplicate"]:checked)) .duplicate-url {
-  display: none;
-}
-
 .cf-moderation-form:not(:has(select option:is([value="close"], [value="delete"]):checked))
   .public-reason {
   display: none;
