@@ -419,7 +419,6 @@ impl<'c> Renderer<'c> {
                 }
             }
 
-            NodeValue::Raw(raw) => out.push_str(&escape(&raw)),
             _ => self.inlines(node, out),
         }
     }
