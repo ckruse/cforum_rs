@@ -202,7 +202,7 @@ impl Policy for RetagMessage<'_> {
     fn allowed(&self) -> bool {
         let edit = &self.edit;
 
-        if edit.thread.archived {
+        if edit.thread.archived || !edit.forum.active {
             return edit.actor.admin();
         }
 
@@ -276,6 +276,7 @@ impl Policy for VoteMessage<'_> {
         };
 
         !self.thread.archived
+            && self.forum.active
             && ReadForum::new(self.actor, self.forum).allowed()
             && (user.admin || user.has_badge(badge))
             && self.message.is_open()
@@ -309,6 +310,7 @@ impl Policy for AcceptMessage<'_> {
         };
 
         !self.thread.archived
+            && self.forum.active
             && (self.message.flags.accepted || self.message.parent_id.is_some())
             && session_access_forum(self.actor.user, self.forum, Access::Write)
             && root.is_open()
