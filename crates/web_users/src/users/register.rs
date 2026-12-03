@@ -115,19 +115,10 @@ pub async fn create(
         return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
     }
 
-    if !data.homepage.is_empty() {
-        spam::REGISTRATION.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response());
-    }
-
-    match spam::REGISTRATION.check(&cookies, &ctx.config) {
+    match spam::REGISTRATION.verify(&cookies, &ctx.config, &data.homepage, ip) {
         FormCheck::Valid => {}
         FormCheck::Expired => return spam::REGISTRATION.expired(&session, &ctx.config).await,
-
-        FormCheck::Rejected(reason) => {
-            spam::REGISTRATION.log_rejection(reason, ip);
-            return Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response());
-        }
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response()),
     }
 
     let data: accounts::RegistrationData = data.into();

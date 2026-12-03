@@ -198,11 +198,6 @@ pub async fn create(
         thumbnail,
     } = form;
 
-    if !data.website.is_empty() {
-        spam::NEW_THREAD.log_rejection("honeypot", ip);
-        return Ok(Redirect::to(&paths::blog_url(&ctx, &forum)).into_response());
-    }
-
     let page = Page {
         ctx: &ctx,
         forum: &forum,
@@ -210,23 +205,17 @@ pub async fn create(
     };
     let dropped = thumbnail.is_some();
 
-    match spam::NEW_THREAD.check(&cookies, &ctx.config) {
+    match spam::NEW_THREAD.verify(&cookies, &ctx.config, &data.website, ip) {
         FormCheck::Valid => {}
 
         FormCheck::Expired => {
             spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::blog_new_article_url(&ctx, &forum));
 
-            let mut errors = FieldErrors::new();
-            errors.add("form", spam::EXPIRED_MESSAGE);
-
-            let form = page.render(data, article, errors, Vec::new(), None, dropped);
+            let form = page.render(data, article, spam::expired_errors(), Vec::new(), None, dropped);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 
-        FormCheck::Rejected(reason) => {
-            spam::NEW_THREAD.log_rejection(reason, ip);
-            return Ok(Redirect::to(&paths::blog_url(&ctx, &forum)).into_response());
-        }
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&paths::blog_url(&ctx, &forum)).into_response()),
     }
 
     let settings = &ctx.settings;

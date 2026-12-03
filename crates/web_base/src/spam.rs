@@ -21,6 +21,7 @@ use std::net::IpAddr;
 use axum::http::Uri;
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::config::Config;
+use cf_core::validations::FieldErrors;
 use cf_domains::paths;
 use jiff::{SignedDuration, Timestamp};
 use tower_cookies::cookie::SameSite;
@@ -112,6 +113,12 @@ fn all_new_thread_url(config: &Config) -> String {
     paths::new_thread_url(config, None)
 }
 
+pub fn expired_errors() -> FieldErrors {
+    let mut errors = FieldErrors::new();
+    errors.add("form", EXPIRED_MESSAGE);
+    errors
+}
+
 impl FormTimer {
     pub fn url(&self, config: &Config) -> String {
         (self.url)(config)
@@ -160,6 +167,20 @@ impl FormTimer {
             .and_then(|secs| Timestamp::from_second(secs).ok());
 
         self.classify(started, Timestamp::now())
+    }
+
+    pub fn verify(&self, cookies: &Cookies, config: &Config, honeypot: &str, ip: IpAddr) -> FormCheck {
+        let result = if honeypot.is_empty() {
+            self.check(cookies, config)
+        } else {
+            FormCheck::Rejected("honeypot")
+        };
+
+        if let FormCheck::Rejected(reason) = result {
+            self.log_rejection(reason, ip);
+        }
+
+        result
     }
 
     fn classify(&self, started: Option<Timestamp>, now: Timestamp) -> FormCheck {
