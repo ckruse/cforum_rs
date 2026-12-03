@@ -51,7 +51,6 @@ mod tests;
 
 const FALLBACK_DATE_FORMAT: &str = "%d.%m.%Y %H:%M";
 const SAME_DAY_FORMAT: &str = "%H:%M";
-const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 const PAGINATION_DISTANCE: i64 = 3;
 
 pub const DEFAULT_MAX_TAGS: i64 = 3;
@@ -233,7 +232,7 @@ fn get_date_format(format: Option<&str>) -> &str {
 
 pub fn format_posting_date(value: &DateTime, format: Option<&str>, now: Timestamp) -> String {
     let zoned = time::local(value);
-    let format = if now.as_second() - zoned.timestamp().as_second() < SECONDS_PER_DAY {
+    let format = if zoned.date() == now.to_zoned_datetime(time::forum_tz()).date() {
         SAME_DAY_FORMAT
     } else {
         get_date_format(format)
