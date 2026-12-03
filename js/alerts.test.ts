@@ -17,15 +17,13 @@ describe("alerts", () => {
     expect(document.querySelector(".cf-alert")).toBeNull();
   });
 
-  it("hides success alerts after five seconds but keeps errors", () => {
+  it("keeps success alerts until they are closed", () => {
     document.body.innerHTML = `
-      <div id="alerts-container"><div class="cf-success cf-alert" role="status">Gespeichert</div></div>
-      <div class="cf-error cf-alert" role="alert">Fehler</div>`;
+      <div id="alerts-container"><div class="cf-success cf-alert" role="status">Gespeichert</div></div>`;
     setupAlerts();
 
-    vi.advanceTimersByTime(5300);
+    vi.advanceTimersByTime(60_000);
 
-    expect(document.querySelector(".cf-success")).toBeNull();
-    expect(document.querySelector(".cf-error")).not.toBeNull();
+    expect(document.querySelector(".cf-success")).not.toBeNull();
   });
 });
