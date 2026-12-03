@@ -69,6 +69,18 @@ const goneLine = (list: HTMLElement, store: Storage, { id, watched }: Loaded): H
   return line;
 };
 
+const failedLine = ({ watched }: Loaded): HTMLElement => {
+  const line = document.createElement("p");
+  line.className = "cf-watch-gone";
+
+  const link = document.createElement("a");
+  link.href = watched.url;
+  link.textContent = watched.subject || "Thread";
+
+  line.append(link, " (konnte nicht geladen werden)");
+  return line;
+};
+
 export const setupWatchlist = async (list: HTMLElement, store: Storage): Promise<void> => {
   const entryUrl = list.dataset.entry;
   if (!entryUrl) return;
@@ -101,7 +113,8 @@ export const setupWatchlist = async (list: HTMLElement, store: Storage): Promise
 
   list.append(
     ...present,
-    ...loaded.filter(({ entry }) => !entry).map((l) => goneLine(list, store, l)),
+    ...loaded.filter(({ entry }) => entry === null).map((l) => goneLine(list, store, l)),
+    ...loaded.filter(({ entry }) => entry === undefined).map(failedLine),
   );
 
   announce(
