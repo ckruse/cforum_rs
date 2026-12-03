@@ -18,7 +18,6 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -66,8 +65,6 @@ use utils::{
     ModerateThreadAction, PersonalThreadAction, auto_open_state, check_create_access, list_base_url, list_query,
     live_list, mark_shown_read, move_page, move_targets, new_thread_form, target_forum,
 };
-
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 struct NavLink {
     label: &'static str,
@@ -202,7 +199,7 @@ async fn list_threads(
     .into_response();
 
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     };
 
@@ -475,7 +472,7 @@ pub async fn show(
     };
 
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age,
     };
 

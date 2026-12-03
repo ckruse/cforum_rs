@@ -17,7 +17,6 @@
  */
 
 use std::sync::{Arc, LazyLock};
-use std::time::Duration;
 
 use axum::response::Response;
 use cf_domains::forums::Forum;
@@ -38,7 +37,6 @@ use crate::{page_cache, paths};
 #[cfg(test)]
 mod tests;
 
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const DEFAULT_DATE_FORMAT: &str = "%d. %B %Y";
 const MORE_MARKERS: [&str; 2] = ["<!--more-->", "</p>"];
 
@@ -52,7 +50,7 @@ pub fn cacheable(ctx: &Ctx, response: Response, archived: bool) -> Response {
     };
 
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age,
     };
 

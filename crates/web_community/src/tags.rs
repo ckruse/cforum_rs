@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::time::Duration;
-
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
@@ -50,13 +48,12 @@ mod utils;
 
 use utils::TagAction;
 
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 const RELATED_TAGS: i64 = 10;
 const FEED_ENTRIES: i64 = 50;
 
 fn cache_policy() -> CachePolicy {
     CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     }
 }
