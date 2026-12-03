@@ -1,22 +1,7 @@
-import { highlight } from "../posting-content/highlight";
-import { updateScrollable } from "../posting-content/scrollables";
-import { scrollableSelector } from "../selectors";
+import { enhance } from "../posting-content/enhance";
 import { postJson } from "../utils";
 
 export type PreviewKind = "posting" | "mail" | "advent";
-
-const enhance = async (root: HTMLElement): Promise<void> => {
-  if (root.querySelector("code.math-source")) {
-    const { renderFormulas } = await import("../posting-content/math");
-    renderFormulas(root.parentElement ?? root);
-  }
-
-  await highlight(root.parentElement ?? root);
-
-  for (const element of root.querySelectorAll<HTMLElement>(scrollableSelector)) {
-    updateScrollable(element);
-  }
-};
 
 const CACHE_SIZE = 20;
 const cache = new Map<string, string>();

@@ -1,4 +1,5 @@
 import { showMessageScore, type Score } from "../message-voting";
+import { enhance } from "../posting-content/enhance";
 import { syncPostings, syncTree } from "../posting-sync";
 import { getDocument, pageUrl } from "../utils";
 import { resyncWhenVisible, subscribe, type LiveFrame } from "./connection";
@@ -9,7 +10,7 @@ import { headerIds, markNew, newIds, restoreMarks } from "./markers";
 const MAX_JITTER = 1500;
 const TREE_PREFIX = "tree-";
 
-const insertNested = (doc: Document, treeId: string): void => {
+const insertNested = (doc: Document, treeId: string): HTMLElement | undefined => {
   const id = treeId.slice(TREE_PREFIX.length);
   if (document.getElementById(id)) return;
 
@@ -31,6 +32,8 @@ const insertNested = (doc: Document, treeId: string): void => {
   const node = document.adoptNode(item);
   node.querySelector("article.cf-thread-message")?.classList.add("new");
   answers.append(node);
+
+  return node;
 };
 
 export const setupLiveThread = (tree: HTMLElement): void => {
@@ -61,7 +64,10 @@ export const setupLiveThread = (tree: HTMLElement): void => {
     const added = newIds(before, fresh);
 
     if (document.getElementById("postings")) {
-      for (const id of added) insertNested(doc, id);
+      for (const id of added) {
+        const node = insertNested(doc, id);
+        if (node) void enhance(node);
+      }
     }
 
     restoreFocus(focus);
