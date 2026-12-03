@@ -55,17 +55,6 @@ pub enum MessageFormat {
     MarkdownBlog,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Flag {
-    OffTopic,
-    NotConstructive,
-    Illegal,
-    Duplicate,
-    Spam,
-    Custom,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub struct Flags {
@@ -81,12 +70,7 @@ pub struct Flags {
     pub no_answer: bool,
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
     pub accepted: bool,
-    pub flagged: Option<Flag>,
-    #[serde(rename = "flagged_dup_url")]
-    pub flagged_dup_url: Option<String>,
     pub reason: Option<String>,
-    #[serde(rename = "custom_reason")]
-    pub custom_reason: Option<String>,
 }
 
 impl Flags {

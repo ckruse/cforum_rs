@@ -42,10 +42,7 @@ async fn notifies_only_newly_mentioned_users(pool: PgPool) {
         no_answer_admin: None,
         no_answer: false,
         accepted: false,
-        flagged: None,
-        flagged_dup_url: None,
         reason: None,
-        custom_reason: None,
     };
 
     let thread = ThreadBuilder::new()

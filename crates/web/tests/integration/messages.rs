@@ -233,10 +233,7 @@ async fn renders_highlighted_mentions_with_status(pool: PgPool) {
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
             reason: None,
-            custom_reason: None,
         })
         .create(&pool)
         .await;
@@ -366,9 +363,6 @@ async fn deleted_with_reason(pool: &PgPool, thread: &Thread) -> cf_domains::mess
             no_answer_admin: None,
             no_answer: false,
             accepted: false,
-            flagged: None,
-            flagged_dup_url: None,
-            custom_reason: None,
         })
         .create(pool)
         .await
