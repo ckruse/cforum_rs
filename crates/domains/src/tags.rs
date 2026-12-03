@@ -415,6 +415,12 @@ pub async fn message_ids(tag_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64
 }
 
 pub async fn merge(old: &Tag, new: &Tag, user_id: Option<i64>, db: &mut PgConnection) -> Result<Effects, CoreError> {
+    if old.tag_id == new.tag_id {
+        let mut errors = FieldErrors::new();
+        errors.add("existing_tag_id", "Bitte wählen Sie ein anderes Tag aus.");
+        return Err(CoreError::Validation(errors));
+    }
+
     let mut tx = db.begin().await?;
 
     auditing::audit(old, Act::Merge, user_id, &mut tx).await?;
