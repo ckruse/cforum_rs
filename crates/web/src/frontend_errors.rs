@@ -19,12 +19,13 @@
 use std::time::Duration;
 
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Query, State};
+use axum::extract::{DefaultBodyLimit, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{Next, from_fn_with_state};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, post};
 use cf_domains::AppState;
-use cf_web_base::middlewares::rate_limit;
+use cf_web_base::middlewares::{csrf, rate_limit, url_rewrite};
 use serde::Deserialize;
 use url::Url;
 
@@ -59,6 +60,18 @@ pub fn route(state: &AppState, key: &str) -> MethodRouter {
         .with_state(forwarder)
         .layer(DefaultBodyLimit::max(MAX_BODY_SIZE))
         .layer(from_fn_with_state(state.limits.frontend_errors_ip.clone(), rate_limit::by_ip))
+        .layer(from_fn_with_state(state.clone(), same_origin_only))
+}
+
+async fn same_origin_only(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let host_forum = url_rewrite::host_forum(&state.forums(), &request);
+    let expected = csrf::expected_origin(&state, host_forum.as_deref());
+
+    if csrf::same_origin(request.headers(), expected.as_deref()) {
+        next.run(request).await
+    } else {
+        StatusCode::FORBIDDEN.into_response()
+    }
 }
 
 async fn forward(

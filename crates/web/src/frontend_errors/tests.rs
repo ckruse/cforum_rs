@@ -16,9 +16,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use axum::Router;
+use axum::http::StatusCode;
 use pretty_assertions::assert_eq;
+use sqlx::PgPool;
 
-use super::upstream_url;
+use super::{route, upstream_url};
 
 #[test]
 fn upstream_url_uses_server_key() {
@@ -26,4 +29,17 @@ fn upstream_url_uses_server_key() {
         upstream_url("server-key", Some("1.2.3")).as_str(),
         "https://appsignal-endpoint.net/collect?api_key=server-key&version=1.2.3"
     );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn cross_origin_reports_are_rejected(pool: PgPool) {
+    let state = cf_fixtures::app_state(pool).await;
+    let router = Router::new().route("/__errors", route(&state, "server-key"));
+
+    let response = cf_fixtures::post("/__errors")
+        .header("sec-fetch-site", "cross-site")
+        .send(&router)
+        .await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
 }
