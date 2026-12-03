@@ -33,9 +33,9 @@ use cf_domains::settings::Options;
 use cf_domains::threads::moderation;
 use cf_domains::{AppState, accounts, tags};
 use cf_web_base::form::Form;
+use cf_web_base::message_targets::SplitTarget;
 use tower_sessions::Session;
 
-use super::utils::SplitTarget;
 use crate::error::WebError;
 use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;

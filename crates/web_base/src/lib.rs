@@ -24,6 +24,7 @@ pub mod helpers;
 pub mod identity;
 pub mod image_upload;
 pub mod message_input;
+pub mod message_targets;
 pub mod middlewares;
 pub mod moka_store;
 pub mod page_cache;

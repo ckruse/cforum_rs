@@ -31,11 +31,11 @@ use cf_domains::policies::{CreateTag, ModerateForum, Policy};
 use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::{AppState, accounts, tags};
 use cf_web_base::form::Form;
+use cf_web_base::message_targets::{AnswerTarget, EditTarget, RetagTarget};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
 
-use super::utils::{AnswerTarget, EditTarget, RetagTarget};
 use crate::error::WebError;
 use crate::helpers::hit_post_limit;
 use crate::message_input::{MessageInput, normalize_tags};

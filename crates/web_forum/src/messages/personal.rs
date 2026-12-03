@@ -24,8 +24,8 @@ use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::{AppState, messages};
 use cf_web_base::form::Form;
+use cf_web_base::message_targets::{MessageAction, RemoveAction};
 
-use super::utils::{MessageAction, RemoveAction};
 use crate::error::WebError;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
