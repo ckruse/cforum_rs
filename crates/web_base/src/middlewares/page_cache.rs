@@ -33,7 +33,7 @@ use jiff::Timestamp;
 use jiff::fmt::rfc2822::{DateTimeParser, DateTimePrinter};
 
 use crate::SESSION_COOKIE;
-use crate::middlewares::context::{ANONYMOUS_COOKIE, Anonymous};
+use crate::middlewares::context::ANONYMOUS_COOKIE;
 use crate::middlewares::remember_me;
 use crate::middlewares::url_rewrite::host_forum;
 use crate::page_cache::PageKind;
@@ -233,8 +233,6 @@ fn respond(page: CachedPage, gzip: bool, conditional: &Conditional) -> Option<Re
     let headers = response.headers_mut();
     headers.insert(header::HeaderName::from_static("x-cache"), header::HeaderValue::from_static("hit"));
     validators(headers, &meta);
-
-    response.extensions_mut().insert(Anonymous);
 
     Some(response)
 }

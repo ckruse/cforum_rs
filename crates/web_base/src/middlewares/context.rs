@@ -88,9 +88,6 @@ pub struct LockNotice {
 #[derive(Debug, Clone)]
 pub struct Ctx(Arc<Inner>);
 
-#[derive(Debug, Clone, Copy)]
-pub struct Anonymous;
-
 impl Deref for Ctx {
     type Target = Inner;
 
@@ -312,9 +309,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
         }
     };
 
-    if anonymous {
-        response.extensions_mut().insert(Anonymous);
-    } else if let Some(own) = own_assets {
+    if !anonymous && let Some(own) = own_assets {
         response.extensions_mut().insert(own);
     }
 
