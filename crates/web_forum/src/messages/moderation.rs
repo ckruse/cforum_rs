@@ -251,6 +251,8 @@ pub struct FlagTpl {
     cancel_url: String,
     input: ReportInput,
     errors: FieldErrors,
+    max_length: i64,
+    max_url_length: usize,
 }
 
 impl FlagTpl {
@@ -281,6 +283,8 @@ fn flag_form(target: &FlagTarget, input: ReportInput, errors: FieldErrors) -> Fl
         reasons: Reason::ALL,
         action_url: target.action_url("flag"),
         cancel_url: target.message_url(),
+        max_length: target.ctx.settings.max_message_length.unwrap_or_default(),
+        max_url_length: moderation_queue::MAX_URL_LENGTH,
         ctx: target.ctx.clone(),
         input,
         errors,
@@ -300,9 +304,10 @@ pub async fn flag(
     Form(form): Form<FlagForm>,
 ) -> Result<Response, WebError> {
     let input = ReportInput::from(form);
+    let max_length = target.ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
     let mut conn = state.pool.acquire().await?;
 
-    match moderation_queue::report(target.message(), &input, &mut conn).await {
+    match moderation_queue::report(target.message(), &input, max_length, &mut conn).await {
         Ok(_) => {}
 
         Err(CoreError::Validation(errors)) => {

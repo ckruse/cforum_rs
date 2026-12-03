@@ -34,6 +34,7 @@ use crate::messages::{self, Message, MessageRef, MessageWithThread, deletion, no
 use crate::threads;
 
 pub const DEFAULT_ENTRIES_LIMIT: i64 = 50;
+pub const MAX_URL_LENGTH: usize = 2048;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize)]
 #[sqlx(type_name = "varchar", rename_all = "kebab-case")]
@@ -200,7 +201,7 @@ impl ReportInput {
     }
 }
 
-pub fn validate(input: &ReportInput) -> FieldErrors {
+pub fn validate(input: &ReportInput, max_length: usize) -> FieldErrors {
     let mut errors = FieldErrors::new();
 
     match input.reason() {
@@ -219,14 +220,32 @@ pub fn validate(input: &ReportInput) -> FieldErrors {
                 "Bitte geben Sie eine http(s)-URL an.",
                 "Bitte geben Sie eine gültige URL an.",
             );
+
+            validations::max_length(
+                &mut errors,
+                "duplicate_url",
+                Some(&input.duplicate_url),
+                MAX_URL_LENGTH,
+                "Die URL ist zu lang.",
+            );
         }
 
-        Some(Reason::Custom) => validations::required(
-            &mut errors,
-            "custom_reason",
-            Some(&input.custom_reason),
-            "Bitte geben Sie einen Grund an.",
-        ),
+        Some(Reason::Custom) => {
+            validations::required(
+                &mut errors,
+                "custom_reason",
+                Some(&input.custom_reason),
+                "Bitte geben Sie einen Grund an.",
+            );
+
+            validations::max_length(
+                &mut errors,
+                "custom_reason",
+                Some(&input.custom_reason),
+                max_length,
+                "Der Grund ist zu lang.",
+            );
+        }
 
         Some(_) => {}
         None => errors.add("reason", "Bitte wählen Sie einen Grund aus."),
@@ -235,8 +254,13 @@ pub fn validate(input: &ReportInput) -> FieldErrors {
     errors
 }
 
-pub async fn report(message: &Message, input: &ReportInput, db: &mut PgConnection) -> Result<Option<Entry>, CoreError> {
-    validate(input).into_result()?;
+pub async fn report(
+    message: &Message,
+    input: &ReportInput,
+    max_length: usize,
+    db: &mut PgConnection,
+) -> Result<Option<Entry>, CoreError> {
+    validate(input, max_length).into_result()?;
 
     let reason = input.reason().expect("validated reason");
     let mut tx = db.begin().await?;
@@ -601,9 +625,10 @@ pub async fn resolve(
     input: &ResolveInput,
     target: MessageRef<'_>,
     user: &SessionUser,
+    max_length: usize,
     db: &mut PgConnection,
 ) -> Result<Option<Effects>, CoreError> {
-    validate_resolution(input, usize::MAX).into_result()?;
+    validate_resolution(input, max_length).into_result()?;
 
     let Some(action) = input.action() else {
         return Err(CoreError::Forbidden);

@@ -19,9 +19,9 @@
       {%- endfor %}
     </fieldset>
 
-    {{ form::text_field("duplicate_url", "URL des Original-Beitrags", input.duplicate_url, "url", 0, "", false, "wird nur bei „Duplikat“ verwendet", "") }}
+    {{ form::text_field("duplicate_url", "URL des Original-Beitrags", input.duplicate_url, "url", max_url_length, "", false, "wird nur bei „Duplikat“ verwendet", "") }}
 
-    {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", "wird nur bei „sonstiger Grund“ verwendet", "") }}
+    {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", "wird nur bei „sonstiger Grund“ verwendet", "maxlength=\"" ~ max_length ~ "\"") }}
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Beitrag melden</button>

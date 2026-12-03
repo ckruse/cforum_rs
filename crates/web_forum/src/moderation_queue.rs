@@ -283,7 +283,8 @@ pub async fn update(
 
     let mut conn = state.pool.acquire().await?;
 
-    let Some(effects) = moderation_queue::resolve(&item.entry, &input, target, &user, &mut conn).await? else {
+    let Some(effects) = moderation_queue::resolve(&item.entry, &input, target, &user, max_length, &mut conn).await?
+    else {
         session.insert("flash", ALREADY_SOLVED).await?;
         return Ok(Redirect::to(&entry_url).into_response());
     };

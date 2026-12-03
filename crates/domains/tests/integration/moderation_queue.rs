@@ -22,6 +22,8 @@ use cf_fixtures::{MessageBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+const MAX_LENGTH: usize = 12_288;
+
 fn input(reason: &str, custom_reason: &str) -> ReportInput {
     ReportInput {
         reason: reason.to_owned(),
@@ -62,14 +64,14 @@ async fn same_reason_only_counts(db: PgPool) {
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let first = moderation_queue::report(&message, &input("spam", ""), &mut conn)
+    let first = moderation_queue::report(&message, &input("spam", ""), MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     assert!(first.is_some());
 
     clear(message.message_id, &db).await;
 
-    let second = moderation_queue::report(&message, &input("spam", ""), &mut conn)
+    let second = moderation_queue::report(&message, &input("spam", ""), MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     assert_eq!(second, None);
@@ -82,12 +84,12 @@ async fn new_reason_reopens_cleared_entry(db: PgPool) {
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let first = moderation_queue::report(&message, &input("spam", ""), &mut conn)
+    let first = moderation_queue::report(&message, &input("spam", ""), MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     clear(message.message_id, &db).await;
 
-    let second = moderation_queue::report(&message, &input("custom", "Werbung"), &mut conn)
+    let second = moderation_queue::report(&message, &input("custom", "Werbung"), MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     assert_eq!(second.map(|e| e.moderation_queue_entry_id), first.map(|e| e.moderation_queue_entry_id));
@@ -100,7 +102,20 @@ async fn invalid_reports_are_rejected(db: PgPool) {
     let message = MessageBuilder::new().thread(&thread).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    let result = moderation_queue::report(&message, &input("custom", ""), &mut conn).await;
+    let result = moderation_queue::report(&message, &input("custom", ""), MAX_LENGTH, &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))));
+    assert_eq!(entries(&db).await, 0);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn too_long_custom_reasons_are_rejected(db: PgPool) {
+    let thread = ThreadBuilder::new().create(&db).await;
+    let message = MessageBuilder::new().thread(&thread).create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+    let reason = "a".repeat(MAX_LENGTH + 1);
+
+    let result = moderation_queue::report(&message, &input("custom", &reason), MAX_LENGTH, &mut conn).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))));
     assert_eq!(entries(&db).await, 0);
@@ -116,7 +131,7 @@ async fn list_entries_filters_forums_and_open_state(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
     for message in [&open, &solved, &other] {
-        moderation_queue::report(message, &input("spam", ""), &mut conn)
+        moderation_queue::report(message, &input("spam", ""), MAX_LENGTH, &mut conn)
             .await
             .unwrap();
     }
@@ -165,7 +180,7 @@ async fn resolve_solves_only_once_and_audits(db: PgPool) {
         .unwrap();
     let mut conn = db.acquire().await.unwrap();
 
-    let entry = moderation_queue::report(&message, &input("spam", ""), &mut conn)
+    let entry = moderation_queue::report(&message, &input("spam", ""), MAX_LENGTH, &mut conn)
         .await
         .unwrap()
         .unwrap();
@@ -181,12 +196,12 @@ async fn resolve_solves_only_once_and_audits(db: PgPool) {
         message: &message,
     };
 
-    let first = moderation_queue::resolve(&entry, &resolution, target, &session_user, &mut conn)
+    let first = moderation_queue::resolve(&entry, &resolution, target, &session_user, MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     assert!(first.is_some());
 
-    let second = moderation_queue::resolve(&entry, &resolution, target, &session_user, &mut conn)
+    let second = moderation_queue::resolve(&entry, &resolution, target, &session_user, MAX_LENGTH, &mut conn)
         .await
         .unwrap();
     assert!(second.is_none());

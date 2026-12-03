@@ -27,6 +27,8 @@ use cf_jobs::{WorkerError, WorkerJob};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+const MAX_LENGTH: usize = 12_288;
+
 fn mail(to_email: &str) -> Mail {
     Mail {
         to_name: "Luke".to_owned(),
@@ -95,7 +97,7 @@ async fn moderation_mailer_enqueues_one_mail_per_moderator(pool: PgPool) {
         ..ReportInput::default()
     };
     let mut conn = pool.acquire().await.unwrap();
-    let entry = moderation_queue::report(&message, &input, &mut conn)
+    let entry = moderation_queue::report(&message, &input, MAX_LENGTH, &mut conn)
         .await
         .unwrap()
         .expect("entry should be created");
