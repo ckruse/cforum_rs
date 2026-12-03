@@ -115,3 +115,29 @@ async fn hiding_answers_json_requests_without_flash(pool: PgPool) {
     let body: serde_json::Value = serde_json::from_str(&super::body_text(response).await).unwrap();
     assert!(body["message"].is_string(), "missing message in {body}");
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn hiding_archived_threads_is_forbidden(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .slug("hiding")
+        .standard_permission(PermissionType::Read)
+        .create(&pool)
+        .await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/17/archived")
+        .archived(true)
+        .create(&pool)
+        .await;
+    let user = UserBuilder::new().create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = super::post_as(&app, &user, "/hiding/2024/nov/17/archived/hide", &[]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    let hidden: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM invisible_threads")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(0, hidden);
+}

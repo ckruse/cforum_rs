@@ -165,6 +165,10 @@ pub async fn delete(
 
 #[debug_handler(state = AppState)]
 pub async fn no_answer_confirm(target: ModerateTarget) -> Result<Response, WebError> {
+    if target.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     Ok(no_answer_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
 }
 
@@ -177,6 +181,10 @@ pub async fn no_answer(
     target: ModerateTarget,
     Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
+    if target.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     let reason = match public_reason(&form) {
         Ok(reason) => reason,
         Err(errors) => {
@@ -205,6 +213,10 @@ pub async fn answer(
     target: ModerateTarget,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
+    if target.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     let mut conn = state.pool.acquire().await?;
     no_answer::allow(target.message_ref(), user.user_id, &mut conn)
         .await?

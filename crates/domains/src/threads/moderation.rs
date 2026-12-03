@@ -80,7 +80,7 @@ pub async fn forbid_archive(
 }
 
 pub fn offers_no_archive(thread: &Thread, message: &Message) -> bool {
-    message.parent_id.is_none() && !thread.flags.no_archive
+    message.parent_id.is_none() && !thread.archived && !thread.flags.no_archive
 }
 
 pub(crate) async fn forbid_archive_for_root(

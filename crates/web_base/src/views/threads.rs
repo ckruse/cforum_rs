@@ -209,7 +209,8 @@ impl<'a> ThreadListBuilder<'a> {
         let settings = &self.ctx.settings;
         let tree = thread.tree(settings.sort_messages.unwrap_or(SortOrder::Ascending))?;
 
-        let open = self.ctx.current_user.is_none()
+        let open = thread.archived
+            || self.ctx.current_user.is_none()
             || self.ctx.view_all_active()
             || tree::is_open(
                 thread.open_state,
@@ -256,7 +257,7 @@ impl<'a> ThreadListBuilder<'a> {
 
         if self.ctx.view_all_in(thread.forum_id) {
             root.thread_actions = admin_thread_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, thread);
-        } else if self.ctx.current_user.is_some() {
+        } else if self.ctx.current_user.is_some() && !thread.archived {
             let toggle = if opts.is_some_and(|o| o.mode == StandardView::ThreadView) {
                 None
             } else {
@@ -494,6 +495,16 @@ pub fn thread_actions(
 }
 
 pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Forum>, thread: &Thread) -> Vec<Action> {
+    let move_action = Action::get(
+        paths::thread_action_url(config, flags, forum, thread, "move"),
+        "Bewege diesen Thread in ein anderes Forum.",
+        "svg-move-thread",
+    );
+
+    if thread.archived {
+        return vec![move_action];
+    }
+
     vec![
         if thread.sticky {
             Action::post(
@@ -508,11 +519,7 @@ pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Fo
                 "svg-sticky",
             )
         },
-        Action::get(
-            paths::thread_action_url(config, flags, forum, thread, "move"),
-            "Bewege diesen Thread in ein anderes Forum.",
-            "svg-move-thread",
-        ),
+        move_action,
         if thread.flags.no_archive {
             Action::post(
                 paths::thread_action_url(config, flags, forum, thread, "do-archive"),
@@ -552,7 +559,7 @@ pub fn message_actions(
         )
     }];
 
-    if !parent_subscribed {
+    if !thread.archived && !parent_subscribed {
         actions.push(if message.is_subscribed {
             Action::post(
                 paths::message_action_url(config, flags, forum, thread, message.message_id, "unsubscribe"),
@@ -594,6 +601,10 @@ pub fn admin_message_actions(
         "diesen Beitrag löschen",
         "svg-delete",
     ));
+
+    if thread.archived {
+        return actions;
+    }
 
     actions.push(if message.flags.no_answer() {
         Action::post(

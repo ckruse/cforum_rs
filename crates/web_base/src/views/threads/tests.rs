@@ -257,6 +257,32 @@ fn admin_message_actions_depend_on_message() {
 }
 
 #[test]
+fn admin_thread_actions_for_archived_threads_only_move() {
+    let config = cf_fixtures::config();
+    let mut thread = thread(true, true);
+    thread.archived = true;
+
+    let actions = admin_thread_actions(&config, &UrlFlags::default(), None, &thread);
+
+    assert_eq!(vec!["http://localhost:4001/all/2026/jan/01/foo/move"], urls(&actions));
+}
+
+#[test]
+fn message_actions_for_archived_threads_only_interesting() {
+    let config = cf_fixtures::config();
+    let mut thread = thread(false, false);
+    thread.archived = true;
+    let mut msg = message(None, None, 0, 0);
+    msg.parent_id = Some(7);
+
+    let actions = message_actions(&config, &UrlFlags::default(), None, &thread, &msg, false);
+    assert_eq!(vec!["http://localhost:4001/all/2026/jan/01/foo/1/interesting"], urls(&actions));
+
+    let actions = admin_message_actions(&config, &UrlFlags::default(), None, &thread, &msg);
+    assert_eq!(vec!["http://localhost:4001/all/2026/jan/01/foo/1/delete"], urls(&actions));
+}
+
+#[test]
 fn action_urls_carry_url_flags() {
     let config = cf_fixtures::config();
     let thread = thread(false, false);
