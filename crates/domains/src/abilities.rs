@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::CoreError;
 use sqlx::PgConnection;
 
 use crate::accounts::{SessionUser, SessionUserTrait};
@@ -48,22 +49,19 @@ pub async fn access_forum<T: SessionUserTrait>(
     forum: &Forum,
     access: Access,
     db: &mut PgConnection,
-) -> bool {
+) -> Result<bool, CoreError> {
     if admin(user) {
-        return true;
+        return Ok(true);
     }
 
     let Some(user) = user else {
-        return decide(forum, access, false, false, &[]);
+        return Ok(decide(forum, access, false, false, &[]));
     };
 
-    let Ok(permissions) = user.permissions(db).await else {
-        return false;
-    };
+    let permissions = user.permissions(db).await?;
+    let moderator = user.is_global_moderator(db).await?;
 
-    let moderator = user.is_global_moderator(db).await.unwrap_or(false);
-
-    decide(forum, access, true, moderator, &granted(forum, &permissions))
+    Ok(decide(forum, access, true, moderator, &granted(forum, &permissions)))
 }
 
 pub fn session_access_forum(user: Option<&SessionUser>, forum: &Forum, access: Access) -> bool {

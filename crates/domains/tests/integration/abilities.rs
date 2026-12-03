@@ -92,10 +92,14 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
 
 async fn accesses<T: SessionUserTrait>(user: Option<&T>, forum: &Forum, conn: &mut PgConnection) -> [bool; 4] {
     [
-        abilities::access_forum(user, forum, Access::Read, conn).await,
-        abilities::access_forum(user, forum, Access::Answer, conn).await,
-        abilities::access_forum(user, forum, Access::Write, conn).await,
-        abilities::access_forum(user, forum, Access::Moderate, conn).await,
+        abilities::access_forum(user, forum, Access::Read, conn).await.unwrap(),
+        abilities::access_forum(user, forum, Access::Answer, conn)
+            .await
+            .unwrap(),
+        abilities::access_forum(user, forum, Access::Write, conn).await.unwrap(),
+        abilities::access_forum(user, forum, Access::Moderate, conn)
+            .await
+            .unwrap(),
     ]
 }
 
@@ -212,17 +216,19 @@ impl SessionUserTrait for FailingUser {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn denies_access_when_user_data_cannot_be_loaded(db: PgPool) {
+async fn fails_when_user_data_cannot_be_loaded(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let forum = forum(1, PermissionType::Read);
 
-    let user = FailingUser { permissions_fail: true };
-    assert_eq!(NOTHING, accesses(Some(&user), &forum, &mut conn).await);
+    for permissions_fail in [true, false] {
+        let user = FailingUser { permissions_fail };
 
-    let user = FailingUser {
-        permissions_fail: false,
-    };
-    assert_eq!(READ, accesses(Some(&user), &forum, &mut conn).await);
+        assert!(
+            abilities::access_forum(Some(&user), &forum, Access::Read, &mut conn)
+                .await
+                .is_err()
+        );
+    }
 }
 
 fn session_accesses(user: Option<&SessionUser>, forum: &Forum) -> [bool; 4] {
