@@ -2,8 +2,8 @@
   .selflinks-nav {
     background: var(--header-bar)
       linear-gradient(to right, var(--header-bar-start), var(--header-bar));
-    border-block-start: 1px solid #0070a2;
-    border-block-end: 3px double white;
+    border-block-start: 1px solid var(--header-bar-border);
+    border-block-end: 3px double var(--on-header-bar);
     min-height: 2em;
     line-height: 2;
   }
@@ -19,7 +19,7 @@
 
   .selflinks a {
     display: inline-block;
-    color: #fff;
+    color: var(--on-header-bar);
 
     &:hover,
     &:active {
@@ -27,7 +27,7 @@
     }
 
     &:focus-visible {
-      outline-color: #fff;
+      outline-color: var(--on-header-bar);
       box-shadow: none;
     }
   }
@@ -422,8 +422,8 @@ main h1 {
     padding-inline: 2em;
     background: var(--header-bar)
       linear-gradient(to right, var(--header-bar-start), var(--header-bar));
-    border-block-start: 1px solid #0070a2;
-    border-block-end: 3px double white;
+    border-block-start: 1px solid var(--header-bar-border);
+    border-block-end: 3px double var(--on-header-bar);
 
     .selflinks-nav {
       min-height: 2.25em;
@@ -450,16 +450,16 @@ main h1 {
     a,
     button,
     .new a {
-      color: #fff;
+      color: var(--on-header-bar);
 
       &:hover,
       &:active {
-        color: #fff;
+        color: var(--on-header-bar);
         text-decoration: underline;
       }
 
       &:focus-visible {
-        outline-color: #fff;
+        outline-color: var(--on-header-bar);
         box-shadow: none;
       }
     }
@@ -503,7 +503,7 @@ main h1 {
 
     .score,
     .count {
-      color: #fff;
+      color: var(--on-header-bar);
     }
 
     .new .count {

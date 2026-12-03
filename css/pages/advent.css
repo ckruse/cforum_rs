@@ -4,8 +4,6 @@
 
 .cf-advent-calendar,
 .cf-advent-editor {
-  --advent-color: #942911;
-  --advent-on-color: white;
   --advent-day-size: 2.2rem;
 }
 
@@ -16,14 +14,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media screen and (prefers-color-scheme: dark) {
-  .cf-advent-calendar,
-  .cf-advent-editor {
-    --advent-color: #ff9b85;
-    --advent-on-color: #1c2023;
-  }
 }
 
 .cf-advent-day {

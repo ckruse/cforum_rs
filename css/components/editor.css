@@ -80,12 +80,12 @@ cf-editor.enhanced {
 
     > .cf-editor-help {
       font-weight: bold;
-      color: #c32e04;
-      background: #feebe6;
+      color: var(--editor-help);
+      background: var(--editor-help-background);
     }
 
     > .cf-editor-help:hover {
-      border-color: #c32e04;
+      border-color: var(--editor-help);
     }
   }
 
@@ -311,15 +311,6 @@ cf-tag-input.enhanced {
 @media (prefers-color-scheme: dark) {
   cf-editor .cf-editor-toolbar img {
     filter: invert(1);
-  }
-
-  cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help {
-    color: #ffb39e;
-    background: #4a2219;
-  }
-
-  cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help:hover {
-    border-color: #ffb39e;
   }
 }
 

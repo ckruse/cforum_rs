@@ -11,6 +11,8 @@
   --grey-background: #f1f3f4;
   --header-bar: #2d6886;
   --header-bar-start: #3a7d9b;
+  --header-bar-border: #0070a2;
+  --on-header-bar: white;
   --motd-heading: #2d6886;
   --primary: #337ab7;
   --primary-hover: #286090;
@@ -45,6 +47,11 @@
   --plate-fg: white;
   --active-posting: #006da3;
   --active-posting-background: #e8f4fa;
+  --new-marker: #df6c20;
+  --editor-help: #c32e04;
+  --editor-help-background: #feebe6;
+  --advent-color: #942911;
+  --advent-on-color: white;
   --font: "Source Sans Pro", "Segoe UI", Calibri, sans-serif;
   --monospace: "Source Code Pro", Consolas, monospace;
   --content-width: 45em;
@@ -108,50 +115,10 @@
     --plate-fg: #1c2023;
     --active-posting: #5cc8f5;
     --active-posting-background: #173343;
-  }
-}
-
-@supports (color: light-dark(black, white)) {
-  :root {
-    --foreground: light-dark(#222, #f2f2f2);
-    --background: light-dark(white, #1c2023);
-    --link: light-dark(#2070bf, #4f9ad8);
-    --nav-link: light-dark(#2070bf, #84bdf4);
-    --active-link: light-dark(#990909, #ffa2a2);
-    --muted: light-dark(#5f6b73, #9caeb9);
-    --border: light-dark(#c4d4da, #52636b);
-    --grey-border: light-dark(#767676, #8b9da6);
-    --grey-background: light-dark(#f1f3f4, #282e32);
-    --header-bar: light-dark(#2d6886, #234a5c);
-    --header-bar-start: light-dark(#3a7d9b, #2f6680);
-    --motd-heading: light-dark(#2d6886, #84bdf4);
-    --focus: light-dark(#2070bf, #84bdf4);
-    --input-focus: light-dark(#2070bf, #84bdf4);
-    --invalid: light-dark(#c82333, #ff6b7a);
-    --error: light-dark(#721c24, #ffb9bf);
-    --error-background: light-dark(#f8d7da, #48232a);
-    --error-border: light-dark(#f5c6cb, #8a3a44);
-    --warning: light-dark(#856404, #ffe08a);
-    --warning-background: light-dark(#fff3cd, #4a3c10);
-    --success: light-dark(#155724, #a0eab0);
-    --success-background: light-dark(#d4edda, #203b2a);
-    --success-border: light-dark(#c3e6cb, #3c6b4a);
-    --alert-shadow: light-dark(#666, black);
-    --sticky: light-dark(#a00, #ff8a8a);
-    --online: light-dark(#18803a, #4ade80);
-    --thread-border: light-dark(#d5d5d5, #52636b);
-    --thread-accent: light-dark(#2070bf, #84bdf4);
-    --thread-author: light-dark(#526878, #afc5d1);
-    --thread-tag: light-dark(#e6f2f7, #243d49);
-    --thread-tag-on-grey: light-dark(#dbeaf1, #243d49);
-    --thread-tag-fg-on-grey: light-dark(#1f5a7a, #a8d4ea);
-    --thread-tag-fg: light-dark(#24668a, #a8d4ea);
-    --thread-tag-border: light-dark(#6fa3bf, #4a7488);
-    --thread-self: light-dark(#b02a04, #ffad9b);
-    --thread-highlight: light-dark(#4d6b12, #bdd886);
-    --plate-fg: light-dark(white, #1c2023);
-    --active-posting: light-dark(#006da3, #5cc8f5);
-    --active-posting-background: light-dark(#e8f4fa, #173343);
+    --editor-help: #ffb39e;
+    --editor-help-background: #4a2219;
+    --advent-color: #ff9b85;
+    --advent-on-color: #1c2023;
   }
 }
 
@@ -204,28 +171,5 @@
     --tok-keyword: #6fd0f2;
     --tok-function: #ff8aa6;
     --tok-regex: #ffad5c;
-  }
-}
-
-@supports (color: light-dark(black, white)) {
-  :root {
-    --posting-background: light-dark(#f4f7fa, #232a2f);
-    --quote: light-dark(#5e5e5e, #b4b4b4);
-    --code-fg: light-dark(#0000c0, #b4ccff);
-    --code-background: light-dark(white, #15181a);
-    --code-border: light-dark(#8a9da8, #52636b);
-    --deleted: light-dark(#8b0000, #ff9a9a);
-    --good-fg: light-dark(#2f5f30, #b5e6b6);
-    --good-background: light-dark(#dff0d8, #1f3a22);
-    --bad-fg: light-dark(#8f3634, #ffb3b1);
-    --bad-background: light-dark(#f2dede, #45201f);
-    --tok-comment: light-dark(#5c6b7a, #9aa9b8);
-    --tok-punctuation: light-dark(#6b6b6b, #b0b0b0);
-    --tok-property: light-dark(#905, #ff8fc0);
-    --tok-selector: light-dark(#4d7300, #b5e05a);
-    --tok-operator: light-dark(#80592b, #e6b673);
-    --tok-keyword: light-dark(#0a6a99, #6fd0f2);
-    --tok-function: light-dark(#b52548, #ff8aa6);
-    --tok-regex: light-dark(#a85200, #ffad5c);
   }
 }
