@@ -380,10 +380,27 @@ pub fn limit_depth<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
     }
 }
 
-fn flatten<'a>(arena: &'a Arena<'a>, node: Node<'a>) {
+pub fn paragraphs_only<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
+    let blocks = root
+        .children()
+        .filter(|n| !matches!(n.data().value, NodeValue::Paragraph))
+        .collect::<Vec<_>>();
+
+    for block in blocks {
+        let paragraph = arena.alloc(AstNode::from(NodeValue::Paragraph));
+        let text =
+            arena.alloc(AstNode::from(NodeValue::Text(text_content(block.descendants()).trim_end().to_owned().into())));
+
+        paragraph.append(text);
+        block.insert_before(paragraph);
+        block.detach();
+    }
+}
+
+fn text_content<'a>(nodes: impl Iterator<Item = Node<'a>>) -> String {
     let mut text = String::new();
 
-    for descendant in node.descendants().skip(1) {
+    for descendant in nodes {
         match &descendant.data().value {
             NodeValue::Text(literal) => text.push_str(literal),
             NodeValue::Code(code) => text.push_str(&code.literal),
@@ -391,9 +408,16 @@ fn flatten<'a>(arena: &'a Arena<'a>, node: Node<'a>) {
             NodeValue::HtmlInline(html) => text.push_str(html),
             NodeValue::CodeBlock(code) => text.push_str(&code.literal),
             NodeValue::SoftBreak | NodeValue::LineBreak => text.push('\n'),
+            NodeValue::TableCell if !text.is_empty() && !text.ends_with(char::is_whitespace) => text.push(' '),
             _ => {}
         }
     }
+
+    text
+}
+
+fn flatten<'a>(arena: &'a Arena<'a>, node: Node<'a>) {
+    let text = text_content(node.descendants().skip(1));
 
     while let Some(child) = node.first_child() {
         child.detach();

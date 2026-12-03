@@ -92,10 +92,11 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
 
     if let Some(signature) = signature {
         let signature = protect::protect(&signature::inline_source(signature), config.html);
-        let root = parse_document(&arena, &signature, &options);
+        let root = parse_document(&arena, &signature, &signature_options(config.html));
 
         ast::limit_depth(&arena, root);
         ast::postprocess(&arena, root);
+        ast::paragraphs_only(&arena, root);
         mentions::link(&arena, root, &sites);
         out.push_str("<div class=\"signature\">-- <br>\n");
 
@@ -112,6 +113,14 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
     renderer.footnotes(root, &mut out);
 
     out
+}
+
+fn signature_options(html: bool) -> Options<'static> {
+    let mut options = options(html);
+    options.extension.footnotes = false;
+    options.extension.inline_footnotes = false;
+
+    options
 }
 
 fn options(html: bool) -> Options<'static> {
