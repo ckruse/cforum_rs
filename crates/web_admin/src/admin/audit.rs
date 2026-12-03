@@ -22,11 +22,11 @@ use axum::debug_handler;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum_extra::extract::Query;
 use cf_core::time::{today, utc_midnight};
 use cf_core::validations::FieldErrors;
 use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::form::Form;
 use jiff::ToSpan;
 use serde::Deserialize;
 
@@ -147,7 +147,7 @@ pub async fn index(
     ctx: Ctx,
     vopts: ViewOptions,
     _: Admin,
-    Query(params): Query<AuditParams>,
+    Form(params): Form<AuditParams>,
 ) -> Result<Response, WebError> {
     let Ok(page) = vopts.page() else {
         return Err(WebError::NotFound);
