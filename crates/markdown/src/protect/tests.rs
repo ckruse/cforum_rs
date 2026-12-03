@@ -44,4 +44,5 @@ fn replaces_single_tildes() {
 #[test]
 fn restores_the_markers() {
     assert_eq!(restore(&protect("<b> &amp; ~a~", false)), "<b> &amp; ~a~");
+    assert_eq!(restore(&protect("\u{2425} \u{2426} \u{2421}", false)), "\u{2425} \u{2426} \u{2421}");
 }

@@ -56,6 +56,7 @@ fn passes_html_through_for_blog_articles() {
     let config = Config { html: true, ..config() };
 
     assert_eq!(render("<b>a</b> &amp;", &config, None, &[]), "<p><b>a</b> &amp;</p>\n");
+    assert_eq!(render("<a href=\"/~u\">x</a>", &config, None, &[]), "<p><a href=\"/~u\">x</a></p>\n");
 }
 
 #[test]

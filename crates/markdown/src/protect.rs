@@ -16,9 +16,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-pub const AMP: char = '\u{2425}';
-pub const LT: char = '\u{2426}';
-pub const TILDE: char = '\u{2421}';
+const PUNCTUATION: &[u8] = b"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+const HIDDEN_START: u32 = 0xFDD0;
+
+pub const AMP: char = hide('&');
+pub const LT: char = hide('<');
+pub const TILDE: char = hide('~');
 
 #[cfg(test)]
 mod tests;
@@ -63,21 +66,49 @@ pub fn protect(text: &str, html: bool) -> String {
     out
 }
 
-pub fn restore(text: &str) -> std::borrow::Cow<'_, str> {
-    if !text.contains([AMP, LT, TILDE]) {
+pub const fn hide(c: char) -> char {
+    let mut i = 0;
+
+    while i < PUNCTUATION.len() {
+        if PUNCTUATION[i] as char == c {
+            return match char::from_u32(HIDDEN_START + i as u32) {
+                Some(hidden) => hidden,
+                None => c,
+            };
+        }
+
+        i += 1;
+    }
+
+    c
+}
+
+fn unhide(c: char) -> char {
+    (c as u32)
+        .checked_sub(HIDDEN_START)
+        .and_then(|i| PUNCTUATION.get(i as usize))
+        .map_or(c, |&b| b as char)
+}
+
+pub fn sanitize(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.chars().any(is_noncharacter) {
         return std::borrow::Cow::Borrowed(text);
     }
 
-    std::borrow::Cow::Owned(
-        text.chars()
-            .map(|c| match c {
-                AMP => '&',
-                LT => '<',
-                TILDE => '~',
-                c => c,
-            })
-            .collect(),
-    )
+    std::borrow::Cow::Owned(text.chars().filter(|&c| !is_noncharacter(c)).collect())
+}
+
+fn is_noncharacter(c: char) -> bool {
+    let c = c as u32;
+    (0xFDD0..=0xFDEF).contains(&c) || c & 0xFFFE == 0xFFFE
+}
+
+pub fn restore(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.chars().any(is_noncharacter) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+
+    std::borrow::Cow::Owned(text.chars().map(unhide).collect())
 }
 
 fn is_autolink(text: &str) -> bool {

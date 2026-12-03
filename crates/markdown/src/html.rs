@@ -195,7 +195,7 @@ impl<'c> Renderer<'c> {
 
             NodeValue::HtmlBlock(html) => {
                 if self.config.html {
-                    out.push_str(&html.literal);
+                    out.push_str(&restore(&html.literal));
                 } else {
                     out.push_str("<p>");
                     out.push_str(&escape(html.literal.trim_end()));
@@ -376,7 +376,7 @@ impl<'c> Renderer<'c> {
 
             NodeValue::HtmlInline(html) => {
                 if self.config.html {
-                    out.push_str(&html);
+                    out.push_str(&restore(&html));
                 } else {
                     out.push_str(&escape(&html));
                 }
