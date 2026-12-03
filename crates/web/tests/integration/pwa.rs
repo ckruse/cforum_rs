@@ -42,19 +42,6 @@ async fn serves_web_app_manifest(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn serves_offline_page(pool: PgPool) {
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/offline").send(&app.router).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains("<h1>Sie sind offline</h1>"));
-    assert!(!body.contains("data-user-id"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn layout_links_manifest(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/login").send(&app.router).await;

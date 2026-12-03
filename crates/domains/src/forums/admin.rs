@@ -51,7 +51,6 @@ pub const RESERVED_SLUGS: &[&str] = &[
     "moderation",
     "my",
     "notifications",
-    "offline",
     "passwords",
     "push",
     "register",
