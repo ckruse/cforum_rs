@@ -142,7 +142,8 @@
   }
 
   #user-not-signed-in {
-    color: var(--muted);
+    color: var(--on-header-bar);
+    opacity: 0.85;
   }
 }
 
