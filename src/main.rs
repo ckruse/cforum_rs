@@ -40,6 +40,11 @@ async fn main() -> anyhow::Result<()> {
 
     cf_web::assets::check(&state.config)?;
 
+    match cf_domains::page_cache::current_release().await {
+        Ok(release) => state.page_cache.invalidate_on_release(&release).await,
+        Err(error) => tracing::warn!(?error, "could not determine release, page cache kept"),
+    }
+
     let (caching_store, pg_store) = cf_web::setup_session_stores(&state.pool)?;
     let cleanup = tokio::spawn(async move {
         let result = pg_store

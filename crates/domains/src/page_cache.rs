@@ -44,6 +44,7 @@ const ETAG_LEN: usize = 16;
 const HEADER_LEN: usize = MAGIC.len() + 1 + 8 + 8 + 4 + ETAG_LEN + 2;
 
 const SITE_ROOTS: [&str; 2] = ["forum", "blog"];
+const RELEASE_MARKER: &str = ".release";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Site {
@@ -172,6 +173,24 @@ pub fn etag(body: &[u8]) -> [u8; ETAG_LEN] {
     etag.copy_from_slice(&digest[..ETAG_LEN]);
 
     etag
+}
+
+pub async fn current_release() -> io::Result<String> {
+    let mut file = tokio::fs::File::open(std::env::current_exe()?).await?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0; 64 * 1024];
+
+    loop {
+        let read = file.read(&mut buf).await?;
+
+        if read == 0 {
+            break;
+        }
+
+        hasher.update(&buf[..read]);
+    }
+
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 pub fn encode(page: &CachedPage) -> Option<Vec<u8>> {
@@ -507,6 +526,29 @@ impl PageCache {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                 Err(e) => tracing::warn!(error = ?e, dir = %dir.display(), "could not invalidate page cache"),
             }
+        }
+    }
+
+    pub async fn invalidate_on_release(&self, release: &str) {
+        let marker = self.dir.join(RELEASE_MARKER);
+
+        if tokio::fs::read_to_string(&marker)
+            .await
+            .is_ok_and(|stored| stored == release)
+        {
+            return;
+        }
+
+        tracing::info!(release, "new release, invalidated page cache");
+        self.invalidate_all().await;
+
+        let written = match tokio::fs::create_dir_all(&self.dir).await {
+            Ok(()) => tokio::fs::write(&marker, release).await,
+            Err(e) => Err(e),
+        };
+
+        if let Err(e) = written {
+            tracing::warn!(error = ?e, file = %marker.display(), "could not write page cache release marker");
         }
     }
 
