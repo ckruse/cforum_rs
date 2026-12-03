@@ -61,6 +61,7 @@ export const setupNestedFold = (): void => {
 
   for (const posting of nested.querySelectorAll(postingSelector)) addButton(posting);
   const label = allButton(nested);
+  nested.classList.add("enhanced");
 
   const follow = (): void => {
     const target = hashTarget(nested);
