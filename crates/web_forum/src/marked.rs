@@ -21,9 +21,9 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::State;
 use axum::response::IntoResponse;
-use axum_extra::extract::Query;
 use cf_domains::messages::{self, MarkedList};
 use cf_domains::{AppState, paths as domain_paths, tags, threads};
+use cf_web_base::form::Form;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
@@ -85,7 +85,7 @@ pub async fn interesting(
     ctx: Ctx,
     vopts: ViewOptions,
     CurrentUser(user): CurrentUser,
-    Query(params): Query<ListSearchParams>,
+    Form(params): Form<ListSearchParams>,
 ) -> Result<impl IntoResponse, WebError> {
     list(&state, ctx, &vopts, user.user_id, params, MarkedList::Interesting).await
 }
@@ -96,7 +96,7 @@ pub async fn subscriptions(
     ctx: Ctx,
     vopts: ViewOptions,
     CurrentUser(user): CurrentUser,
-    Query(params): Query<ListSearchParams>,
+    Form(params): Form<ListSearchParams>,
 ) -> Result<impl IntoResponse, WebError> {
     list(&state, ctx, &vopts, user.user_id, params, MarkedList::Subscribed).await
 }
