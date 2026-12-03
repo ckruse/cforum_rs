@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible\n        FROM events\n        WHERE event_id = $1\n        ",
+  "query": "\n        UPDATE events\n        SET name = $1, description = $2, location = $3,\n            maps_link = CASE WHEN $4 THEN NULL ELSE maps_link END,\n            start_date = $5, end_date = $6, visible = $7, latitude = $8, longitude = $9,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE event_id = $10\n        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude\n        ",
   "describe": {
     "columns": [
       {
@@ -90,10 +90,41 @@
             "name": "visible"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "latitude",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "latitude"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "longitude",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "longitude"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Date",
+        "Date",
+        "Bool",
+        "Float8",
+        "Float8",
         "Int8"
       ]
     },
@@ -105,8 +136,10 @@
       true,
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "58f63d26035bfdd102dcdb7816ebad4e1fb287c4726102356b5dbfda82a4c773"
+  "hash": "2e7e8c75362b4884721f8714699b6b2c19d4d9d0fca26af605fdf3e9e00c6e9f"
 }

@@ -24,8 +24,25 @@
     {{ form_fields::text_field("end_date", "End-Datum", data.end_date, "date", 0, "", true, "Format JJJJ-MM-TT", "") }}
     {{ form_fields::checkbox("visible", "Termin ist öffentlich sichtbar", visible(), "true", "false") }}
     {{ form_fields::textarea("description", "Beschreibung", data.description, "", "Markdown wie in Beiträgen.", "rows=\"8\" required") }}
-    {{ form_fields::text_field("location", "Ort", data.location, "text", 255, "", false, "", "autocomplete=\"off\"") }}
-    {{ form_fields::text_field("maps_link", "Karten-Link", data.maps_link, "url", 0, "", false, "Optional. Ohne Link wird der Ort auf OpenStreetMap gesucht.", "autocomplete=\"off\" inputmode=\"url\"") }}
+
+    <fieldset class="cf-event-place" data-event-geocoder data-location-field="{{ field_id("location") }}" data-latitude-field="{{ field_id("latitude") }}" data-longitude-field="{{ field_id("longitude") }}">
+      <legend>Ort und Karte</legend>
+
+      {{ form_fields::text_field("location", "Ort", data.location, "text", 255, "", false, "", "autocomplete=\"off\"") }}
+      <div class="cf-event-geocoder" data-event-geocoder-results></div>
+
+      <p class="help">Ohne Koordinaten zeigt die Terminseite keine eingebettete Karte.</p>
+      <div class="cf-event-coordinates">
+        {{ form_fields::text_field("latitude", "Breitengrad", data.latitude, "text", 0, "", false, "In Dezimalgrad, z.B. 53,3671.", "autocomplete=\"off\" inputmode=\"decimal\"") }}
+        {{ form_fields::text_field("longitude", "Längengrad", data.longitude, "text", 0, "", false, "In Dezimalgrad, z.B. 7,2060.", "autocomplete=\"off\" inputmode=\"decimal\"") }}
+      </div>
+      <div data-event-geocoder-actions></div>
+
+      {%- if let Some(link) = legacy_map_link() %}
+      <p class="help">Alter Karten-Link: <a href="{{ link }}" rel="noopener">{{ link }}</a>. Bei vorhandenen Koordinaten wird er nicht mehr verwendet.</p>
+      {{ form_fields::checkbox("remove_maps_link", "Alten Karten-Link entfernen", remove_maps_link(), "true", "false") }}
+      {%- endif %}
+    </fieldset>
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Speichern</button>

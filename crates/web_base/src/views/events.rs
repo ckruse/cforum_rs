@@ -31,6 +31,13 @@ use crate::views::message::markdown_config;
 mod tests;
 
 const OSM_SEARCH: &str = "https://www.openstreetmap.org/search?query=";
+const OSM_MARKER_ZOOM: u8 = 16;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Coordinates {
+    pub latitude: f64,
+    pub longitude: f64,
+}
 
 #[derive(Debug)]
 pub struct TimeLabel {
@@ -56,6 +63,7 @@ pub struct EventView {
     pub end: Option<TimeLabel>,
     pub description: String,
     pub map_url: Option<String>,
+    pub coordinates: Option<Coordinates>,
 }
 
 #[derive(Debug)]
@@ -103,14 +111,29 @@ pub fn event_row(ctx: &Ctx, event: Event) -> EventRow {
     }
 }
 
-pub fn map_url(event: &Event) -> Option<String> {
-    let link = event
+pub fn coordinates(event: &Event) -> Option<Coordinates> {
+    Some(Coordinates {
+        latitude: event.latitude?,
+        longitude: event.longitude?,
+    })
+}
+
+pub fn legacy_map_link(event: &Event) -> Option<&str> {
+    event
         .maps_link
         .as_deref()
         .map(str::trim)
-        .filter(|link| link.starts_with("https://") || link.starts_with("http://"));
+        .filter(|link| link.starts_with("https://") || link.starts_with("http://"))
+}
 
-    if let Some(link) = link {
+pub fn map_url(event: &Event) -> Option<String> {
+    if let Some(Coordinates { latitude, longitude }) = coordinates(event) {
+        return Some(format!(
+            "https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map={OSM_MARKER_ZOOM}/{latitude}/{longitude}"
+        ));
+    }
+
+    if let Some(link) = legacy_map_link(event) {
         return Some(link.to_owned());
     }
 
@@ -130,6 +153,7 @@ pub fn event_view(ctx: &Ctx, event: Event) -> EventView {
 
     EventView {
         map_url: map_url(&event),
+        coordinates: coordinates(&event),
         name: event.name,
         visible: event.visible,
         location: event.location.filter(|location| !location.trim().is_empty()),

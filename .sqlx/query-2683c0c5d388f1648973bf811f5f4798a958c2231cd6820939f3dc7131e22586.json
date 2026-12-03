@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible\n        FROM events\n        WHERE visible\n        ORDER BY start_date DESC, event_id DESC\n        LIMIT $1 OFFSET $2\n        ",
+  "query": "\n        INSERT INTO events (name, description, location, start_date, end_date, visible, latitude, longitude,\n                            created_at, updated_at)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')\n        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude\n        ",
   "describe": {
     "columns": [
       {
@@ -90,12 +90,40 @@
             "name": "visible"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "latitude",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "latitude"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "longitude",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "longitude"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8",
-        "Int8"
+        "Text",
+        "Text",
+        "Text",
+        "Date",
+        "Date",
+        "Bool",
+        "Float8",
+        "Float8"
       ]
     },
     "nullable": [
@@ -106,8 +134,10 @@
       true,
       false,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "c1653febb2c982b36492af2db7f838e48718c66a705dc84bb4f0692212e40c14"
+  "hash": "2683c0c5d388f1648973bf811f5f4798a958c2231cd6820939f3dc7131e22586"
 }

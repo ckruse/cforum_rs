@@ -28,6 +28,7 @@ use crate::auditing::{self, Act, Auditable};
 
 const NAME_TAKEN: &str = "Es gibt bereits einen Termin mit diesem Namen!";
 const MAX_LENGTH: usize = 255;
+const COORDINATES_INCOMPLETE: &str = "Bitte geben Sie Breiten- und Längengrad an!";
 
 impl Auditable for Event {
     const RELATION: &'static str = "events";
@@ -46,7 +47,9 @@ pub struct EventData {
     pub name: String,
     pub description: String,
     pub location: String,
-    pub maps_link: String,
+    pub remove_maps_link: bool,
+    pub latitude: String,
+    pub longitude: String,
     pub start_date: String,
     pub end_date: String,
     pub visible: bool,
@@ -58,7 +61,9 @@ impl EventData {
             name: event.name.clone(),
             description: event.description.clone(),
             location: event.location.clone().unwrap_or_default(),
-            maps_link: event.maps_link.clone().unwrap_or_default(),
+            remove_maps_link: false,
+            latitude: event.latitude.map(|value| value.to_string()).unwrap_or_default(),
+            longitude: event.longitude.map(|value| value.to_string()).unwrap_or_default(),
             start_date: event.start_date.to_jiff().to_string(),
             end_date: event.end_date.to_jiff().to_string(),
             visible: event.visible,
@@ -144,7 +149,7 @@ pub async fn list_admin_events(
     let direction = if descending { "DESC" } else { "ASC" };
 
     let events = admin_events_query(term)?
-        .select("event_id, name, description, location, maps_link, start_date, end_date, visible")
+        .select("event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude")
         .order_by(sql::assert_sql_safe(format!("{} {direction} NULLS LAST", column.order_expr())))
         .order_by("event_id DESC")
         .limit(per_page)
@@ -160,7 +165,9 @@ struct ValidEvent<'a> {
     name: &'a str,
     description: &'a str,
     location: Option<&'a str>,
-    maps_link: Option<&'a str>,
+    remove_maps_link: bool,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
     start_date: Date,
     end_date: Date,
     visible: bool,
@@ -180,6 +187,46 @@ fn parse_date(errors: &mut FieldErrors, field: &str, value: &str) -> Option<Date
     Some(date)
 }
 
+fn parse_coordinate(errors: &mut FieldErrors, field: &str, value: &str, limit: f64, message: &str) -> Option<f64> {
+    let Ok(number) = value.replace(',', ".").parse::<f64>() else {
+        errors.add(field, "Bitte geben Sie eine Zahl an!");
+        return None;
+    };
+
+    if !number.is_finite() || number.abs() > limit {
+        errors.add(field, message);
+        return None;
+    }
+
+    Some(number)
+}
+
+fn parse_coordinates(errors: &mut FieldErrors, latitude: &str, longitude: &str) -> (Option<f64>, Option<f64>) {
+    match (latitude.is_empty(), longitude.is_empty()) {
+        (true, true) => (None, None),
+        (true, false) => {
+            errors.add("latitude", COORDINATES_INCOMPLETE);
+            (None, None)
+        }
+
+        (false, true) => {
+            errors.add("longitude", COORDINATES_INCOMPLETE);
+            (None, None)
+        }
+
+        (false, false) => (
+            parse_coordinate(errors, "latitude", latitude, 90.0, "Der Breitengrad muss zwischen -90 und 90 liegen!"),
+            parse_coordinate(
+                errors,
+                "longitude",
+                longitude,
+                180.0,
+                "Der Längengrad muss zwischen -180 und 180 liegen!",
+            ),
+        ),
+    }
+}
+
 fn optional(value: &str) -> Option<&str> {
     if value.is_empty() { None } else { Some(value) }
 }
@@ -189,7 +236,6 @@ fn validate(data: &EventData) -> Result<ValidEvent<'_>, CoreError> {
     let name = data.name.trim();
     let description = data.description.trim();
     let location = optional(data.location.trim());
-    let maps_link = optional(data.maps_link.trim());
 
     validations::required(&mut errors, "name", Some(name), "Bitte geben Sie einen Namen an!");
     validations::max_length(
@@ -207,14 +253,8 @@ fn validate(data: &EventData) -> Result<ValidEvent<'_>, CoreError> {
         MAX_LENGTH,
         "Der Ort darf höchstens 255 Zeichen lang sein!",
     );
-    validations::url_format(
-        &mut errors,
-        "maps_link",
-        maps_link,
-        "Der Karten-Link muss eine http(s)-Adresse sein!",
-        "Bitte geben Sie eine gültige Adresse an!",
-    );
 
+    let (latitude, longitude) = parse_coordinates(&mut errors, data.latitude.trim(), data.longitude.trim());
     let start_date = parse_date(&mut errors, "start_date", data.start_date.trim());
     let end_date = parse_date(&mut errors, "end_date", data.end_date.trim());
 
@@ -232,7 +272,9 @@ fn validate(data: &EventData) -> Result<ValidEvent<'_>, CoreError> {
         name,
         description,
         location,
-        maps_link,
+        remove_maps_link: data.remove_maps_link,
+        latitude,
+        longitude,
         start_date,
         end_date,
         visible: data.visible,
@@ -262,17 +304,19 @@ pub async fn create_event(data: &EventData, actor_id: i64, db: &mut PgConnection
     let event = sqlx::query_as!(
         Event,
         r#"
-        INSERT INTO events (name, description, location, maps_link, start_date, end_date, visible, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
-        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible
+        INSERT INTO events (name, description, location, start_date, end_date, visible, latitude, longitude,
+                            created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude
         "#,
         valid.name,
         valid.description,
         valid.location,
-        valid.maps_link,
         jiff_sqlx::Date::from(valid.start_date),
         jiff_sqlx::Date::from(valid.end_date),
-        valid.visible
+        valid.visible,
+        valid.latitude,
+        valid.longitude
     )
     .fetch_one(&mut *tx)
     .await
@@ -306,18 +350,22 @@ pub async fn update_event(
         Event,
         r#"
         UPDATE events
-        SET name = $1, description = $2, location = $3, maps_link = $4, start_date = $5, end_date = $6,
-            visible = $7, updated_at = NOW() AT TIME ZONE 'utc'
-        WHERE event_id = $8
-        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible
+        SET name = $1, description = $2, location = $3,
+            maps_link = CASE WHEN $4 THEN NULL ELSE maps_link END,
+            start_date = $5, end_date = $6, visible = $7, latitude = $8, longitude = $9,
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE event_id = $10
+        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude
         "#,
         valid.name,
         valid.description,
         valid.location,
-        valid.maps_link,
+        valid.remove_maps_link,
         jiff_sqlx::Date::from(valid.start_date),
         jiff_sqlx::Date::from(valid.end_date),
         valid.visible,
+        valid.latitude,
+        valid.longitude,
         event_id
     )
     .fetch_one(&mut *tx)
@@ -339,7 +387,7 @@ pub async fn delete_event(event_id: i64, actor_id: i64, db: &mut PgConnection) -
         r#"
         DELETE FROM events
         WHERE event_id = $1
-        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible
+        RETURNING event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude
         "#,
         event_id
     )

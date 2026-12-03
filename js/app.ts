@@ -11,6 +11,7 @@ import {
   citeVotingSelector,
   confirmButtonSelector,
   editorSelector,
+  eventGeocoderSelector,
   eventMapSelector,
   flagFormSelector,
   foldQuotesSelector,
@@ -79,6 +80,10 @@ if (document.querySelector(validatedFormSelector)) {
 
 if (document.querySelector(eventMapSelector)) {
   void import("./event-map").then(({ setupEventMaps }) => setupEventMaps());
+}
+
+if (document.querySelector(eventGeocoderSelector)) {
+  void import("./event-geocoder").then(({ setupEventGeocoders }) => setupEventGeocoders());
 }
 
 if (document.querySelector(confirmButtonSelector)) {
