@@ -34,8 +34,8 @@ use crate::error::WebError;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
-use crate::paths;
 use crate::spam::{self, FormCheck};
+use crate::{paths, robots};
 
 #[derive(Template, WebTemplate)]
 #[template(path = "passwords/new.html.j2")]
@@ -52,11 +52,14 @@ pub async fn new(ctx: Ctx, cookies: Cookies) -> Response {
 
     spam::PASSWORD_RESET.start(&cookies, &ctx.config);
 
-    New {
-        ctx,
-        title: "Passwort zurücksetzen",
-    }
-    .into_response()
+    (
+        robots::NOINDEX,
+        New {
+            ctx,
+            title: "Passwort zurücksetzen",
+        },
+    )
+        .into_response()
 }
 
 #[derive(Debug, Deserialize)]
@@ -147,13 +150,16 @@ pub async fn edit(
         return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
     };
 
-    Ok(Edit {
-        ctx,
-        title: "Passwort ändern",
-        token: data.token,
-        errors: FieldErrors::new(),
-    }
-    .into_response())
+    Ok((
+        robots::NOINDEX,
+        Edit {
+            ctx,
+            title: "Passwort ändern",
+            token: data.token,
+            errors: FieldErrors::new(),
+        },
+    )
+        .into_response())
 }
 
 #[derive(Debug, Deserialize)]

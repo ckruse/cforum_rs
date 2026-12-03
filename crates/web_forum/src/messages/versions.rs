@@ -30,6 +30,7 @@ use super::utils::{DeleteVersionTarget, VersionsTarget};
 use crate::error::WebError;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
+use crate::robots;
 use crate::views::message::versions::{StandView, stand_view};
 
 #[derive(Template, WebTemplate)]
@@ -65,13 +66,16 @@ pub async fn versions(State(state): State<AppState>, target: VersionsTarget) -> 
         })
         .collect();
 
-    Ok(VersionsTpl {
-        title: format!("Versions-Historie des Beitrags „{}“", message.subject),
-        message_url: target.message_url(),
-        stands,
-        ctx: ctx.clone(),
-    }
-    .into_response())
+    Ok((
+        robots::NOINDEX,
+        VersionsTpl {
+            title: format!("Versions-Historie des Beitrags „{}“", message.subject),
+            message_url: target.message_url(),
+            stands,
+            ctx: ctx.clone(),
+        },
+    )
+        .into_response())
 }
 
 #[derive(Debug, Deserialize)]

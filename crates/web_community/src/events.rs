@@ -37,6 +37,7 @@ use crate::helpers::{self, ConfirmInput, PageLink};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
+use crate::robots;
 use crate::spam::{self, FormCheck};
 use crate::view_options::ViewOptions;
 use crate::views::events::{AttendeeView, EventRow, EventView, attendee_count, attendee_view, event_row, event_view};
@@ -268,7 +269,7 @@ pub async fn new(
         spam::EVENT_ATTENDEE.start_at(&cookies, &ctx.config, &url);
     }
 
-    Ok(new_form(ctx, &event, AttendeeData::default(), FieldErrors::new()).into_response())
+    Ok((robots::NOINDEX, new_form(ctx, &event, AttendeeData::default(), FieldErrors::new())).into_response())
 }
 
 #[debug_handler]

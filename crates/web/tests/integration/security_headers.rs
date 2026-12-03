@@ -22,7 +22,7 @@ use cf_fixtures::{ForumBuilder, OptionsBuilder, SettingsBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, x_cache};
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn every_response_has_security_headers(pool: PgPool) {
@@ -127,6 +127,6 @@ async fn cached_pages_get_the_same_policy(pool: PgPool) {
     let first = cf_fixtures::get("/all").send(&app.router).await;
     let second = cf_fixtures::get("/all").send(&app.router).await;
 
-    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+    assert_eq!(Some("hit"), x_cache(&second));
     assert_eq!(csp(&first), csp(&second));
 }

@@ -27,7 +27,7 @@ use jiff::civil::date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, robots};
 
 async fn public_forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
@@ -463,4 +463,17 @@ async fn last_admin_cannot_be_deleted(pool: PgPool) {
             .contains("Der letzte aktive Administrator kann nicht gelöscht werden.")
     );
     assert!(!in_deletion(&pool, admin.user_id).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn index_is_noindex_and_sort_links_are_nofollow(pool: PgPool) {
+    UserBuilder::new().username("Anna").create(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get("/users").send(&app.router).await;
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(Some("noindex, follow"), robots(&response));
+
+    let body = super::body_text(response).await;
+    assert!(body.contains("sort=score&#38;dir=asc\" rel=\"nofollow\">Punkte</a>"), "{body}");
 }

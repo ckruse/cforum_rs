@@ -1,7 +1,7 @@
 <nav class="quicklinks" aria-label="Hauptnavigation" data-nav-collapsible>
   {% if ctx.may_create_thread() %}
   <ul class="primary">
-    <li><a href="{{ crate::paths::new_thread_url(ctx) }}">neuer Beitrag</a></li>
+    <li><a href="{{ crate::paths::new_thread_url(ctx) }}" rel="nofollow">neuer Beitrag</a></li>
   </ul>
   {% endif %}
 

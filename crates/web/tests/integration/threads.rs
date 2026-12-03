@@ -32,7 +32,7 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, robots};
 
 fn hours_ago(hours: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(hours))
@@ -724,16 +724,10 @@ async fn order_query_is_marked_noindex(pool: PgPool) {
     let app = App::new(pool).await;
 
     let plain = cf_fixtures::get("/ordered").send(&app.router).await;
-    assert_eq!(None, plain.headers().get("x-robots-tag"));
+    assert_eq!(None, robots(&plain));
 
     let variant = cf_fixtures::get("/ordered?order=ascending").send(&app.router).await;
-    assert_eq!(
-        Some("noindex, follow"),
-        variant
-            .headers()
-            .get("x-robots-tag")
-            .and_then(|value| value.to_str().ok())
-    );
+    assert_eq!(Some("noindex, follow"), robots(&variant));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

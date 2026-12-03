@@ -23,7 +23,7 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use cf_domains::AppState;
 use cf_web_base::{
-    assets, error, helpers, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
+    assets, error, helpers, message_input, middlewares, page_cache, paths, return_url, robots, search_filter, spam,
     thread_queries, view_options, views,
 };
 
