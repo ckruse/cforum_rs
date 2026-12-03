@@ -1,6 +1,6 @@
 import { showMessageScore, type Score } from "../message-voting";
 import { syncPostings, syncTree } from "../posting-sync";
-import { getDocument } from "../utils";
+import { getDocument, pageUrl } from "../utils";
 import { resyncWhenVisible, subscribe, type LiveFrame } from "./connection";
 import { markFavicon } from "./favicon";
 import { captureFocus, restoreFocus } from "./focus";
@@ -44,7 +44,7 @@ export const setupLiveThread = (tree: HTMLElement): void => {
     timer = undefined;
     const started = ++generation;
 
-    const doc = await getDocument(location.href);
+    const doc = await getDocument(pageUrl());
 
     if (!doc || started !== generation) {
       return;

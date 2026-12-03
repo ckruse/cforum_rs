@@ -114,6 +114,9 @@ export const postFormResponse = async (
   }
 };
 
+export const pageUrl = (): string =>
+  (history.state as { page?: string } | null)?.page ?? location.href;
+
 export const getDocument = async (url: string): Promise<Document | null> => {
   try {
     const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
