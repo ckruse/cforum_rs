@@ -825,13 +825,6 @@ pub fn delete_attendee_url(config: &Config, event_id: i64, attendee_id: i64) -> 
     url
 }
 
-pub fn admin_path(config: &Config) -> String {
-    let mut url = root_url_internal(config, 5);
-    url.push_str("admin");
-
-    url
-}
-
 pub fn new_thread_url(config: &Config, forum: Option<&Forum>) -> String {
     let slug = forum.map(|f| f.slug.as_str()).unwrap_or("all");
     let mut url = root_url_internal(config, 4 + slug.len());

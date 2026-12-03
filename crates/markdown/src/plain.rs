@@ -156,7 +156,7 @@ fn inline(node: Node<'_>, out: &mut String) {
     match value {
         NodeValue::Text(literal) => out.push_str(&text(&literal)),
         NodeValue::Code(code) => out.push_str(&text(&code.literal)),
-        NodeValue::HtmlInline(html) | NodeValue::Raw(html) => out.push_str(&text(&html)),
+        NodeValue::HtmlInline(html) => out.push_str(&text(&html)),
         NodeValue::Math(math) => out.push_str(&text(&math.literal)),
         NodeValue::SoftBreak | NodeValue::LineBreak => out.push('\n'),
         NodeValue::FootnoteReference(_) => {}
