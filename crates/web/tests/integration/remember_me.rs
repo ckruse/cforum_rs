@@ -111,3 +111,18 @@ async fn existing_session_skips_remember_me(pool: PgPool) {
     assert!(super::set_cookie(&response, "remember_me").is_none());
     assert!(!is_replaced(&token, &pool).await);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn static_files_skip_remember_me(pool: PgPool) {
+    let app = App::new(pool.clone()).await;
+    let user = UserBuilder::new().create(&pool).await;
+    let token = create_token(user.user_id, &pool).await;
+
+    let response = cf_fixtures::get("/assets/css/app.css")
+        .cookie(super::signed_remember_me(&app.state.config, &token))
+        .send(&app.router)
+        .await;
+
+    assert!(super::set_cookie(&response, "remember_me").is_none());
+    assert!(!is_replaced(&token, &pool).await);
+}
