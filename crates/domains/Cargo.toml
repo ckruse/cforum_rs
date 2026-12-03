@@ -21,6 +21,7 @@ jiff-sqlx.workspace = true
 jiff.workspace = true
 lettre.workspace = true
 moka.workspace = true
+percent-encoding.workspace = true
 rand.workspace = true
 regex.workspace = true
 reqwest.workspace = true
@@ -38,7 +39,6 @@ web-push-native.workspace = true
 webp.workspace = true
 
 bcrypt = "0.19.3"
-percent-encoding = "2.3.2"
 
 [dev-dependencies]
 cf_fixtures.workspace = true
