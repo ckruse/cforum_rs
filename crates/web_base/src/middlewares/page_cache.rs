@@ -193,6 +193,8 @@ fn cache_control(max_age: Option<u32>) -> HeaderValue {
 }
 
 fn validators(headers: &mut HeaderMap, meta: &PageMeta) {
+    headers.insert(header::VARY, VARY);
+
     if let Ok(etag) = HeaderValue::from_str(&format!("W/{}", opaque_tag(&meta.etag))) {
         headers.insert(header::ETAG, etag);
     }
@@ -229,7 +231,6 @@ fn respond(page: CachedPage, gzip: bool, conditional: &Conditional) -> Option<Re
     };
 
     let headers = response.headers_mut();
-    headers.insert(header::VARY, VARY);
     headers.insert(header::HeaderName::from_static("x-cache"), header::HeaderValue::from_static("hit"));
     validators(headers, &meta);
 

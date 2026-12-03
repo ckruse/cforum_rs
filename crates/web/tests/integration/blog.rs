@@ -346,7 +346,7 @@ async fn anonymous_article_pages_are_served_from_the_page_cache(pool: PgPool) {
     article(&pool, &blog, "/2024/nov/05/cached", "Gecachter Artikel", utc(2024, 11, 5)).await;
     let app = App::new(pool).await;
 
-    cf_fixtures::get("/2024/nov/05/cached")
+    let first = cf_fixtures::get("/2024/nov/05/cached")
         .header(header::HOST, BLOG_HOST)
         .send(&app.router)
         .await;
@@ -355,6 +355,8 @@ async fn anonymous_article_pages_are_served_from_the_page_cache(pool: PgPool) {
         .send(&app.router)
         .await;
 
+    assert_eq!(None, x_cache(&first));
+    assert_eq!(Some("accept-encoding, cookie"), first.headers().get(header::VARY).and_then(|v| v.to_str().ok()));
     assert_eq!(Some("hit"), x_cache(&second));
 }
 
