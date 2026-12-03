@@ -65,12 +65,7 @@ pub enum SubnavItem {
 
 impl SubnavItem {
     fn link(label: impl Into<String>, url: impl Into<String>) -> Self {
-        Self::Link {
-            label: label.into(),
-            url: url.into(),
-            current: false,
-            nofollow: false,
-        }
+        Self::from_nav_link(NavLink::new(label, url))
     }
 
     fn from_nav_link(link: NavLink) -> Self {

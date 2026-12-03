@@ -39,12 +39,12 @@ use crate::error::WebError;
 use crate::helpers::{self, PageLink};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
-use crate::page_cache;
 use crate::thread_queries::visibility;
 use crate::view_options::ViewOptions;
 use crate::views::feeds::atom_tag_feed;
 use crate::views::subnav::{NavLink, PageNav, Subnav};
 use crate::views::threads::ThreadListBuilder;
+use crate::{page_cache, robots};
 
 mod utils;
 
@@ -75,7 +75,7 @@ pub struct IndexParams {
     #[serde(default)]
     q: String,
     #[serde(default)]
-    sort: Sort,
+    sort: Option<Sort>,
 }
 
 #[derive(Debug, Template, WebTemplate)]
@@ -120,7 +120,9 @@ pub async fn index(
         })
         .collect::<Vec<_>>();
 
-    if params.sort == Sort::Count {
+    let sort = params.sort.unwrap_or_default();
+
+    if sort == Sort::Count {
         tags.sort_by_key(|sized| std::cmp::Reverse(sized.tag.num_messages));
     }
 
@@ -130,7 +132,7 @@ pub async fn index(
         actions.push(NavLink::new("neues Tag", paths::new_tag_path(&ctx.config)));
     }
 
-    let response = ListTpl {
+    let mut response = ListTpl {
         subnav: Subnav::build(
             &ctx,
             PageNav {
@@ -148,10 +150,14 @@ pub async fn index(
         ctx: ctx.clone(),
         tags,
         q,
-        sort: params.sort,
+        sort,
         title: "Tags",
     }
     .into_response();
+
+    if params.sort.is_some() {
+        response.headers_mut().extend(robots::NOINDEX);
+    }
 
     Ok(page_cache::cacheable(&ctx, response, cache_policy()))
 }

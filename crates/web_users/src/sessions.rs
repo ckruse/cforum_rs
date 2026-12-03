@@ -36,7 +36,7 @@ use tower_sessions::Session;
 use crate::error::{self, WebError};
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
-use crate::{paths, spam};
+use crate::{paths, robots, spam};
 
 #[derive(Debug, Deserialize)]
 pub struct LoginData {
@@ -80,20 +80,23 @@ pub async fn new(
         return Ok(Redirect::temporary(&target).into_response());
     }
 
-    Ok(New {
-        ctx,
-        title: "Anmelden",
-        data: &LoginData {
-            login: String::new(),
-            password: String::new(),
-            remember_me: false,
-            return_to: params.return_to,
+    Ok((
+        robots::NOINDEX,
+        New {
+            ctx,
+            title: "Anmelden",
+            data: &LoginData {
+                login: String::new(),
+                password: String::new(),
+                remember_me: false,
+                return_to: params.return_to,
+            },
+            unconfirmed: false,
+            error: None,
+            email: None,
         },
-        unconfirmed: false,
-        error: None,
-        email: None,
-    }
-    .into_response())
+    )
+        .into_response())
 }
 
 #[debug_handler]

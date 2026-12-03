@@ -31,11 +31,11 @@ use sqlx::PgConnection;
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::thread_queries::visibility;
 use crate::view_options::ViewOptions;
 use crate::views::threads::ThreadListBuilder;
 use crate::views::users::{self as views, Month, ScoreRow, SortHeader};
+use crate::{paths, robots};
 
 pub mod avatar;
 pub mod deletion;
@@ -102,14 +102,17 @@ pub async fn index(
         &[("s", search), ("sort", Some(params.sort.as_str())), ("dir", Some(dir))],
     );
 
-    Ok(IndexTpl {
-        title: "Benutzer",
-        headers: views::sort_headers(&ctx, &term, params.sort, descending),
-        users: users.users,
-        page_links,
-        term,
-        ctx,
-    })
+    Ok((
+        robots::NOINDEX,
+        IndexTpl {
+            title: "Benutzer",
+            headers: views::sort_headers(&ctx, &term, params.sort, descending),
+            users: users.users,
+            page_links,
+            term,
+            ctx,
+        },
+    ))
 }
 
 struct Personal {
@@ -359,7 +362,7 @@ async fn score_list(
     title: String,
     empty: &'static str,
     conn: &mut PgConnection,
-) -> Result<ScoresTpl, WebError> {
+) -> Result<Response, WebError> {
     attach_tags(
         scores
             .entries
@@ -373,13 +376,17 @@ async fn score_list(
     let current_url = helpers::page_url(base_url, &ctx.url_flags, &[], page);
     let builder = ThreadListBuilder::new(ctx, &current_url);
 
-    Ok(ScoresTpl {
-        title,
-        empty,
-        rows: views::score_list_rows(&builder, &scores.entries),
-        page_links: helpers::pagination(page, scores.pages, base_url, &ctx.url_flags, &[]),
-        ctx: ctx.clone(),
-    })
+    Ok((
+        robots::NOINDEX,
+        ScoresTpl {
+            title,
+            empty,
+            rows: views::score_list_rows(&builder, &scores.entries),
+            page_links: helpers::pagination(page, scores.pages, base_url, &ctx.url_flags, &[]),
+            ctx: ctx.clone(),
+        },
+    )
+        .into_response())
 }
 
 async fn profile_user(state: &AppState, ctx: &Ctx, user_id: i64) -> Result<User, WebError> {

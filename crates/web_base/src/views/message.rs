@@ -37,6 +37,7 @@ use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::middlewares::context::Ctx;
+use crate::views::subnav::NavLink;
 use crate::views::threads::{
     author_highlights, format_score, format_score_title, is_original_poster, message_classes, score_str, score_title,
 };
@@ -80,7 +81,7 @@ pub struct Posting<'a> {
     more_actions: Vec<Control>,
     voting: Voting,
     admin_actions: Vec<Control>,
-    forum_links: Vec<ForumLink>,
+    forum_links: Vec<NavLink>,
     return_to: &'a str,
     voting_rules_url: &'static str,
 }
@@ -88,13 +89,6 @@ pub struct Posting<'a> {
 pub struct ForumPlate<'a> {
     name: &'a str,
     url: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ForumLink {
-    pub label: String,
-    pub url: String,
-    pub nofollow: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -707,44 +701,24 @@ impl<'a> PostingBuilder<'a> {
         actions
     }
 
-    fn forum_links(&self, message: &Message) -> Vec<ForumLink> {
+    fn forum_links(&self, message: &Message) -> Vec<NavLink> {
         if self.reduced_controls {
             return Vec::new();
         }
 
         let ctx = self.ctx;
         let mut links = vec![
-            ForumLink {
-                label: "Übersicht".to_owned(),
-                url: paths::root_url(ctx),
-                nofollow: false,
-            },
-            ForumLink {
-                label: "alle Foren".to_owned(),
-                url: paths::forum_url(ctx, None),
-                nofollow: false,
-            },
+            NavLink::new("Übersicht", paths::root_url(ctx)),
+            NavLink::new("alle Foren", paths::forum_url(ctx, None)),
         ];
 
         if let Some(forum) = self.forum {
-            links.push(ForumLink {
-                label: forum.name.clone(),
-                url: paths::forum_url(ctx, Some(forum)),
-                nofollow: false,
-            });
+            links.push(NavLink::new(forum.name.clone(), paths::forum_url(ctx, Some(forum))));
         }
 
         if !self.signed_in() {
-            links.push(ForumLink {
-                label: "anmelden".to_owned(),
-                url: paths::login_url(ctx),
-                nofollow: true,
-            });
-            links.push(ForumLink {
-                label: "Benutzerkonto erstellen".to_owned(),
-                url: paths::new_registration_url(ctx),
-                nofollow: true,
-            });
+            links.push(NavLink::nofollow("anmelden", paths::login_url(ctx)));
+            links.push(NavLink::nofollow("Benutzerkonto erstellen", paths::new_registration_url(ctx)));
         }
 
         if self.may_moderate() {
@@ -762,17 +736,12 @@ impl<'a> PostingBuilder<'a> {
                     paths::with_params(&message_url, &ctx.url_flags, &[("view_all", None)])
                 };
 
-                ForumLink {
-                    label: "Administrator-Ansicht deaktivieren".to_owned(),
-                    url,
-                    nofollow: true,
-                }
+                NavLink::nofollow("Administrator-Ansicht deaktivieren", url)
             } else {
-                ForumLink {
-                    label: "Administrator-Ansicht".to_owned(),
-                    url: paths::with_params(&message_url, &ctx.url_flags, &[("view_all", Some("yes"))]),
-                    nofollow: true,
-                }
+                NavLink::nofollow(
+                    "Administrator-Ansicht",
+                    paths::with_params(&message_url, &ctx.url_flags, &[("view_all", Some("yes"))]),
+                )
             };
 
             links.push(link);

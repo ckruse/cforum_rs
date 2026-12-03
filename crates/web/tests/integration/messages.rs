@@ -37,7 +37,7 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use tokio::sync::broadcast;
 
-use super::App;
+use super::{App, robots, x_cache};
 
 const SLUG: &str = "/2024/nov/17/show";
 const UUID: &str = "5f0c9a7e-1b2d-4c3e-8f4a-6b7c8d9e0f1a";
@@ -879,13 +879,6 @@ async fn secondary_and_moderation_actions_are_grouped_for_disclosure(pool: PgPoo
     assert!(body.contains(&format!("id=\"m{}-moderation\"", thread.message_id)));
 }
 
-fn robots(response: &Response<Body>) -> Option<&str> {
-    response
-        .headers()
-        .get("x-robots-tag")
-        .and_then(|value| value.to_str().ok())
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn readmode_query_is_marked_noindex(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
@@ -902,17 +895,11 @@ async fn readmode_query_is_marked_noindex(pool: PgPool) {
     let first = get(&app, &format!("{path}?rm=thread"), None, Some("cf_readmode=thread")).await;
     let second = get(&app, &format!("{path}?rm=thread"), None, Some("cf_readmode=thread")).await;
     assert_eq!(Some("noindex, follow"), robots(&first));
-    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+    assert_eq!(Some("hit"), x_cache(&second));
     assert_eq!(Some("noindex, follow"), robots(&second));
 
     let cookie_only = get(&app, &path, None, Some("cf_readmode=thread")).await;
-    assert_eq!(
-        Some("hit"),
-        cookie_only
-            .headers()
-            .get("x-cache")
-            .and_then(|value| value.to_str().ok())
-    );
+    assert_eq!(Some("hit"), x_cache(&cookie_only));
     assert_eq!(None, robots(&cookie_only));
 }
 

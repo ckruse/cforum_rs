@@ -28,7 +28,7 @@ use sqlx::PgPool;
 use tower_cookies::cookie::SameSite;
 use tower_sessions::SessionStore;
 
-use super::{App, SESSION_COOKIE};
+use super::{App, SESSION_COOKIE, robots};
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn outdated_session_version_logs_out(pool: PgPool) {
@@ -278,4 +278,14 @@ async fn successful_login_resets_attempt_counter(pool: PgPool) {
         .send(&app.router)
         .await;
     assert_eq!(StatusCode::UNAUTHORIZED, after.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn login_form_is_noindex(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get("/login").send(&app.router).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(Some("noindex, follow"), robots(&response));
 }

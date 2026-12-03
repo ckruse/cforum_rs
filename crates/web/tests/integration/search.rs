@@ -27,7 +27,7 @@ use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, robots};
 
 async fn readable_forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
@@ -147,4 +147,14 @@ async fn searches_interesting_messages(pool: PgPool) {
 
     assert!(body.contains(&format!("/{}#m{}", flexbox.message_id, flexbox.message_id)));
     assert!(!body.contains(&format!("/{}#m{}", grid.message_id, grid.message_id)));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn search_pages_are_noindex(pool: PgPool) {
+    readable_forum(&pool).await;
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get("/search?search%5Bterm%5D=css").send(&app.router).await;
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(Some("noindex, follow"), robots(&response));
 }

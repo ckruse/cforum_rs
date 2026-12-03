@@ -52,7 +52,7 @@ use crate::middlewares::context::Ctx;
 use crate::thread_queries::base_query;
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::views::subnav::NavLink;
-use crate::{blog, paths};
+use crate::{blog, paths, robots};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -236,9 +236,7 @@ pub async fn new(cookies: Cookies, target: Target, Query(params): Query<NewParam
     spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
     let form_data = MessageInput::for_answer(ctx, &cookies, target.message(), with_quote);
 
-    Ok(target
-        .answer_form(form_data, FieldErrors::new(), Vec::new(), None)
-        .into_response())
+    Ok((robots::NOINDEX, target.answer_form(form_data, FieldErrors::new(), Vec::new(), None)).into_response())
 }
 
 #[debug_handler]

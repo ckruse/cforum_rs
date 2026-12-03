@@ -20,8 +20,8 @@ use axum::Router;
 use axum::routing::{get, post};
 use cf_domains::AppState;
 use cf_web_base::{
-    assets, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, search_filter, spam,
-    thread_queries, url_flags, view_options, views,
+    assets, error, helpers, identity, message_input, middlewares, page_cache, paths, return_url, robots, search_filter,
+    spam, thread_queries, url_flags, view_options, views,
 };
 
 mod archive;

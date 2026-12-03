@@ -20,7 +20,9 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::get;
 use cf_domains::{AppState, media};
-use cf_web_base::{assets, error, helpers, middlewares, page_cache, paths, thread_queries, view_options, views};
+use cf_web_base::{
+    assets, error, helpers, middlewares, page_cache, paths, robots, thread_queries, view_options, views,
+};
 
 mod archive;
 mod article_input;

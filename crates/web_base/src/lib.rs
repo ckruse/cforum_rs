@@ -28,6 +28,7 @@ pub mod moka_store;
 pub mod page_cache;
 pub mod paths;
 pub mod return_url;
+pub mod robots;
 pub mod search_filter;
 pub mod session_store;
 pub mod spam;

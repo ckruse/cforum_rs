@@ -44,7 +44,7 @@ use crate::middlewares::context::{Ctx, user_settings};
 use crate::spam::{self, FormCheck};
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::views::posting_form::{Authorship, PostingFormFields, TagInputs};
-use crate::{identity, paths};
+use crate::{identity, paths, robots};
 
 #[derive(Debug, Deserialize)]
 pub struct NewParams {
@@ -88,7 +88,8 @@ pub async fn new(
     spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
     let form_data = MessageInput::for_answer(ctx, &cookies, target.message(), with_quote);
 
-    Ok(answer_form(&target, &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
+    Ok((robots::NOINDEX, answer_form(&target, &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None))
+        .into_response())
 }
 
 #[debug_handler]

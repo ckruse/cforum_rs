@@ -31,7 +31,7 @@ use cf_fixtures::{
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, robots, x_cache};
 
 const SLUG: &str = "/2024/nov/20/tags";
 
@@ -306,4 +306,21 @@ async fn retag_needs_badge_and_open_thread(pool: PgPool) {
         .await;
     let path = format!("/self/2024/nov/20/archiv/{}/retag", archived.message_id);
     assert_eq!(StatusCode::FORBIDDEN, get(&app, &path, Some(&user)).await.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn sorted_index_is_noindex(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let plain = cf_fixtures::get("/tags").send(&app.router).await;
+    assert_eq!(StatusCode::OK, plain.status());
+    assert_eq!(None, robots(&plain));
+
+    for _ in 0..2 {
+        let sorted = cf_fixtures::get("/tags?sort=count").send(&app.router).await;
+
+        assert_eq!(StatusCode::OK, sorted.status());
+        assert_eq!(None, x_cache(&sorted));
+        assert_eq!(Some("noindex, follow"), robots(&sorted));
+    }
 }

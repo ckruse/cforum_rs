@@ -21,6 +21,7 @@ use std::net::SocketAddr;
 
 use axum::body::Body;
 use axum::extract::ConnectInfo;
+use axum::http::header::AsHeaderName;
 use axum::http::{Response, header};
 use axum::{Extension, Router};
 use cf_core::config::Config;
@@ -209,9 +210,18 @@ pub async fn flash(store: &MokaStore, response: &Response<Body>) -> Option<serde
     record.data.get("flash").cloned()
 }
 
+pub fn header(response: &Response<Body>, name: impl AsHeaderName) -> Option<&str> {
+    response.headers().get(name).and_then(|value| value.to_str().ok())
+}
+
 pub fn location(response: &Response<Body>) -> Option<&str> {
-    response
-        .headers()
-        .get(header::LOCATION)
-        .and_then(|value| value.to_str().ok())
+    header(response, header::LOCATION)
+}
+
+pub fn robots(response: &Response<Body>) -> Option<&str> {
+    header(response, "x-robots-tag")
+}
+
+pub fn x_cache(response: &Response<Body>) -> Option<&str> {
+    header(response, "x-cache")
 }

@@ -33,8 +33,8 @@ use tower_sessions::Session;
 use crate::error::WebError;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::spam::{self, FormCheck};
+use crate::{paths, robots};
 
 #[derive(Template, WebTemplate)]
 #[template(path = "registration/new.html.j2")]
@@ -65,14 +65,17 @@ pub async fn new(ctx: Ctx, session: Session, cookies: Cookies) -> Result<Respons
 
     spam::REGISTRATION.start(&cookies, &ctx.config);
 
-    Ok(New {
-        ctx,
-        title: "Benutzer registrieren",
-        username: String::new(),
-        email: String::new(),
-        errors: FieldErrors::new(),
-    }
-    .into_response())
+    Ok((
+        robots::NOINDEX,
+        New {
+            ctx,
+            title: "Benutzer registrieren",
+            username: String::new(),
+            email: String::new(),
+            errors: FieldErrors::new(),
+        },
+    )
+        .into_response())
 }
 
 #[derive(Debug, Deserialize)]
@@ -160,10 +163,13 @@ struct Created {
 
 #[debug_handler]
 pub async fn created(ctx: Ctx) -> impl IntoResponse {
-    Created {
-        ctx,
-        title: "Benutzerkonto erstellt",
-    }
+    (
+        robots::NOINDEX,
+        Created {
+            ctx,
+            title: "Benutzerkonto erstellt",
+        },
+    )
 }
 
 #[derive(Deserialize)]
@@ -180,11 +186,14 @@ struct Confirm {
 }
 
 pub async fn show_confirm(ctx: Ctx, data: Query<ConfirmData>) -> impl IntoResponse {
-    Confirm {
-        ctx,
-        title: "Benutzerkonto bestätigen",
-        token: data.token.clone(),
-    }
+    (
+        robots::NOINDEX,
+        Confirm {
+            ctx,
+            title: "Benutzerkonto bestätigen",
+            token: data.token.clone(),
+        },
+    )
 }
 
 #[derive(Template, WebTemplate)]
@@ -231,11 +240,14 @@ struct Resend<'a> {
 pub async fn new_resend(ctx: Ctx, cookies: Cookies) -> impl IntoResponse {
     spam::RESEND_CONFIRMATION.start(&cookies, &ctx.config);
 
-    Resend {
-        ctx,
-        title: "Bestätigungs-E-Mail erneut versenden",
-        email: "",
-    }
+    (
+        robots::NOINDEX,
+        Resend {
+            ctx,
+            title: "Bestätigungs-E-Mail erneut versenden",
+            email: "",
+        },
+    )
 }
 
 #[derive(Deserialize, Debug)]

@@ -56,7 +56,7 @@ use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::posting_form::PostingFormFields;
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{Params, ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
-use crate::{identity, page_cache, paths};
+use crate::{identity, page_cache, paths, robots};
 
 mod utils;
 
@@ -738,7 +738,8 @@ pub async fn new(ctx: Ctx, cookies: Cookies) -> Result<Response, WebError> {
     spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
     let form_data = MessageInput::from_env(&ctx, &cookies);
 
-    Ok(new_thread_form(ctx.clone(), &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
+    Ok((robots::NOINDEX, new_thread_form(ctx.clone(), &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None))
+        .into_response())
 }
 
 #[debug_handler]

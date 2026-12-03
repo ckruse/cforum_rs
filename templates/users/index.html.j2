@@ -25,7 +25,7 @@
         <tr role="row">
           {% for header in headers %}
             <th scope="col" role="columnheader"{% if header.numeric %} class="numeric"{% endif %}{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
-              <a href="{{ header.url }}">{{ header.label }}</a>
+              <a href="{{ header.url }}" rel="nofollow">{{ header.label }}</a>
               {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
             </th>
           {% endfor %}

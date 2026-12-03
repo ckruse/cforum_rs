@@ -32,7 +32,7 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, x_cache};
 
 const BLOG_HOST: &str = "blog.localhost:4001";
 const BLOG: &str = "http://blog.localhost:4001";
@@ -355,7 +355,7 @@ async fn anonymous_article_pages_are_served_from_the_page_cache(pool: PgPool) {
         .send(&app.router)
         .await;
 
-    assert_eq!(Some("hit"), second.headers().get("x-cache").and_then(|value| value.to_str().ok()));
+    assert_eq!(Some("hit"), x_cache(&second));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

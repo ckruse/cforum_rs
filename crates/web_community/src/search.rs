@@ -38,6 +38,7 @@ use crate::error::WebError;
 use crate::helpers::date_params::{date_param, parse_date};
 use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
+use crate::robots;
 use crate::search_filter::{TERM, visible_sections};
 use crate::view_options::ViewOptions;
 use crate::views::search::{HitView, hit_view};
@@ -234,14 +235,17 @@ pub async fn index(
         });
     }
 
-    let tpl = IndexTpl {
-        title: "Suche",
-        form,
-        sections,
-        results,
-        page_links,
-        ctx,
-    };
-
-    Ok((status, tpl).into_response())
+    Ok((
+        status,
+        robots::NOINDEX,
+        IndexTpl {
+            title: "Suche",
+            form,
+            sections,
+            results,
+            page_links,
+            ctx,
+        },
+    )
+        .into_response())
 }
