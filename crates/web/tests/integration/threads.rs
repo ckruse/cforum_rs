@@ -490,6 +490,25 @@ async fn mark_read_requires_login(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn mark_read_archived_thread_is_forbidden(pool: PgPool) {
+    let forum = public_forum(&pool, "markread").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2023/nov/17/mark-read")
+        .archived(true)
+        .create(&pool)
+        .await;
+    MessageBuilder::new().thread(&thread).create(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post_form(&app, "/all/2023/nov/17/mark-read/mark-read", Some(&user), &[]).await;
+
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!(0, read_count(&pool, &user).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mark_read_unknown_thread_is_not_found(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;

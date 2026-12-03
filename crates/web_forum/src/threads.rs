@@ -547,6 +547,10 @@ pub async fn mark_read(
     action: PersonalThreadAction,
     Form(params): Form<MarkReadParams>,
 ) -> Result<Response, WebError> {
+    if action.thread.archived {
+        return Err(WebError::Forbidden);
+    }
+
     if !params.message_ids.is_empty() {
         let seen: Vec<i64> = params
             .message_ids
@@ -555,7 +559,7 @@ pub async fn mark_read(
             .filter(|id| action.thread.messages.iter().any(|m| m.message_id == *id))
             .collect();
 
-        if !action.thread.archived && !seen.is_empty() {
+        if !seen.is_empty() {
             mark_shown_read(&state, &action.ctx, action.user_id, &action.thread, &seen).await?;
         }
 
