@@ -68,6 +68,17 @@ async fn asset_cache(State(state): State<AppState>, request: Request, next: Next
     response
 }
 
+async fn long_cache(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let status = response.status();
+
+    if status.is_success() || status == StatusCode::NOT_MODIFIED {
+        response.headers_mut().insert(header::CACHE_CONTROL, CACHE_LONG);
+    }
+
+    response
+}
+
 async fn utf8_charset(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
 
@@ -97,11 +108,9 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     }
 
     let bundles = |dir: &str| {
-        SetResponseHeader::overriding(
-            ServeDir::new(state.config.static_dir.join(dir)),
-            header::CACHE_CONTROL,
-            CACHE_LONG,
-        )
+        ServiceBuilder::new()
+            .layer(from_fn(long_cache))
+            .service(ServeDir::new(state.config.static_dir.join(dir)))
     };
 
     let app = Router::new()
@@ -167,11 +176,9 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .merge(assets)
         .nest_service(
             "/uploads",
-            SetResponseHeader::overriding(
-                ServeDir::new(state.config.uploads_dir.clone()),
-                header::CACHE_CONTROL,
-                CACHE_LONG,
-            ),
+            ServiceBuilder::new()
+                .layer(from_fn(long_cache))
+                .service(ServeDir::new(state.config.uploads_dir.clone())),
         )
         .fallback_service(dynamic)
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER)))
