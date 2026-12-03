@@ -163,11 +163,17 @@ pub fn event_view(ctx: &Ctx, event: Event) -> EventView {
     }
 }
 
-pub fn attendee_view(ctx: &Ctx, attendee: Attendee, author: Option<&Author>) -> AttendeeView {
+pub fn attendee_view(
+    ctx: &Ctx,
+    event: &Event,
+    attendee: Attendee,
+    author: Option<&Author>,
+    today: Date,
+) -> AttendeeView {
     let config = &ctx.config;
     let (event_id, attendee_id) = (attendee.event_id, attendee.attendee_id);
 
-    let actions = if ChangeAttendee::new(ctx.actor(), &attendee).allowed() {
+    let actions = if ChangeAttendee::new(ctx.actor(), event, &attendee, today).allowed() {
         Some(AttendeeActions {
             edit_url: domain_paths::edit_attendee_url(config, event_id, attendee_id),
             delete_url: domain_paths::delete_attendee_url(config, event_id, attendee_id),

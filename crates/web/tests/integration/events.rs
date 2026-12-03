@@ -230,6 +230,42 @@ async fn signup_closes_after_the_last_day(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn only_admins_change_attendees_after_the_last_day(pool: PgPool) {
+    let today = cf_core::time::today();
+    let owner = UserBuilder::new().create(&pool).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let event = EventBuilder::new()
+        .dates(today.saturating_sub(3.days()), today.saturating_sub(1.day()))
+        .create(&pool)
+        .await;
+    let attendee = AttendeeBuilder::new()
+        .event_id(event.event_id)
+        .user_id(owner.user_id)
+        .create(&pool)
+        .await;
+
+    let app = App::new(pool).await;
+    let url = format!("/events/{}/attendees/{}", event.event_id, attendee.attendee_id);
+    let fields = [("planned_arrival", "2026-12-01T18:30")];
+
+    let owner_session = super::logged_in_session(&app.store, &owner).await;
+    let forbidden = cf_fixtures::post(&url)
+        .form(&fields)
+        .cookie(super::session_cookie(owner_session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::FORBIDDEN, forbidden.status());
+
+    let admin_session = super::logged_in_session(&app.store, &admin).await;
+    let updated = cf_fixtures::post(&url)
+        .form(&fields)
+        .cookie(super::session_cookie(admin_session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, updated.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn only_owner_and_admins_change_attendees(pool: PgPool) {
     let owner = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;

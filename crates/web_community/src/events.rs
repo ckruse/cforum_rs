@@ -117,7 +117,9 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(event_id): Path<
     let authors = accounts::load_authors(&user_ids, &state.pool).await?;
     let attending = attending(&state, &ctx, &event).await?;
 
-    let attend_url = if AttendEvent::new(&event, attending, cf_core::time::today()).allowed() {
+    let today = cf_core::time::today();
+
+    let attend_url = if AttendEvent::new(&event, attending, today).allowed() {
         Some(domain_paths::new_attendee_url(&ctx.config, event.event_id))
     } else {
         None
@@ -130,7 +132,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(event_id): Path<
             .into_iter()
             .map(|attendee| {
                 let author = attendee.user_id.and_then(|user_id| authors.get(&user_id));
-                attendee_view(&ctx, attendee, author.map(AsRef::as_ref))
+                attendee_view(&ctx, &event, attendee, author.map(AsRef::as_ref), today)
             })
             .collect(),
         event: event_view(&ctx, event),
@@ -350,7 +352,7 @@ async fn changeable_attendee(
         .await?
         .ok_or(WebError::NotFound)?;
 
-    ChangeAttendee::new(ctx.actor(), &attendee).check()?;
+    ChangeAttendee::new(ctx.actor(), &event, &attendee, cf_core::time::today()).check()?;
 
     Ok((event, attendee))
 }

@@ -62,19 +62,26 @@ impl Policy for AttendEvent<'_> {
 
 pub struct ChangeAttendee<'a> {
     actor: Actor<'a>,
+    event: &'a Event,
     attendee: &'a Attendee,
+    today: Date,
 }
 
 impl<'a> ChangeAttendee<'a> {
-    pub fn new(actor: Actor<'a>, attendee: &'a Attendee) -> Self {
-        Self { actor, attendee }
+    pub fn new(actor: Actor<'a>, event: &'a Event, attendee: &'a Attendee, today: Date) -> Self {
+        Self {
+            actor,
+            event,
+            attendee,
+            today,
+        }
     }
 }
 
 impl Policy for ChangeAttendee<'_> {
     fn allowed(&self) -> bool {
-        self.actor
-            .user
-            .is_some_and(|user| user.admin || self.attendee.user_id == Some(user.user_id))
+        self.actor.user.is_some_and(|user| {
+            user.admin || (self.attendee.user_id == Some(user.user_id) && self.event.is_open(self.today))
+        })
     }
 }
