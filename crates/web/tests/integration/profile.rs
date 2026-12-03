@@ -193,6 +193,15 @@ async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
     let response = cf_fixtures::get(&format!("/users/confirm-email?token={token}"))
         .send(&app.router)
         .await;
+    assert_eq!(StatusCode::OK, response.status());
+
+    let pending = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    assert_eq!(pending.email.as_deref(), Some("han@example.org"));
+
+    let response = cf_fixtures::post("/users/confirm-email")
+        .form(&[("token", token)])
+        .send(&app.router)
+        .await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 
     let confirmed = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
