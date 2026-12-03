@@ -212,10 +212,6 @@
     font-size: 0.9em;
   }
 
-  .admin-infos {
-    font-size: 70%;
-  }
-
   .cf-tag {
     display: inline-block;
     margin-inline-start: var(--space-1);
