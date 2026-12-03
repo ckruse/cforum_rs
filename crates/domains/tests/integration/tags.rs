@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::CoreError;
 use cf_domains::effects::Effects;
 use cf_domains::groups::PermissionType;
 use cf_domains::search::IndexMessageJob;
@@ -34,6 +35,17 @@ async fn tag_links(db: &PgPool, tag_id: i64) -> Vec<i64> {
         .fetch_all(db)
         .await
         .unwrap()
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn merge_refuses_to_merge_a_tag_into_itself(db: PgPool) {
+    let html = TagBuilder::new().tag_name("html").create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    let result = tags::merge(&html, &html, None, &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Validation(_))));
+    assert!(tags::get_tag_by_id(html.tag_id, &db).await.unwrap().is_some());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
