@@ -119,8 +119,11 @@ fn build(ctx: &Ctx, forum: &Forum, thread: &Thread, full: bool) -> Option<Articl
     let excerpt = message.excerpt.as_deref().filter(|excerpt| !excerpt.is_empty());
     let id = format!("m{}", message.message_id);
     let excerpt_id = format!("{id}-e");
+    let show_body = !message.deleted || ctx.view_all_in(forum.forum_id);
 
-    let (excerpt, content) = if full {
+    let (excerpt, content) = if !show_body {
+        (None, None)
+    } else if full {
         (
             excerpt.map(|excerpt| render_body(ctx, &markdown, message, excerpt, 2, &excerpt_id)),
             Some(render_body(ctx, &markdown, message, &message.content, 2, &id)),
@@ -144,7 +147,11 @@ fn build(ctx: &Ctx, forum: &Forum, thread: &Thread, full: bool) -> Option<Articl
         date: blog_date(ctx, &thread.created_at),
         datetime: helpers::iso_datetime(&thread.created_at),
         comments: thread.messages.len().saturating_sub(1),
-        thumbnail: domain_paths::thumbnail_url(&ctx.config, message),
+        thumbnail: if show_body {
+            domain_paths::thumbnail_url(&ctx.config, message)
+        } else {
+            None
+        },
         thumbnail_alt: message.thumbnail_alt.clone().unwrap_or_default(),
         excerpt,
         content,
