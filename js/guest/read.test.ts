@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { syncTree } from "../posting-sync";
 import { createReadState, setupReadTracking } from "./read";
 import { readMessages } from "./store";
 
@@ -23,6 +24,19 @@ describe("guest read tracking", () => {
     expect(readMessages(localStorage).has("1")).toBe(true);
     expect(document.getElementById("tree-m1")?.classList.contains("visited")).toBe(true);
     expect(document.getElementById("tree-m1")?.textContent).toContain("(gelesen)");
+  });
+
+  it("marks read messages again after the tree was replaced", () => {
+    setupReadTracking(createReadState(localStorage, visit));
+
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = `
+      <nav class="cf-thread-list" id="thread-tree">
+        <div class="cf-message-header" id="tree-m1"><a class="message-link" href="/m1"></a></div>
+      </nav>`;
+    syncTree(doc);
+
+    expect(document.getElementById("tree-m1")?.classList.contains("visited")).toBe(true);
   });
 
   it("treats messages older than the first visit as known, not read", () => {

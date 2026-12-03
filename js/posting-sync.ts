@@ -44,5 +44,8 @@ export const syncPostings = (doc: Document): void => {
 export const syncTree = (doc: Document): void => {
   const tree = document.getElementById("thread-tree");
   const fresh = doc.getElementById("thread-tree");
-  if (tree && fresh) tree.replaceWith(document.adoptNode(fresh));
+  if (!tree || !fresh) return;
+
+  tree.replaceWith(document.adoptNode(fresh));
+  document.dispatchEvent(new CustomEvent("cf:thread-replaced"));
 };
