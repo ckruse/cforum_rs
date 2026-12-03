@@ -189,9 +189,10 @@ fn needs_two_tildes_for_strikethrough() {
 
 #[test]
 fn applies_ials() {
-    assert_eq!(html("*abcd *def**{:.foo}"), "<p><em class=\"foo\">abcd <em>def</em></em></p>\n");
-    assert_eq!(html("*abcd *def*{:.foo}*"), "<p><em>abcd <em class=\"foo\">def</em></em></p>\n");
-    assert_eq!(html("_abcd_{:.bar #foo @de}"), "<p><em class=\"bar\" id=\"foo\" lang=\"de\">abcd</em></p>\n");
+    assert_eq!(html("*abcd *def**{:.good}"), "<p><em class=\"good\">abcd <em>def</em></em></p>\n");
+    assert_eq!(html("*abcd *def*{:.good}*"), "<p><em>abcd <em class=\"good\">def</em></em></p>\n");
+    assert_eq!(html("_abcd_{:.bad @de}"), "<p><em class=\"bad\" lang=\"de\">abcd</em></p>\n");
+    assert_eq!(html("_abcd_{: .mention #fn1 .good}"), "<p><em class=\"good\">abcd</em></p>\n");
     assert_eq!(
         html("`&copy`{:.language-html} - `&copy;`{:.language-html}"),
         "<p><code class=\"language-html\">&amp;copy</code> - <code class=\"language-html\">&amp;copy;</code></p>\n"
@@ -200,19 +201,19 @@ fn applies_ials() {
 
 #[test]
 fn applies_block_ials() {
-    assert_eq!(html("# abcd\n{:.foo #lulu}"), "<h1 class=\"foo\" id=\"lulu\">abcd</h1>");
-    assert_eq!(html("a\n\n{:.foo}"), "<p class=\"foo\">a</p>\n");
+    assert_eq!(html("# abcd\n{:.good @de}"), "<h1 class=\"good\" lang=\"de\">abcd</h1>");
+    assert_eq!(html("a\n\n{:.good}"), "<p class=\"good\">a</p>\n");
 }
 
 #[test]
-fn ignores_everything_but_id_class_and_lang() {
+fn ignores_everything_but_class_and_lang() {
     assert_eq!(html("*foo*{: style=\"color:limegreen;\"}"), "<p><em>foo</em></p>\n");
     assert_eq!(html("*foo*{: onclick=\"alert\"}"), "<p><em>foo</em></p>\n");
 }
 
 #[test]
 fn ignores_escaped_ials() {
-    assert_eq!(html("*foo*\\{:.bar}"), "<p><em>foo</em>{:.bar}</p>\n");
+    assert_eq!(html("*foo*\\{:.good}"), "<p><em>foo</em>{:.good}</p>\n");
 }
 
 #[test]
