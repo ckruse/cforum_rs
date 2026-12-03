@@ -17,7 +17,6 @@
  */
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -39,7 +38,6 @@ use crate::{helpers, page_cache, paths};
 
 const THREADS_PER_FORUM: i64 = 3;
 const UNANSWERED: i64 = 3;
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 struct Section {
     id: String,
@@ -150,7 +148,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     .into_response();
 
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     };
 

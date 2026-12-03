@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::time::Duration;
-
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
@@ -34,7 +32,6 @@ use crate::views::help::{self as views, HelpBadgeGroup};
 use crate::views::users::Month;
 
 const CITE_MONTHS: i32 = 12;
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Template, WebTemplate)]
 #[template(path = "help/index.html.j2")]
@@ -68,7 +65,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
     .into_response();
 
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     };
 

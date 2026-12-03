@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::time::Duration;
-
 use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::http::header;
@@ -35,8 +33,6 @@ use crate::thread_queries::{base_query, list_forum_ids};
 use crate::views::feeds::{
     ATOM_CONTENT_TYPE, RSS_CONTENT_TYPE, atom_index_feed, atom_thread_feed, rss_index_feed, rss_thread_feed,
 };
-
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 #[debug_handler]
 pub async fn atom_index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
@@ -107,7 +103,7 @@ async fn feed_thread(state: &AppState, ctx: &Ctx, thread_id: i64) -> Result<Thre
 
 fn index_cache_policy() -> CachePolicy {
     CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     }
 }
@@ -120,7 +116,7 @@ fn thread_cache_policy(thread: &Thread) -> CachePolicy {
     };
 
     CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age,
     }
 }

@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::time::Duration;
-
 use askama::Template;
 use askama_web::WebTemplate;
 use axum::debug_handler;
@@ -39,8 +37,6 @@ use crate::views::archive::{ArchiveYear, archive_years};
 use crate::views::subnav::{PageNav, Subnav};
 use crate::views::threads::{ThreadListBuilder, ThreadView};
 use crate::{page_cache, paths};
-
-const CACHE_TTL: Duration = Duration::from_secs(10 * 60);
 
 struct Month {
     name: &'static str,
@@ -206,7 +202,7 @@ fn subnav(ctx: &Ctx, view_all_base: String) -> Subnav {
 
 fn cacheable(ctx: &Ctx, response: Response) -> Response {
     let policy = CachePolicy {
-        ttl: Some(CACHE_TTL),
+        ttl: Some(page_cache::DEFAULT_TTL),
         max_age: None,
     };
 

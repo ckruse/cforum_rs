@@ -30,6 +30,7 @@ use crate::view_options::{Dim, DimSet};
 #[cfg(test)]
 mod tests;
 
+pub const DEFAULT_TTL: Duration = Duration::from_secs(10 * 60);
 pub const ARCHIVED_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
