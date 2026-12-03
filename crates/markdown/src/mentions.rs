@@ -16,11 +16,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::sync::LazyLock;
+use comrak::nodes::{AstNode, NodeLink, NodeValue};
+use comrak::{Arena, Node, parse_document};
 
-use regex::Regex;
-
-use crate::Mention;
+use crate::protect::{MENTION_END, MENTION_START, hide, protect, sanitize};
+use crate::{Mention, ast, fixes, options};
 
 #[cfg(test)]
 mod tests;
@@ -34,229 +34,233 @@ pub struct MentionCandidate {
     pub in_quote: bool,
 }
 
-static FENCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*\s*(`{3,}|~{3,})(.*)$").unwrap());
+#[derive(Clone, Copy, Debug)]
+pub struct Site<'a> {
+    offset: usize,
+    mention: Option<Mention<'a>>,
+}
 
-pub fn markup(content: &str, mentions: &[Mention]) -> String {
-    if mentions.is_empty() {
-        return content.to_owned();
+pub fn tokenize<'a>(content: &str, mentions: Option<&[Mention<'a>]>) -> (String, Vec<Site<'a>>) {
+    let mentions = mentions.map(by_length);
+    let mut out = String::with_capacity(content.len());
+    let mut sites = vec![];
+    let mut previous = None;
+    let mut rest = content;
+
+    while let Some(c) = rest.chars().next() {
+        let offset = content.len() - rest.len();
+
+        if c == '@' && rest[1..].starts_with('@') {
+            out.push_str("@@");
+            previous = Some('@');
+            rest = &rest[2..];
+            continue;
+        }
+
+        if c == '@' && previous.is_none_or(is_boundary) {
+            let mention = mentions
+                .as_deref()
+                .and_then(|mentions| match_mention(&rest[1..], mentions));
+
+            if mentions.is_none() || mention.is_some() {
+                out.push(MENTION_START);
+                out.push_str(&sites.len().to_string());
+                out.push(MENTION_END);
+                out.push('@');
+                sites.push(Site { offset, mention });
+
+                if let Some(mention) = mention {
+                    out.extend(mention.name.chars().map(hide));
+                    previous = mention.name.chars().last();
+                    rest = &rest[1 + mention.name.len()..];
+                } else {
+                    previous = Some('@');
+                    rest = &rest[1..];
+                }
+
+                continue;
+            }
+        }
+
+        out.push(c);
+        previous = Some(c);
+        rest = &rest[c.len_utf8()..];
     }
 
+    (out, sites)
+}
+
+pub fn link<'a>(arena: &'a Arena<'a>, root: Node<'a>, sites: &[Site<'_>]) {
+    for node in texts(root) {
+        let text = match &node.data().value {
+            NodeValue::Text(text) => text.to_string(),
+            _ => continue,
+        };
+
+        if !text.contains(MENTION_START) {
+            continue;
+        }
+
+        let mut pending = String::new();
+        let mut rest = text.as_str();
+
+        while let Some((before, token)) = rest.split_once(MENTION_START) {
+            pending.push_str(before);
+
+            let Some((index, after)) = token.split_once(MENTION_END) else {
+                pending.push(MENTION_START);
+                rest = token;
+                continue;
+            };
+
+            let mention = index
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| sites.get(index))
+                .and_then(|site| site.mention);
+
+            let hidden = mention.map(|mention| format!("@{}", mention.name.chars().map(hide).collect::<String>()));
+
+            match (mention, hidden) {
+                (Some(mention), Some(hidden)) if after.starts_with(&hidden) => {
+                    if !pending.is_empty() {
+                        node.insert_before(text_node(arena, &pending));
+                        pending.clear();
+                    }
+
+                    node.insert_before(mention_node(arena, &mention));
+                    rest = &after[hidden.len()..];
+                }
+                _ => {
+                    pending.push(MENTION_START);
+                    pending.push_str(index);
+                    pending.push(MENTION_END);
+                    rest = after;
+                }
+            }
+        }
+
+        pending.push_str(rest);
+
+        if pending.is_empty() {
+            node.detach();
+        } else {
+            node.data_mut().value = NodeValue::Text(pending.into());
+        }
+    }
+}
+
+pub fn mention_candidates(content: &str) -> Vec<MentionCandidate> {
+    let content = sanitize(content);
+    let (tokenized, sites) = tokenize(&content, None);
+    let body = protect(&fixes::manual_fixes(&tokenized), false);
+
+    let arena = Arena::new();
+    let root = parse_document(&arena, &body, &options(false));
+
+    let mut found = texts(root)
+        .into_iter()
+        .flat_map(|node| {
+            let in_quote = node
+                .ancestors()
+                .any(|a| matches!(a.data().value, NodeValue::BlockQuote));
+
+            token_indices(node).into_iter().map(move |index| (index, in_quote))
+        })
+        .filter_map(|(index, in_quote)| {
+            let site = sites.get(index)?;
+            let text = candidate_text(&content[site.offset + 1..])?;
+            Some((index, MentionCandidate { text, in_quote }))
+        })
+        .collect::<Vec<_>>();
+
+    found.sort_by_key(|(index, _)| *index);
+    found.dedup_by_key(|(index, _)| *index);
+    found.truncate(MAX_CANDIDATES);
+
+    found.into_iter().map(|(_, candidate)| candidate).collect()
+}
+
+fn by_length<'a>(mentions: &[Mention<'a>]) -> Vec<Mention<'a>> {
     let mut sorted = mentions.to_vec();
     sorted.sort_by(|a, b| a.name.cmp(b.name));
     sorted.dedup_by(|a, b| a.name == b.name);
     sorted.sort_by_key(|mention| std::cmp::Reverse(mention.name.chars().count()));
 
-    let lines = split_lines(content);
-    let mut result = Vec::with_capacity(lines.len());
-    let mut i = 0;
-
-    while i < lines.len() {
-        let line = lines[i];
-
-        if fence(line).is_some() {
-            if let Some(end) = fenced_block_end(&lines, i) {
-                result.extend(lines[i..=end].iter().map(|l| (*l).to_owned()));
-                i = end + 1;
-            } else {
-                // unfinished code block: the fence line is kept, parsing goes on
-                result.push(line.to_owned());
-                i += 1;
-            }
-
-            continue;
-        }
-
-        result.push(parse_line(line, &sorted));
-        i += 1;
-    }
-
-    result.join("\n")
+    sorted
 }
 
-pub fn mention_candidates(content: &str) -> Vec<MentionCandidate> {
-    let lines = split_lines(content);
-    let mut candidates = vec![];
-    let mut i = 0;
-
-    while i < lines.len() {
-        let line = lines[i];
-
-        if fence(line).is_some() {
-            i = fenced_block_end(&lines, i).map_or(i + 1, |end| end + 1);
-            continue;
-        }
-
-        let in_quote = line.trim_start().starts_with('>');
-
-        for text in line_candidates(line) {
-            if candidates.len() == MAX_CANDIDATES {
-                return candidates;
-            }
-
-            candidates.push(MentionCandidate { text, in_quote });
-        }
-
-        i += 1;
-    }
-
-    candidates
-}
-
-fn line_candidates(line: &str) -> Vec<String> {
-    let chars = line.chars().collect::<Vec<_>>();
-    let mut found = vec![];
-    let mut pos = 0;
-
-    while pos < chars.len() {
-        match chars[pos] {
-            '@' | '\\' if chars.get(pos + 1) == Some(&'@') => pos += 2,
-
-            '@' => {
-                let rest = chars[pos + 1..]
-                    .iter()
-                    .take_while(|&&c| c != '`')
-                    .take(MAX_CANDIDATE_LENGTH)
-                    .collect::<String>();
-
-                if rest.chars().next().is_some_and(|c| !c.is_whitespace()) {
-                    found.push(rest.trim_end().to_owned());
-                }
-
-                pos += 1;
-            }
-
-            '`' => {
-                let (code, next) = skip_code(&chars, pos);
-                pos = if code.is_some() { next } else { pos + 1 };
-            }
-
-            _ => pos += 1,
-        }
-    }
-
-    found
-}
-
-fn split_lines(content: &str) -> Vec<&str> {
-    content.split("\r\n").flat_map(|l| l.split(['\r', '\n'])).collect()
-}
-
-fn fenced_block_end(lines: &[&str], start: usize) -> Option<usize> {
-    let (open, _) = fence(lines[start])?;
-
-    (start + 1..lines.len()).find(|&j| {
-        fence(lines[j]).is_some_and(|(close, rest)| {
-            close.starts_with(&open[..1]) && close.len() >= open.len() && rest.trim().is_empty()
-        })
-    })
-}
-
-fn fence(line: &str) -> Option<(&str, &str)> {
-    FENCE
-        .captures(line)
-        .map(|c| (c.get(1).unwrap().as_str(), c.get(2).unwrap().as_str()))
-}
-
-fn parse_line(line: &str, mentions: &[Mention]) -> String {
-    let chars = line.chars().collect::<Vec<_>>();
-    let mut out = String::with_capacity(line.len());
-    let mut pos = 0;
-
-    while pos < chars.len() {
-        if chars[pos] == '@' && chars.get(pos + 1) == Some(&'@') {
-            out.push_str("@@");
-            pos += 2;
-            continue;
-        }
-
-        if chars[pos] == '@'
-            && let Some(mention) = match_mention(&chars, pos, mentions)
-        {
-            out.push_str(&format!(
-                "[@{}](/users/{}){{: .mention .registered-user {}}}",
-                escape_name(mention.name),
-                mention.user_id,
-                mention.classes
-            ));
-            pos += 1 + mention.name.chars().count();
-
-            continue;
-        }
-
-        if chars[pos] == '`' {
-            let (code, next) = skip_code(&chars, pos);
-
-            if let Some(code) = code {
-                out.push_str(&code);
-                pos = next;
-            } else {
-                // unterminated code span: keep the backtick, continue after it
-                out.push('`');
-                pos += 1;
-            }
-
-            continue;
-        }
-
-        out.push(chars[pos]);
-        pos += 1;
-    }
-
-    out
-}
-
-fn match_mention<'a>(chars: &[char], pos: usize, mentions: &[Mention<'a>]) -> Option<Mention<'a>> {
+fn match_mention<'a>(rest: &str, mentions: &[Mention<'a>]) -> Option<Mention<'a>> {
     mentions.iter().copied().find(|mention| {
-        let name = mention.name.chars().collect::<Vec<_>>();
-        let Some(candidate) = chars.get(pos + 1..pos + 1 + name.len()) else {
+        let Some(after) = rest.strip_prefix(mention.name) else {
             return false;
         };
 
-        if candidate != name.as_slice() {
-            return false;
-        }
-
-        let next = chars.get(pos + 1 + name.len()).copied();
-        !(name.last().copied().is_some_and(is_word_char) && next.is_some_and(is_word_char))
+        let next = after.chars().next();
+        !(mention.name.chars().last().is_some_and(is_word_char) && next.is_some_and(is_word_char))
     })
 }
 
-fn escape_name(name: &str) -> String {
-    let mut escaped = String::with_capacity(name.len());
-
-    for c in name.chars() {
-        if c.is_ascii_punctuation() {
-            escaped.push('\\');
-        }
-        escaped.push(c);
-    }
-
-    escaped
+fn is_boundary(c: char) -> bool {
+    !is_word_char(c) && !matches!(c, '/' | '.' | ':' | '@' | '\\')
 }
 
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-fn skip_code(chars: &[char], pos: usize) -> (Option<String>, usize) {
-    let mut code = String::from("`");
-    let mut i = pos + 1;
+fn texts<'a>(root: Node<'a>) -> Vec<Node<'a>> {
+    root.descendants()
+        .filter(|node| matches!(node.data().value, NodeValue::Text(_)))
+        .filter(|node| {
+            !node
+                .ancestors()
+                .any(|a| matches!(a.data().value, NodeValue::Link(_) | NodeValue::Image(_)))
+        })
+        .collect()
+}
 
-    while i < chars.len() {
-        if chars[i] == '`' {
-            code.push('`');
-            return (Some(code), i + 1);
-        }
+fn token_indices(node: Node<'_>) -> Vec<usize> {
+    let NodeValue::Text(text) = &node.data().value else {
+        return vec![];
+    };
 
-        if chars[i] == '\\' && chars.get(i + 1) == Some(&'`') {
-            code.push_str("\\`");
-            i += 2;
-            continue;
-        }
+    text.split(MENTION_START)
+        .skip(1)
+        .filter_map(|token| token.split_once(MENTION_END)?.0.parse().ok())
+        .collect()
+}
 
-        code.push(chars[i]);
-        i += 1;
+fn candidate_text(rest: &str) -> Option<String> {
+    let text = rest
+        .chars()
+        .take_while(|&c| !matches!(c, '`' | '\n' | '\r'))
+        .take(MAX_CANDIDATE_LENGTH)
+        .collect::<String>();
+
+    if !text.chars().next().is_some_and(|c| !c.is_whitespace()) {
+        return None;
     }
 
-    (None, i)
+    Some(text.trim_end().to_owned())
+}
+
+fn text_node<'a>(arena: &'a Arena<'a>, text: &str) -> Node<'a> {
+    arena.alloc(AstNode::from(NodeValue::Text(text.to_owned().into())))
+}
+
+fn mention_node<'a>(arena: &'a Arena<'a>, mention: &Mention<'_>) -> Node<'a> {
+    let link =
+        arena.alloc(AstNode::from(NodeValue::Link(Box::new(NodeLink::new(format!("/users/{}", mention.user_id), "")))));
+
+    link.append(text_node(arena, &format!("@{}", mention.name)));
+
+    for class in ["mention", "registered-user"]
+        .into_iter()
+        .chain(mention.classes.split_whitespace())
+    {
+        ast::add_class(link, class);
+    }
+
+    link
 }

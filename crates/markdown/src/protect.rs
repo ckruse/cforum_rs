@@ -19,6 +19,9 @@
 const PUNCTUATION: &[u8] = b"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 const HIDDEN_START: u32 = 0xFDD0;
 
+pub const MENTION_START: char = '\u{1FFFE}';
+pub const MENTION_END: char = '\u{1FFFF}';
+
 pub const AMP: char = hide('&');
 pub const LT: char = hide('<');
 pub const TILDE: char = hide('~');
@@ -108,7 +111,19 @@ pub fn restore(text: &str) -> std::borrow::Cow<'_, str> {
         return std::borrow::Cow::Borrowed(text);
     }
 
-    std::borrow::Cow::Owned(text.chars().map(unhide).collect())
+    let mut out = String::with_capacity(text.len());
+    let mut in_token = false;
+
+    for c in text.chars() {
+        match c {
+            MENTION_START => in_token = true,
+            MENTION_END => in_token = false,
+            _ if in_token => {}
+            c => out.push(unhide(c)),
+        }
+    }
+
+    std::borrow::Cow::Owned(out)
 }
 
 fn is_autolink(text: &str) -> bool {
