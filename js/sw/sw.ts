@@ -10,25 +10,12 @@ import {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const OBSOLETE_CACHE_PREFIX = "cf-offline-";
-
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            .filter((name) => name.startsWith(OBSOLETE_CACHE_PREFIX))
-            .map((name) => caches.delete(name)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
 const readJson = (event: PushEvent): unknown => {
