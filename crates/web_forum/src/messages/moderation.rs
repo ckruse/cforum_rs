@@ -148,13 +148,19 @@ pub async fn delete(
 
     ModerateMessage::new(target.ctx.actor(), &target.forum, reason.is_some()).check()?;
 
+    let url = if reason.is_some() {
+        target.message_url()
+    } else {
+        target.url_without_message()
+    };
+
     let mut conn = state.pool.acquire().await?;
     deletion::delete(target.message_ref(), reason, no_archive(&target, &form), user.user_id, &mut conn)
         .await?
         .apply(&state)
         .await;
 
-    helpers::flash_or_json(&session, &headers, "Der Beitrag wurde gelöscht.", &target.message_url()).await
+    helpers::flash_or_json(&session, &headers, "Der Beitrag wurde gelöscht.", &url).await
 }
 
 #[debug_handler(state = AppState)]

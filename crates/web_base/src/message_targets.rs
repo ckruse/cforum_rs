@@ -258,6 +258,19 @@ impl<C> MessageTarget<C> {
     pub fn back_url(&self, headers: &HeaderMap, return_to: Option<&str>) -> String {
         back_url(&self.ctx, headers, &self.thread, self.mid, return_to)
     }
+
+    pub fn url_without_message(&self) -> String {
+        if self.ctx.view_all_in(self.forum.forum_id) {
+            return self.message_url();
+        }
+
+        match (self.message().parent_id, self.ctx.is_blog) {
+            (Some(parent_id), true) => paths::blog_comment_url(&self.ctx, &self.forum, &self.thread, parent_id),
+            (Some(parent_id), false) => paths::message_url(&self.ctx, Some(&self.forum), &self.thread, parent_id),
+            (None, true) => paths::blog_url(&self.ctx, &self.forum),
+            (None, false) => paths::forum_url(&self.ctx, Some(&self.forum)),
+        }
+    }
 }
 
 impl<C: TargetCheck> FromRequestParts<AppState> for MessageTarget<C> {
