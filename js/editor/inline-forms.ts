@@ -1,6 +1,7 @@
 import { announce } from "../announce";
 import { setupValidation } from "../form-validation";
 import { inlineAnswerSelector } from "../selectors";
+import { isPlainClick } from "../utils";
 import type { CfPostingForm } from "./posting-form-element";
 import { replaceQuote } from "./text-ops";
 
@@ -131,14 +132,6 @@ const onPress = (event: PointerEvent): void => {
 
   pressedSelection = trigger && posting ? { trigger, text: selectedIn(posting) } : undefined;
 };
-
-const isPlainClick = (event: MouseEvent): boolean =>
-  !event.defaultPrevented &&
-  event.button === 0 &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 const onClick = async (event: MouseEvent): Promise<void> => {
   if (!isPlainClick(event)) {

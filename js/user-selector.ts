@@ -1,6 +1,7 @@
 import { announce } from "./announce";
 import { Combobox } from "./combobox";
 import { userSelectorInputSelector } from "./selectors";
+import { debounce } from "./utils";
 
 export interface FoundUser {
   user_id: number;
@@ -10,8 +11,8 @@ export interface FoundUser {
 
 export type FindUsers = (term: string, signal: AbortSignal) => Promise<FoundUser[] | undefined>;
 
-const SEARCH_DELAY = 300;
-const NOTHING_FOUND = "Keine Benutzer gefunden.";
+export const SEARCH_DELAY = 300;
+export const NOTHING_FOUND = "Keine Benutzer gefunden.";
 
 let selectors = 0;
 
@@ -46,7 +47,10 @@ export class UserSelector {
   private readonly combobox: Combobox<FoundUser>;
   private found: FoundUser[] = [];
   private controller: AbortController | undefined;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly scheduleLookup = debounce(
+    () => void this.lookup(this.input.value.trim()),
+    SEARCH_DELAY,
+  );
 
   constructor(
     private readonly input: HTMLInputElement,
@@ -109,18 +113,13 @@ export class UserSelector {
 
   choose(user: FoundUser): void {
     this.controller?.abort();
-    clearTimeout(this.timer);
+    this.scheduleLookup.cancel();
     this.combobox.hide();
     this.input.value = user.username;
     this.show(user.username, user.avatar);
     this.changed();
     this.change.focus();
     announce(`${user.username} ausgewählt.`);
-  }
-
-  private scheduleLookup(): void {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.lookup(this.input.value.trim()), SEARCH_DELAY);
   }
 
   private keydown(event: KeyboardEvent): void {

@@ -24,6 +24,7 @@ export const activityChartSelector = ".cf-activity-chart";
 export const highlightSelector = ".cf-posting-content code[class*='language-']";
 export const mathSelector = ".cf-posting-content code.math-source";
 export const nestedSelector = ".cf-thread-nested";
+export const postingSelector = "article.cf-thread-message";
 export const nestedFoldSelector = ".cf-thread-nested[data-fold]";
 export const nestedMarkReadSelector = ".cf-thread-nested[data-mark-read]";
 export const liveSelector = "body[data-user-id], [data-live-topic]";

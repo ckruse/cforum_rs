@@ -2,15 +2,22 @@ import { announce } from "./announce";
 import { Combobox } from "./combobox";
 import { updateEmpty } from "./group-rows";
 import { groupMemberSearchSelector } from "./selectors";
-import { type FindUsers, type FoundUser, findWithSelf } from "./user-selector";
-
-const SEARCH_DELAY = 300;
-const NOTHING_FOUND = "Keine Benutzer gefunden.";
+import {
+  type FindUsers,
+  type FoundUser,
+  findWithSelf,
+  NOTHING_FOUND,
+  SEARCH_DELAY,
+} from "./user-selector";
+import { debounce } from "./utils";
 
 export class GroupMembers {
   private readonly combobox: Combobox<FoundUser>;
   private controller: AbortController | undefined;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly scheduleLookup = debounce(
+    () => void this.lookup(this.input.value.trim()),
+    SEARCH_DELAY,
+  );
 
   constructor(
     private readonly input: HTMLInputElement,
@@ -83,7 +90,7 @@ export class GroupMembers {
 
   add(user: FoundUser): HTMLLIElement | null {
     this.controller?.abort();
-    clearTimeout(this.timer);
+    this.scheduleLookup.cancel();
 
     const list = this.list;
     const row = this.template?.content.firstElementChild?.cloneNode(true);
@@ -133,11 +140,6 @@ export class GroupMembers {
     announce(`${user.username} hinzugefügt.`);
 
     return row;
-  }
-
-  private scheduleLookup(): void {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.lookup(this.input.value.trim()), SEARCH_DELAY);
   }
 }
 

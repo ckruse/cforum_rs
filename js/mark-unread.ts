@@ -1,13 +1,10 @@
 import { showSuccess } from "./alerts";
 import { markUnreadSelector } from "./selectors";
-import { postForm } from "./utils";
+import { isUnreadAction, postForm } from "./utils";
 
 interface UnreadResult {
   message: string;
 }
-
-const isUnreadAction = (form: HTMLFormElement): boolean =>
-  new URL(form.action).pathname.endsWith("/unread");
 
 const markTreeUnread = (article: HTMLElement): void => {
   const header = document.getElementById(`tree-${article.id}`);

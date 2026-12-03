@@ -1,10 +1,7 @@
 import { applyPostingDocument, footerPosition } from "./action-refresh";
 import { showSuccess } from "./alerts";
 import { postingActionsSelector } from "./selectors";
-import { postFormForDocument } from "./utils";
-
-const isUnreadAction = (form: HTMLFormElement): boolean =>
-  new URL(form.action).pathname.endsWith("/unread");
+import { isUnreadAction, postFormForDocument } from "./utils";
 
 const submit = async (
   article: HTMLElement,

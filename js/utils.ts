@@ -169,3 +169,14 @@ export const debounce = <A extends unknown[]>(fn: (...args: A) => void, ms: numb
 
   return debounced;
 };
+
+export const isPlainClick = (event: MouseEvent): boolean =>
+  !event.defaultPrevented &&
+  event.button === 0 &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.shiftKey &&
+  !event.altKey;
+
+export const isUnreadAction = (form: HTMLFormElement): boolean =>
+  new URL(form.action).pathname.endsWith("/unread");

@@ -1,9 +1,8 @@
-import { nestedMarkReadSelector } from "./selectors";
+import { nestedMarkReadSelector, postingSelector } from "./selectors";
 
 const DELAY = 500;
 const RETRY_DELAY = 1000;
 const MAX_RETRY_DELAY = 30_000;
-const POSTING = "article.cf-thread-message";
 
 export type SeenResult = "ok" | "retry" | "drop";
 
@@ -79,7 +78,7 @@ export const sendSeen = async (url: string, ids: string[]): Promise<SeenResult> 
 };
 
 const messageId = (element: Element): string | undefined =>
-  element.closest(POSTING)?.id.replace(/^m/, "");
+  element.closest(postingSelector)?.id.replace(/^m/, "");
 
 export const observePostings = (
   nested: HTMLElement,
@@ -107,7 +106,7 @@ export const observePostings = (
   );
 
   const watch = (content: Element): void => {
-    const posting = content.closest(POSTING);
+    const posting = content.closest(postingSelector);
     if (!posting || posting.classList.contains("visited")) return;
 
     contents.set(posting.id.replace(/^m/, ""), content);
