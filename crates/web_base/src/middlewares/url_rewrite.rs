@@ -56,11 +56,12 @@ pub async fn forum_slug(State(state): State<AppState>, mut request: Request, nex
         request.extensions_mut().insert(HostForum(forum.clone()));
         request.extensions_mut().insert(forum);
     } else {
-        let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
+        let trimmed = path.trim_start_matches('/');
+        let first = trimmed.split('/').next().unwrap_or("");
         let forum = forums.iter().find(|f| f.slug == first).cloned();
 
         if let Some(forum) = forum {
-            if let Err(response) = set_path(&mut request, &format!("/all{}", &path[first.len() + 1..])) {
+            if let Err(response) = set_path(&mut request, &format!("/all{}", &trimmed[first.len()..])) {
                 return *response;
             }
 
