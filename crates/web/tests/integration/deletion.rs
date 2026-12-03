@@ -141,3 +141,16 @@ async fn deleting_root_can_also_forbid_archiving(pool: PgPool) {
         .unwrap();
     assert_eq!(flag, Some("yes".to_owned()));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deleting_without_reason_redirects_to_the_parent(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let admin = super::admin(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = delete(&app, &setup, &admin, &[("reason", "none")]).await;
+
+    let parent = format!("/self{SLUG}/{}", setup.message.parent_id.unwrap());
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert!(super::location(&response).is_some_and(|l| l.contains(&parent)), "{:?}", super::location(&response));
+}
