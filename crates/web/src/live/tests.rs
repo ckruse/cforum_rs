@@ -206,3 +206,19 @@ fn thread_changes_revalidate_subscribed_threads_only() {
     assert_eq!(revalidated_thread(&subscribed, &changed(11)), None);
     assert_eq!(revalidated_thread(&subscribed, &message_created(1)), None);
 }
+
+#[test]
+fn read_threads_reach_only_the_readers_forum_topic() {
+    let event = LiveEvent::ThreadRead {
+        user_id: 1,
+        forum_id: 1,
+        thread_id: 10,
+    };
+    let read = Action::Send(Frame::ThreadRead {
+        topic: "forum:all".to_owned(),
+        thread_id: 10,
+    });
+
+    assert_eq!(actions(&viewer(Some(1)), &subs(Some(1), Some(Topic::AllForums), vec![10]), &event), vec![read]);
+    assert_eq!(actions(&viewer(Some(2)), &subs(Some(2), Some(Topic::AllForums), vec![]), &event), vec![]);
+}

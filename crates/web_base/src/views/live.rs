@@ -47,6 +47,9 @@ pub enum Frame {
     #[serde(rename = "thread:changed")]
     ThreadChanged { topic: String, thread_id: i64 },
 
+    #[serde(rename = "thread:read")]
+    ThreadRead { topic: String, thread_id: i64 },
+
     #[serde(rename = "message:scored")]
     MessageScored {
         topic: String,

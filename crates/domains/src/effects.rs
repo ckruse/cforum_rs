@@ -113,6 +113,14 @@ impl Effects {
             })
     }
 
+    pub fn thread_read(self, user_id: i64, thread: &Thread) -> Self {
+        self.notify(LiveEvent::ThreadRead {
+            user_id,
+            forum_id: thread.forum_id,
+            thread_id: thread.thread_id,
+        })
+    }
+
     pub fn user_changed(mut self, user_id: i64) -> Self {
         push_unique(&mut self.users, user_id);
         self

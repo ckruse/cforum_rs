@@ -64,6 +64,12 @@ pub enum LiveEvent {
         forum_id: i64,
     },
 
+    ThreadRead {
+        user_id: i64,
+        forum_id: i64,
+        thread_id: i64,
+    },
+
     AccessChanged {
         affected: Affected,
         generation: u64,
