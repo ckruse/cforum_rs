@@ -40,6 +40,7 @@ mod messages;
 mod moderation_queue;
 mod notifications;
 mod priv_messages;
+mod push_subscriptions;
 mod redirections;
 mod requests;
 mod search;
@@ -63,6 +64,7 @@ pub use messages::{
 pub use moderation_queue::ModerationQueueEntryBuilder;
 pub use notifications::NotificationBuilder;
 pub use priv_messages::PrivMessageBuilder;
+pub use push_subscriptions::{PushSubscriptionBuilder, TEST_AUTH, TEST_P256DH};
 pub use redirections::RedirectionBuilder;
 pub use requests::{TestRequest, get, head, options, post};
 pub use search::{SearchDocumentBuilder, SearchSectionBuilder};
@@ -107,7 +109,24 @@ pub fn config() -> Config {
         page_cache_dir: std::env::temp_dir().join(format!("cf-test-page-cache-{}-{}", std::process::id(), next_id())),
         csp_img_sources: vec!["https://*.selfhtml.org".to_owned()],
         appsignal_frontend_key: None,
+        push: None,
     }
+}
+
+pub fn push_config() -> cf_core::config::PushConfig {
+    cf_core::config::PushConfig {
+        vapid_private_key: cf_domains::push::generate_keys().private_key,
+        vapid_subject: "mailto:forum@example.org".to_owned(),
+    }
+}
+
+pub async fn push_app_state(pool: PgPool) -> AppState {
+    let mut config = config();
+    config.push = Some(push_config());
+
+    AppState::from_parts(pool, config)
+        .await
+        .expect("failed to create app state")
 }
 
 pub async fn app_state(pool: PgPool) -> AppState {

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT push_subscription_id FROM push_subscriptions WHERE user_id = $1 ORDER BY push_subscription_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "push_subscription_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "push_subscriptions",
+            "name": "push_subscription_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "44ab042e4beff4ac7f96bcddfcdc3c42f17db78c5254d653da484cd44b4adad7"
+}

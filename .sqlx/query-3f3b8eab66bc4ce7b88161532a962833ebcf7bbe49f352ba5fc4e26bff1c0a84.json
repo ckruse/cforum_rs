@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM push_subscriptions\n        WHERE push_subscription_id IN (\n            SELECT push_subscription_id\n            FROM push_subscriptions\n            WHERE user_id = $1\n            ORDER BY COALESCE(last_used_at, created_at) DESC, push_subscription_id DESC\n            OFFSET $2\n        )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f3b8eab66bc4ce7b88161532a962833ebcf7bbe49f352ba5fc4e26bff1c0a84"
+}

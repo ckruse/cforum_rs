@@ -29,6 +29,9 @@
       {%- endif %}
       <li><a href="#comfort">Komfort-Funktionen</a></li>
       <li><a href="#notifications">Benachrichtigungen</a></li>
+      {%- if push.is_some() %}
+      <li><a href="#push">Systembenachrichtigungen</a></li>
+      {%- endif %}
       <li><a href="#personalization">Personalisierung</a></li>
       <li><a href="#readability">Lesbarkeit und Übersicht</a></li>
     </ul>
@@ -153,6 +156,39 @@
       <a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">abbrechen</a>
     </p>
   </form>
+
+  {%- if let Some(push) = push %}
+  <section id="push" class="cf-push-settings" aria-labelledby="push-title" data-push-settings data-vapid-key="{{ push.public_key }}" data-subscribe-url="{{ paths::push_subscriptions_url(ctx) }}" data-unsubscribe-url="{{ paths::push_unsubscribe_url(ctx) }}">
+    <h2 id="push-title">Systembenachrichtigungen</h2>
+
+    <p>Benachrichtigungen und neue private Nachrichten erscheinen als Mitteilung Ihres Geräts, auch wenn das Forum nicht geöffnet ist. Solange das Forum in einem Tab geöffnet ist, meldet es sich direkt dort.</p>
+
+    <p class="cf-push-status" data-push-status>Systembenachrichtigungen benötigen JavaScript und einen Browser, der sie unterstützt.</p>
+
+    <p class="form-actions" data-push-actions hidden>
+      <button type="button" class="cf-primary-btn" data-push-toggle>Auf diesem Gerät aktivieren</button>
+    </p>
+
+    <h3 id="push-devices-title">Registrierte Geräte</h3>
+
+    {%- if push.devices.is_empty() %}
+    <p>Es sind keine Geräte registriert.</p>
+    {%- else %}
+    <ul class="cf-push-devices" aria-labelledby="push-devices-title">
+      {%- for device in push.devices %}
+      <li data-push-endpoint="{{ device.endpoint }}">
+        <span class="device-label">{{ device.label }}</span>
+        <span class="device-dates">registriert <time datetime="{{ crate::helpers::iso_datetime(device.created_at) }}">{{ crate::helpers::format_date(device.created_at, ctx.settings.date_format_default.as_deref()) }}</time>
+          {%- if let Some(used) = device.last_used_at %}, zuletzt benachrichtigt <time datetime="{{ crate::helpers::iso_datetime(used) }}">{{ crate::helpers::format_date(used, ctx.settings.date_format_default.as_deref()) }}</time>{% endif %}</span>
+        <form class="cf-inline-form" method="post" action="{{ paths::delete_push_subscription_url(ctx, device.push_subscription_id.clone()) }}">
+          <button type="submit" class="cf-btn">Entfernen<span class="visually-hidden">: {{ device.label }}</span></button>
+        </form>
+      </li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </section>
+  {%- endif %}
 
   <p class="form-actions">
     <a class="cf-btn" href="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}">Benutzerkonto löschen</a>

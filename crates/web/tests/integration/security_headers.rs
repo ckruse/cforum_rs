@@ -55,6 +55,8 @@ async fn every_response_has_security_headers(pool: PgPool) {
             "{status}"
         );
         assert!(csp(&response).contains("object-src 'none'"), "{status}");
+        assert!(csp(&response).contains("worker-src 'self'"), "{status}");
+        assert!(csp(&response).contains("manifest-src 'self'"), "{status}");
     }
 }
 

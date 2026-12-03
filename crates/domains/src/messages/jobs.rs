@@ -168,7 +168,8 @@ async fn deliver(
             path,
             message.message_id,
             recipient.otype,
-            &mut *tx,
+            &state.config,
+            &mut tx,
         )
         .await?;
 

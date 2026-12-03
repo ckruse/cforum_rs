@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="{{ cf_domains::paths::asset_url(ctx.config, crate::assets::path(ctx.config, "css/app.css")) }}">
+    <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon.svg") }}">
+    <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#234a5c" media="(prefers-color-scheme: dark)">
+
+    <title>Offline – SELFHTML Forum</title>
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main-content">Zum Hauptinhalt</a>
+
+    <header class="cf-page-header">
+      <div class="logo">
+        <p class="brand">
+          <a href="/" class="home">
+            {%- let logo = crate::views::layout::forum_logo(None) %}
+            {%- let logo_small = crate::views::layout::forum_logo_small(None) %}
+            <picture>
+              <source media="(min-width: 35em)" srcset="{{ cf_domains::paths::asset_url(ctx.config, logo.src) }}" width="{{ logo.width }}" height="{{ logo.height }}">
+              <img src="{{ cf_domains::paths::asset_url(ctx.config, logo_small.src) }}" width="{{ logo_small.width }}" height="{{ logo_small.height }}" alt="SELFHTML-Forum – Ergänzung zur Dokumentation">
+            </picture>
+          </a>
+        </p>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <div id="content">
+        <h1>Sie sind offline</h1>
+
+        <p>Die Seite konnte nicht geladen werden, weil gerade keine Verbindung zum Internet besteht.</p>
+
+        <p>Bereits angefangene Beiträge gehen nicht verloren: Der Editor speichert Entwürfe auf diesem Gerät und bietet sie beim nächsten Öffnen wieder an.</p>
+
+        <p class="form-actions">
+          <a class="cf-primary-btn" href="">Erneut versuchen</a>
+          <a class="cf-btn" href="/">Zur Startseite</a>
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

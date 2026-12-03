@@ -90,6 +90,8 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> Stri
         directive("font-src", &base, Vec::new()),
         directive("connect-src", &base, connect),
         directive("form-action", &base, Vec::new()),
+        directive("worker-src", &base, Vec::new()),
+        directive("manifest-src", &base, Vec::new()),
         "object-src 'none'".to_owned(),
         "base-uri 'none'".to_owned(),
         "frame-ancestors 'none'".to_owned(),

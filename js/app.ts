@@ -22,6 +22,8 @@ import {
   highlightSelector,
   liveSelector,
   guestSelector,
+  logoutFormSelector,
+  manifestSelector,
   markUnreadSelector,
   mathSelector,
   nestedFoldSelector,
@@ -29,6 +31,7 @@ import {
   nestedSelector,
   passwordInputSelector,
   postingActionsSelector,
+  pushSettingsSelector,
   scrollableSelector,
   tagsCloudSelector,
   threadActionsSelector,
@@ -42,6 +45,20 @@ setupNavToggle();
 setupPostingDisclosures();
 settleDrafts();
 setupAlerts();
+
+if ("serviceWorker" in navigator && document.querySelector(manifestSelector)) {
+  void import("./pwa").then(({ registerServiceWorker }) => registerServiceWorker());
+
+  const pushSettings = document.querySelector<HTMLElement>(pushSettingsSelector);
+  const logoutForm = document.querySelector<HTMLFormElement>(logoutFormSelector);
+
+  if (pushSettings || logoutForm) {
+    void import("./push").then(({ setupPushSettings, setupLogoutUnsubscribe }) => {
+      if (pushSettings) setupPushSettings(pushSettings);
+      if (logoutForm) setupLogoutUnsubscribe(logoutForm);
+    });
+  }
+}
 
 if (document.querySelector(adventCalendarSelector)) {
   void import("./advent").then(({ setupAdventCalendar }) => setupAdventCalendar());

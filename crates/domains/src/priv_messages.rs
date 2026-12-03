@@ -27,6 +27,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::effects::Effects;
 use crate::live::LiveEvent;
+use crate::push::{self, PushTarget};
 use crate::settings::{self, Notify, Options};
 use crate::{CountResult, paths};
 
@@ -400,6 +401,8 @@ pub async fn create(
 
         cf_jobs::enqueue(job, EnqueueOpts::default(), &mut tx).await?;
     }
+
+    push::enqueue(config, mail.recipient_id, PushTarget::PrivMessage(foreign.priv_message_id), &mut tx).await?;
 
     tx.commit().await?;
 

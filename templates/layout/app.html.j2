@@ -22,6 +22,9 @@
     <link rel="icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon.svg") }}" data-new-href="{{ cf_domains::paths::asset_url(ctx.config, "images/favicon-new.svg") }}">
     <link rel="apple-touch-icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
     <link rel="author" href="/humans.txt">
+    {%- if !ctx.is_blog %}
+    <link rel="manifest" href="/manifest.webmanifest">
+    {%- endif %}
     <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#234a5c" media="(prefers-color-scheme: dark)">
 

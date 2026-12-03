@@ -51,6 +51,20 @@ pub struct MailConfig {
     pub transport: MailTransport,
 }
 
+#[derive(Clone)]
+pub struct PushConfig {
+    pub vapid_private_key: String,
+    pub vapid_subject: String,
+}
+
+impl std::fmt::Debug for PushConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PushConfig")
+            .field("vapid_subject", &self.vapid_subject)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub db_url: String,
@@ -77,6 +91,8 @@ pub struct Config {
     pub csp_img_sources: Vec<String>,
 
     pub appsignal_frontend_key: Option<String>,
+
+    pub push: Option<PushConfig>,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -190,8 +206,22 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .map(str::to_owned)
             .collect(),
         appsignal_frontend_key: env::var("APPSIGNAL_FRONTEND_KEY").ok().filter(|s| !s.is_empty()),
+        push: push_from_env(&mail.sender),
         mail,
         trusted_proxies,
+    })
+}
+
+fn push_from_env(sender: &str) -> Option<PushConfig> {
+    let vapid_private_key = env::var("VAPID_PRIVATE_KEY").ok().filter(|s| !s.is_empty())?;
+    let vapid_subject = env::var("VAPID_SUBJECT")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| format!("mailto:{sender}"));
+
+    Some(PushConfig {
+        vapid_private_key,
+        vapid_subject,
     })
 }
 

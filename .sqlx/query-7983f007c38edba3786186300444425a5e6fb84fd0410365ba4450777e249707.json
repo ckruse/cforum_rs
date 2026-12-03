@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent)\n        VALUES ($1, $2, $3, $4, $5)\n        ON CONFLICT (endpoint) DO UPDATE\n        SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,\n            user_agent = EXCLUDED.user_agent, created_at = NOW() AT TIME ZONE 'utc', last_used_at = NULL\n        RETURNING push_subscription_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "push_subscription_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "push_subscriptions",
+            "name": "push_subscription_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7983f007c38edba3786186300444425a5e6fb84fd0410365ba4450777e249707"
+}

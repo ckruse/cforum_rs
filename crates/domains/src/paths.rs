@@ -479,6 +479,29 @@ pub fn notification_action_url(config: &Config, notification_id: i64, action: &s
     url
 }
 
+pub fn push_subscriptions_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 18);
+    url.push_str("push/subscriptions");
+
+    url
+}
+
+pub fn push_unsubscribe_url(config: &Config) -> String {
+    let mut url = push_subscriptions_url(config);
+    url.push_str("/unsubscribe");
+
+    url
+}
+
+pub fn delete_push_subscription_url(config: &Config, push_subscription_id: i64) -> String {
+    let mut url = push_subscriptions_url(config);
+    url.push('/');
+    url.push_str(&push_subscription_id.to_string());
+    url.push_str("/delete");
+
+    url
+}
+
 pub fn mails_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("mails");

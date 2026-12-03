@@ -23,6 +23,12 @@
     min-height: var(--target-compact);
   }
 
+  & .hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+
   & .cf-btn {
     align-self: flex-start;
   }

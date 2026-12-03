@@ -32,6 +32,7 @@ use crate::forums::Forum;
 use crate::live::{Affected, Live};
 use crate::mail::Outbox;
 use crate::page_cache::PageCache;
+use crate::push::Push;
 use crate::rate_limit::RateLimits;
 use crate::search::sections::{self, SearchSection};
 use crate::settings::{Options, PreloadedSettings};
@@ -61,6 +62,7 @@ pub mod paths;
 pub mod policies;
 pub mod priv_messages;
 pub mod profiles;
+pub mod push;
 pub mod rate_limit;
 pub mod redirections;
 pub mod search;
@@ -95,6 +97,7 @@ pub struct Inner {
     pub limits: RateLimits,
     pub page_cache: PageCache,
     pub live: Live,
+    pub push: Option<Push>,
 }
 
 impl Deref for AppState {
@@ -130,6 +133,13 @@ impl AppState {
 
         let page_cache = PageCache::new(config.page_cache_dir.clone());
 
+        let push = config
+            .push
+            .as_ref()
+            .map(Push::from_config)
+            .transpose()
+            .map_err(|e| CoreError::General(format!("error setting up web push: {e}")))?;
+
         Ok(Self(Arc::new(Inner {
             pool,
             config,
@@ -144,6 +154,7 @@ impl AppState {
             limits: RateLimits::new(),
             page_cache,
             live: Live::new(),
+            push,
         })))
     }
 

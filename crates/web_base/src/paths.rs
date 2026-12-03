@@ -265,6 +265,18 @@ pub fn notification_action_url(ctx: &Ctx, notification_id: i64, action: &str) ->
     with_params(&domain::notification_action_url(&ctx.config, notification_id, action), &ctx.url_flags, &[])
 }
 
+pub fn push_subscriptions_url(ctx: &Ctx) -> String {
+    domain::push_subscriptions_url(&ctx.config)
+}
+
+pub fn push_unsubscribe_url(ctx: &Ctx) -> String {
+    domain::push_unsubscribe_url(&ctx.config)
+}
+
+pub fn delete_push_subscription_url(ctx: &Ctx, push_subscription_id: i64) -> String {
+    with_params(&domain::delete_push_subscription_url(&ctx.config, push_subscription_id), &ctx.url_flags, &[])
+}
+
 pub fn mails_url(ctx: &Ctx) -> String {
     with_params(&domain::mails_url(&ctx.config), &ctx.url_flags, &[])
 }

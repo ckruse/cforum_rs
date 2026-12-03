@@ -382,6 +382,8 @@ async fn run(state: AppState, ctx: Ctx, socket: WebSocket) {
         return;
     }
 
+    let _presence = conn.viewer.user_id.map(|user_id| conn.state.live.connect(user_id));
+
     ping.tick().await;
 
     loop {
