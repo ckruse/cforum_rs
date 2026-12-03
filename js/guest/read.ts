@@ -88,6 +88,11 @@ export const setupReadTracking = (state: ReadState): void => {
     });
   }
 
+  document.addEventListener("cf:thread-replaced", () => {
+    const tree = document.getElementById("thread-tree");
+    if (tree) state.decorate(tree);
+  });
+
   const nested = document.querySelector<HTMLElement>(".cf-thread-nested");
 
   if (!nested) {
