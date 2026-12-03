@@ -1,7 +1,8 @@
 import { localThreadsSelector } from "../selectors";
 import { setupDisplayMenu } from "./display-menu";
 import { createReadState, setupReadTracking } from "./read";
-import { readPrefs, storage, touchVisit } from "./store";
+import { storage } from "../utils";
+import { readPrefs, touchVisit } from "./store";
 
 export const setupGuest = (): void => {
   const store = storage();

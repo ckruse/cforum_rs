@@ -16,6 +16,20 @@ const isField = (element: Element): element is Field =>
   element instanceof HTMLTextAreaElement ||
   element instanceof HTMLSelectElement;
 
+const isValid = (draft: unknown): draft is Draft => {
+  if (typeof draft !== "object" || draft === null) {
+    return false;
+  }
+
+  const { fields, savedAt } = draft as Partial<Draft>;
+  return (
+    typeof savedAt === "number" &&
+    typeof fields === "object" &&
+    fields !== null &&
+    !Array.isArray(fields)
+  );
+};
+
 export const readDraft = (storage: Storage, key: string, now = Date.now()): Draft | null => {
   try {
     const raw = storage.getItem(DRAFT_PREFIX + key);
@@ -26,7 +40,7 @@ export const readDraft = (storage: Storage, key: string, now = Date.now()): Draf
 
     const draft = JSON.parse(raw) as Draft;
 
-    if (typeof draft.savedAt !== "number" || now - draft.savedAt > MAX_AGE) {
+    if (!isValid(draft) || now - draft.savedAt > MAX_AGE) {
       storage.removeItem(DRAFT_PREFIX + key);
       return null;
     }

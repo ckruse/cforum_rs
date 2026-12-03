@@ -36,18 +36,6 @@ export const DEFAULT_PREFS: Prefs = {
   systemNotify: false,
 };
 
-export const storage = (): Storage | undefined => {
-  try {
-    const store = window.localStorage;
-    const probe = "cf_storage_probe";
-    store.setItem(probe, probe);
-    store.removeItem(probe);
-    return store;
-  } catch {
-    return undefined;
-  }
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
