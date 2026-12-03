@@ -16,38 +16,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
-use cf_domains::accounts::User;
+use axum::http::StatusCode;
 use cf_domains::search::sections::SectionType;
 use cf_fixtures::{ForumBuilder, SearchDocumentBuilder, SearchSectionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
-
-async fn get(app: &App, user: &User, path: &str) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_search_sections_are_forbidden_for_normal_users(pool: PgPool) {
@@ -63,17 +38,17 @@ async fn admin_search_sections_are_forbidden_for_normal_users(pool: PgPool) {
         edit.as_str(),
         delete.as_str(),
     ] {
-        assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &user, path).await.status(), "GET {path}");
     }
 
     for path in ["/admin/search-sections", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_lists_search_sections(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().name("SELFHTML").create(&pool).await;
     let section = SearchSectionBuilder::new()
         .forum(&forum)
@@ -84,7 +59,7 @@ async fn admin_lists_search_sections(pool: PgPool) {
     SearchDocumentBuilder::new().section(&section).create(&pool).await;
     let app = App::new(pool).await;
 
-    let body = super::body_text(get(&app, &admin, "/admin/search-sections").await).await;
+    let body = super::body_text(super::get_as(&app, &admin, "/admin/search-sections").await).await;
 
     assert!(body.contains(&format!(
         r#"<a href="http://localhost:4001/admin/search-sections/{}/edit">Forum SELFHTML</a>"#,
@@ -97,16 +72,16 @@ async fn admin_lists_search_sections(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_search_section_and_reloads_cache(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().name("SELFHTML").create(&pool).await;
     let app = App::new(pool.clone()).await;
     let forum_id = forum.forum_id.to_string();
 
-    let form = super::body_text(get(&app, &admin, "/admin/search-sections/new").await).await;
+    let form = super::body_text(super::get_as(&app, &admin, "/admin/search-sections/new").await).await;
 
     assert!(form.contains(r#"<input id="section_position" name="position" type="number" value="1""#));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/search-sections",
@@ -142,10 +117,10 @@ async fn admin_creates_search_section_and_reloads_cache(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_missing_forum(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/search-sections",
@@ -171,14 +146,14 @@ async fn admin_create_rejects_missing_forum(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_form_marks_taken_forums_and_cites(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let taken = ForumBuilder::new().name("Vergeben").create(&pool).await;
     let free = ForumBuilder::new().name("Frei").create(&pool).await;
     SearchSectionBuilder::new().forum(&taken).create(&pool).await;
     SearchSectionBuilder::new().cites().name("Zitate").create(&pool).await;
     let app = App::new(pool).await;
 
-    let body = super::body_text(get(&app, &admin, "/admin/search-sections/new").await).await;
+    let body = super::body_text(super::get_as(&app, &admin, "/admin/search-sections/new").await).await;
 
     assert!(body.contains(&format!(
         r#"<option value="{}" disabled>Vergeben (hat bereits einen Suchbereich)</option>"#,
@@ -190,16 +165,16 @@ async fn admin_form_marks_taken_forums_and_cites(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_updates_search_section(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let section = SearchSectionBuilder::new().cites().name("Zitate").create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/search-sections/{}/edit", section.search_section_id);
 
-    let form = super::body_text(get(&app, &admin, &path).await).await;
+    let form = super::body_text(super::get_as(&app, &admin, &path).await).await;
 
     assert!(form.contains(r#"<option value="cites" selected>Zitate</option>"#));
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         &path,
@@ -230,14 +205,14 @@ async fn admin_updates_search_section(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_edit_locks_type_and_forum_with_documents(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().name("SELFHTML").create(&pool).await;
     let section = SearchSectionBuilder::new().forum(&forum).create(&pool).await;
     SearchDocumentBuilder::new().section(&section).create(&pool).await;
     let app = App::new(pool).await;
     let path = format!("/admin/search-sections/{}/edit", section.search_section_id);
 
-    let body = super::body_text(get(&app, &admin, &path).await).await;
+    let body = super::body_text(super::get_as(&app, &admin, &path).await).await;
 
     assert!(body.contains("Art und Forum können nicht geändert werden"));
     assert!(body.contains("<dd>SELFHTML</dd>"));
@@ -247,20 +222,20 @@ async fn admin_edit_locks_type_and_forum_with_documents(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_starts_search_section_deletion_after_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let section = SearchSectionBuilder::new().name("Alt").create(&pool).await;
     SearchDocumentBuilder::new().section(&section).create(&pool).await;
     SearchDocumentBuilder::new().section(&section).create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/search-sections/{}/delete", section.search_section_id);
 
-    let confirm = super::body_text(get(&app, &admin, &path).await).await;
+    let confirm = super::body_text(super::get_as(&app, &admin, &path).await).await;
 
     assert!(confirm.contains("2 Dokumente verschwinden aus dem Suchindex"));
     assert!(confirm.contains("die Dokumente werden im Hintergrund gelöscht"));
     assert!(confirm.contains("wird automatisch wieder ein Suchbereich für das Forum angelegt"));
 
-    let response = post(&app, &admin, &path, &[]).await;
+    let response = super::post_as(&app, &admin, &path, &[]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/search-sections"), super::location(&response));
@@ -285,7 +260,7 @@ async fn admin_starts_search_section_deletion_after_confirmation(pool: PgPool) {
 
     assert_eq!((2, 1), (documents, jobs));
 
-    let index = super::body_text(get(&app, &admin, "/admin/search-sections").await).await;
+    let index = super::body_text(super::get_as(&app, &admin, "/admin/search-sections").await).await;
 
     assert!(index.contains(r#"Alt <span class="cf-admin-warning">wird gelöscht</span>"#));
     assert!(!index.contains(&format!("/admin/search-sections/{}/edit", section.search_section_id)));
@@ -293,7 +268,7 @@ async fn admin_starts_search_section_deletion_after_confirmation(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_cannot_touch_search_section_in_deletion(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let section_id = SearchSectionBuilder::new()
         .in_deletion(true)
         .create(&pool)
@@ -305,12 +280,12 @@ async fn admin_cannot_touch_search_section_in_deletion(pool: PgPool) {
     let in_deletion = Some(serde_json::json!("Dieser Suchbereich wird gerade gelöscht."));
 
     for path in [edit.as_str(), delete.as_str()] {
-        let response = get(&app, &admin, path).await;
+        let response = super::get_as(&app, &admin, path).await;
 
         assert_eq!(StatusCode::SEE_OTHER, response.status(), "GET {path}");
         assert_eq!(in_deletion, super::flash(&app.store, &response).await, "GET {path}");
 
-        let response = post(&app, &admin, path, &[("name", "Neu"), ("position", "1")]).await;
+        let response = super::post_as(&app, &admin, path, &[("name", "Neu"), ("position", "1")]).await;
 
         assert_eq!(StatusCode::SEE_OTHER, response.status(), "POST {path}");
         assert_eq!(in_deletion, super::flash(&app.store, &response).await, "POST {path}");

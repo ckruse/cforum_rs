@@ -16,8 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
+use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::notifications::Notification;
 use cf_fixtures::{NotificationBuilder, OptionsBuilder, SettingsBuilder, UserBuilder};
@@ -25,25 +24,6 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
-
-async fn get(app: &App, path: &str, user: &User) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, path: &str, user: &User, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
 
 async fn read_states(pool: &PgPool, user: &User) -> Vec<(i64, bool)> {
     sqlx::query_as(
@@ -84,7 +64,7 @@ async fn lists_only_own_notifications(pool: PgPool) {
         .await;
     let app = App::new(pool).await;
 
-    let response = get(&app, "/notifications", &user).await;
+    let response = super::get_as(&app, &user, "/notifications").await;
 
     assert_eq!(StatusCode::OK, response.status());
 
@@ -99,7 +79,7 @@ async fn show_deletes_notification_and_redirects_to_its_path(pool: PgPool) {
     let shown = notification(&pool, &user, "http://localhost:4001/badges/foo").await;
     let app = App::new(pool.clone()).await;
 
-    let response = get(&app, &format!("/notifications/{}", shown.notification_id), &user).await;
+    let response = super::get_as(&app, &user, &format!("/notifications/{}", shown.notification_id)).await;
 
     assert_eq!(Some("http://localhost:4001/badges/foo"), super::location(&response));
     assert!(read_states(&pool, &user).await.is_empty());
@@ -116,7 +96,7 @@ async fn show_marks_read_when_deleting_is_disabled(pool: PgPool) {
     let shown = notification(&pool, &user, "/badges/foo").await;
     let app = App::new(pool.clone()).await;
 
-    let response = get(&app, &format!("/notifications/{}", shown.notification_id), &user).await;
+    let response = super::get_as(&app, &user, &format!("/notifications/{}", shown.notification_id)).await;
 
     assert_eq!(Some("/badges/foo"), super::location(&response));
     assert_eq!(vec![(shown.notification_id, true)], read_states(&pool, &user).await);
@@ -128,7 +108,7 @@ async fn show_does_not_redirect_to_foreign_hosts(pool: PgPool) {
     let shown = notification(&pool, &user, "//evil.example/").await;
     let app = App::new(pool).await;
 
-    let response = get(&app, &format!("/notifications/{}", shown.notification_id), &user).await;
+    let response = super::get_as(&app, &user, &format!("/notifications/{}", shown.notification_id)).await;
 
     assert_eq!(Some("http://localhost:4001/notifications"), super::location(&response));
 }
@@ -146,7 +126,7 @@ async fn actions_on_foreign_notifications_are_not_found(pool: PgPool) {
 
     for action in ["unread", "delete"] {
         let path = format!("/notifications/{}/{action}", foreign.notification_id);
-        let response = post(&app, &path, &user, &[]).await;
+        let response = super::post_as(&app, &user, &path, &[]).await;
 
         assert_eq!(StatusCode::NOT_FOUND, response.status());
     }
@@ -162,10 +142,10 @@ async fn batch_marks_only_selected_notifications_read(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let id = selected.notification_id.to_string();
 
-    let response = post(
+    let response = super::post_as(
         &app,
-        "/notifications/batch",
         &user,
+        "/notifications/batch",
         &[("batch", "mark_read:selected"), ("notifications", &id), ("p", "1")],
     )
     .await;
@@ -185,7 +165,7 @@ async fn batch_deletes_all_only_after_confirmation(pool: PgPool) {
     NotificationBuilder::new().recipient(&other).create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, "/notifications/batch", &user, &[("batch", "delete:all")]).await;
+    let response = super::post_as(&app, &user, "/notifications/batch", &[("batch", "delete:all")]).await;
 
     assert_eq!(StatusCode::OK, response.status());
     assert!(
@@ -195,7 +175,7 @@ async fn batch_deletes_all_only_after_confirmation(pool: PgPool) {
     );
     assert_eq!(1, read_states(&pool, &user).await.len());
 
-    post(&app, "/notifications/batch", &user, &[("batch", "delete:all"), ("confirmed", "1")]).await;
+    super::post_as(&app, &user, "/notifications/batch", &[("batch", "delete:all"), ("confirmed", "1")]).await;
 
     assert!(read_states(&pool, &user).await.is_empty());
     assert_eq!(1, read_states(&pool, &other).await.len());

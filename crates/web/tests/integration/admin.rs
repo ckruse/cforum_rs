@@ -60,10 +60,6 @@ async fn post(app: &App, user: Option<&User>, path: &str, form: &[(&str, &str)])
     request.send(&app.router).await
 }
 
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_is_forbidden_for_normal_users(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
@@ -75,7 +71,7 @@ async fn portal_is_forbidden_for_normal_users(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_shows_figures_subnav_and_recent_audit_entries(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     UserBuilder::new().create(&pool).await;
 
     AuditEntryBuilder::new()
@@ -125,7 +121,7 @@ fn object_cell(content: &str) -> String {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_show_and_link_post_titles(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()
         .slug("self")
         .standard_permission(PermissionType::Write)
@@ -202,7 +198,7 @@ fn actor_cell(name: &str) -> String {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_without_user_show_contents_name_or_system(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
 
     audit_without_user(&pool, "messages", "create", serde_json::json!({ "author": "Gast" })).await;
     audit_without_user(
@@ -228,7 +224,7 @@ async fn audit_entries_without_user_show_contents_name_or_system(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn header_links_administration_only_for_admins(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
 
@@ -241,7 +237,7 @@ async fn header_links_administration_only_for_admins(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_redirects_with_flash(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
     let response = post(&app, Some(&admin), "/admin/page-cache", &[("confirmed", "1")]).await;
 
@@ -252,7 +248,7 @@ async fn reset_page_cache_redirects_with_flash(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_without_confirmation_shows_confirm_page(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
     let response = post(&app, Some(&admin), "/admin/page-cache", &[]).await;
 
@@ -284,7 +280,7 @@ async fn audit_log_is_forbidden_for_normal_users(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_shows_last_seven_days_by_default(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let first_day = today().checked_sub(6.days()).unwrap();
     let too_old = today().checked_sub(7.days()).unwrap();
 
@@ -307,7 +303,7 @@ async fn audit_log_shows_last_seven_days_by_default(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_filters_by_date_and_object_and_paginates(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let day = today().checked_sub(3.days()).unwrap();
 
     for relid in 1..=51 {
@@ -332,7 +328,7 @@ async fn audit_log_filters_by_date_and_object_and_paginates(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_log_rejects_invalid_dates(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
     let response = get(&app, Some(&admin), "/admin/audit?search%5Bfrom%5D=gestern").await;
 
@@ -342,7 +338,7 @@ async fn audit_log_rejects_invalid_dates(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn audit_entries_name_and_link_other_objects(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
 
     audit_entry(
         &pool,
@@ -392,7 +388,7 @@ async fn admin_users_are_forbidden_for_normal_users(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_users_list_shows_all_but_deleted_users_with_email(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     UserBuilder::new()
         .username("Unbestaetigt")
         .email("unconfirmed@example.org")
@@ -422,7 +418,7 @@ async fn admin_users_list_shows_all_but_deleted_users_with_email(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_users_list_searches_by_email_and_hides_own_delete_link(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let found = UserBuilder::new()
         .username("Gefunden")
         .email("treffer@example.org")
@@ -454,7 +450,7 @@ async fn admin_users_list_searches_by_email_and_hides_own_delete_link(pool: PgPo
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_confirmed_user(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = post(
@@ -505,7 +501,7 @@ async fn admin_creates_confirmed_user(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_data(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     UserBuilder::new()
         .username("Vergeben")
         .email("taken@example.org")
@@ -539,7 +535,7 @@ async fn admin_create_rejects_invalid_data(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_keeps_password_when_empty(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new()
         .username("Alt")
         .email("alt@example.org")
@@ -578,7 +574,7 @@ async fn admin_update_keeps_password_when_empty(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_with_password_logs_user_out(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new()
         .email("user@example.org")
         .password("altes passwort 123")
@@ -649,7 +645,7 @@ async fn admin_cannot_change_own_flags(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_user_after_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().username("Weg").create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/users/{}/delete", user.user_id);
@@ -682,7 +678,7 @@ async fn admin_deletes_user_after_confirmation(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_cannot_delete_own_account(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
     let path = format!("/admin/users/{}/delete", admin.user_id);
 
@@ -692,7 +688,7 @@ async fn admin_cannot_delete_own_account(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_user_pages_offer_new_user_and_delete_actions(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
 
@@ -725,7 +721,7 @@ async fn audit_contents(pool: &PgPool, act: &str) -> Vec<(Option<i64>, serde_jso
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let granted = BadgeBuilder::new()
         .name("Ehrenmitglied")
@@ -757,7 +753,7 @@ async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_grants_badge_with_notification(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let badge = BadgeBuilder::new()
         .name("Ehrenmitglied")
@@ -807,7 +803,7 @@ async fn admin_grants_badge_with_notification(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deactivates_and_activates_badge(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let badge = BadgeBuilder::new().name("Ehrenmitglied").create(&pool).await;
     let grant = BadgeUserBuilder::new().user(&user).badge(&badge).create(&pool).await;
@@ -845,7 +841,7 @@ async fn admin_deactivates_and_activates_badge(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_revokes_badge(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let badge = BadgeBuilder::new().name("Ehrenmitglied").create(&pool).await;
     let grant = BadgeUserBuilder::new().user(&user).badge(&badge).create(&pool).await;
@@ -877,7 +873,7 @@ async fn admin_revokes_badge(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn badge_actions_reject_foreign_grants_and_normal_users(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let other = UserBuilder::new().create(&pool).await;
     let badge = BadgeBuilder::new().create(&pool).await;
@@ -946,7 +942,7 @@ async fn new_profiles_are_forbidden_for_normal_users(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let spam = spam_profile(&pool).await;
     let app = App::new(pool).await;
 
@@ -972,7 +968,7 @@ async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) 
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_profiles_without_entries_say_so(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
 
     let body = super::body_text(get(&app, Some(&admin), "/admin/new-profiles").await).await;
@@ -982,7 +978,7 @@ async fn new_profiles_without_entries_say_so(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let spam = spam_profile(&pool).await;
     let app = App::new(pool).await;
     let path = format!("/admin/users/{}/delete", spam.user_id);
@@ -1004,7 +1000,7 @@ async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn portal_shows_new_profiles_count(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     spam_profile(&pool).await;
     let app = App::new(pool).await;
 

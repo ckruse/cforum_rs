@@ -21,15 +21,12 @@ use std::path::PathBuf;
 use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::PermissionType;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::MessageFormat;
 use cf_domains::threads::Thread;
-use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, TagBuilder, ThreadBuilder, UserBuilder,
-};
+use cf_fixtures::{ForumBuilder, MessageBuilder, TagBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use tower_sessions::SessionStore;
@@ -76,17 +73,6 @@ async fn draft_article(pool: &PgPool, forum: &Forum, author: &User) -> Thread {
         )
         .create(pool)
         .await
-}
-
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
 }
 
 fn png() -> Vec<u8> {
@@ -208,7 +194,7 @@ async fn authors_and_moderators_edit_articles(pool: PgPool) {
 
     assert_eq!(StatusCode::NOT_FOUND, get_as(&app, &stranger, &edit).await);
     let as_admin = format!("{edit}?view_all=yes");
-    assert_eq!(StatusCode::OK, get_as(&app, &moderator(&pool).await, &as_admin).await);
+    assert_eq!(StatusCode::OK, get_as(&app, &super::moderator(&pool).await, &as_admin).await);
 
     let old_thumbnail = thumbnail_path(&app, thread.message_id, "alt.png");
     std::fs::create_dir_all(old_thumbnail.parent().unwrap()).unwrap();

@@ -16,9 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode, header};
-use cf_domains::accounts::User;
+use axum::http::{StatusCode, header};
 use cf_fixtures::{AttendeeBuilder, EventBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -26,29 +24,6 @@ use sqlx::PgPool;
 use super::App;
 
 type EventRow = (String, String, Option<String>, String, String, bool);
-
-async fn get(app: &App, user: &User, path: &str) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
 
 async fn event_rows(pool: &PgPool) -> Vec<EventRow> {
     sqlx::query_as(
@@ -75,20 +50,20 @@ async fn admin_events_are_forbidden_for_normal_users(pool: PgPool) {
     let delete = format!("/admin/events/{}/delete", event.event_id);
 
     for path in ["/admin/events", "/admin/events/new", edit.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &user, path).await.status(), "GET {path}");
     }
 
     for path in ["/admin/events", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_event(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/events",
@@ -121,10 +96,10 @@ async fn admin_creates_event(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_input(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         "/admin/events",
@@ -143,11 +118,11 @@ async fn admin_create_rejects_invalid_input(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_hides_event(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let event = EventBuilder::new().name("Wintertreffen").create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(
+    let response = super::post_as(
         &app,
         &admin,
         &format!("/admin/events/{}/edit", event.event_id),
@@ -178,13 +153,13 @@ async fn admin_hides_event(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_event_with_attendees(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let event = EventBuilder::new().create(&pool).await;
     AttendeeBuilder::new().event_id(event.event_id).create(&pool).await;
     let app = App::new(pool.clone()).await;
     let url = format!("/admin/events/{}/delete", event.event_id);
 
-    let deleted = post(&app, &admin, &url, &[("confirmed", "1")]).await;
+    let deleted = super::post_as(&app, &admin, &url, &[("confirmed", "1")]).await;
     let attendees: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attendees")
         .fetch_one(&pool)
         .await
@@ -224,10 +199,10 @@ fn event_form<'a>(latitude: &'a str, longitude: &'a str) -> Vec<(&'a str, &'a st
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_form_allows_geocoder_in_csp(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
 
-    let response = get(&app, &admin, "/admin/events/new").await;
+    let response = super::get_as(&app, &admin, "/admin/events/new").await;
     let csp = response.headers()[header::CONTENT_SECURITY_POLICY]
         .to_str()
         .unwrap()
@@ -240,10 +215,10 @@ async fn admin_form_allows_geocoder_in_csp(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_stores_coordinates_with_decimal_comma(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &admin, "/admin/events", &event_form("-31,6333", " -60.7 ")).await;
+    let response = super::post_as(&app, &admin, "/admin/events", &event_form("-31,6333", " -60.7 ")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(vec![(Some(-31.6333), Some(-60.7))], coordinates(&pool).await);
@@ -251,11 +226,12 @@ async fn admin_stores_coordinates_with_decimal_comma(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_clears_coordinates(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let event = EventBuilder::new().coordinates(52.1, 7.3).create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &event_form("", "")).await;
+    let response =
+        super::post_as(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &event_form("", "")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(vec![(None, None)], coordinates(&pool).await);
@@ -263,7 +239,7 @@ async fn admin_clears_coordinates(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_rejects_incomplete_or_invalid_coordinates(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
     for (latitude, longitude, message) in [
@@ -274,7 +250,7 @@ async fn admin_rejects_incomplete_or_invalid_coordinates(pool: PgPool) {
         ("Santa Fe", "7.3", "Bitte geben Sie eine Zahl an!"),
         ("NaN", "7.3", "Der Breitengrad muss zwischen -90 und 90 liegen!"),
     ] {
-        let response = post(&app, &admin, "/admin/events", &event_form(latitude, longitude)).await;
+        let response = super::post_as(&app, &admin, "/admin/events", &event_form(latitude, longitude)).await;
 
         assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{latitude}/{longitude}");
         assert!(super::body_text(response).await.contains(message), "{latitude}/{longitude}");
@@ -285,14 +261,15 @@ async fn admin_rejects_incomplete_or_invalid_coordinates(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_keeps_legacy_maps_link(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let event = EventBuilder::new()
         .maps_link("https://maps.example.org/santa-fe")
         .create(&pool)
         .await;
     let app = App::new(pool.clone()).await;
 
-    let response = post(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &event_form("", "")).await;
+    let response =
+        super::post_as(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &event_form("", "")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(vec![Some("https://maps.example.org/santa-fe".to_owned())], maps_links(&pool).await);
@@ -300,7 +277,7 @@ async fn admin_update_keeps_legacy_maps_link(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_update_removes_legacy_maps_link(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let event = EventBuilder::new()
         .maps_link("https://maps.example.org/santa-fe")
         .create(&pool)
@@ -309,7 +286,7 @@ async fn admin_update_removes_legacy_maps_link(pool: PgPool) {
     let mut form = event_form("", "");
     form.extend([("remove_maps_link", "false"), ("remove_maps_link", "true")]);
 
-    let response = post(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &form).await;
+    let response = super::post_as(&app, &admin, &format!("/admin/events/{}/edit", event.event_id), &form).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(vec![None], maps_links(&pool).await);
@@ -317,7 +294,7 @@ async fn admin_update_removes_legacy_maps_link(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_form_shows_legacy_maps_link(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let linked = EventBuilder::new()
         .maps_link("https://maps.example.org/santa-fe")
         .create(&pool)
@@ -325,7 +302,7 @@ async fn admin_form_shows_legacy_maps_link(pool: PgPool) {
     let app = App::new(pool).await;
 
     let linked_form =
-        super::body_text(get(&app, &admin, &format!("/admin/events/{}/edit", linked.event_id)).await).await;
+        super::body_text(super::get_as(&app, &admin, &format!("/admin/events/{}/edit", linked.event_id)).await).await;
 
     assert!(linked_form.contains("href=\"https://maps.example.org/santa-fe\""));
     assert!(linked_form.contains("name=\"remove_maps_link\""));

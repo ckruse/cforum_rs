@@ -28,15 +28,6 @@ use sqlx::PgPool;
 
 use super::App;
 
-async fn get(app: &App, path: &str, user: &User) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
 async fn update(app: &App, editor: &User, user: &User, form: &[(&str, &str)]) -> Response<Body> {
     let session = super::logged_in_session(&app.store, editor).await;
 
@@ -63,9 +54,9 @@ async fn only_the_user_and_admins_may_edit(pool: PgPool) {
     let app = App::new(pool).await;
     let path = format!("/users/{}/edit", user.user_id);
 
-    assert_eq!(StatusCode::FORBIDDEN, get(&app, &path, &stranger).await.status());
-    assert_eq!(StatusCode::OK, get(&app, &path, &admin).await.status());
-    assert_eq!(StatusCode::OK, get(&app, &path, &user).await.status());
+    assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &stranger, &path).await.status());
+    assert_eq!(StatusCode::OK, super::get_as(&app, &admin, &path).await.status());
+    assert_eq!(StatusCode::OK, super::get_as(&app, &user, &path).await.status());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -261,9 +252,9 @@ async fn own_css_is_disabled_on_the_edit_page(pool: PgPool) {
         .await;
     let app = App::new(pool).await;
 
-    let elsewhere = super::body_text(get(&app, &format!("/users/{}", user.user_id), &user).await).await;
+    let elsewhere = super::body_text(super::get_as(&app, &user, &format!("/users/{}", user.user_id)).await).await;
     assert!(elsewhere.contains("<style>body { color: hotpink }</style>"), "{elsewhere}");
 
-    let edit = super::body_text(get(&app, &format!("/users/{}/edit", user.user_id), &user).await).await;
+    let edit = super::body_text(super::get_as(&app, &user, &format!("/users/{}/edit", user.user_id)).await).await;
     assert!(!edit.contains("<style>body { color: hotpink }</style>"), "{edit}");
 }

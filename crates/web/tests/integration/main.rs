@@ -26,6 +26,9 @@ use axum::http::{Response, header};
 use axum::{Extension, Router};
 use cf_core::config::Config;
 use cf_domains::AppState;
+use cf_domains::accounts::User;
+use cf_domains::badges::BadgeType;
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, UserBuilder};
 use cf_web::{DynSessionStore, MokaStore};
 use sqlx::PgPool;
 use tower_cookies::cookie::time::{Duration, OffsetDateTime};
@@ -140,7 +143,7 @@ pub async fn session_with(store: &MokaStore, data: &[(&str, serde_json::Value)])
     record.id
 }
 
-pub async fn logged_in_session(store: &MokaStore, user: &cf_domains::accounts::User) -> Id {
+pub async fn logged_in_session(store: &MokaStore, user: &User) -> Id {
     session_with(
         store,
         &[
@@ -153,6 +156,40 @@ pub async fn logged_in_session(store: &MokaStore, user: &cf_domains::accounts::U
 
 pub fn session_cookie(id: Id) -> String {
     format!("{SESSION_COOKIE}={id}")
+}
+
+pub async fn get_as(app: &App, user: &User, path: &str) -> Response<Body> {
+    let session = logged_in_session(&app.store, user).await;
+
+    cf_fixtures::get(path)
+        .cookie(session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+pub async fn post_as(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
+    let session = logged_in_session(&app.store, user).await;
+
+    cf_fixtures::post(path)
+        .form(form)
+        .cookie(session_cookie(session))
+        .send(&app.router)
+        .await
+}
+
+pub async fn admin(pool: &PgPool) -> User {
+    UserBuilder::new().username("Chefin").admin(true).create(pool).await
+}
+
+pub async fn moderator(pool: &PgPool) -> User {
+    let user = UserBuilder::new().username("Moderator").create(pool).await;
+    let badge = BadgeBuilder::new()
+        .badge_type(BadgeType::ModeratorTools)
+        .create(pool)
+        .await;
+    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
+
+    user
 }
 
 pub fn form_cookie(config: &Config, name: &str, age_secs: i64) -> String {

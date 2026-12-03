@@ -16,38 +16,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use axum::body::Body;
-use axum::http::{Response, StatusCode};
-use cf_domains::accounts::User;
+use axum::http::StatusCode;
 use cf_domains::groups::PermissionType;
 use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
-
-async fn get(app: &App, user: &User, path: &str) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::get(path)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn post(app: &App, user: &User, path: &str, form: &[(&str, &str)]) -> Response<Body> {
-    let session = super::logged_in_session(&app.store, user).await;
-
-    cf_fixtures::post(path)
-        .form(form)
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await
-}
-
-async fn admin(pool: &PgPool) -> User {
-    UserBuilder::new().username("Chefin").admin(true).create(pool).await
-}
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_groups_are_forbidden_for_normal_users(pool: PgPool) {
@@ -58,17 +33,17 @@ async fn admin_groups_are_forbidden_for_normal_users(pool: PgPool) {
     let delete = format!("/admin/groups/{}/delete", group.group_id);
 
     for path in ["/admin/groups", "/admin/groups/new", edit.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, get(&app, &user, path).await.status(), "GET {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::get_as(&app, &user, path).await.status(), "GET {path}");
     }
 
     for path in ["/admin/groups", edit.as_str(), delete.as_str()] {
-        assert_eq!(StatusCode::FORBIDDEN, post(&app, &user, path, &[]).await.status(), "POST {path}");
+        assert_eq!(StatusCode::FORBIDDEN, super::post_as(&app, &user, path, &[]).await.status(), "POST {path}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let rey = UserBuilder::new().username("Rey").create(&pool).await;
     let forum = ForumBuilder::new().name("Werkstatt").create(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -81,7 +56,7 @@ async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
         ("permission_forum", forum_id.as_str()),
         ("permission", "moderate"),
     ];
-    let response = post(&app, &admin, "/admin/groups", &form).await;
+    let response = super::post_as(&app, &admin, "/admin/groups", &form).await;
 
     let group_id: i64 = sqlx::query_scalar("SELECT group_id FROM groups WHERE name = 'Moderatoren'")
         .fetch_one(&pool)
@@ -96,7 +71,7 @@ async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
         super::flash(&app.store, &response).await
     );
 
-    let body = super::body_text(get(&app, &admin, &edit).await).await;
+    let body = super::body_text(super::get_as(&app, &admin, &edit).await).await;
 
     assert!(body.contains(&format!(r#"<input type="hidden" name="user_ids" value="{rey_id}">"#)));
     assert!(body.contains(r#"<li data-username="Rey">"#));
@@ -110,19 +85,19 @@ async fn admin_creates_group_and_lands_on_edit_page(pool: PgPool) {
     assert!(!body.contains("kein Forum"));
     assert_eq!(2, body.matches(r#"name="permission_forum""#).count());
 
-    let index = super::body_text(get(&app, &admin, "/admin/groups").await).await;
+    let index = super::body_text(super::get_as(&app, &admin, "/admin/groups").await).await;
 
     assert!(index.contains(">Moderatoren</a>"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_create_rejects_invalid_group_and_keeps_input(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let rey = UserBuilder::new().username("Rey").create(&pool).await;
     let app = App::new(pool).await;
     let rey_id = rey.user_id.to_string();
 
-    let response = post(&app, &admin, "/admin/groups", &[("name", ""), ("user_ids", rey_id.as_str())]).await;
+    let response = super::post_as(&app, &admin, "/admin/groups", &[("name", ""), ("user_ids", rey_id.as_str())]).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 
@@ -135,7 +110,7 @@ async fn admin_create_rejects_invalid_group_and_keeps_input(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let rey = UserBuilder::new().create(&pool).await;
     let forum = ForumBuilder::new()
         .slug("intern")
@@ -166,7 +141,7 @@ async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
         ("permission_forum", forum_id.as_str()),
         ("permission", "read"),
     ];
-    let response = post(&app, &admin, &path, &form).await;
+    let response = super::post_as(&app, &admin, &path, &form).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     let after = cf_fixtures::get("/intern")
@@ -179,18 +154,18 @@ async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_deletes_group_after_confirmation(pool: PgPool) {
-    let admin = admin(&pool).await;
+    let admin = super::admin(&pool).await;
     let group = GroupBuilder::new().name("Alt").create(&pool).await;
     GroupUserBuilder::new().group(&group).create(&pool).await;
     let app = App::new(pool.clone()).await;
     let path = format!("/admin/groups/{}/delete", group.group_id);
 
-    let list = super::body_text(get(&app, &admin, "/admin/groups").await).await;
+    let list = super::body_text(super::get_as(&app, &admin, "/admin/groups").await).await;
 
     assert!(list.contains(&format!(r#"action="http://localhost:4001{path}""#)));
     assert!(list.contains(r#"data-confirm="Gruppe wirklich löschen?""#));
 
-    let confirm = post(&app, &admin, &path, &[]).await;
+    let confirm = super::post_as(&app, &admin, &path, &[]).await;
 
     assert_eq!(StatusCode::OK, confirm.status());
 
@@ -199,7 +174,7 @@ async fn admin_deletes_group_after_confirmation(pool: PgPool) {
     assert!(confirm.contains("Ihre 1 Mitglieder verlieren die 0 Forenrechte"));
     assert!(confirm.contains(r#"<input type="hidden" name="confirmed" value="1">"#));
 
-    let response = post(&app, &admin, &path, &[("confirmed", "1")]).await;
+    let response = super::post_as(&app, &admin, &path, &[("confirmed", "1")]).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/groups"), super::location(&response));

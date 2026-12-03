@@ -19,14 +19,13 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, PermissionBuilder,
-    TagBuilder, ThreadBuilder, UserBuilder,
+    ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, PermissionBuilder, TagBuilder, ThreadBuilder,
+    UserBuilder,
 };
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -51,17 +50,6 @@ async fn setup(pool: &PgPool) -> Setup {
     let answer = MessageBuilder::new().thread(&thread).create(pool).await;
 
     Setup { forum, thread, answer }
-}
-
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
 }
 
 async fn forum_moderator(pool: &PgPool, forums: &[&Forum]) -> User {
@@ -115,7 +103,7 @@ async fn strangers_may_not_sticky_threads(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_toggle_sticky_and_archive(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let steps = [
@@ -171,7 +159,7 @@ async fn strangers_may_not_move_threads(pool: PgPool) {
 async fn moderators_move_threads_and_old_urls_redirect(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
     let mid = setup.thread.message_id;
 
@@ -238,7 +226,7 @@ async fn moderators_split_threads(pool: PgPool) {
     let setup = setup(&pool).await;
     let target = target_forum(&pool).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
     let mid = setup.answer.message_id;
 

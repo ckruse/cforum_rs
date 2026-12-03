@@ -19,13 +19,10 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
-use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, MessageVersionBuilder, ThreadBuilder, UserBuilder,
-};
+use cf_fixtures::{ForumBuilder, MessageBuilder, MessageVersionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -60,17 +57,6 @@ async fn setup(pool: &PgPool) -> Setup {
     }
 }
 
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
-}
-
 async fn delete(app: &App, setup: &Setup, user: &User, version_id: i64) -> Response<Body> {
     let session = super::logged_in_session(&app.store, user).await;
     let path = format!("/{}{SLUG}/{}/versions/{version_id}/delete", setup.forum.slug, setup.message.message_id);
@@ -93,7 +79,7 @@ async fn version_exists(pool: &PgPool, version_id: i64) -> bool {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn moderators_may_not_delete_versions(pool: PgPool) {
     let setup = setup(&pool).await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = delete(&app, &setup, &moderator, setup.version_id).await;

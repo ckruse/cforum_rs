@@ -18,15 +18,11 @@
 
 use axum::http::{StatusCode, header};
 use cf_domains::accounts::User;
-use cf_domains::badges::BadgeType;
 use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::PermissionType;
 use cf_domains::messages::MessageFormat;
 use cf_domains::threads::Thread;
-use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder,
-    UserBuilder,
-};
+use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use jiff::civil::date;
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
@@ -284,17 +280,6 @@ async fn forum_view_marks_weblog_article_and_links_canonical(pool: PgPool) {
     );
 }
 
-async fn moderator(pool: &PgPool) -> User {
-    let user = UserBuilder::new().username("Moderator").create(pool).await;
-    let badge = BadgeBuilder::new()
-        .badge_type(BadgeType::ModeratorTools)
-        .create(pool)
-        .await;
-    BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
-
-    user
-}
-
 async fn get_as(app: &App, user: &User, path: &str) -> (StatusCode, String) {
     let session = super::logged_in_session(&app.store, user).await;
     let response = cf_fixtures::get(path)
@@ -318,7 +303,7 @@ async fn moderators_toggle_the_administrator_view(pool: PgPool) {
         .message(MessageBuilder::new().subject("Gelöschter Artikel").deleted(true))
         .create(&pool)
         .await;
-    let moderator = moderator(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool).await;
 
     let (status, _, body) = get(&app, BLOG_HOST, "/").await;
