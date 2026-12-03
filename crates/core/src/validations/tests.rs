@@ -85,6 +85,13 @@ fn max_length_rejects_too_long_value() {
 }
 
 #[test]
+fn max_length_rejects_too_long_whitespace() {
+    let mut errors = FieldErrors::new();
+    max_length(&mut errors, "name", Some("    "), 3, "zu lang");
+    assert_eq!(messages(&errors, "name"), vec!["zu lang"]);
+}
+
+#[test]
 fn confirmation_skips_missing_value() {
     let mut errors = FieldErrors::new();
     confirmation(&mut errors, "pw_confirmation", None, None, "stimmt nicht");

@@ -102,7 +102,7 @@ pub fn min_length(errors: &mut FieldErrors, field: &str, value: Option<&str>, mi
 }
 
 pub fn max_length(errors: &mut FieldErrors, field: &str, value: Option<&str>, max: usize, msg: &str) {
-    let Some(value) = present(value) else {
+    let Some(value) = value else {
         return;
     };
 
