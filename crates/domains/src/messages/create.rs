@@ -27,7 +27,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::jobs::{IndexMessageImagesJob, NotifyNewMessageJob};
-use super::{Message, MessageRef};
+use super::{Message, MessageRef, lock_thread_shared};
 use crate::auditing::{self, Act};
 use crate::badges::NewMessageBadgeDistributorJob;
 use crate::effects::Effects;
@@ -220,14 +220,20 @@ pub async fn create_answer(
     let (thread, parent) = (target.thread, target.message);
     let mut tx = db.begin().await?;
 
+    lock_thread_shared(thread.thread_id, &mut tx).await?;
+
     validate(input, tags, opts.settings, opts.create_tags, &mut tx)
         .await?
         .into_result()?;
 
-    let located =
-        sqlx::query!("SELECT thread_id, forum_id FROM messages WHERE message_id = $1 FOR SHARE", parent.message_id)
-            .fetch_one(&mut *tx)
-            .await?;
+    let located: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1 FOR SHARE")
+        .bind(parent.message_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    if !located.is_open() {
+        return Err(CoreError::Forbidden);
+    }
 
     let message_id = next_message_id(&mut tx).await?;
     let placement = Placement {
