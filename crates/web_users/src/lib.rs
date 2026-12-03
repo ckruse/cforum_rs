@@ -36,6 +36,8 @@ pub fn router(state: &AppState) -> Router<AppState> {
     let resend_limit = from_fn_with_state(state.limits.register_resend_ip.clone(), rate_limit::by_ip);
     let reset_limit = from_fn_with_state(state.limits.password_reset_ip.clone(), rate_limit::by_ip);
     let reset_confirm_limit = from_fn_with_state(state.limits.password_confirm_ip.clone(), rate_limit::by_ip);
+    let change_limit = from_fn_with_state(state.limits.password_change_ip.clone(), rate_limit::by_ip);
+    let delete_limit = from_fn_with_state(state.limits.account_delete_ip.clone(), rate_limit::by_ip);
 
     Router::new()
         .route("/login", get(sessions::new).post(sessions::create.layer(login_limit)))
@@ -50,7 +52,10 @@ pub fn router(state: &AppState) -> Router<AppState> {
             get(users::register::show_confirm).post(users::register::confirm.layer(confirm_limit.clone())),
         )
         .route("/register/resend", get(users::register::new_resend).post(users::register::resend.layer(resend_limit)))
-        .route("/passwords/change", get(users::passwords::show_change).post(users::passwords::change))
+        .route(
+            "/passwords/change",
+            get(users::passwords::show_change).post(users::passwords::change.layer(change_limit)),
+        )
         .route("/passwords/reset", get(users::passwords::new).post(users::passwords::create.layer(reset_limit)))
         .route(
             "/passwords/confirm",
@@ -66,7 +71,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
                     get(users::profile::show_confirm_email).post(users::profile::confirm_email.layer(confirm_limit)),
                 )
                 .route("/{id}", get(users::show))
-                .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete))
+                .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete.layer(delete_limit)))
                 .route("/{id}/edit", get(users::profile::edit).post(users::profile::update))
                 .route(
                     "/{id}/avatar",
