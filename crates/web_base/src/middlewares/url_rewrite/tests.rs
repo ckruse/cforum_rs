@@ -60,6 +60,7 @@ async fn rewrites_forum_slug_to_all(pool: PgPool) {
     let cases = [
         ("/self/2026/thread?page=2", "/all/2026/thread?page=2", "/self/2026/thread"),
         ("/self", "/all", "/self"),
+        ("//self/2026/thread", "/all/2026/thread", "//self/2026/thread"),
     ];
 
     for (uri, rewritten, original_path) in cases {
