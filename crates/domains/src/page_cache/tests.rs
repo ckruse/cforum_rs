@@ -304,3 +304,35 @@ async fn sweep_removes_expired_pages() {
     assert!(!expired.file_path(&dir.0).exists());
     assert!(valid.file_path(&dir.0).exists());
 }
+
+#[tokio::test]
+async fn new_release_invalidates_cache() {
+    let dir = TempDir::new();
+    let cache = PageCache::new(dir.0.clone());
+    let key = key("/all/", "_");
+
+    cache
+        .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+        .await;
+
+    cache.invalidate_on_release("a").await;
+
+    assert_eq!(None, cache.get(&key).await);
+    assert_eq!("a", std::fs::read_to_string(dir.0.join(RELEASE_MARKER)).unwrap());
+}
+
+#[tokio::test]
+async fn same_release_keeps_cache() {
+    let dir = TempDir::new();
+    let cache = PageCache::new(dir.0.clone());
+    let key = key("/all/", "_");
+
+    cache.invalidate_on_release("a").await;
+    cache
+        .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), cache.generation())
+        .await;
+
+    cache.invalidate_on_release("a").await;
+
+    assert!(cache.get(&key).await.is_some());
+}
