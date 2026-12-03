@@ -31,7 +31,11 @@ async fn activity(user_id: i64, db: &PgPool) -> i32 {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn drafts_do_not_count_towards_activity(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
-    let draft = MessageBuilder::new().user_id(user.user_id).draft(true).create(&db).await;
+    let draft = MessageBuilder::new()
+        .user_id(user.user_id)
+        .draft(true)
+        .create(&db)
+        .await;
 
     assert_eq!(activity(user.user_id, &db).await, 0);
 
