@@ -2,6 +2,7 @@
 {%- import "_pagination.html.j2" as pager -%}
 
 {% block head %}
+    <link rel="canonical" href="{{ canonical }}">
   {%- if let Some(minutes) = refresh %}
     <noscript><meta http-equiv="refresh" content="{{ minutes * 60 }}"></noscript>
   {%- endif %}

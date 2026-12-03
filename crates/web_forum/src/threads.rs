@@ -78,6 +78,7 @@ struct NavLink {
 struct ListTpl<'a> {
     ctx: Ctx,
     title: String,
+    canonical: String,
     threads: Vec<ThreadView<'a>>,
     page_links: Vec<PageLink>,
     show_archive_hint: bool,
@@ -149,6 +150,7 @@ async fn list_threads(
 
     let unread_param = if params.unread { Some("yes") } else { None };
     let current_url = helpers::page_url(&base_url, flags, &[("unread", unread_param)], page);
+    let canonical = helpers::page_url(&base_url, &UrlFlags::default(), &[("unread", unread_param)], page);
 
     let builder = ThreadListBuilder::new(&ctx, &current_url);
     let thread_views = thread_page
@@ -162,7 +164,7 @@ async fn list_threads(
         PageNav {
             forum_current: !unanswered && !params.unread,
             sort_links: order_links(order, user_id, page, &base_url, flags),
-            view_all_base: Some(helpers::page_url(&base_url, &UrlFlags::default(), &[("unread", unread_param)], page)),
+            view_all_base: Some(canonical.clone()),
             archive: true,
             mark_all_read: if user_id.is_some() && !thread_page.threads.is_empty() {
                 Some(page)
@@ -178,6 +180,7 @@ async fn list_threads(
     let response = ListTpl {
         ctx: ctx.clone(),
         title: list_title(&ctx, &params, unanswered),
+        canonical,
         threads: thread_views,
         page_links: if use_paging {
             helpers::pagination(
@@ -255,7 +258,7 @@ pub async fn entry(
 struct ShowTpl<'a> {
     ctx: Ctx,
     thread_id: i64,
-    canonical: Option<String>,
+    canonical: String,
     title: String,
     heading_author: &'a str,
     heading_title: &'a str,
@@ -421,7 +424,7 @@ pub async fn show(
     let subnav = Subnav::build(
         &ctx,
         PageNav {
-            readmode_toggle: Some(subnav::NavLink::new(
+            readmode_toggle: Some(subnav::NavLink::nofollow(
                 toggle_label,
                 paths::with_params(&message_url, &ctx.url_flags, &[("rm", Some(readmode_str(toggle_mode)))]),
             )),
@@ -438,7 +441,9 @@ pub async fn show(
     let response = ShowTpl {
         ctx: ctx.clone(),
         thread_id: thread.thread_id,
-        canonical: forum.and_then(|forum| domain_paths::blog_article_url(&ctx.config, forum, &thread)),
+        canonical: forum
+            .and_then(|forum| domain_paths::blog_article_url(&ctx.config, forum, &thread))
+            .unwrap_or_else(|| canonical_url(&message_url)),
         title: format!(
             "{} von {}, {}",
             message.subject,
@@ -470,6 +475,10 @@ pub async fn show(
     };
 
     Ok(page_cache::cacheable(&ctx, response, policy))
+}
+
+fn canonical_url(url: &str) -> String {
+    url.split_once('#').map_or(url, |(base, _)| base).to_owned()
 }
 
 #[debug_handler]

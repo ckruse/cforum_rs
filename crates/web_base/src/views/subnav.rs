@@ -27,6 +27,7 @@ use crate::url_flags::UrlFlags;
 pub struct NavLink {
     pub label: String,
     pub url: String,
+    pub nofollow: bool,
 }
 
 impl NavLink {
@@ -34,6 +35,15 @@ impl NavLink {
         Self {
             label: label.into(),
             url: url.into(),
+            nofollow: false,
+        }
+    }
+
+    pub fn nofollow(label: impl Into<String>, url: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            url: url.into(),
+            nofollow: true,
         }
     }
 }
@@ -64,7 +74,12 @@ impl SubnavItem {
     }
 
     fn from_nav_link(link: NavLink) -> Self {
-        Self::link(link.label, link.url)
+        Self::Link {
+            label: link.label,
+            url: link.url,
+            current: false,
+            nofollow: link.nofollow,
+        }
     }
 }
 
@@ -115,7 +130,7 @@ impl Subnav {
         if ctx.can_moderate
             && let Some(base) = page.view_all_base.as_deref()
         {
-            items.push(view_all_toggle(base, &ctx.url_flags));
+            items.push(SubnavItem::from_nav_link(toggle_link(base, &ctx.url_flags)));
         }
 
         if page.archive {
@@ -148,19 +163,8 @@ pub fn view_all_link(ctx: &Ctx, base: &str) -> Option<NavLink> {
 
 fn toggle_link(base: &str, flags: &UrlFlags) -> NavLink {
     if flags.view_all {
-        NavLink::new("Administrator-Ansicht deaktivieren", paths::with_params(base, flags, &[("view_all", None)]))
+        NavLink::nofollow("Administrator-Ansicht deaktivieren", paths::with_params(base, flags, &[("view_all", None)]))
     } else {
-        NavLink::new("Administrator-Ansicht", paths::with_params(base, flags, &[("view_all", Some("yes"))]))
-    }
-}
-
-fn view_all_toggle(base: &str, flags: &UrlFlags) -> SubnavItem {
-    let NavLink { label, url } = toggle_link(base, flags);
-
-    SubnavItem::Link {
-        label,
-        url,
-        current: false,
-        nofollow: true,
+        NavLink::nofollow("Administrator-Ansicht", paths::with_params(base, flags, &[("view_all", Some("yes"))]))
     }
 }

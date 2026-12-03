@@ -319,11 +319,11 @@ async fn url_flags_are_carried_along(pool: PgPool) {
     let body = get_body(&app, "/flags?srt=yes", Some(&user)).await;
 
     assert!(body.contains(&format!("href=\"{base}/2023/nov/15/flagged/{mid}?srt=yes#m{mid}\"")));
-    assert!(body.contains(&format!("<a href=\"{base}\">gelesene Threads ausblenden</a>")));
+    assert!(body.contains(&format!("<a href=\"{base}\" rel=\"nofollow\">gelesene Threads ausblenden</a>")));
 
     let body = get_body(&app, "/flags", Some(&user)).await;
 
-    assert!(body.contains(&format!("<a href=\"{base}?srt=yes\">gelesene Threads anzeigen</a>")));
+    assert!(body.contains(&format!("<a href=\"{base}?srt=yes\" rel=\"nofollow\">gelesene Threads anzeigen</a>")));
 
     let body = get_body(&app, "/flags?srt=yes", None).await;
 
@@ -716,4 +716,59 @@ async fn hide_in_unreadable_forum_is_not_found(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(0, hidden);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn order_query_is_marked_noindex(pool: PgPool) {
+    public_forum(&pool, "ordered").await;
+    let app = App::new(pool).await;
+
+    let plain = cf_fixtures::get("/ordered").send(&app.router).await;
+    assert_eq!(None, plain.headers().get("x-robots-tag"));
+
+    let variant = cf_fixtures::get("/ordered?order=ascending").send(&app.router).await;
+    assert_eq!(
+        Some("noindex, follow"),
+        variant
+            .headers()
+            .get("x-robots-tag")
+            .and_then(|value| value.to_str().ok())
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn order_links_are_nofollow(pool: PgPool) {
+    public_forum(&pool, "ordered").await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/ordered", None).await;
+
+    assert!(body.contains("rel=\"nofollow\">aufsteigend sortieren</a>"), "{body}");
+    assert!(body.contains("rel=\"nofollow\">absteigend sortieren</a>"), "{body}");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn forum_view_links_canonical_url_without_view_params(pool: PgPool) {
+    let forum = public_forum(&pool, "paged").await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(OptionsBuilder::new().pagination(Some(1)).build())
+        .create(&pool)
+        .await;
+
+    for hours in 1..=2 {
+        ThreadBuilder::new()
+            .forum(&forum)
+            .created_at(hours_ago(hours))
+            .create(&pool)
+            .await;
+    }
+
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, "/paged?order=ascending", None).await;
+    assert!(body.contains("<link rel=\"canonical\" href=\"http://localhost:4001/paged\">"), "{body}");
+
+    let body = get_body(&app, "/paged?order=ascending&p=2", None).await;
+    assert!(body.contains("<link rel=\"canonical\" href=\"http://localhost:4001/paged?p=2\">"), "{body}");
 }

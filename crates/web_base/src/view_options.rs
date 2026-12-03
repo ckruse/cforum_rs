@@ -27,6 +27,9 @@ use cf_domains::settings::{SortThreads, StandardView};
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
 
+#[cfg(test)]
+mod tests;
+
 pub const ORDER_COOKIE: &str = "cf_order";
 pub const READMODE_COOKIE: &str = "cf_readmode";
 
@@ -178,6 +181,10 @@ impl ViewOptions {
 
     pub fn readmode_from_query(&self) -> Option<StandardView> {
         self.readmode.and_then(Source::query)
+    }
+
+    pub fn has_view_query(&self) -> bool {
+        self.order_from_query().is_some() || self.readmode_from_query().is_some()
     }
 
     pub fn variant(&self, dims: DimSet) -> String {

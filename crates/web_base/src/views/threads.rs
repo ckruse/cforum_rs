@@ -705,12 +705,12 @@ pub fn read_toggle(
 ) -> Option<subnav::NavLink> {
     if user_id.is_some() && hide_read_setting && !params.unread && !ctx.view_all_active() {
         if flags.show_read {
-            Some(subnav::NavLink::new(
+            Some(subnav::NavLink::nofollow(
                 "gelesene Threads ausblenden",
                 paths::with_params(base_url, flags, &[("srt", None)]),
             ))
         } else {
-            Some(subnav::NavLink::new(
+            Some(subnav::NavLink::nofollow(
                 "gelesene Threads anzeigen",
                 paths::with_params(base_url, flags, &[("srt", Some("yes"))]),
             ))
@@ -738,7 +738,10 @@ pub fn order_links(
         .into_iter()
         .filter(|(order, _)| *order != current)
         .map(|(order, label)| {
-            subnav::NavLink::new(label, helpers::page_url(base_url, flags, &[("order", Some(order_str(order)))], page))
+            subnav::NavLink::nofollow(
+                label,
+                helpers::page_url(base_url, flags, &[("order", Some(order_str(order)))], page),
+            )
         })
         .collect()
     } else {
