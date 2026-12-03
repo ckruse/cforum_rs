@@ -1,9 +1,9 @@
 export const SUBSCRIBE_URL = "/push/subscriptions";
 export const UNSUBSCRIBE_URL = "/push/subscriptions/unsubscribe";
 export const ICON = "/assets/images/icon-192.png";
-export const FALLBACK_TITLE = "SELFHTML Forum";
+const FALLBACK_TITLE = "SELFHTML Forum";
 
-export interface Payload {
+interface Payload {
   title: string;
   body: string;
   url: string;

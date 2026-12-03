@@ -5,7 +5,7 @@ export interface LiveFrame {
 }
 
 export type LiveHandler = (frame: LiveFrame) => void;
-export type StatusHandler = (open: boolean) => void;
+type StatusHandler = (open: boolean) => void;
 
 const MIN_DELAY = 1000;
 const MAX_DELAY = 60_000;

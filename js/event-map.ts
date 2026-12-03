@@ -2,7 +2,7 @@ import { report } from "./error-reporting";
 import { type Position, renderMap } from "./leaflet-map";
 import { eventMapSelector } from "./selectors";
 
-export const readPosition = (container: HTMLElement): Position | null => {
+const readPosition = (container: HTMLElement): Position | null => {
   const latitude = Number(container.dataset.latitude);
   const longitude = Number(container.dataset.longitude);
 

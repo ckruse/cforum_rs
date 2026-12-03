@@ -5,7 +5,7 @@ const PREFS_KEY = "cf_guest_prefs";
 
 export const VISIT_GAP = 30 * 60 * 1000;
 export const READ_MAX_AGE = 120 * 24 * 60 * 60 * 1000;
-export const READ_MAX_ENTRIES = 10_000;
+const READ_MAX_ENTRIES = 10_000;
 
 export interface Visit {
   first: number;

@@ -1,5 +1,5 @@
 export const OFFLINE_URL = "/offline";
-export const CACHE_PREFIX = "cf-offline-";
+const CACHE_PREFIX = "cf-offline-";
 export const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 const REFERENCE = /\b(href|src|srcset)="([^"]+)"/g;

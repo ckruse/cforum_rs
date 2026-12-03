@@ -121,12 +121,12 @@ export const imageProblem = (file: File, maxBytes: number): string | undefined =
   return undefined;
 };
 
-export const firstFile = (data: DataTransfer | null): File | undefined => data?.files?.[0];
+const firstFile = (data: DataTransfer | null): File | undefined => data?.files?.[0];
 
 const carriesFiles = (event: DragEvent): boolean =>
   Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
-export const counterState = (length: number, min: number, max: number): CounterState => {
+const counterState = (length: number, min: number, max: number): CounterState => {
   if (length < min) {
     return "short";
   }

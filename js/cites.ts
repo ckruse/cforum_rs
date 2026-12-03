@@ -14,7 +14,7 @@ interface VoteResult {
   message: string;
 }
 
-export const isMessageUrl = (value: string, root: string): boolean => {
+const isMessageUrl = (value: string, root: string): boolean => {
   if (!value.startsWith(root)) return false;
   const path = value.slice(root.length).split(/[#?]/, 1)[0] ?? "";
   return MESSAGE_PATH.test(path);

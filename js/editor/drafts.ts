@@ -1,4 +1,4 @@
-export type Fields = Record<string, string | string[] | boolean>;
+type Fields = Record<string, string | string[] | boolean>;
 
 export interface Draft {
   fields: Fields;

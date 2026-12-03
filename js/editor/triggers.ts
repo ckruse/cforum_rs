@@ -1,4 +1,4 @@
-export interface TypographyEntry {
+interface TypographyEntry {
   sequence: string;
   replacement: string;
   name: string;
@@ -75,7 +75,7 @@ export const smileys: Readonly<Record<string, string>> = {
   "<3": "❤️",
 };
 
-export interface TriggerOptions {
+interface TriggerOptions {
   mentions: boolean;
   typography: boolean;
 }
@@ -92,7 +92,7 @@ export const matchingSmileys = (term: string): [string, string][] => {
   return [...found].map(([symbol, key]) => [key, symbol]);
 };
 
-export const insideCodeOrMath = (before: string): boolean => {
+const insideCodeOrMath = (before: string): boolean => {
   const prose: string[] = [];
   let inFence = false;
 

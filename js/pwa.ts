@@ -1,6 +1,6 @@
 import { report } from "./error-reporting";
 
-export const SERVICE_WORKER_URL = "/sw.js";
+const SERVICE_WORKER_URL = "/sw.js";
 
 export const registerServiceWorker = (): void => {
   navigator.serviceWorker.register(SERVICE_WORKER_URL).catch((error: unknown) => {

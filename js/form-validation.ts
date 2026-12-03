@@ -1,6 +1,6 @@
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
-export const validationText = (field: Field): string => {
+const validationText = (field: Field): string => {
   const { validity } = field;
 
   if (validity.valueMissing) {

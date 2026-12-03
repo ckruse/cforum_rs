@@ -30,7 +30,7 @@ const baseTitle = (): string => {
     : document.title;
 };
 
-export const applyCounts = (counts: Counts): void => {
+const applyCounts = (counts: Counts): void => {
   showCount("notifications-display", "user-notifications", counts.notifications);
   showCount("mails", "post-link", counts.mails);
 

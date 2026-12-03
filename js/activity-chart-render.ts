@@ -1,7 +1,7 @@
 import Highcharts from "highcharts/esm/highcharts.js";
 import "highcharts/esm/modules/accessibility.js";
 
-export type Point = [number, number];
+type Point = [number, number];
 
 export interface Series {
   name: string;
