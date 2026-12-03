@@ -214,7 +214,7 @@ async fn may_read(user_id: i64, forum: &Forum, conn: &mut PgConnection) -> Resul
         return Ok(false);
     };
 
-    Ok(abilities::access_forum(Some(&user), forum, Access::Read, conn).await)
+    abilities::access_forum(Some(&user), forum, Access::Read, conn).await
 }
 
 async fn user_options(
