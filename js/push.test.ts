@@ -49,7 +49,10 @@ const stubPush = (
   };
 
   vi.stubGlobal("PushManager", {});
-  vi.stubGlobal("Notification", { permission, requestPermission: vi.fn(async () => "granted") });
+  vi.stubGlobal("Notification", {
+    permission,
+    requestPermission: vi.fn(async () => "granted"),
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(null, { status: 204 })),
@@ -159,6 +162,56 @@ describe("setupPushSettings", () => {
     expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
       "Auf diesem Gerät aktivieren",
     );
+  });
+
+  it("keeps the button focusable while busy and ignores repeated clicks", async () => {
+    stubPush(null);
+    const element = section();
+
+    setupPushSettings(element);
+    await flush();
+
+    const button = element.querySelector<HTMLButtonElement>(
+      "[data-push-toggle]",
+    ) as HTMLButtonElement;
+    button.click();
+
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+
+    button.click();
+    await flush();
+    await flush();
+
+    expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("moves focus to the status when the button disappears", async () => {
+    stubPush(null);
+    const notification = {
+      permission: "default" as NotificationPermission,
+      requestPermission: vi.fn(async () => {
+        notification.permission = "denied";
+        return "denied";
+      }),
+    };
+    vi.stubGlobal("Notification", notification);
+    const element = section();
+
+    setupPushSettings(element);
+    await flush();
+
+    const button = element.querySelector<HTMLButtonElement>(
+      "[data-push-toggle]",
+    ) as HTMLButtonElement;
+    button.focus();
+    button.click();
+    await flush();
+    await flush();
+
+    expect(element.querySelector<HTMLElement>("[data-push-actions]")?.hidden).toBe(true);
+    expect(document.activeElement).toBe(element.querySelector("[data-push-status]"));
   });
 
   it("explains blocked permissions", async () => {

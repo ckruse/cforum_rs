@@ -108,7 +108,8 @@
 }
 
 .icon-button[data-busy],
-.cf-inline-form button[data-busy] {
+.cf-inline-form button[data-busy],
+button[data-push-toggle][data-busy] {
   cursor: progress;
   opacity: 0.5;
 }
