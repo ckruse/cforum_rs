@@ -148,27 +148,32 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
         .layer(from_fn(utf8_charset));
 
-    let mut router = Router::new().merge(assets).nest_service(
-        "/uploads",
-        SetResponseHeader::overriding(
-            ServeDir::new(state.config.uploads_dir.clone()),
-            header::CACHE_CONTROL,
-            CACHE_LONG,
-        ),
-    );
+    let mut dynamic = Router::new();
 
     if let Some(key) = &state.config.appsignal_frontend_key {
-        router = router.route("/__errors", frontend_errors::route(&state, key));
+        dynamic = dynamic.route("/__errors", frontend_errors::route(&state, key));
     }
 
-    router
+    let dynamic = dynamic
         .fallback_service(rewritten)
         .layer(from_fn_with_state(state.clone(), middlewares::remember_me::sign_in))
         .layer(sessions)
         .layer(tower_cookies::CookieManagerLayer::new())
         .layer(from_fn_with_state(state.clone(), middlewares::page_cache::serve))
         .layer(from_fn(middlewares::view_options::load))
-        .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
+        .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract));
+
+    Router::new()
+        .merge(assets)
+        .nest_service(
+            "/uploads",
+            SetResponseHeader::overriding(
+                ServeDir::new(state.config.uploads_dir.clone()),
+                header::CACHE_CONTROL,
+                CACHE_LONG,
+            ),
+        )
+        .fallback_service(dynamic)
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER)))
         .layer(CatchPanicLayer::new())
         .layer(
