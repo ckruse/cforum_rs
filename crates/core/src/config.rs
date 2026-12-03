@@ -37,13 +37,24 @@ pub enum SmtpTls {
     None,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SmtpConfig {
     pub server: String,
     pub port: u16,
     pub tls: SmtpTls,
     pub username: Option<String>,
     pub password: Option<String>,
+}
+
+impl std::fmt::Debug for SmtpConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SmtpConfig")
+            .field("server", &self.server)
+            .field("port", &self.port)
+            .field("tls", &self.tls)
+            .field("username", &self.username)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -66,7 +77,7 @@ impl std::fmt::Debug for PushConfig {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Config {
     pub db_url: String,
     pub max_db_connections: u32,
@@ -94,6 +105,32 @@ pub struct Config {
     pub appsignal_frontend_key: Option<String>,
 
     pub push: Option<PushConfig>,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("max_db_connections", &self.max_db_connections)
+            .field("bind", &self.bind)
+            .field("secure_cookies", &self.secure_cookies)
+            .field("cookie_domain", &self.cookie_domain)
+            .field("base_url", &self.base_url)
+            .field("avatar_url", &self.avatar_url)
+            .field("thumbnail_url", &self.thumbnail_url)
+            .field("static_dir", &self.static_dir)
+            .field("uploads_dir", &self.uploads_dir)
+            .field("media_dir", &self.media_dir)
+            .field("avatar_dir", &self.avatar_dir)
+            .field("thumbnail_dir", &self.thumbnail_dir)
+            .field("cookie_key", &self.cookie_key)
+            .field("mail", &self.mail)
+            .field("trusted_proxies", &self.trusted_proxies)
+            .field("page_cache_dir", &self.page_cache_dir)
+            .field("csp_img_sources", &self.csp_img_sources)
+            .field("appsignal_frontend_key", &self.appsignal_frontend_key)
+            .field("push", &self.push)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(thiserror::Error, Debug)]
