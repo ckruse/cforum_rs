@@ -42,13 +42,13 @@ impl WorkerJob<AppState> for CleanupUnconfirmedUsersJob {
 
         let users = sqlx::query_scalar!(
             r#"
-            UPDATE users
-            SET active = false, in_deletion = true
+            SELECT user_id
+            FROM users
             WHERE
                 confirmed_at IS NULL
                 AND GREATEST(created_at, confirmation_sent_at) + INTERVAL '48 hours' <= NOW() AT TIME ZONE 'utc'
                 AND NOT in_deletion
-            RETURNING user_id
+            ORDER BY user_id
             "#
         )
         .fetch_all(&mut *tx)

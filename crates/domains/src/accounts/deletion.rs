@@ -44,13 +44,17 @@ pub async fn delete_user(
         r#"
         UPDATE users
         SET active = false, in_deletion = true, session_version = session_version + 1
-        WHERE user_id = $1
+        WHERE user_id = $1 AND NOT in_deletion
         RETURNING *
         "#,
         user_id
     )
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
+
+    let Some(user) = user else {
+        return Ok(Effects::new());
+    };
 
     auditing::audit(&user, act, actor_id, &mut tx).await?;
 
