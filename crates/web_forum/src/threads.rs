@@ -465,18 +465,7 @@ pub async fn show(
     }
     .into_response();
 
-    let max_age = if thread.archived {
-        Some(page_cache::ARCHIVED_MAX_AGE)
-    } else {
-        None
-    };
-
-    let policy = CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
-        max_age,
-    };
-
-    Ok(page_cache::cacheable(&ctx, response, policy))
+    Ok(page_cache::cacheable(&ctx, response, page_cache::thread_policy(thread.archived)))
 }
 
 fn canonical_url(url: &str) -> String {

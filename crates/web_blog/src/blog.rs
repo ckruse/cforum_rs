@@ -20,7 +20,6 @@ use std::sync::{Arc, LazyLock};
 
 use axum::response::Response;
 use cf_domains::forums::Forum;
-use cf_domains::page_cache::CachePolicy;
 use cf_domains::paths as domain_paths;
 use cf_domains::policies::{CreateArticle, Policy};
 use cf_domains::threads::Thread;
@@ -43,18 +42,7 @@ const MORE_MARKERS: [&str; 2] = ["<!--more-->", "</p>"];
 static EMPTY_PARAGRAPH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<p>\s*</p>").unwrap());
 
 pub fn cacheable(ctx: &Ctx, response: Response, archived: bool) -> Response {
-    let max_age = if archived {
-        Some(page_cache::ARCHIVED_MAX_AGE)
-    } else {
-        None
-    };
-
-    let policy = CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
-        max_age,
-    };
-
-    page_cache::cacheable(ctx, response, policy)
+    page_cache::cacheable(ctx, response, page_cache::thread_policy(archived))
 }
 
 pub fn blog_forum(ctx: &Ctx) -> Result<Arc<Forum>, WebError> {

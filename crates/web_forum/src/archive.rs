@@ -21,7 +21,6 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
 use cf_domains::threads::{self, ThreadQuery, archive};
 use cf_domains::{AppState, paths as domain_paths};
@@ -201,12 +200,7 @@ fn subnav(ctx: &Ctx, view_all_base: String) -> Subnav {
 }
 
 fn cacheable(ctx: &Ctx, response: Response) -> Response {
-    let policy = CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
-        max_age: None,
-    };
-
-    page_cache::cacheable(ctx, response, policy)
+    page_cache::cacheable(ctx, response, page_cache::ARCHIVE_INDEX_POLICY)
 }
 
 fn month_of(date: &Date) -> u8 {
