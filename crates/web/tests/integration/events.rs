@@ -74,7 +74,7 @@ async fn hidden_events_are_only_listed_and_shown_to_admins(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn show_page_allows_map_sources_in_csp(pool: PgPool) {
+async fn show_page_allows_map_tiles_but_no_geocoder_in_csp(pool: PgPool) {
     let event = EventBuilder::new().location("Steinfurt").create(&pool).await;
 
     let app = App::new(pool).await;
@@ -84,7 +84,37 @@ async fn show_page_allows_map_sources_in_csp(pool: PgPool) {
     let csp = response.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
 
     assert!(csp.contains("https://tile.openstreetmap.de"));
-    assert!(csp.contains("https://nominatim.openstreetmap.org"));
+    assert!(!csp.contains("https://nominatim.openstreetmap.org"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn show_page_embeds_map_only_with_coordinates(pool: PgPool) {
+    let located = EventBuilder::new()
+        .location("Santa Fe")
+        .maps_link("https://maps.example.org/santa-fe")
+        .coordinates(-31.6333, -60.7)
+        .create(&pool)
+        .await;
+    let unlocated = EventBuilder::new().location("Santa Fe").create(&pool).await;
+
+    let app = App::new(pool).await;
+    let located_page = super::body_text(
+        cf_fixtures::get(&format!("/events/{}", located.event_id))
+            .send(&app.router)
+            .await,
+    )
+    .await;
+    let unlocated_page = super::body_text(
+        cf_fixtures::get(&format!("/events/{}", unlocated.event_id))
+            .send(&app.router)
+            .await,
+    )
+    .await;
+
+    assert!(!located_page.contains("maps.example.org"));
+    assert!(located_page.contains("data-event-map data-latitude=\"-31.6333\" data-longitude=\"-60.7\""));
+    assert!(unlocated_page.contains("href=\"https://www.openstreetmap.org/search?query=Santa+Fe\""));
+    assert!(!unlocated_page.contains("data-event-map"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

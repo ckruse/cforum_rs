@@ -28,6 +28,9 @@ mod tests;
 const MAP_TILES: &str = "https://tile.openstreetmap.de";
 const MAP_GEOCODER: &str = "https://nominatim.openstreetmap.org";
 
+#[derive(Debug, Clone, Copy)]
+pub struct Geocoder;
+
 #[derive(Debug, Clone)]
 pub struct OwnAssets {
     script: Vec<String>,
@@ -47,7 +50,7 @@ impl OwnAssets {
     }
 }
 
-pub fn policy(state: &AppState, own: Option<&OwnAssets>) -> String {
+pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> String {
     let config = &state.config;
     let forum = config.origin();
 
@@ -73,7 +76,10 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>) -> String {
     );
 
     let mut connect: Vec<String> = forum.and_then(websocket).into_iter().collect();
-    connect.push(MAP_GEOCODER.to_owned());
+
+    if geocoder {
+        connect.push(MAP_GEOCODER.to_owned());
+    }
 
     [
         "default-src 'self'".to_owned(),

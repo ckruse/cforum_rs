@@ -18,14 +18,15 @@
 
 use askama::Template;
 use askama_web::WebTemplate;
-use axum::debug_handler;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::{Extension, debug_handler};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::events::{self, AdminEventColumn, Event, EventData};
 use cf_domains::{AppState, paths as domain_paths};
+use cf_web_base::csp::Geocoder;
 use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
@@ -150,7 +151,11 @@ pub struct EventForm {
     #[serde(default)]
     location: String,
     #[serde(default)]
-    maps_link: String,
+    remove_maps_link: Vec<String>,
+    #[serde(default)]
+    latitude: String,
+    #[serde(default)]
+    longitude: String,
     #[serde(default)]
     start_date: String,
     #[serde(default)]
@@ -166,20 +171,23 @@ impl From<EventForm> for EventData {
             name: form.name,
             description: form.description,
             location: form.location,
-            maps_link: form.maps_link,
+            remove_maps_link: form.remove_maps_link.iter().any(|value| value == ON),
+            latitude: form.latitude,
+            longitude: form.longitude,
             start_date: form.start_date,
             end_date: form.end_date,
         }
     }
 }
 
-const FIELDS: [(&str, &str); 6] = [
+const FIELDS: [(&str, &str); 7] = [
     ("name", "Name"),
     ("start_date", "Start-Datum"),
     ("end_date", "End-Datum"),
     ("description", "Beschreibung"),
     ("location", "Ort"),
-    ("maps_link", "Karten-Link"),
+    ("latitude", "Breitengrad"),
+    ("longitude", "Längengrad"),
 ];
 
 #[derive(Template, WebTemplate)]
@@ -231,6 +239,16 @@ impl FormTpl {
         if self.data.visible { ON } else { OFF }
     }
 
+    fn remove_maps_link(&self) -> &'static str {
+        if self.data.remove_maps_link { ON } else { OFF }
+    }
+
+    fn legacy_map_link(&self) -> Option<&str> {
+        self.event
+            .as_ref()
+            .and_then(cf_web_base::views::events::legacy_map_link)
+    }
+
     fn event_url(&self, event: &Event) -> String {
         domain_paths::event_url(&self.ctx.config, event.event_id)
     }
@@ -248,7 +266,7 @@ async fn load_event(state: &AppState, event_id: i64) -> Result<Event, WebError> 
 
 #[debug_handler]
 pub async fn new(ctx: Ctx, _: Admin) -> Result<Response, WebError> {
-    Ok(FormTpl::new(ctx, None, EventData::default(), FieldErrors::new()).into_response())
+    Ok((Extension(Geocoder), FormTpl::new(ctx, None, EventData::default(), FieldErrors::new())).into_response())
 }
 
 #[debug_handler]
@@ -267,7 +285,7 @@ pub async fn create(
 
         Err(CoreError::Validation(errors)) => {
             let page = FormTpl::new(ctx, None, data, errors);
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, Extension(Geocoder), page).into_response());
         }
 
         Err(err) => return Err(err.into()),
@@ -290,7 +308,7 @@ pub async fn edit(
     let event = load_event(&state, event_id).await?;
     let data = EventData::from_event(&event);
 
-    Ok(FormTpl::new(ctx, Some(event), data, FieldErrors::new()).into_response())
+    Ok((Extension(Geocoder), FormTpl::new(ctx, Some(event), data, FieldErrors::new())).into_response())
 }
 
 #[debug_handler]
@@ -312,7 +330,7 @@ pub async fn update(
 
         Err(CoreError::Validation(errors)) => {
             let page = FormTpl::new(ctx, Some(event), data, errors);
-            return Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response());
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, Extension(Geocoder), page).into_response());
         }
 
         Err(err) => return Err(err.into()),

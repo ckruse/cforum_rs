@@ -25,6 +25,8 @@ use sqlx::{Acquire, Postgres};
 pub struct EventBuilder {
     name: Option<String>,
     location: Option<String>,
+    maps_link: Option<String>,
+    coordinates: Option<(f64, f64)>,
     start_date: Date,
     end_date: Date,
     visible: bool,
@@ -37,6 +39,8 @@ impl Default for EventBuilder {
         Self {
             name: None,
             location: None,
+            maps_link: None,
+            coordinates: None,
             start_date: today,
             end_date: today.saturating_add(2.days()),
             visible: true,
@@ -56,6 +60,16 @@ impl EventBuilder {
 
     pub fn location(mut self, location: &str) -> Self {
         self.location = Some(location.to_owned());
+        self
+    }
+
+    pub fn maps_link(mut self, maps_link: &str) -> Self {
+        self.maps_link = Some(maps_link.to_owned());
+        self
+    }
+
+    pub fn coordinates(mut self, latitude: f64, longitude: f64) -> Self {
+        self.coordinates = Some((latitude, longitude));
         self
     }
 
@@ -83,13 +97,18 @@ impl EventBuilder {
             .set("name", self.name.unwrap_or_else(|| format!("event-{id}")))
             .and_then(|q| q.set("description", format!("description-{id}")))
             .and_then(|q| q.set("location", self.location))
+            .and_then(|q| q.set("maps_link", self.maps_link))
+            .and_then(|q| q.set("latitude", self.coordinates.map(|(latitude, _)| latitude)))
+            .and_then(|q| q.set("longitude", self.coordinates.map(|(_, longitude)| longitude)))
             .and_then(|q| q.set("start_date", jiff_sqlx::Date::from(self.start_date)))
             .and_then(|q| q.set("end_date", jiff_sqlx::Date::from(self.end_date)))
             .and_then(|q| q.set("visible", self.visible))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build event fixture")
-            .returning("event_id, name, description, location, maps_link, start_date, end_date, visible")
+            .returning(
+                "event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude",
+            )
             .into_query_as::<Event>()
             .fetch_one(&mut *conn)
             .await

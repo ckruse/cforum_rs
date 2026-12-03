@@ -55,6 +55,8 @@ pub struct Event {
     pub start_date: jiff_sqlx::Date,
     pub end_date: jiff_sqlx::Date,
     pub visible: bool,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
 }
 
 impl Event {
@@ -139,7 +141,7 @@ pub async fn list_visible(limit: i64, offset: i64, db: impl PgExecutor<'_>) -> R
     sqlx::query_as!(
         Event,
         r#"
-        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible
+        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude
         FROM events
         WHERE visible
         ORDER BY start_date DESC, event_id DESC
@@ -157,7 +159,7 @@ pub async fn get_event(event_id: i64, db: impl PgExecutor<'_>) -> Result<Option<
     sqlx::query_as!(
         Event,
         r#"
-        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible
+        SELECT event_id, name, description, location, maps_link, start_date, end_date, visible, latitude, longitude
         FROM events
         WHERE event_id = $1
         "#,

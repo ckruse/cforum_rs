@@ -28,8 +28,8 @@
       <section class="cf-event-map-section" aria-labelledby="event-map-title">
         <h2 id="event-map-title">Karte</h2>
         <p><a href="{{ map_url }}" rel="noopener">Auf Karte öffnen</a></p>
-        {% if let Some(location) = event.location %}
-          <div class="cf-event-map" hidden data-event-map data-location="{{ location }}" data-name="{{ event.name }}"></div>
+        {% if let Some(coordinates) = event.coordinates %}
+          <div class="cf-event-map" hidden data-event-map data-latitude="{{ coordinates.latitude }}" data-longitude="{{ coordinates.longitude }}" data-location="{{ event.location.as_deref().unwrap_or_default() }}" data-name="{{ event.name }}"></div>
         {% endif %}
       </section>
     {% endif %}

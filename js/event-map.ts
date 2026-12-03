@@ -1,29 +1,16 @@
 import { report } from "./error-reporting";
+import { type Position, renderMap } from "./leaflet-map";
 import { eventMapSelector } from "./selectors";
 
-const TILES = "https://tile.openstreetmap.de/{z}/{x}/{y}.png";
-const GEOCODER = "https://nominatim.openstreetmap.org/search";
-const ATTRIBUTION =
-  'Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende, Bilddaten © <a href="https://www.openstreetmap.de/">OpenStreetMap Deutschland</a>';
+export const readPosition = (container: HTMLElement): Position | null => {
+  const latitude = Number(container.dataset.latitude);
+  const longitude = Number(container.dataset.longitude);
 
-interface Place {
-  lat: string;
-  lon: string;
-}
-
-export const geocode = async (location: string): Promise<[number, number] | null> => {
-  const url = new URL(GEOCODER);
-  url.search = new URLSearchParams({ format: "jsonv2", limit: "1", q: location }).toString();
-
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-
-  if (!response.ok) {
-    throw new Error(`geocoder responded with ${response.status}`);
+  if (!container.dataset.latitude || !container.dataset.longitude) {
+    return null;
   }
 
-  const [place] = (await response.json()) as Place[];
-
-  return place ? [Number(place.lat), Number(place.lon)] : null;
+  return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : null;
 };
 
 const popupContent = (name: string, location: string): HTMLElement => {
@@ -31,13 +18,18 @@ const popupContent = (name: string, location: string): HTMLElement => {
   const title = document.createElement("strong");
 
   title.textContent = name;
-  content.append(title, document.createElement("br"), location);
+  content.append(title);
+
+  if (location) {
+    content.append(document.createElement("br"), location);
+  }
 
   return content;
 };
 
 const showMap = async (
   container: HTMLElement,
+  position: Position,
   button: HTMLButtonElement,
   status: HTMLElement,
 ): Promise<void> => {
@@ -47,27 +39,10 @@ const showMap = async (
   button.disabled = true;
   status.textContent = "Karte wird geladen …";
 
-  const position = await geocode(location);
-
-  if (!position) {
-    button.remove();
-    status.textContent = "Der Ort konnte nicht auf der Karte gefunden werden.";
-    return;
-  }
-
-  const [{ default: L }] = await Promise.all([
-    import("leaflet"),
-    import("leaflet/dist/leaflet.css"),
-  ]);
-
-  container.hidden = false;
   container.setAttribute("role", "region");
-  container.setAttribute("aria-label", `Karte: ${location}`);
+  container.setAttribute("aria-label", `Karte: ${location || name}`);
 
-  const map = L.map(container).setView(position, 13);
-
-  L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(map);
-  L.circleMarker(position, { radius: 9 }).addTo(map).bindPopup(popupContent(name, location));
+  await renderMap(container, position, popupContent(name, location));
 
   status.textContent = "Karte geladen.";
   button.remove();
@@ -76,6 +51,12 @@ const showMap = async (
 
 export const setupEventMaps = (): void => {
   for (const container of document.querySelectorAll<HTMLElement>(eventMapSelector)) {
+    const position = readPosition(container);
+
+    if (!position) {
+      continue;
+    }
+
     const button = document.createElement("button");
     const status = document.createElement("p");
 
@@ -89,7 +70,7 @@ export const setupEventMaps = (): void => {
     container.before(button, status);
 
     button.addEventListener("click", () => {
-      showMap(container, button, status).catch((error: unknown) => {
+      showMap(container, position, button, status).catch((error: unknown) => {
         button.disabled = false;
         status.textContent = "Die Karte konnte nicht geladen werden.";
         report(error);

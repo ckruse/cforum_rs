@@ -22,12 +22,13 @@ use axum::middleware::Next;
 use axum::response::Response;
 use cf_domains::AppState;
 
-use crate::csp::{self, OwnAssets};
+use crate::csp::{self, Geocoder, OwnAssets};
 
 pub async fn set_headers(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
 
-    let policy = csp::policy(&state, response.extensions().get::<OwnAssets>());
+    let extensions = response.extensions();
+    let policy = csp::policy(&state, extensions.get::<OwnAssets>(), extensions.get::<Geocoder>().is_some());
     let headers = response.headers_mut();
 
     // needed for CSRF; do not change to `no-referrer`!
