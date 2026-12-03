@@ -51,6 +51,12 @@ pub fn build_named_cookie(name: &'static str, value: String, config: &Config, da
     c.build()
 }
 
+pub fn build_readable_cookie(name: &'static str, value: String, config: &Config, days: i64) -> Cookie<'static> {
+    let mut c = build_named_cookie(name, value, config, days);
+    c.set_http_only(false);
+    c
+}
+
 pub async fn sign_in(
     State(state): State<AppState>,
     session: Session,

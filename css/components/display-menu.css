@@ -1,0 +1,29 @@
+.cf-display-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+
+  & fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & legend {
+    padding: 0;
+    margin-block-end: var(--space-1);
+    font-weight: bold;
+  }
+
+  & label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-compact);
+  }
+
+  & .cf-btn {
+    align-self: flex-start;
+  }
+}

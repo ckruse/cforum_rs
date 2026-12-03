@@ -5,7 +5,7 @@
   </ul>
   {% endif %}
 
-  <ul class="more" id="main-nav-more">
+  <ul class="more" id="main-nav-more" data-view-options="{{ cf_domains::paths::view_options_url(ctx.config) }}" data-watched="{{ cf_domains::paths::watched_url(ctx.config) }}">
     <li><a href="/"{% if ctx.original_path == "/" %} aria-current="page"{% endif %}>Übersicht</a></li>
 
     <li class="cf-nav-dropdown" data-dropdown-label="Foren">

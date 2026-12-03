@@ -18,7 +18,7 @@ const enhanceNav = (nav: HTMLElement): void => {
   closeOnEscape(list, menu);
 };
 
-const enhanceDropdown = (item: HTMLElement): void => {
+export const enhanceDropdown = (item: HTMLElement): void => {
   const list = item.querySelector<HTMLElement>(":scope > ul[id]");
   const label = item.dataset.dropdownLabel;
   if (!list || !label) return;

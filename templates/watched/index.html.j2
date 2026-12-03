@@ -1,0 +1,13 @@
+{% extends "layout/app.html.j2" %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  <div class="cf-thread-list" role="region" aria-label="Threads" data-threadlist data-watchlist data-entry="{{ entry_url }}" data-icons="{{ cf_domains::paths::asset_url(ctx.config, "/images/icons.svg") }}">
+    <p class="empty">Die Merkliste wird in Ihrem Browser gespeichert und benötigt JavaScript.</p>
+  </div>
+{% endblock %}

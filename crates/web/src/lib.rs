@@ -159,7 +159,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .layer(sessions)
         .layer(tower_cookies::CookieManagerLayer::new())
         .layer(from_fn_with_state(state.clone(), middlewares::page_cache::serve))
-        .layer(from_fn_with_state(state.clone(), middlewares::view_options::load))
+        .layer(from_fn(middlewares::view_options::load))
         .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER)))
         .layer(CatchPanicLayer::new())

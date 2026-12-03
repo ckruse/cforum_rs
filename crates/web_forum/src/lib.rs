@@ -25,6 +25,7 @@ use cf_web_base::{
 };
 
 mod archive;
+mod display_options;
 mod feeds;
 mod invisible_threads;
 mod marked;
@@ -33,6 +34,7 @@ mod moderation_queue;
 mod stats;
 mod threads;
 mod url_rewrite;
+mod watched;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -45,6 +47,8 @@ pub fn router() -> Router<AppState> {
         .route("/invisible", get(invisible_threads::index))
         .route("/interesting", get(marked::interesting))
         .route("/subscriptions", get(marked::subscriptions))
+        .route("/watched", get(watched::index))
+        .route("/view-options", post(display_options::update))
         .nest(
             "/moderation",
             Router::new()

@@ -60,6 +60,8 @@ pub const RESERVED_SLUGS: &[&str] = &[
     "threads",
     "uploads",
     "users",
+    "view-options",
+    "watched",
     "ws",
 ];
 

@@ -540,6 +540,20 @@ pub fn invisible_url(config: &Config) -> String {
     url
 }
 
+pub fn watched_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 7);
+    url.push_str("watched");
+
+    url
+}
+
+pub fn view_options_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 12);
+    url.push_str("view-options");
+
+    url
+}
+
 pub fn users_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("users");
