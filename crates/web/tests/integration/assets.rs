@@ -31,6 +31,10 @@ fn config() -> Config {
         std::fs::write(dir.join(sub).join("a.svg"), "<svg/>").unwrap();
     }
 
+    std::fs::create_dir_all(dir.join("js")).unwrap();
+    std::fs::write(dir.join("css").join("a.css"), "a::after{content:\"▾\"}").unwrap();
+    std::fs::write(dir.join("js").join("a.js"), "console.log(\"▾\");").unwrap();
+
     Config {
         static_dir: dir,
         ..cf_fixtures::config()
@@ -61,6 +65,31 @@ async fn static_assets_are_cached_by_version(pool: PgPool) {
             response
                 .headers()
                 .get(header::CACHE_CONTROL)
+                .and_then(|value| value.to_str().ok()),
+            "{path}"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn textual_assets_declare_utf8(pool: PgPool) {
+    let app = App::with_config(pool, config()).await;
+
+    let cases = [
+        ("/assets/css/a.css", "text/css; charset=utf-8"),
+        ("/assets/js/a.js", "text/javascript; charset=utf-8"),
+        ("/assets/images/a.svg", "image/svg+xml"),
+    ];
+
+    for (path, content_type) in cases {
+        let response = cf_fixtures::get(path).send(&app.router).await;
+
+        assert_eq!(StatusCode::OK, response.status(), "{path}");
+        assert_eq!(
+            Some(content_type),
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
                 .and_then(|value| value.to_str().ok()),
             "{path}"
         );

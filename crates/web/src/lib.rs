@@ -68,6 +68,23 @@ async fn asset_cache(State(state): State<AppState>, request: Request, next: Next
     response
 }
 
+async fn utf8_charset(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+
+    let value = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| value.starts_with("text/") && !value.to_ascii_lowercase().contains("charset"))
+        .and_then(|value| HeaderValue::from_str(&format!("{value}; charset=utf-8")).ok());
+
+    if let Some(value) = value {
+        response.headers_mut().insert(header::CONTENT_TYPE, value);
+    }
+
+    response
+}
+
 pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut sessions = SessionManagerLayer::new(store)
         .with_name(SESSION_COOKIE)
@@ -108,7 +125,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .layer(from_fn(middlewares::url_rewrite::legacy))
         .service(app);
 
-    let mut router = Router::new()
+    let assets = Router::new()
         .nest_service("/assets/css", bundles("css"))
         .nest_service("/assets/js", bundles("js"))
         .nest_service("/assets/media", bundles("media"))
@@ -118,17 +135,19 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
                 .layer(from_fn_with_state(state.clone(), asset_cache))
                 .service(ServeDir::new(state.config.static_dir.clone())),
         )
-        .nest_service(
-            "/uploads",
-            SetResponseHeader::overriding(
-                ServeDir::new(state.config.uploads_dir.clone()),
-                header::CACHE_CONTROL,
-                CACHE_LONG,
-            ),
-        )
         .route_service("/favicon.ico", ServeFile::new(state.config.static_dir.join("favicon.ico")))
         .route_service("/robots.txt", ServeFile::new(state.config.static_dir.join("robots.txt")))
-        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")));
+        .route_service("/humans.txt", ServeFile::new(state.config.static_dir.join("humans.txt")))
+        .layer(from_fn(utf8_charset));
+
+    let mut router = Router::new().merge(assets).nest_service(
+        "/uploads",
+        SetResponseHeader::overriding(
+            ServeDir::new(state.config.uploads_dir.clone()),
+            header::CACHE_CONTROL,
+            CACHE_LONG,
+        ),
+    );
 
     if let Some(key) = &state.config.appsignal_frontend_key {
         router = router.route("/__errors", frontend_errors::route(&state, key));
