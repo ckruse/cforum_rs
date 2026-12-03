@@ -43,3 +43,11 @@ fn reports_only_server_errors_as_exceptions() {
     assert_eq!(exception_types(&capture.span("internal")), vec!["WebError::Internal"]);
     assert_eq!(exception_types(&capture.span("not_found")), Vec::<String>::new());
 }
+
+#[test]
+fn hides_internal_details_from_description() {
+    let error = WebError::Core(cf_core::CoreError::General("secret detail".to_owned()));
+
+    assert!(!error.description().contains("secret detail"));
+    assert_eq!(WebError::Locked.description(), WebError::Locked.to_string());
+}
