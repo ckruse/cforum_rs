@@ -634,6 +634,13 @@ pub fn confirm_email_url(config: &Config, token: &str) -> String {
     url
 }
 
+pub fn confirm_email_url_wo_token(config: &Config) -> String {
+    let mut url = root_url_internal(config, 19);
+    url.push_str("users/confirm-email");
+
+    url
+}
+
 pub fn deletion_started_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 22);
     url.push_str("users/deletion-started");

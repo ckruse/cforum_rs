@@ -47,7 +47,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .route("/register/success", get(users::register::created))
         .route(
             "/register/confirm",
-            get(users::register::show_confirm).post(users::register::confirm.layer(confirm_limit)),
+            get(users::register::show_confirm).post(users::register::confirm.layer(confirm_limit.clone())),
         )
         .route("/register/resend", get(users::register::new_resend).post(users::register::resend.layer(resend_limit)))
         .route("/passwords/change", get(users::passwords::show_change).post(users::passwords::change))
@@ -61,7 +61,10 @@ pub fn router(state: &AppState) -> Router<AppState> {
             Router::new()
                 .route("/", get(users::index))
                 .route("/deletion-started", get(users::deletion::started))
-                .route("/confirm-email", get(users::profile::confirm_email))
+                .route(
+                    "/confirm-email",
+                    get(users::profile::show_confirm_email).post(users::profile::confirm_email.layer(confirm_limit)),
+                )
                 .route("/{id}", get(users::show))
                 .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete))
                 .route("/{id}/edit", get(users::profile::edit).post(users::profile::update))

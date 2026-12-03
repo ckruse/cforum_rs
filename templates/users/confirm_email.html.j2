@@ -1,0 +1,15 @@
+{% extends "layout/app.html.j2" %}
+
+{% block content %}
+  <h1 id="confirm-title">{{ title }}</h1>
+
+  <form class="cf-form" method="post" action="{{ paths::confirm_email_url_wo_token(ctx) }}" aria-labelledby="confirm-title">
+    <input type="hidden" name="token" value="{{ token }}">
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">E-Mail-Adresse bestätigen</button>
+    </p>
+  </form>
+
+  <p><a href="{{ paths::root_url(ctx) }}">zurück zum Forum</a></p>
+{% endblock %}

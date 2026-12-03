@@ -130,6 +130,10 @@ pub fn confirm_registration_url_wo_token(ctx: &Ctx) -> String {
     with_params(&domain::confirm_registration_url_wo_token(&ctx.config), &ctx.url_flags, &[])
 }
 
+pub fn confirm_email_url_wo_token(ctx: &Ctx) -> String {
+    with_params(&domain::confirm_email_url_wo_token(&ctx.config), &ctx.url_flags, &[])
+}
+
 pub fn resend_confirmation_url(ctx: &Ctx) -> String {
     with_params(&domain::resend_confirmation_url(&ctx.config), &ctx.url_flags, &[])
 }

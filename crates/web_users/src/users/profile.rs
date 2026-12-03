@@ -36,10 +36,10 @@ use tower_sessions::Session;
 use super::editable_user;
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
-use crate::paths;
 use crate::push::PushSettings;
 use crate::thread_queries::visibility;
 use crate::views::users as views;
+use crate::{paths, robots};
 
 const PERSONAL_KEYS: [&str; 7] = [
     "email",
@@ -234,12 +234,32 @@ pub struct ConfirmParams {
     token: String,
 }
 
+#[derive(Template, WebTemplate)]
+#[template(path = "users/confirm_email.html.j2")]
+struct ConfirmEmail {
+    ctx: Ctx,
+    title: &'static str,
+    token: String,
+}
+
+#[debug_handler]
+pub async fn show_confirm_email(ctx: Ctx, Query(params): Query<ConfirmParams>) -> impl IntoResponse {
+    (
+        robots::NOINDEX,
+        ConfirmEmail {
+            ctx,
+            title: "E-Mail-Adresse bestätigen",
+            token: params.token,
+        },
+    )
+}
+
 #[debug_handler]
 pub async fn confirm_email(
     State(state): State<AppState>,
     session: Session,
     ctx: Ctx,
-    Query(params): Query<ConfirmParams>,
+    Form(params): Form<ConfirmParams>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
 
