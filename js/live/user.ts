@@ -30,14 +30,15 @@ const baseTitle = (): string => {
     : document.title;
 };
 
-export const applyCounts = (counts: Counts, title: string): void => {
+export const applyCounts = (counts: Counts): void => {
   showCount("notifications-display", "user-notifications", counts.notifications);
   showCount("mails", "post-link", counts.mails);
 
   const score = document.getElementById("user-score");
   if (score) score.textContent = counts.score;
 
-  document.title = `${counts.title}${title}`;
+  document.title = `${counts.title}${baseTitle()}`;
+  document.body.dataset.titleInfos = counts.title;
   updateAppBadge(counts.notifications + counts.mails);
 };
 
@@ -48,12 +49,10 @@ const announceNew = (message: string, path: string): void => {
 };
 
 export const setupUserLive = (userId: string): void => {
-  const title = baseTitle();
-
   subscribe(`user:${userId}`, (frame: LiveFrame) => {
     switch (frame.type) {
       case "counts":
-        applyCounts(frame as unknown as Counts, title);
+        applyCounts(frame as unknown as Counts);
         break;
 
       case "notification:new":

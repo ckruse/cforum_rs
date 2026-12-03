@@ -38,6 +38,23 @@ describe("user live updates", () => {
     expect(document.title).toBe("(0/1234) Forum – SELFHTML Forum");
   });
 
+  it("keeps titles changed after the first update", () => {
+    document.body.dataset.titleInfos = "";
+    document.title = "Thema von A – SELFHTML Forum";
+    document.body.innerHTML = "";
+
+    setupUserLive("7");
+    const socket = FakeSocket.latest();
+    socket.open();
+    const counts = { type: "counts", topic: "user:7", notifications: 1, mails: 0, score: "1" };
+    socket.receive({ ...counts, title: "(1) " });
+
+    document.title = "(1) Antwort von B – SELFHTML Forum";
+    socket.receive({ ...counts, title: "(2) " });
+
+    expect(document.title).toBe("(2) Antwort von B – SELFHTML Forum");
+  });
+
   it("marks the user info while the socket is connected", () => {
     document.body.innerHTML = `<li id="user-info"><a id="username" href="#">user</a></li>`;
     const info = document.getElementById("user-info");
