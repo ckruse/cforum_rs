@@ -24,6 +24,10 @@ describe("setupNestedFold", () => {
     setupNestedFold();
   });
 
+  it("marks the thread as enhanced", () => {
+    expect(document.querySelector(".cf-thread-nested")?.classList.contains("enhanced")).toBe(true);
+  });
+
   it("names the state of every posting", () => {
     expect(button("m1").textContent).toBe("zuklappen");
     expect(button("m1").getAttribute("aria-expanded")).toBe("true");

@@ -59,11 +59,8 @@
     cursor: pointer;
   }
 
-  /* without JS there is no way to unfold, so folding needs scripting */
-  @media (scripting: enabled) {
-    .cf-thread-message.folded :is(.cf-posting-content, .posting-footer, .cf-problematic-site) {
-      display: none;
-    }
+  &.enhanced .cf-thread-message.folded :is(.cf-posting-content, .posting-footer, .cf-problematic-site) {
+    display: none;
   }
 }
 
