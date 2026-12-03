@@ -318,13 +318,19 @@ impl<'a> ThreadListBuilder<'a> {
             message.tags.as_slice()
         };
 
-        let children = (with_children && !node.children.is_empty()).then(|| MessageTree {
-            nodes: node
-                .children
-                .iter()
-                .map(|child| self.header(hctx, child, Some(message), parent_subscribed || message.is_subscribed, true))
-                .collect(),
-        });
+        let children = if with_children && !node.children.is_empty() {
+            Some(MessageTree {
+                nodes: node
+                    .children
+                    .iter()
+                    .map(|child| {
+                        self.header(hctx, child, Some(message), parent_subscribed || message.is_subscribed, true)
+                    })
+                    .collect(),
+            })
+        } else {
+            None
+        };
 
         let message_actions = if self.ctx.view_all_in(hctx.thread.forum_id) {
             admin_message_actions(&self.ctx.config, &self.ctx.url_flags, hctx.forum, hctx.thread, message)

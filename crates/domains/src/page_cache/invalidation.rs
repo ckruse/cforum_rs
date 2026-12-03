@@ -38,11 +38,13 @@ pub(crate) struct ThreadPages {
 
 impl ThreadPages {
     pub fn new(forum: &Forum, thread: &Thread, removed_tags: &[Tag]) -> Self {
-        let archive = thread.archived.then(|| {
+        let archive = if thread.archived {
             let created_at = thread.created_at.to_jiff();
             let month = MONTHS[usize::from(created_at.month().unsigned_abs()) - 1];
-            (created_at.year(), month)
-        });
+            Some((created_at.year(), month))
+        } else {
+            None
+        };
 
         Self {
             forum_id: forum.forum_id,
