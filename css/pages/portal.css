@@ -81,8 +81,6 @@
 }
 
 .cf-portal-advent {
-  --advent-color: #942911;
-  --advent-on-color: white;
   --advent-day-size: 2.6rem;
 
   position: relative;
@@ -148,13 +146,6 @@
   &:has(a:focus-visible) {
     outline: 2px solid var(--focus);
     outline-offset: 3px;
-  }
-}
-
-@media screen and (prefers-color-scheme: dark) {
-  .cf-portal-advent {
-    --advent-color: #ff9b85;
-    --advent-on-color: #1c2023;
   }
 }
 
