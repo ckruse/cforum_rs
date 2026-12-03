@@ -1,6 +1,6 @@
-import { nestedSelector } from "./selectors";
+import { nestedSelector, postingSelector } from "./selectors";
+import { isPlainClick } from "./utils";
 
-const POSTING = "article.cf-thread-message";
 const TREE_LINK = "#thread-tree a.message-link";
 const DRAFT_PREFIX = "Entwurf: ";
 
@@ -21,7 +21,7 @@ const visibleSubject = (posting: Element): string => {
   const parent = posting
     .closest("li")
     ?.parentElement?.closest("li")
-    ?.querySelector(`:scope > ${POSTING}`);
+    ?.querySelector(`:scope > ${postingSelector}`);
   return parent ? visibleSubject(parent) : "";
 };
 
@@ -99,7 +99,7 @@ const updateTree = (previousId: string | null, id: string): void => {
 
 export const activatePosting = (posting: Element): void => {
   const container = posting.closest(nestedSelector);
-  const previous = container?.querySelector(`${POSTING}.active`) ?? null;
+  const previous = container?.querySelector(`${postingSelector}.active`) ?? null;
 
   if (previous) {
     previous.classList.remove("active");
@@ -115,7 +115,7 @@ export const activatePosting = (posting: Element): void => {
   const previousId = previous ? messageId(previous) : null;
 
   updateTree(previousId, id);
-  updateSkipLink(posting, container?.querySelector(POSTING) ?? null);
+  updateSkipLink(posting, container?.querySelector(postingSelector) ?? null);
 
   if (previous && previousId && previous !== posting) {
     updateTitle(previous, posting);
@@ -137,7 +137,7 @@ const focusHeading = (posting: Element): void => {
 
 const postingFor = (id: string | undefined): Element | null => {
   const posting = id ? document.getElementById(`m${id}`) : null;
-  return posting?.matches(POSTING) && postings()?.contains(posting) ? posting : null;
+  return posting?.matches(postingSelector) && postings()?.contains(posting) ? posting : null;
 };
 
 const hashId = (hash: string): string | undefined => /^#m(\d+)$/.exec(hash)?.[1];
@@ -146,14 +146,6 @@ const targetPosting = (link: HTMLAnchorElement): Element | null => {
   if (link.origin !== location.origin || link.search !== location.search) return null;
   return postingFor(hashId(link.hash));
 };
-
-const isPlainClick = (event: MouseEvent): boolean =>
-  !event.defaultPrevented &&
-  event.button === 0 &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 const onClick = (event: MouseEvent): void => {
   if (!isPlainClick(event) || !(event.target instanceof Element)) return;
@@ -182,7 +174,7 @@ const onPopState = (event: PopStateEvent): void => {
 };
 
 export const setupNestedNavigation = (): void => {
-  const active = postings()?.querySelector(`${POSTING}.active`);
+  const active = postings()?.querySelector(`${postingSelector}.active`);
   if (!active) return;
 
   history.replaceState({ messageId: messageId(active) } satisfies NavigationState, "");

@@ -1,7 +1,6 @@
 import { activatePosting, POSTING_ACTIVATED, type PostingActivated } from "./nested-navigation";
-import { nestedFoldSelector } from "./selectors";
+import { nestedFoldSelector, postingSelector } from "./selectors";
 
-const POSTING = "article.cf-thread-message";
 const UNFOLD_BUTTON = ":scope > .posting-header > .cf-message-header-unfold-button";
 
 const setFolded = (posting: Element, folded: boolean): void => {
@@ -34,14 +33,14 @@ const allButton = (nested: Element): (() => void) => {
   button.className = "cf-btn cf-fold-all";
 
   const label = (): void => {
-    button.textContent = nested.querySelector(`${POSTING}.folded`)
+    button.textContent = nested.querySelector(`${postingSelector}.folded`)
       ? "alle aufklappen"
       : "alle zuklappen";
   };
 
   button.addEventListener("click", () => {
-    const folded = !nested.querySelector(`${POSTING}.folded`);
-    for (const posting of nested.querySelectorAll(POSTING)) setFolded(posting, folded);
+    const folded = !nested.querySelector(`${postingSelector}.folded`);
+    for (const posting of nested.querySelectorAll(postingSelector)) setFolded(posting, folded);
     label();
   });
 
@@ -53,14 +52,14 @@ const allButton = (nested: Element): (() => void) => {
 const hashTarget = (nested: Element): Element | null => {
   const id = decodeURIComponent(location.hash.slice(1));
   const target = id ? document.getElementById(id) : null;
-  return target && nested.contains(target) ? target.closest(POSTING) : null;
+  return target && nested.contains(target) ? target.closest(postingSelector) : null;
 };
 
 export const setupNestedFold = (): void => {
   const nested = document.querySelector(nestedFoldSelector);
   if (!nested) return;
 
-  for (const posting of nested.querySelectorAll(POSTING)) addButton(posting);
+  for (const posting of nested.querySelectorAll(postingSelector)) addButton(posting);
   const label = allButton(nested);
 
   const follow = (): void => {
@@ -83,18 +82,18 @@ export const setupNestedFold = (): void => {
   window.addEventListener("hashchange", follow);
 
   if (hashTarget(nested)) follow();
-  else nested.querySelector(`${POSTING}.active`)?.scrollIntoView();
+  else nested.querySelector(`${postingSelector}.active`)?.scrollIntoView();
 
   new MutationObserver((records) => {
     for (const { addedNodes } of records) {
       for (const node of addedNodes) {
         if (!(node instanceof Element)) continue;
 
-        if (node.matches(POSTING)) {
+        if (node.matches(postingSelector)) {
           addButton(node);
         }
 
-        for (const posting of node.querySelectorAll(POSTING)) {
+        for (const posting of node.querySelectorAll(postingSelector)) {
           addButton(posting);
         }
       }
