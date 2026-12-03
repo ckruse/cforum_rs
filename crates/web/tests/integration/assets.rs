@@ -99,10 +99,15 @@ async fn textual_assets_declare_utf8(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn missing_static_assets_are_not_cached(pool: PgPool) {
     let app = App::with_config(pool, config()).await;
-    let response = cf_fixtures::get("/assets/images/missing.svg?v=abc")
-        .send(&app.router)
-        .await;
 
-    assert_eq!(StatusCode::NOT_FOUND, response.status());
-    assert_eq!(None, response.headers().get(header::CACHE_CONTROL));
+    for path in [
+        "/assets/images/missing.svg?v=abc",
+        "/assets/css/missing.css",
+        "/uploads/missing.png",
+    ] {
+        let response = cf_fixtures::get(path).send(&app.router).await;
+
+        assert_eq!(StatusCode::NOT_FOUND, response.status(), "{path}");
+        assert_eq!(None, response.headers().get(header::CACHE_CONTROL), "{path}");
+    }
 }
