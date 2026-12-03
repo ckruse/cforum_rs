@@ -84,6 +84,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
     let arena = Arena::new();
     let body = protect::protect(body, config.html);
     let root = parse_document(&arena, &body, &options);
+    ast::limit_depth(&arena, root);
     ast::postprocess(&arena, root);
     mentions::link(&arena, root, &sites);
     renderer.document(root, &mut out);
@@ -92,6 +93,7 @@ pub fn render(markdown: &str, config: &Config, doc_id: Option<&str>, mentions: &
         let signature = protect::protect(&signature::inline_source(signature), config.html);
         let root = parse_document(&arena, &signature, &options);
 
+        ast::limit_depth(&arena, root);
         ast::postprocess(&arena, root);
         mentions::link(&arena, root, &sites);
         out.push_str("<div class=\"signature\">-- <br>\n");

@@ -27,3 +27,8 @@ fn renders_plain_text() {
         plain("# lala\n\n- ba\n- bu <https://wwwtech.de/>\n\nbar ![foo alt](https://wwwtech.de/img \"lulu\")")
     );
 }
+
+#[test]
+fn survives_deeply_nested_markdown() {
+    assert!(plain(&(">".repeat(50_000) + " x")).contains('x'));
+}

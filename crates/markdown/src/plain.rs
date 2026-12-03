@@ -20,7 +20,7 @@ use comrak::nodes::NodeValue;
 use comrak::{Arena, Node, parse_document};
 
 use crate::protect::{protect, restore, sanitize};
-use crate::{fixes, options};
+use crate::{ast, fixes, options};
 
 #[cfg(test)]
 mod tests;
@@ -31,6 +31,7 @@ pub fn plain(markdown: &str) -> String {
 
     let arena = Arena::new();
     let root = parse_document(&arena, &body, &options(false));
+    ast::limit_depth(&arena, root);
 
     let mut out = String::with_capacity(markdown.len());
     blocks(root, false, &mut out);

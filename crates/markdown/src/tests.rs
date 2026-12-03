@@ -312,3 +312,12 @@ fn adds_nofollow_to_unparsable_links() {
 
     assert!(render("[a](http://[::1)", &config, None, &[]).contains("rel=\"nofollow "));
 }
+
+#[test]
+fn survives_deeply_nested_markdown() {
+    let quotes = ">".repeat(10_000) + " x";
+    let emphasis = "*".repeat(10_000) + "x" + &"*".repeat(10_000);
+
+    assert!(render(&quotes, &config(), None, &[]).contains('x'));
+    assert!(render(&emphasis, &config(), None, &[]).contains('x'));
+}
