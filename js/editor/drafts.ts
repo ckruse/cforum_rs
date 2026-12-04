@@ -1,3 +1,5 @@
+import { DRAFT_PREFIX } from "../drafts";
+
 type Fields = Record<string, string | string[] | boolean>;
 
 export interface Draft {
@@ -5,7 +7,6 @@ export interface Draft {
   savedAt: number;
 }
 
-export const DRAFT_PREFIX = "cf-draft:";
 const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 const SKIPPED = new Set(["preview", "website"]);
 
@@ -59,14 +60,6 @@ export const writeDraft = (
 ): void => {
   try {
     storage.setItem(DRAFT_PREFIX + key, JSON.stringify({ fields, savedAt: now }));
-  } catch {
-    return;
-  }
-};
-
-export const removeDraft = (storage: Storage, key: string): void => {
-  try {
-    storage.removeItem(DRAFT_PREFIX + key);
   } catch {
     return;
   }

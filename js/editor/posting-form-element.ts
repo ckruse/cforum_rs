@@ -1,15 +1,7 @@
 import { announce } from "../announce";
-import { markSubmitted } from "../drafts";
+import { markSubmitted, removeDraft } from "../drafts";
 import { debounce, storage } from "../utils";
-import {
-  collectFields,
-  differs,
-  readDraft,
-  removeDraft,
-  restoreFields,
-  writeDraft,
-  type Draft,
-} from "./drafts";
+import { collectFields, differs, readDraft, restoreFields, writeDraft, type Draft } from "./drafts";
 import type { CfEditor } from "./editor-element";
 
 interface TagInput extends HTMLElement {

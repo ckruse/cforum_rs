@@ -1,4 +1,13 @@
+export const DRAFT_PREFIX = "cf-draft:";
 const SUBMITTED = "cf-draft-submitted";
+
+export const removeDraft = (storage: Storage, key: string): void => {
+  try {
+    storage.removeItem(DRAFT_PREFIX + key);
+  } catch {
+    return;
+  }
+};
 
 export const markSubmitted = (key: string): void => {
   try {
@@ -21,7 +30,7 @@ export const settleDrafts = (): void => {
     const [nav] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
 
     if (nav?.type === "navigate" && nav.redirectCount > 0) {
-      localStorage.removeItem(`cf-draft:${key}`);
+      removeDraft(localStorage, key);
     }
   } catch {
     return;
