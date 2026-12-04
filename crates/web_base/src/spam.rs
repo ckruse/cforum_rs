@@ -93,6 +93,14 @@ pub const NEW_ANSWER: FormTimer = FormTimer {
     max_age: HOUR.saturating_mul(4),
 };
 
+pub const FLAG: FormTimer = FormTimer {
+    name: "flag",
+    cookie: "cf_form_flag",
+    url: paths::root_url,
+    min_age: SECOND.saturating_mul(3),
+    max_age: HOUR.saturating_mul(4),
+};
+
 pub const NEW_MAIL: FormTimer = FormTimer {
     name: "new_mail",
     cookie: "cf_form_new_mail",

@@ -107,6 +107,7 @@ pub const PASSWORD_RESET_FORM: &str = "cf_form_password_reset";
 pub const NEW_THREAD_FORM: &str = "cf_form_new_thread";
 pub const NEW_ANSWER_FORM: &str = "cf_form_new_answer";
 pub const NEW_MAIL_FORM: &str = "cf_form_new_mail";
+pub const FLAG_FORM: &str = "cf_form_flag";
 
 // needed because of otherwise circular dependencies
 

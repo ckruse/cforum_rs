@@ -100,6 +100,8 @@ pub struct RateLimits {
     pub account_delete_ip: Arc<RateLimiter>,
     pub post_ip: Arc<RateLimiter>,
     pub post_user: Arc<RateLimiter>,
+    pub flag_ip: Arc<RateLimiter>,
+    pub flag_user: Arc<RateLimiter>,
     pub frontend_errors_ip: Arc<RateLimiter>,
     pub live_frames_ip: Arc<RateLimiter>,
 }
@@ -128,6 +130,8 @@ impl Default for RateLimits {
             account_delete_ip: Arc::new(RateLimiter::new(10, HOUR)),
             post_ip: Arc::new(RateLimiter::new(3, 10 * MINUTE)),
             post_user: Arc::new(RateLimiter::new(3, 10 * MINUTE)),
+            flag_ip: Arc::new(RateLimiter::new(5, 10 * MINUTE)),
+            flag_user: Arc::new(RateLimiter::new(5, 10 * MINUTE)),
             frontend_errors_ip: Arc::new(RateLimiter::new(30, 10 * MINUTE)),
             live_frames_ip: Arc::new(RateLimiter::new(300, MINUTE)),
         }
