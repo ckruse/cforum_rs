@@ -24,6 +24,7 @@ use serde::Deserialize;
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::CountResult;
+use crate::pagination::checked_page_count;
 use crate::push::{self, PushTarget};
 use crate::settings::Notify;
 
@@ -113,11 +114,9 @@ pub async fn list_notifications(
             .fetch_one(&mut *db)
             .await?;
 
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let direction = if descending {
         "DESC NULLS LAST"

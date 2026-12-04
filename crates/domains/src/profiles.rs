@@ -25,6 +25,7 @@ use sqlx::{PgConnection, PgExecutor};
 use crate::accounts::{Author, HasAvatar, User};
 use crate::badges::BadgeMedalType;
 use crate::messages::{Message, MessagePage, MessageWithThread, load_with_threads, with_threads, with_user_flags};
+use crate::pagination::{checked_page_count, page_count};
 use crate::visibility::Visibility;
 
 pub const PUBLIC_AFTER_DAYS: i64 = 7;
@@ -195,11 +196,9 @@ pub async fn list_users(
         .fetch_one(&mut *db)
         .await?;
 
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let direction = if descending {
         "DESC NULLS LAST"
@@ -322,11 +321,9 @@ pub async fn list_messages(
     db: &mut PgConnection,
 ) -> Result<Option<MessagePage>, CoreError> {
     let total = count_messages(user_id, vis, &mut *db).await?;
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let messages: Vec<Message> = authored_query(user_id, vis)?
         .order_by("m.created_at DESC")
@@ -460,7 +457,7 @@ async fn score_page(
     Ok(Some(ScorePage {
         entries,
         total,
-        pages: ((total + per_page - 1) / per_page).max(1),
+        pages: page_count(total, per_page),
     }))
 }
 

@@ -25,6 +25,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::events::{self, Attendee, AttendeeData, Event, PER_PAGE};
+use cf_domains::pagination::checked_page_count;
 use cf_domains::policies::{AttendEvent, ChangeAttendee, Policy, SeeEvent};
 use cf_domains::{AppState, accounts, paths as domain_paths};
 use cf_web_base::form::Form;
@@ -59,11 +60,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx, vopts: ViewOptions) 
 
     let page = page.unwrap_or(1);
     let count = events::count_visible(&state.pool).await?;
-    let pages = ((count + PER_PAGE - 1) / PER_PAGE).max(1);
-
-    if page > pages {
-        return Err(WebError::NotFound);
-    }
+    let pages = checked_page_count(count, PER_PAGE, page).ok_or(WebError::NotFound)?;
 
     let rows = events::list_visible(PER_PAGE, (page - 1) * PER_PAGE, &state.pool).await?;
     let base_url = domain_paths::events_url(&ctx.config);

@@ -25,6 +25,7 @@ use axum::response::{IntoResponse, Response};
 use cf_core::time::{today, utc_midnight};
 use cf_core::validations::FieldErrors;
 use cf_domains::auditing::{self, AuditFilter};
+use cf_domains::pagination::checked_page_count;
 use cf_domains::{AppState, paths as domain_paths};
 use cf_web_base::form::Form;
 use jiff::ToSpan;
@@ -167,11 +168,7 @@ pub async fn index(
     if let Some(filter) = form.filter() {
         let mut conn = state.pool.acquire().await?;
         let total = auditing::count_audit_entries(&filter, &mut *conn).await?;
-        let pages = ((total + PER_PAGE - 1) / PER_PAGE).max(1);
-
-        if page < 1 || page > pages {
-            return Err(WebError::NotFound);
-        }
+        let pages = checked_page_count(total, PER_PAGE, page).ok_or(WebError::NotFound)?;
 
         let entries = auditing::list_audit_entries(&filter, PER_PAGE, (page - 1) * PER_PAGE, &mut *conn).await?;
 

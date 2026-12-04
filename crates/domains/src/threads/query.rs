@@ -22,6 +22,7 @@ use jiff_sqlx::DateTime;
 use sqlx::PgPool;
 
 use super::{DEFAULT_THREADS_LIMIT, Thread, ThreadPage, load_messages, load_tags};
+use crate::pagination::checked_page_count;
 use crate::settings::SortThreads;
 use crate::visibility::{Deleted, Visibility};
 
@@ -450,10 +451,9 @@ impl ThreadQuery {
                 .fetch_one(db)
                 .await?;
 
-            let pages = ((total + limit - 1) / limit).max(1);
-            if page > pages {
+            let Some(pages) = checked_page_count(total, limit, page) else {
                 return Ok(None);
-            }
+            };
 
             q = q.limit(limit).offset((page - 1) * limit);
 
