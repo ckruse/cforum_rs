@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE users\n        SET\n            username = $1,\n            unconfirmed_email = COALESCE($2, unconfirmed_email),\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $3\n        RETURNING *\n        ",
+  "query": "\n        UPDATE users\n        SET\n            username = $1,\n            unconfirmed_email = COALESCE($2, unconfirmed_email),\n            confirmation_token = CASE\n                WHEN $2::text IS NOT NULL AND confirmed_at IS NOT NULL THEN NULL\n                ELSE confirmation_token\n            END,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $3\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -326,5 +326,5 @@
       true
     ]
   },
-  "hash": "8af99a9a5002e1b9adda24280495cdef7cea95a31f45f2b0c561e6e83a12c3ee"
+  "hash": "3064b958c0e34ed5efefb6fe021d06c216aff62b8598a2d0ce464adef6ae2152"
 }
