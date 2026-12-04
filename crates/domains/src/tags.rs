@@ -37,6 +37,7 @@ pub mod synonyms;
 pub use messages::{RelatedTag, messages_for_tag, related_tags, thread_tags};
 
 pub const MAX_NAME_LENGTH: usize = 250;
+pub const MAX_NEW_TAG_LENGTH: usize = 50;
 const RESERVED_SLUGS: &[&str] = &["new"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
@@ -229,6 +230,11 @@ pub async fn new_tag_problems(names: &[String], db: impl PgExecutor<'_>) -> Resu
     let mut slugs: Vec<(String, &str)> = vec![];
 
     for name in names {
+        if name.chars().count() > MAX_NEW_TAG_LENGTH {
+            problems.push(format!("„{name}“ ist zu lang (höchstens {MAX_NEW_TAG_LENGTH} Zeichen)"));
+            continue;
+        }
+
         let Some(slug) = slugify(name) else {
             problems.push(format!("„{name}“ ergibt keine gültige Adresse"));
             continue;
