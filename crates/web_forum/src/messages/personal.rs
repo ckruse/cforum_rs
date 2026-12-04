@@ -19,12 +19,13 @@
 use axum::debug_handler;
 use axum::extract::State;
 use axum::http::HeaderMap;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::Response;
 use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::{AppState, messages};
 use cf_web_base::form::Form;
 use cf_web_base::message_targets::{MessageAction, OpenMessageAction, OpenRemoveAction, RemoveAction};
+use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::middlewares::auth::CurrentUser;
@@ -90,6 +91,7 @@ pub async fn mark_all_read(
     CurrentUser(user): CurrentUser,
     ctx: Ctx,
     headers: HeaderMap,
+    session: Session,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let forum_ids = list_forum_ids(&ctx);
@@ -109,5 +111,5 @@ pub async fn mark_all_read(
     let fallback = paths::forum_url(&ctx, ctx.current_forum.as_deref());
     let url = return_url(&ctx.config, &ctx.visible_forums, &headers, params.return_to.as_deref(), &fallback, None);
 
-    Ok(Redirect::to(&url).into_response())
+    helpers::flash_or_json(&session, &headers, "Alle Beiträge wurden als gelesen markiert.", &url).await
 }
