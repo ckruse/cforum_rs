@@ -3,7 +3,7 @@ import { fetchThreadEntry } from "../thread-entry";
 import { getDocument } from "../utils";
 import { onStatus, resyncWhenVisible, subscribe, type LiveFrame } from "./connection";
 import { markFavicon } from "./favicon";
-import { captureFocus, restoreFocus } from "./focus";
+import { captureFocus, focusNeighbour, restoreFocus } from "./focus";
 import { headerIds, markNew, newIds, restoreMarks } from "./markers";
 
 const MAX_JITTER = 1500;
@@ -72,6 +72,7 @@ export const setupLiveList = (list: HTMLElement): void => {
     const focus = existing ? captureFocus(existing) : null;
 
     if (!entry) {
+      if (existing && focus) focusNeighbour(existing, list);
       existing?.remove();
       return;
     }
