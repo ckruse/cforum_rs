@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH deleted AS (\n            DELETE FROM notifications\n            USING messages\n            WHERE\n                notifications.oid = messages.message_id\n                AND notifications.otype = ANY($2)\n                AND messages.forum_id = $1\n            RETURNING notifications.recipient_id\n        )\n        SELECT DISTINCT recipient_id AS \"recipient_id!\" FROM deleted\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "recipient_id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "notifications",
+            "name": "recipient_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7db960fd0f8528884020f7bd0286b7c693a01c471aa0550b0a2afec1abbab7ff"
+}

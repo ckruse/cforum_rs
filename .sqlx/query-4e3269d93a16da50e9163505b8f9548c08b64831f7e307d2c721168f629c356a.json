@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at\n             FROM users u\n            WHERE u.active AND NOT u.in_deletion\n              AND (u.admin\n                   OR u.user_id IN (SELECT gu.user_id\n                                      FROM groups_users gu\n                                      JOIN forums_groups_permissions p USING (group_id)\n                                     WHERE p.permission = 'moderate')\n                   OR u.user_id IN (SELECT bu.user_id\n                                      FROM badges_users bu\n                                      JOIN badges b USING (badge_id)\n                                     WHERE b.badge_type = 'moderator_tools' AND bu.active))\n            ORDER BY lower(u.username), u.user_id",
+  "query": "SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at\n             FROM users u\n            WHERE u.active AND NOT u.in_deletion\n              AND EXISTS (SELECT 1\n                            FROM forums f\n                           WHERE NOT f.in_deletion AND moderates_forum(u.user_id, f.forum_id))\n            ORDER BY lower(u.username), u.user_id",
   "describe": {
     "columns": [
       {
@@ -58,5 +58,5 @@
       true
     ]
   },
-  "hash": "b3cabf3fc35aeafc4c87a9e93aeffa24012077a707a341977006961b2e50fc7f"
+  "hash": "4e3269d93a16da50e9163505b8f9548c08b64831f7e307d2c721168f629c356a"
 }

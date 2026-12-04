@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.user_id\n        FROM users u\n        WHERE u.active AND NOT u.in_deletion AND moderates_forum(u.user_id, $1)\n        ORDER BY u.user_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "907f32d0952f4916288522e3992dfda1e1cee29c00a67777c167a6c450436474"
+}

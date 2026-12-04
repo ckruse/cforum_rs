@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE users\n            SET activity = counts.activity\n            FROM (\n                SELECT u.user_id, COUNT(m.message_id)::int AS activity\n                FROM users u\n                LEFT JOIN messages m\n                    ON m.user_id = u.user_id\n                    AND m.created_at >= NOW() - INTERVAL '30 days'\n                    AND NOT m.deleted\n                    AND NOT m.draft\n                GROUP BY u.user_id\n            ) counts\n            WHERE users.user_id = counts.user_id AND users.activity IS DISTINCT FROM counts.activity\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "60caf31884e9e1113f6237d78f400500cc40e71382532c2c9b8bb47c9a8dd5fe"
+}
