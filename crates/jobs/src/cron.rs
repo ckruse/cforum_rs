@@ -67,8 +67,9 @@ impl CronRegistry {
         }
     }
 
-    pub(crate) fn set_timezone(&mut self, timezone: &str) {
-        self.timezone = TimeZone::get(timezone).unwrap_or_else(|e| panic!("invalid timezone {timezone}: {e}"));
+    pub(crate) fn set_timezone(&mut self, timezone: &str) -> Result<(), JobError> {
+        self.timezone = TimeZone::get(timezone).map_err(|e| JobError::Timezone(timezone.to_owned(), e))?;
+        Ok(())
     }
 
     pub(crate) fn register<C, Ctx>(&mut self, jobs: &mut JobRegistry<Ctx>)

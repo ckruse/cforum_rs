@@ -32,8 +32,7 @@ use cf_domains::messages::Message;
 use cf_domains::policies::{CreateThread, Policy};
 use cf_domains::rate_limit::ip_key;
 use cf_domains::threads::Thread;
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ZonedDateTime};
+use jiff::Timestamp;
 use jiff_sqlx::DateTime;
 use serde::Deserialize;
 use serde_json::json;
@@ -254,7 +253,7 @@ pub fn format_posting_date(value: &DateTime, format: Option<&str>, now: Timestam
 }
 
 pub fn iso_datetime(value: &DateTime) -> String {
-    utc(value).timestamp().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+    time::utc(value).timestamp().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
 pub fn relative_time(value: &DateTime) -> String {
@@ -262,7 +261,7 @@ pub fn relative_time(value: &DateTime) -> String {
 }
 
 pub fn relative_time_at(value: &DateTime, now: Timestamp) -> String {
-    let seconds = (now.as_second() - utc(value).timestamp().as_second()).max(0);
+    let seconds = (now.as_second() - time::utc(value).timestamp().as_second()).max(0);
     let minutes = (seconds + 30) / 60;
     let per = |unit: i64| (minutes + unit / 2) / unit;
 
@@ -327,13 +326,6 @@ pub fn threads(count: &i64) -> String {
         1 => "1 Thread".to_owned(),
         n => format!("{} Threads", number(n)),
     }
-}
-
-fn utc(value: &DateTime) -> ZonedDateTime {
-    value
-        .to_jiff()
-        .to_zoned_datetime(TimeZone::UTC)
-        .expect("UTC conversion never fails")
 }
 
 pub fn writable_forums(ctx: &Ctx) -> Vec<Arc<Forum>> {

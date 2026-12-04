@@ -267,9 +267,11 @@ pub async fn report(
     max_length: usize,
     db: &mut PgConnection,
 ) -> Result<Option<Entry>, CoreError> {
-    validate(input, max_length).into_result()?;
+    let errors = validate(input, max_length);
+    let Some(reason) = input.reason().filter(|_| errors.is_empty()) else {
+        return Err(CoreError::Validation(errors));
+    };
 
-    let reason = input.reason().expect("validated reason");
     let mut tx = db.begin().await?;
 
     let entry = record_report(message, input, reason, &mut tx).await?;

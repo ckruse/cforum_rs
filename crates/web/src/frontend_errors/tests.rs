@@ -34,7 +34,7 @@ fn upstream_url_uses_server_key() {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn cross_origin_reports_are_rejected(pool: PgPool) {
     let state = cf_fixtures::app_state(pool).await;
-    let router = Router::new().route("/__errors", route(&state, "server-key"));
+    let router = Router::new().route("/__errors", route(&state, "server-key").unwrap());
 
     let response = cf_fixtures::post("/__errors")
         .header("sec-fetch-site", "cross-site")

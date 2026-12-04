@@ -37,6 +37,9 @@ pub enum JobError {
 
     #[error("cron expression error: {0}")]
     CronExpression(#[from] croner::errors::CronError),
+
+    #[error("invalid timezone {0}: {1}")]
+    Timezone(String, jiff::Error),
 }
 
 fn field_count_hint(got: usize) -> &'static str {

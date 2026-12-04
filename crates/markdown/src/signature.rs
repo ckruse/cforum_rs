@@ -37,7 +37,7 @@ pub fn split(markdown: &str) -> (&str, Option<&str>) {
         let start = pos;
         pos += line.len();
         let content = line.trim_end_matches('\n');
-        let fence_match = FENCE.captures(content).map(|c| c.get(1).unwrap().as_str());
+        let fence_match = FENCE.captures(content).and_then(|c| c.get(1)).map(|m| m.as_str());
 
         if let Some(open) = fence {
             if let Some(close) = fence_match

@@ -120,9 +120,8 @@ pub async fn validate_registration(
 }
 
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "short-lived return value")]
 pub enum Create {
-    Created(User),
+    Created(Box<User>),
     EmailTaken,
 }
 
@@ -161,7 +160,7 @@ pub async fn create_user(
 
             tx.commit().await?;
 
-            Ok(Create::Created(user))
+            Ok(Create::Created(Box::new(user)))
         }
 
         Err(sqlx::Error::Database(err)) if err.is_unique_violation() => match err.constraint() {

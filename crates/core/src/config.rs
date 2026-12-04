@@ -152,6 +152,18 @@ pub enum ConfigError {
 
     #[error("could not parse TRUSTED_PROXIES entry {0:?}: {1}")]
     TrustedProxies(String, std::net::AddrParseError),
+
+    #[error("COOKIE_KEY is not set")]
+    CookieKeyMissing,
+
+    #[error("invalid COOKIE_KEY: {0}")]
+    CookieKey(cookie::KeyError),
+
+    #[error("SMTP_HOST is not set")]
+    SmtpHostMissing,
+
+    #[error("could not parse SMTP_PORT: {0}")]
+    SmtpPort(std::num::ParseIntError),
 }
 
 fn parse_trusted_proxies(value: &str) -> Result<Vec<IpAddr>, ConfigError> {
@@ -183,12 +195,13 @@ pub fn from_env() -> Result<Config, ConfigError> {
 
     let base_url = Url::parse(&env::var("BASE_URL").unwrap_or_else(|_| format!("http://{host}:{port}")))
         .map_err(ConfigError::BaseUrl)?;
-    let cookie_key = env::var("COOKIE_KEY").expect("COOKIE_KEY is not set!");
+    let cookie_key = env::var("COOKIE_KEY").map_err(|_| ConfigError::CookieKeyMissing)?;
+    let cookie_key = cookie::Key::try_from(cookie_key.as_bytes()).map_err(ConfigError::CookieKey)?;
 
     let mail = MailConfig {
         sender: env::var("MAIL_SENDER").unwrap_or_else(|_| "forum@selfhtml.org".to_owned()),
         transport: match env::var("MAIL_TRANSPORT").ok().as_deref() {
-            Some("smtp") => MailTransport::Smtp(SmtpConfig::from_env()),
+            Some("smtp") => MailTransport::Smtp(SmtpConfig::from_env()?),
 
             Some("file") => MailTransport::File(
                 env::var("MAIL_DIRECTORY")
@@ -238,7 +251,7 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .map(PathBuf::from)
             .unwrap_or_else(|| uploads_dir.join("thumbnails")),
         uploads_dir,
-        cookie_key: cookie::Key::try_from(cookie_key.as_bytes()).expect("cookie key invalid"),
+        cookie_key,
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| "./cache/pages".into()),
@@ -286,22 +299,22 @@ impl Config {
 }
 
 impl SmtpConfig {
-    fn from_env() -> Self {
+    fn from_env() -> Result<Self, ConfigError> {
         let tls = match env::var("SMTP_TLS").ok().as_deref() {
             Some("starttls") => SmtpTls::StartTls,
             Some("tls") => SmtpTls::Tls,
             _ => SmtpTls::None,
         };
 
-        Self {
-            server: env::var("SMTP_HOST").expect("SMTP host not set"),
+        Ok(Self {
+            server: env::var("SMTP_HOST").map_err(|_| ConfigError::SmtpHostMissing)?,
             port: env::var("SMTP_PORT")
                 .unwrap_or_else(|_| "25".to_owned())
                 .parse::<u16>()
-                .expect("Invalid port given"),
+                .map_err(ConfigError::SmtpPort)?,
             tls,
             username: env::var("SMTP_USER").ok(),
             password: env::var("SMTP_PASSWORD").ok(),
-        }
+        })
     }
 }
