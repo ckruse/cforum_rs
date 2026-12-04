@@ -6,8 +6,41 @@ import { FakeSocket } from "./test-socket";
 
 vi.stubGlobal("WebSocket", FakeSocket);
 
+const restoreFromCache = (): void => {
+  window.dispatchEvent(new Event("pagehide"));
+  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+};
+
 describe("live connection", () => {
   afterEach(() => vi.useRealTimers());
+
+  it("resets the backoff on resume and stays offline without subscriptions", () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const stop = subscribe("forum:9", () => undefined);
+
+    for (let i = 0; i < 3; i++) {
+      const current = FakeSocket.latest();
+      current.open();
+      current.close();
+      while (FakeSocket.latest() === current) vi.advanceTimersByTime(100);
+    }
+
+    restoreFromCache();
+    const resumed = FakeSocket.latest();
+    resumed.close();
+
+    const started = Date.now();
+    while (FakeSocket.latest() === resumed) vi.advanceTimersByTime(100);
+    expect(Date.now() - started).toBeLessThanOrEqual(1000);
+
+    stop();
+    const count = FakeSocket.instances.length;
+    restoreFromCache();
+
+    expect(FakeSocket.instances.length).toBe(count);
+    vi.restoreAllMocks();
+  });
 
   it("resubscribes and requests a resync after reconnecting", () => {
     vi.useFakeTimers();

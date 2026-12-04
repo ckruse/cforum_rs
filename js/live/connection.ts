@@ -75,7 +75,7 @@ const scheduleReconnect = (): void => {
 };
 
 const connect = (): void => {
-  if (socket || paused) return;
+  if (socket || paused || handlers.size === 0) return;
 
   const current = new WebSocket(socketUrl());
   socket = current;
@@ -125,6 +125,7 @@ const pause = (): void => {
 
 const resume = (): void => {
   paused = false;
+  attempts = 0;
   connect();
 };
 
