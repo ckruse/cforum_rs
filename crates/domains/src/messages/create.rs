@@ -31,6 +31,7 @@ use super::{Message, MessageRef};
 use crate::auditing::{self, Act};
 use crate::badges::NewMessageBadgeDistributorJob;
 use crate::effects::Effects;
+use crate::forums::Forum;
 use crate::messages::subscribe;
 use crate::search::IndexMessageJob;
 use crate::settings::{Autosubscribe, Options};
@@ -60,6 +61,14 @@ pub struct CreateOptions<'a> {
     pub create_tags: bool,
     pub autosubscribe: Autosubscribe,
     pub settings: &'a Options,
+}
+
+#[derive(Debug)]
+pub struct Answered {
+    pub message_id: i64,
+    pub effects: Effects,
+    pub forum: Forum,
+    pub thread: Thread,
 }
 
 #[derive(Serialize)]
@@ -216,7 +225,7 @@ pub async fn create_answer(
     mentions: &[(String, i64, bool)],
     opts: CreateOptions<'_>,
     db: &mut PgConnection,
-) -> Result<(i64, Effects), CoreError> {
+) -> Result<Answered, CoreError> {
     let (thread, parent) = (target.thread, target.message);
     let mut tx = db.begin().await?;
 
@@ -235,6 +244,8 @@ pub async fn create_answer(
         return Err(CoreError::Forbidden);
     }
 
+    let thread = current_thread(thread, located.thread_id, &mut tx).await?;
+    let forum = current_forum(target.forum, located.forum_id, &mut tx).await?;
     let message_id = next_message_id(&mut tx).await?;
     let placement = Placement {
         thread_id: located.thread_id,
@@ -246,7 +257,7 @@ pub async fn create_answer(
     insert_tags(message_id, tags, opts.create_tags, input.user_id, &mut tx).await?;
 
     if let Some(user_id) = input.user_id {
-        autosubscribe(user_id, opts.autosubscribe, thread, parent, message_id, &mut tx).await?;
+        autosubscribe(user_id, opts.autosubscribe, &thread, parent, message_id, &mut tx).await?;
     }
 
     auditing::audit(&message, Act::Create, input.user_id, &mut tx).await?;
@@ -261,9 +272,40 @@ pub async fn create_answer(
 
     tx.commit().await?;
 
-    let effects = Effects::new().message_created(target.forum, thread, message_id, false);
+    let effects = Effects::new().message_created(&forum, &thread, message_id, false);
 
-    Ok((message_id, effects))
+    Ok(Answered {
+        message_id,
+        effects,
+        forum,
+        thread,
+    })
+}
+
+async fn current_thread(thread: &Thread, thread_id: i64, db: &mut PgConnection) -> Result<Thread, CoreError> {
+    if thread.thread_id == thread_id {
+        return Ok(thread.clone());
+    }
+
+    lock_open_thread(thread_id, &mut *db).await?;
+
+    sqlx::query_as("SELECT * FROM threads WHERE thread_id = $1")
+        .bind(thread_id)
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
+}
+
+async fn current_forum(forum: &Forum, forum_id: i64, db: &mut PgConnection) -> Result<Forum, CoreError> {
+    if forum.forum_id == forum_id {
+        return Ok(forum.clone());
+    }
+
+    sqlx::query_as("SELECT * FROM forums WHERE forum_id = $1")
+        .bind(forum_id)
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
 }
 
 pub(crate) async fn next_message_id(db: &mut PgConnection) -> Result<i64, CoreError> {

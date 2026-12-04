@@ -18,7 +18,7 @@
 
 use cf_core::CoreError;
 use cf_domains::accounts::User;
-use cf_domains::messages::create::{self, CreateOptions, NewMessage};
+use cf_domains::messages::create::{self, Answered, CreateOptions, NewMessage};
 use cf_domains::messages::{Message, MessageRef, deletion};
 use cf_domains::settings::Autosubscribe;
 use cf_domains::tags::ResolvedTags;
@@ -45,7 +45,7 @@ async fn thread_with_answer(db: &PgPool) -> (Thread, Message) {
     (thread, parent)
 }
 
-async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscribe, db: &PgPool) -> i64 {
+async fn answer(thread: &Thread, parent: &Message, user: &User, mode: Autosubscribe, db: &PgPool) -> Answered {
     try_answer(thread, parent, user, mode, db).await.unwrap()
 }
 
@@ -55,7 +55,7 @@ async fn try_answer(
     user: &User,
     mode: Autosubscribe,
     db: &PgPool,
-) -> Result<i64, CoreError> {
+) -> Result<Answered, CoreError> {
     let input = NewMessage {
         subject: "Antwort".to_owned(),
         author: user.username.clone(),
@@ -84,9 +84,7 @@ async fn try_answer(
 
     let mut conn = db.acquire().await.unwrap();
 
-    create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn)
-        .await
-        .map(|(message_id, _)| message_id)
+    create::create_answer(target, &input, &ResolvedTags::default(), &[], opts, &mut conn).await
 }
 
 async fn subscriptions(db: &PgPool, user: &User) -> Vec<i64> {
@@ -102,7 +100,7 @@ async fn create_answer_stores_the_parent(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
 
-    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await.message_id;
 
     let parent_id: Option<i64> = sqlx::query_scalar("SELECT parent_id FROM messages WHERE message_id = $1")
         .bind(message_id)
@@ -158,7 +156,7 @@ async fn autosubscribe_modes_pick_their_target(db: PgPool) {
     let own = UserBuilder::new().create(&db).await;
     let root = UserBuilder::new().create(&db).await;
 
-    let message_id = answer(&thread, &parent, &own, Autosubscribe::Own, &db).await;
+    let message_id = answer(&thread, &parent, &own, Autosubscribe::Own, &db).await.message_id;
     answer(&thread, &parent, &root, Autosubscribe::Root, &db).await;
 
     assert_eq!(vec![message_id], subscriptions(&db, &own).await);
@@ -234,9 +232,10 @@ async fn answers_follow_their_parent_into_a_split_thread(db: PgPool) {
             .await
             .unwrap();
 
-    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+    let answered = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
 
-    assert_eq!((new_thread.thread_id, forum.forum_id), placement(message_id, &db).await);
+    assert_eq!((new_thread.thread_id, forum.forum_id), placement(answered.message_id, &db).await);
+    assert_eq!(new_thread.thread_id, answered.thread.thread_id);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -251,7 +250,8 @@ async fn answers_follow_their_parent_into_a_moved_thread(db: PgPool) {
         .await
         .unwrap();
 
-    let message_id = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+    let answered = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
 
-    assert_eq!((thread.thread_id, to.forum_id), placement(message_id, &db).await);
+    assert_eq!((thread.thread_id, to.forum_id), placement(answered.message_id, &db).await);
+    assert_eq!(to.forum_id, answered.forum.forum_id);
 }
