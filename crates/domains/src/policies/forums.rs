@@ -17,8 +17,9 @@
  */
 
 use super::{Actor, Policy};
-use crate::abilities::{Access, session_access_forum};
+use crate::abilities::session_access_forum;
 use crate::forums::{Forum, ForumType};
+use crate::groups::AccessLevel;
 
 #[cfg(test)]
 mod tests;
@@ -36,7 +37,7 @@ impl<'a> ReadForum<'a> {
 
 impl Policy for ReadForum<'_> {
     fn allowed(&self) -> bool {
-        session_access_forum(self.actor.user, self.forum, Access::Read)
+        session_access_forum(self.actor.user, self.forum, AccessLevel::Read)
     }
 }
 
@@ -53,7 +54,7 @@ impl<'a> ModerateForum<'a> {
 
 impl Policy for ModerateForum<'_> {
     fn allowed(&self) -> bool {
-        session_access_forum(self.actor.user, self.forum, Access::Moderate)
+        session_access_forum(self.actor.user, self.forum, AccessLevel::Moderate)
     }
 }
 
@@ -72,7 +73,7 @@ impl Policy for CreateThread<'_> {
     fn allowed(&self) -> bool {
         self.forum.active
             && self.forum.r#type != ForumType::Blog
-            && session_access_forum(self.actor.user, self.forum, Access::Write)
+            && session_access_forum(self.actor.user, self.forum, AccessLevel::Write)
     }
 }
 
@@ -92,6 +93,6 @@ impl Policy for CreateArticle<'_> {
         self.forum.active
             && self.forum.r#type == ForumType::Blog
             && self.forum.host.is_some()
-            && session_access_forum(self.actor.user, self.forum, Access::Write)
+            && session_access_forum(self.actor.user, self.forum, AccessLevel::Write)
     }
 }

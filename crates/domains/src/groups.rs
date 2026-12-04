@@ -45,63 +45,55 @@ pub struct GroupUser {
     pub user_id: i64,
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, sqlx::Type, serde::Serialize)]
-#[sqlx(type_name = "varchar", rename_all = "kebab-case")]
-#[serde(rename_all = "kebab-case")]
-pub enum PermissionType {
-    Moderate,
-    Write,
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, sqlx::Type, serde::Serialize)]
+#[sqlx(type_name = "varchar", rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum AccessLevel {
+    None,
     Read,
     Answer,
-    Private,
-    KnownRead,
-    KnownWrite,
+    Write,
+    Moderate,
 }
 
-impl PermissionType {
-    pub const STANDARD: [PermissionType; 6] = [
-        PermissionType::Private,
-        PermissionType::Read,
-        PermissionType::Answer,
-        PermissionType::Write,
-        PermissionType::KnownRead,
-        PermissionType::KnownWrite,
+impl AccessLevel {
+    pub const FORUM: [AccessLevel; 4] = [
+        AccessLevel::None,
+        AccessLevel::Read,
+        AccessLevel::Answer,
+        AccessLevel::Write,
     ];
 
-    pub const GROUP: [PermissionType; 4] = [
-        PermissionType::Read,
-        PermissionType::Answer,
-        PermissionType::Write,
-        PermissionType::Moderate,
+    pub const GROUP: [AccessLevel; 4] = [
+        AccessLevel::Read,
+        AccessLevel::Answer,
+        AccessLevel::Write,
+        AccessLevel::Moderate,
     ];
 
     pub fn as_str(&self) -> &'static str {
         match self {
-            Self::Moderate => "moderate",
-            Self::Write => "write",
+            Self::None => "none",
             Self::Read => "read",
             Self::Answer => "answer",
-            Self::Private => "private",
-            Self::KnownRead => "known-read",
-            Self::KnownWrite => "known-write",
+            Self::Write => "write",
+            Self::Moderate => "moderate",
         }
     }
 
-    pub fn standard_from_str(value: &str) -> Option<Self> {
-        Self::STANDARD
-            .into_iter()
-            .find(|permission| permission.as_str() == value)
+    pub fn forum_from_str(value: &str) -> Option<Self> {
+        Self::FORUM.into_iter().find(|level| level.as_str() == value)
     }
 
     pub fn group_from_str(value: &str) -> Option<Self> {
-        Self::GROUP.into_iter().find(|permission| permission.as_str() == value)
+        Self::GROUP.into_iter().find(|level| level.as_str() == value)
     }
 }
 
 #[derive(Serialize)]
 struct AuditedPermission {
     forum_id: i64,
-    permission: PermissionType,
+    permission: AccessLevel,
 }
 
 #[derive(Serialize)]
@@ -128,7 +120,7 @@ impl Auditable for Group {
         let permissions = sqlx::query_as!(
             AuditedPermission,
             r#"
-            SELECT forum_id, permission AS "permission: PermissionType"
+            SELECT forum_id, permission AS "permission: AccessLevel"
             FROM forums_groups_permissions
             WHERE group_id = $1
             ORDER BY forum_id, permission
@@ -151,7 +143,7 @@ pub struct Permission {
     pub forum_group_permission_id: i64,
     pub group_id: i64,
     pub forum_id: i64,
-    pub permission: PermissionType,
+    pub permission: AccessLevel,
 }
 
 pub async fn permissions_for_user(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<Permission>, CoreError> {

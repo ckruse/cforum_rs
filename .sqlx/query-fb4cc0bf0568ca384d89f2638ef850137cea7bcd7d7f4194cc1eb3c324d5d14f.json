@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT p.forum_group_permission_id, p.group_id, p.forum_id, p.permission AS \"permission: PermissionType\"\n        FROM forums_groups_permissions p\n        INNER JOIN forums f USING (forum_id)\n        WHERE p.group_id = $1\n        ORDER BY f.position, f.forum_id, p.permission\n        ",
+  "query": "\n        SELECT p.forum_group_permission_id, p.group_id, p.forum_id, p.permission AS \"permission: AccessLevel\"\n        FROM forums_groups_permissions p\n        INNER JOIN forums f USING (forum_id)\n        WHERE p.group_id = $1\n        ORDER BY f.position, f.forum_id\n        ",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "permission: PermissionType",
+        "name": "permission: AccessLevel",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "d2647a17bb12c6cc25eee3db0621e392813f1f956cf243677f5aec2e5eb2d61d"
+  "hash": "fb4cc0bf0568ca384d89f2638ef850137cea7bcd7d7f4194cc1eb3c324d5d14f"
 }

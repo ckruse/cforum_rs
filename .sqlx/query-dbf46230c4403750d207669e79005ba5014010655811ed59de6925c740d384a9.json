@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT\n            f.forum_id,\n            f.slug,\n            f.short_name,\n            f.name,\n            f.standard_permission AS \"standard_permission: PermissionType\",\n            f.position,\n            f.active,\n            f.visible,\n            f.type AS \"type: ForumType\",\n            f.in_deletion,\n            f.host,\n            (SELECT COUNT(*) FROM threads t WHERE t.forum_id = f.forum_id) AS \"threads!\",\n            (SELECT COUNT(*) FROM messages m WHERE m.forum_id = f.forum_id) AS \"messages!\"\n        FROM forums f\n        ORDER BY f.position, f.forum_id\n        ",
+  "query": "\n        INSERT INTO forums\n            (slug, short_name, name, description, keywords, guest_access, user_access, type, host, position,\n             active, visible, created_at, updated_at)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,28 @@
       },
       {
         "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "name",
         "type_info": "Varchar",
         "origin": {
@@ -48,18 +70,29 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "standard_permission: PermissionType",
+        "ordinal": 6,
+        "name": "description",
         "type_info": "Varchar",
         "origin": {
           "Table": {
             "table": "forums",
-            "name": "standard_permission"
+            "name": "description"
           }
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
+        "name": "keywords",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "keywords"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "position",
         "type_info": "Int4",
         "origin": {
@@ -70,7 +103,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 9,
         "name": "active",
         "type_info": "Bool",
         "origin": {
@@ -81,7 +114,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 10,
         "name": "visible",
         "type_info": "Bool",
         "origin": {
@@ -92,8 +125,8 @@
         }
       },
       {
-        "ordinal": 8,
-        "name": "type: ForumType",
+        "ordinal": 11,
+        "name": "type",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -103,7 +136,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 12,
         "name": "in_deletion",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +147,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 13,
         "name": "host",
         "type_info": "Text",
         "origin": {
@@ -125,20 +158,43 @@
         }
       },
       {
-        "ordinal": 11,
-        "name": "threads!",
-        "type_info": "Int8",
-        "origin": "Expression"
+        "ordinal": 14,
+        "name": "guest_access",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "guest_access"
+          }
+        }
       },
       {
-        "ordinal": 12,
-        "name": "messages!",
-        "type_info": "Int8",
-        "origin": "Expression"
+        "ordinal": 15,
+        "name": "user_access",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "user_access"
+          }
+        }
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Int4",
+        "Bool",
+        "Bool"
+      ]
     },
     "nullable": [
       false,
@@ -147,14 +203,17 @@
       false,
       false,
       false,
+      true,
+      true,
+      false,
       false,
       false,
       false,
       false,
       true,
-      null,
-      null
+      false,
+      false
     ]
   },
-  "hash": "00fccb90f220a0bd8b0b9e89837a533a6214e6cceb39cb529825287d1c42204c"
+  "hash": "dbf46230c4403750d207669e79005ba5014010655811ed59de6925c740d384a9"
 }
