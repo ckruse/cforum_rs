@@ -35,6 +35,7 @@ const TTL: Duration = Duration::from_secs(24 * 60 * 60);
 #[derive(Debug, Serialize, Deserialize)]
 pub struct DeliverPushJob {
     pub push_subscription_id: i64,
+    pub user_id: i64,
     pub payload: Payload,
 }
 
@@ -141,6 +142,10 @@ impl WorkerJob<AppState> for DeliverPushJob {
         let Some(subscription) = get(self.push_subscription_id, &state.pool).await? else {
             return Ok(());
         };
+
+        if subscription.user_id != self.user_id {
+            return Ok(());
+        }
 
         match send(push, &subscription, &self.payload).await? {
             Some(Outcome::Delivered) => touch(subscription.push_subscription_id, &state.pool).await?,

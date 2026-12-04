@@ -131,6 +131,7 @@ impl WorkerJob<AppState> for SendPushJob {
             .into_iter()
             .map(|push_subscription_id| DeliverPushJob {
                 push_subscription_id,
+                user_id: unread.user_id,
                 payload: payload.clone(),
             })
             .collect::<Vec<_>>();
