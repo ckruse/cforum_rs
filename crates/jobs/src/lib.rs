@@ -130,27 +130,6 @@ pub async fn enqueue_many<J: Job>(jobs: impl IntoIterator<Item = J>, db: &mut Pg
     Ok(inserted)
 }
 
-pub async fn is_queued(id: i64, job_name: &str, key: &str, db: &mut PgConnection) -> Result<bool, JobError> {
-    sqlx::query_scalar!(
-        r#"
-        SELECT EXISTS (
-            SELECT 1
-            FROM jobs
-            WHERE
-                job_name = $2
-                AND payload ->> $3 = $1::bigint::text
-                AND status IN ('pending', 'running')
-        ) AS "exists!"
-        "#,
-        id,
-        job_name,
-        key
-    )
-    .fetch_one(db)
-    .await
-    .map_err(JobError::from)
-}
-
 pub async fn get_job(id: i64, db: &mut PgConnection) -> Result<Option<Model>, JobError> {
     sqlx::query_as!(Model, "SELECT * FROM jobs WHERE id = $1", id)
         .fetch_optional(db)
