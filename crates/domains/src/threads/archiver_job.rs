@@ -26,6 +26,7 @@ use crate::AppState;
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::forums::{self, Forum};
+use crate::notifications;
 use crate::search::IndexMessageJob;
 use crate::settings::ArchiveBy;
 use crate::tags::Tag;
@@ -348,6 +349,8 @@ async fn archive_thread(
             .fetch_all(&mut *tx)
             .await?;
 
+        let notified = notifications::delete_message_notifications(&message_ids, &mut *tx).await?;
+
         cf_jobs::enqueue_many(message_ids.into_iter().map(|message_id| IndexMessageJob { message_id }), &mut tx)
             .await?;
 
@@ -355,7 +358,7 @@ async fn archive_thread(
             .execute(&mut *tx)
             .await?;
 
-        (thread, tags)
+        (thread, tags, notified)
     } else {
         let thread: Thread = sqlx::query_as("UPDATE threads SET archived = true WHERE thread_id = $1 RETURNING *")
             .bind(thread_id)
@@ -390,16 +393,17 @@ async fn archive_thread(
 
         auditing::audit(&thread, Act::Archive, None, &mut tx).await?;
 
-        (thread, Vec::new())
+        (thread, Vec::new(), Vec::new())
     };
 
     tx.commit().await?;
 
-    let (thread, removed_tags) = result;
+    let (thread, removed_tags, notified) = result;
 
     Ok(Some(
         Effects::new()
             .thread_visibility_changed(forum, &thread, &removed_tags)
-            .unread_changed(forum.forum_id),
+            .unread_changed(forum.forum_id)
+            .counts_changed_for(notified),
     ))
 }

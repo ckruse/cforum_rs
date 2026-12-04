@@ -239,6 +239,44 @@ pub async fn delete_for_objects(
     Ok(result.rows_affected())
 }
 
+pub async fn delete_message_notifications(message_ids: &[i64], db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        WITH deleted AS (
+            DELETE FROM notifications WHERE oid = ANY($1) AND otype = ANY($2) RETURNING recipient_id
+        )
+        SELECT DISTINCT recipient_id AS "recipient_id!" FROM deleted
+        "#,
+        message_ids,
+        &MESSAGE_NOTIFICATION_TYPES as _
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn delete_forum_message_notifications(forum_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        WITH deleted AS (
+            DELETE FROM notifications
+            USING messages
+            WHERE
+                notifications.oid = messages.message_id
+                AND notifications.otype = ANY($2)
+                AND messages.forum_id = $1
+            RETURNING notifications.recipient_id
+        )
+        SELECT DISTINCT recipient_id AS "recipient_id!" FROM deleted
+        "#,
+        forum_id,
+        &MESSAGE_NOTIFICATION_TYPES as _
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn delete_for_forums(
     user_id: i64,
     forum_ids: &[i64],

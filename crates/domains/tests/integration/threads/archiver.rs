@@ -19,13 +19,14 @@
 use cf_domains::forums::Forum;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::{Message, deletion};
+use cf_domains::notifications::ObjectType;
 use cf_domains::page_cache::{CacheKey, CachePolicy, Site};
 use cf_domains::search::IndexMessageJob;
 use cf_domains::settings::Options;
 use cf_domains::threads::{ArchiverJob, Flags};
 use cf_fixtures::{
-    ForumBuilder, MessageBuilder, MessageTagBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, TagBuilder,
-    ThreadBuilder, UserBuilder,
+    ForumBuilder, MessageBuilder, MessageTagBuilder, NotificationBuilder, OptionsBuilder, ReadMessageBuilder,
+    SettingsBuilder, TagBuilder, ThreadBuilder, UserBuilder,
 };
 use cf_jobs::{Job, WorkerJob};
 use jiff::tz::TimeZone;
@@ -141,8 +142,21 @@ async fn deletes_expired_no_archive_threads(db: PgPool) {
         .created_at(days_ago(1))
         .create(&db)
         .await;
+    let recipient = UserBuilder::new().create(&db).await;
+    NotificationBuilder::new()
+        .recipient(&recipient)
+        .oid(expired.message_id)
+        .otype(ObjectType::MessageAnswer)
+        .create(&db)
+        .await;
 
     run(&db).await;
+
+    let notifications: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notifications")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(0, notifications);
 
     let remaining: Vec<i64> = sqlx::query_scalar("SELECT thread_id FROM threads ORDER BY thread_id")
         .fetch_all(&db)

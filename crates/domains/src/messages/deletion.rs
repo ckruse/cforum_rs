@@ -23,7 +23,7 @@ use super::jobs::IndexMessageImagesJob;
 use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
-use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
+use crate::notifications;
 use crate::search::IndexMessageJob;
 use crate::threads::lock_thread_exclusive;
 use crate::threads::moderation::forbid_archive_for_root;
@@ -72,18 +72,7 @@ pub async fn delete(
         .execute(&mut *tx)
         .await?;
 
-    let notified = sqlx::query_scalar!(
-        r#"
-        WITH deleted AS (
-            DELETE FROM notifications WHERE oid = ANY($1) AND otype = ANY($2) RETURNING recipient_id
-        )
-        SELECT DISTINCT recipient_id AS "recipient_id!" FROM deleted
-        "#,
-        &subtree,
-        &MESSAGE_NOTIFICATION_TYPES as _
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    let notified = notifications::delete_message_notifications(&subtree, &mut *tx).await?;
 
     auditing::audit(&deleted, Act::Destroy, Some(user_id), &mut tx).await?;
 
