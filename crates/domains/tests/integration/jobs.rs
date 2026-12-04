@@ -58,10 +58,7 @@ fn token_from(text: &str) -> &str {
 }
 
 fn mailer(user_id: i64) -> ResetPasswordMailerJob {
-    ResetPasswordMailerJob {
-        user_id,
-        token: "abc123".to_owned(),
-    }
+    ResetPasswordMailerJob { user_id }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -79,9 +76,18 @@ async fn sends_reset_mail_with_link(pool: PgPool) {
         .expect("mail should be sent");
 
     let sent = state.outbox.sent();
-    let url = paths::password_reset_mail_url(&state.config, "abc123");
-
     assert_eq!(1, sent.len());
+
+    let token = token_from(&sent[0].text);
+    let url = paths::password_reset_mail_url(&state.config, token);
+
+    let found = accounts::get_user_by_reset_password_token(token, &state.pool)
+        .await
+        .unwrap()
+        .map(|found| found.user_id);
+    assert_eq!(Some(user.user_id), found);
+
+
     assert_eq!("luke@example.org", sent[0].to_email);
     assert_eq!("luke", sent[0].to_name);
     assert_eq!("Ihr Link um das Passwort zurückzusetzen", sent[0].subject);
