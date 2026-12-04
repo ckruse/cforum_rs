@@ -16,11 +16,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use std::collections::HashMap;
+
 use cf_core::CoreError;
-use cf_domains::accounts::{self, EmailConfirmation, RegistrationData};
+use cf_domains::accounts::{self, EmailConfirmation, ProfileData, ProfileUpdate, RegistrationData};
 use cf_domains::auditing::Act;
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
+use cf_domains::settings::Options;
 use cf_fixtures::UserBuilder;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -251,6 +254,69 @@ async fn confirmation_mails_do_not_extend_email_change_tokens(db: PgPool) {
     assert!(accounts::rate_limit_confirmation_mail(user.user_id, &db).await.unwrap());
 
     let mut conn = db.acquire().await.unwrap();
+    let (confirmation, _) = accounts::confirm_email_change(&token, &mut conn).await.unwrap();
+    assert!(matches!(confirmation, EmailConfirmation::Invalid));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn email_change_token_is_rate_limited_for_ten_minutes(db: PgPool) {
+    let user = UserBuilder::new()
+        .unconfirmed_email("new@example.org")
+        .create(&db)
+        .await;
+
+    assert!(
+        accounts::create_email_change_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        accounts::create_email_change_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    sqlx::query(
+        "UPDATE users SET email_change_sent_at = email_change_sent_at - interval '11 minutes' WHERE user_id = $1",
+    )
+    .bind(user.user_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    assert!(
+        accounts::create_email_change_token(user.user_id, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn changing_email_again_invalidates_pending_token(db: PgPool) {
+    let user = UserBuilder::new()
+        .unconfirmed_email("first@example.org")
+        .create(&db)
+        .await;
+    let token = accounts::create_email_change_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let data = ProfileData {
+        username: user.username.clone(),
+        email: "second@example.org".to_owned(),
+        settings: HashMap::new(),
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let (update, _) = accounts::update_profile(&user, &data, &Options::default(), user.user_id, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(ProfileUpdate::EmailChanged, update);
+
     let (confirmation, _) = accounts::confirm_email_change(&token, &mut conn).await.unwrap();
     assert!(matches!(confirmation, EmailConfirmation::Invalid));
 }

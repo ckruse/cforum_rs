@@ -100,7 +100,8 @@ impl EditTpl {
     }
 
     fn email_help(&self) -> String {
-        let help = "Wird nicht veröffentlicht. Eine neue Adresse muss über einen Link per Mail bestätigt werden.";
+        let help = "Wird nicht veröffentlicht. Eine neue Adresse muss über einen Link per Mail bestätigt werden. Ein \
+                    neuer Bestätigungslink kann höchstens alle 10 Minuten verschickt werden.";
 
         match &self.user.unconfirmed_email {
             Some(pending) => format!("{help} Die Adresse {pending} wartet noch auf ihre Bestätigung."),

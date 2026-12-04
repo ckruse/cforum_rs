@@ -42,9 +42,6 @@ enum JobError {
     #[error("user #{0} not found")]
     UserNotFound(i64),
 
-    #[error("could not create email change token")]
-    NoToken,
-
     #[error("Template error: {0}")]
     TemplateError(#[from] askama::Error),
 
@@ -59,7 +56,7 @@ impl From<JobError> for cf_jobs::WorkerError {
     fn from(value: JobError) -> Self {
         match value {
             JobError::MailError(ref error) if error.is_permanent() => Self::Permanent(value.to_string()),
-            JobError::NoMail(_) | JobError::UserNotFound(_) | JobError::TemplateError(_) | JobError::NoToken => {
+            JobError::NoMail(_) | JobError::UserNotFound(_) | JobError::TemplateError(_) => {
                 Self::Permanent(value.to_string())
             }
             _ => Self::Retry(value.to_string()),
@@ -90,10 +87,12 @@ impl WorkerJob<AppState> for EmailChangeMailerJob {
 
         let to_email = user.unconfirmed_email.ok_or(JobError::NoMail(self.user_id))?;
 
-        let token = accounts::create_email_change_token(user.user_id, &state.pool)
+        let Some(token) = accounts::create_email_change_token(user.user_id, &state.pool)
             .await
             .map_err(JobError::from)?
-            .ok_or(JobError::NoToken)?;
+        else {
+            return Ok(());
+        };
 
         let url = paths::confirm_email_url(&state.config, &token);
 

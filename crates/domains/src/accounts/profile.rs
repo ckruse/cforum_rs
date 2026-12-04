@@ -157,6 +157,10 @@ pub async fn update_profile(
         SET
             username = $1,
             unconfirmed_email = COALESCE($2, unconfirmed_email),
+            confirmation_token = CASE
+                WHEN $2::text IS NOT NULL AND confirmed_at IS NOT NULL THEN NULL
+                ELSE confirmation_token
+            END,
             updated_at = NOW() AT TIME ZONE 'utc'
         WHERE user_id = $3
         RETURNING *
@@ -223,6 +227,8 @@ pub async fn create_email_change_token(user_id: i64, db: impl PgExecutor<'_>) ->
             AND NOT in_deletion
             AND confirmed_at IS NOT NULL
             AND unconfirmed_email IS NOT NULL
+            AND (email_change_sent_at IS NULL
+                 OR email_change_sent_at <= NOW() AT TIME ZONE 'utc' - interval '10 minutes')
         "#,
         hashed,
         user_id
