@@ -37,3 +37,16 @@ fn classify_blog_paths() {
         assert_eq!(expected, PageKind::classify_blog(path), "{path}");
     }
 }
+
+#[test]
+fn classify_help_and_stats() {
+    let cases = [
+        ("/help", PageKind::Help),
+        ("/all/stats", PageKind::Stats),
+        ("/unknown/stats", PageKind::Other),
+    ];
+
+    for (path, expected) in cases {
+        assert_eq!(expected, PageKind::classify(path, &[]), "{path}");
+    }
+}
