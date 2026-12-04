@@ -437,15 +437,9 @@ pub async fn list_moderators(db: impl PgExecutor<'_>) -> Result<Vec<Moderator>, 
         r#"SELECT u.user_id, u.username, u.avatar_file_name, u.avatar_updated_at
              FROM users u
             WHERE u.active AND NOT u.in_deletion
-              AND (u.admin
-                   OR u.user_id IN (SELECT gu.user_id
-                                      FROM groups_users gu
-                                      JOIN forums_groups_permissions p USING (group_id)
-                                     WHERE p.permission = 'moderate')
-                   OR u.user_id IN (SELECT bu.user_id
-                                      FROM badges_users bu
-                                      JOIN badges b USING (badge_id)
-                                     WHERE b.badge_type = 'moderator_tools' AND bu.active))
+              AND EXISTS (SELECT 1
+                            FROM forums f
+                           WHERE NOT f.in_deletion AND moderates_forum(u.user_id, f.forum_id))
             ORDER BY lower(u.username), u.user_id"#
     )
     .fetch_all(db)

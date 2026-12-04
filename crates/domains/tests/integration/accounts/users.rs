@@ -17,7 +17,11 @@
  */
 
 use cf_domains::accounts;
-use cf_fixtures::UserBuilder;
+use cf_domains::badges::BadgeType;
+use cf_domains::groups::AccessLevel;
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -70,4 +74,35 @@ async fn get_active_user_ignores_inactive_users_and_users_in_deletion(db: PgPool
             .unwrap()
             .is_none()
     );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn list_moderators_skips_badge_holders_without_write_access_and_forums_in_deletion(db: PgPool) {
+    ForumBuilder::new().user_access(AccessLevel::Answer).create(&db).await;
+    let badge_holder = UserBuilder::new().create(&db).await;
+    let badge = BadgeBuilder::new()
+        .badge_type(BadgeType::ModeratorTools)
+        .create(&db)
+        .await;
+    BadgeUserBuilder::new()
+        .user(&badge_holder)
+        .badge(&badge)
+        .active(true)
+        .create(&db)
+        .await;
+
+    let deleted_forum = ForumBuilder::new().in_deletion(true).create(&db).await;
+    let group_moderator = UserBuilder::new().create(&db).await;
+    let group = GroupBuilder::new().create(&db).await;
+    GroupUserBuilder::new().group(&group).user(&group_moderator).create(&db).await;
+    PermissionBuilder::new()
+        .group(&group)
+        .forum(&deleted_forum)
+        .permission(AccessLevel::Moderate)
+        .create(&db)
+        .await;
+
+    let moderators = accounts::list_moderators(&db).await.unwrap();
+
+    assert!(moderators.is_empty());
 }

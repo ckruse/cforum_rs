@@ -19,7 +19,9 @@
 use axum::http::StatusCode;
 use cf_domains::badges::BadgeType;
 use cf_domains::groups::AccessLevel;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -29,6 +31,7 @@ use super::App;
 async fn lists_moderators(pool: PgPool) {
     UserBuilder::new().username("Chefin").admin(true).create(&pool).await;
     UserBuilder::new().username("Normalo").create(&pool).await;
+    ForumBuilder::new().user_access(AccessLevel::Write).create(&pool).await;
 
     let tools = BadgeBuilder::new()
         .badge_type(BadgeType::ModeratorTools)

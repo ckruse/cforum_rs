@@ -29,7 +29,6 @@ use crate::accounts::{self, Author, SessionUser};
 use crate::auditing::{self, Act, Auditable};
 use crate::effects::Effects;
 use crate::forums::Forum;
-use crate::groups::AccessLevel;
 use crate::messages::jobs::ModerationMailerJob;
 use crate::messages::{self, Message, MessageRef, MessageWithThread, deletion, no_answer};
 use crate::pagination::checked_page_count;
@@ -379,38 +378,10 @@ pub async fn moderator_candidates(forum: &Forum, db: &mut PgConnection) -> Resul
         r#"
         SELECT u.user_id
         FROM users u
-        WHERE u.active
-          AND NOT u.in_deletion
-          AND (
-            u.admin
-            OR EXISTS (
-              SELECT 1
-              FROM groups_users gu
-              JOIN forums_groups_permissions p USING (group_id)
-              WHERE gu.user_id = u.user_id AND p.forum_id = $1 AND p.permission = 'moderate'
-            )
-            OR (
-              EXISTS (
-                SELECT 1
-                FROM badges_users bu
-                JOIN badges b USING (badge_id)
-                WHERE bu.user_id = u.user_id AND bu.active AND b.badge_type = 'moderator_tools'
-              )
-              AND (
-                $2
-                OR EXISTS (
-                  SELECT 1
-                  FROM groups_users gu
-                  JOIN forums_groups_permissions p USING (group_id)
-                  WHERE gu.user_id = u.user_id AND p.forum_id = $1 AND p.permission IN ('write', 'moderate')
-                )
-              )
-            )
-          )
+        WHERE u.active AND NOT u.in_deletion AND moderates_forum(u.user_id, $1)
         ORDER BY u.user_id
         "#,
-        forum.forum_id,
-        forum.user_access >= AccessLevel::Write
+        forum.forum_id
     )
     .fetch_all(db)
     .await?;
