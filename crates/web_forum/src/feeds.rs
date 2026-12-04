@@ -23,7 +23,7 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
-use cf_domains::threads::{Thread, ThreadPage};
+use cf_domains::threads::{self, Thread};
 use cf_domains::visibility::Deleted;
 
 use crate::error::WebError;
@@ -36,8 +36,8 @@ use crate::views::feeds::{
 
 #[debug_handler]
 pub async fn atom_index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
-    let thread_page = feed_threads(&state, &ctx).await?;
-    let xml = atom_index_feed(&ctx, &thread_page.threads)?;
+    let threads = feed_threads(&state, &ctx).await?;
+    let xml = atom_index_feed(&ctx, &threads)?;
     let response = ([(header::CONTENT_TYPE, ATOM_CONTENT_TYPE)], xml).into_response();
 
     Ok(page_cache::cacheable(&ctx, response, index_cache_policy()))
@@ -45,8 +45,8 @@ pub async fn atom_index(State(state): State<AppState>, ctx: Ctx) -> Result<Respo
 
 #[debug_handler]
 pub async fn rss_index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, WebError> {
-    let thread_page = feed_threads(&state, &ctx).await?;
-    let xml = rss_index_feed(&ctx, &thread_page.threads)?;
+    let threads = feed_threads(&state, &ctx).await?;
+    let xml = rss_index_feed(&ctx, &threads)?;
     let response = ([(header::CONTENT_TYPE, RSS_CONTENT_TYPE)], xml).into_response();
 
     Ok(page_cache::cacheable(&ctx, response, index_cache_policy()))
@@ -78,16 +78,20 @@ pub async fn rss_show(
     Ok(page_cache::cacheable(&ctx, response, page_cache::thread_policy(thread.archived)))
 }
 
-async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<ThreadPage, WebError> {
-    base_query(ctx)
+async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<Vec<Thread>, WebError> {
+    let threads = base_query(ctx)
         .forums(list_forum_ids(ctx))
         .deleted(Deleted::Hide)
         .include_archived(false)
         .order(SortThreads::Descending)
+        .sticky_on_top(false)
+        .limit(threads::DEFAULT_THREADS_LIMIT)
         .with_messages(true)
-        .fetch_page(None, None, &state.pool)
-        .await?
-        .ok_or(WebError::NotFound)
+        .roots_only(true)
+        .fetch_all(&state.pool)
+        .await?;
+
+    Ok(threads)
 }
 
 async fn feed_thread(state: &AppState, ctx: &Ctx, thread_id: i64) -> Result<Thread, WebError> {

@@ -21,7 +21,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use cf_domains::settings::SortThreads;
-use cf_domains::threads::Thread;
+use cf_domains::threads::{self, Thread};
 use cf_domains::visibility::Deleted;
 use cf_domains::{AppState, paths as domain_paths};
 
@@ -65,7 +65,9 @@ async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<Vec<Thread>, WebErr
         .include_archived(false)
         .order(SortThreads::Descending)
         .sticky_on_top(false)
+        .limit(threads::DEFAULT_THREADS_LIMIT)
         .with_messages(true)
+        .roots_only(true)
         .fetch_all(&state.pool)
         .await?;
 

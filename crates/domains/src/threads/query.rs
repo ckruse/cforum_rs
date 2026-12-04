@@ -21,7 +21,7 @@ use cf_query_builder as sql;
 use jiff_sqlx::DateTime;
 use sqlx::PgPool;
 
-use super::{DEFAULT_THREADS_LIMIT, Thread, ThreadPage, load_messages, load_tags};
+use super::{DEFAULT_THREADS_LIMIT, Thread, ThreadPage, load_messages, load_root_messages, load_tags};
 use crate::pagination::checked_page_count;
 use crate::settings::SortThreads;
 use crate::visibility::{Deleted, Visibility};
@@ -49,6 +49,7 @@ pub struct ThreadQuery {
     sticky_first: bool,
     limit: Option<i64>,
     with_messages: bool,
+    roots_only: bool,
     with_tags: bool,
 }
 
@@ -76,6 +77,7 @@ impl Default for ThreadQuery {
             sticky_first: false,
             limit: None,
             with_messages: false,
+            roots_only: false,
             with_tags: false,
         }
     }
@@ -199,6 +201,11 @@ impl ThreadQuery {
 
     pub fn with_messages(mut self, with_messages: bool) -> Self {
         self.with_messages = with_messages;
+        self
+    }
+
+    pub fn roots_only(mut self, roots_only: bool) -> Self {
+        self.roots_only = roots_only;
         self
     }
 
@@ -511,7 +518,12 @@ impl ThreadQuery {
         }
 
         let mut conn = db.acquire().await?;
-        load_messages(threads, &self.visibility, &mut conn).await?;
+
+        if self.roots_only {
+            load_root_messages(threads, &self.visibility, &mut conn).await?;
+        } else {
+            load_messages(threads, &self.visibility, &mut conn).await?;
+        }
 
         if self.with_tags {
             load_tags(threads, &mut *conn).await?;
