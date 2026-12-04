@@ -20,16 +20,16 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::fence::FenceTracker;
+
 #[cfg(test)]
 mod tests;
-
-static FENCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*\s*(`{3,}|~{3,})").unwrap());
 static BLOCK_START: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:[-+*](?:\s|$)|#{1,6}(?:\s|$)|>|=+\s*$|-+\s*$|(?:[*_]\s*){3,}$|\|)").unwrap());
 static ORDERED_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d+)([.)])(\s|$)").unwrap());
 
 pub fn split(markdown: &str) -> (&str, Option<&str>) {
-    let mut fence: Option<&str> = None;
+    let mut fence = FenceTracker::default();
     let mut previous_blank = true;
     let mut pos = 0;
 
@@ -37,22 +37,8 @@ pub fn split(markdown: &str) -> (&str, Option<&str>) {
         let start = pos;
         pos += line.len();
         let content = line.trim_end_matches('\n');
-        let fence_match = FENCE.captures(content).and_then(|c| c.get(1)).map(|m| m.as_str());
 
-        if let Some(open) = fence {
-            if let Some(close) = fence_match
-                && close.starts_with(&open[..1])
-                && close.len() >= open.len()
-            {
-                fence = None;
-            }
-
-            previous_blank = false;
-            continue;
-        }
-
-        if fence_match.is_some() {
-            fence = fence_match;
+        if fence.feed(content) {
             previous_blank = false;
             continue;
         }

@@ -20,12 +20,13 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::fence::FenceTracker;
+
 #[cfg(test)]
 mod tests;
 
 static QUOTE_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)+").unwrap());
 static BLANK_QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*\s*$").unwrap());
-static FENCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*\s*(`{3,}|~{3,})").unwrap());
 static SPACES_ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> *)*[ \t\u{a0}]*$").unwrap());
 static TRAILING_SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t\u{a0}]+$").unwrap());
 static TILDE_FENCE_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:> )*~~~\s*[0-9A-Za-z_]").unwrap());
@@ -35,7 +36,7 @@ static SIGNATURE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(^|[^\n])\n-- 
 pub fn manual_fixes(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 64);
     let mut quote_level = 0;
-    let mut fence: Option<String> = None;
+    let mut fence = FenceTracker::default();
 
     for line in split_lines(text) {
         let current_level = QUOTE_PREFIX.find(line).map_or(0, |m| m.as_str().matches('>').count());
@@ -51,18 +52,8 @@ pub fn manual_fixes(text: &str) -> String {
         quote_level = current_level;
 
         let mut line = std::borrow::Cow::Borrowed(line);
-        let fence_match = FENCE.captures(&line).map(|c| c[1].to_owned());
 
-        if let Some(open) = &fence {
-            if let Some(close) = &fence_match
-                && close.starts_with(&open[..1])
-                && close.len() >= open.len()
-            {
-                fence = None;
-            }
-        } else if fence_match.is_some() {
-            fence = fence_match;
-        } else if line.contains('\u{a0}') && SPACES_ONLY.is_match(&line) {
+        if !fence.feed(&line) && line.contains('\u{a0}') && SPACES_ONLY.is_match(&line) {
             // markdown-it (CommonMark 0.31) no longer treats U+00A0 as whitespace; legacy postings
             // have such lines as paragraph separators.
             line = std::borrow::Cow::Owned(TRAILING_SPACES.replace(&line, "").into_owned());

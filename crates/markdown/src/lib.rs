@@ -21,6 +21,7 @@ use regex::Regex;
 use url::Url;
 
 mod ast;
+mod fence;
 mod fixes;
 mod html;
 mod images;
