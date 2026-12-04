@@ -106,6 +106,22 @@ describe("live thread list", () => {
     expect(messages).toEqual(["m90", "m91", "m92"]);
   });
 
+  it("moves focus to the next thread when the focused one is removed", async () => {
+    document.body.innerHTML = topicList(thread(8, [80]) + thread(9, [90]));
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    document.querySelector<HTMLElement>("#m80 a")?.focus();
+    setupLiveList(document.querySelector<HTMLElement>(".cf-thread-list")!);
+
+    FakeSocket.latest().receive({ type: "thread:changed", topic: "forum:9", thread_id: 8 });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
+
+    expect(document.querySelector("#t8")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("#m90 a"));
+  });
+
   it("refreshes a thread in place after it was read", async () => {
     document.body.innerHTML = topicList(thread(8, [80]) + thread(9, [90, 91]));
 

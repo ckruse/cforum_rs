@@ -29,3 +29,27 @@ export const restoreFocus = (position: FocusPosition | null): void => {
     target.focus({ preventScroll: true });
   }
 };
+
+const neighbour = (element: Element, step: "nextElementSibling" | "previousElementSibling") => {
+  let sibling = element[step];
+
+  while (sibling && !sibling.matches("article.cf-thread")) {
+    sibling = sibling[step];
+  }
+
+  return sibling;
+};
+
+export const focusNeighbour = (removed: Element, fallback: HTMLElement): void => {
+  const sibling =
+    neighbour(removed, "nextElementSibling") ?? neighbour(removed, "previousElementSibling");
+  const target = sibling?.querySelector<HTMLElement>(focusableSelector);
+
+  if (target) {
+    target.focus({ preventScroll: true });
+    return;
+  }
+
+  fallback.setAttribute("tabindex", "-1");
+  fallback.focus({ preventScroll: true });
+};
