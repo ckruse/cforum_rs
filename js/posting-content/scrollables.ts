@@ -26,17 +26,25 @@ export const updateScrollable = (element: HTMLElement): void => {
   }
 };
 
+const observed = new WeakSet<Element>();
+
+const updateWithin = (root: ParentNode): void => {
+  for (const element of root.querySelectorAll<HTMLElement>(scrollableSelector)) {
+    updateScrollable(element);
+  }
+};
+
+export const observeScrollables = (container: Element): void => {
+  if (observed.has(container)) return;
+
+  observed.add(container);
+  new ResizeObserver(() => updateWithin(container)).observe(container);
+};
+
 export const watchScrollables = (root: ParentNode = document): void => {
-  const updateAll = (): void => {
-    for (const element of root.querySelectorAll<HTMLElement>(scrollableSelector)) {
-      updateScrollable(element);
-    }
-  };
+  updateWithin(root);
 
-  updateAll();
-
-  const observer = new ResizeObserver(updateAll);
   for (const content of root.querySelectorAll(".cf-posting-content")) {
-    observer.observe(content);
+    observeScrollables(content);
   }
 };
