@@ -240,7 +240,7 @@ pub async fn create(
 
     session.insert("flash", "Kommentar erfolgreich gespeichert.").await?;
 
-    let comment_url = paths::blog_comment_url(ctx, &answered.forum, &answered.thread, answered.message_id);
+    let comment_url = paths::blog_comment_url(ctx, &target.forum, &target.thread, answered.message_id);
     Ok(Redirect::to(&comment_url).into_response())
 }
 

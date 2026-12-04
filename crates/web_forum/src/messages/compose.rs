@@ -183,7 +183,7 @@ pub async fn create(
 
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
-    let url = paths::message_url(ctx, Some(&answered.forum), &answered.thread, answered.message_id);
+    let url = paths::message_url(ctx, Some(&target.forum), &target.thread, answered.message_id);
     Ok(Redirect::to(&url).into_response())
 }
 

@@ -212,34 +212,24 @@ async fn create_answer_rejects_invalid_input(db: PgPool) {
     assert!(matches!(result, Err(CoreError::Validation(_))));
 }
 
-async fn placement(message_id: i64, db: &PgPool) -> (i64, i64) {
-    sqlx::query_as("SELECT thread_id, forum_id FROM messages WHERE message_id = $1")
-        .bind(message_id)
-        .fetch_one(db)
-        .await
-        .unwrap()
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn answers_follow_their_parent_into_a_split_thread(db: PgPool) {
+async fn create_answer_rejects_parent_split_in_the_meantime(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
     let (forum, _) = locate(&parent, &db).await;
 
     let mut conn = db.acquire().await.unwrap();
-    let (new_thread, _) =
-        moderation::split_thread(&thread, &parent, "Abgespalten", &forum, &forum, user.user_id, &mut conn)
-            .await
-            .unwrap();
+    let _ = moderation::split_thread(&thread, &parent, "Abgespalten", &forum, &forum, user.user_id, &mut conn)
+        .await
+        .unwrap();
 
-    let answered = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+    let result = try_answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
 
-    assert_eq!((new_thread.thread_id, forum.forum_id), placement(answered.message_id, &db).await);
-    assert_eq!(new_thread.thread_id, answered.thread.thread_id);
+    assert!(matches!(result, Err(CoreError::Forbidden)));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn answers_follow_their_parent_into_a_moved_thread(db: PgPool) {
+async fn create_answer_rejects_thread_moved_in_the_meantime(db: PgPool) {
     let (thread, parent) = thread_with_answer(&db).await;
     let user = UserBuilder::new().create(&db).await;
     let (from, _) = locate(&parent, &db).await;
@@ -250,8 +240,7 @@ async fn answers_follow_their_parent_into_a_moved_thread(db: PgPool) {
         .await
         .unwrap();
 
-    let answered = answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
+    let result = try_answer(&thread, &parent, &user, Autosubscribe::No, &db).await;
 
-    assert_eq!((thread.thread_id, to.forum_id), placement(answered.message_id, &db).await);
-    assert_eq!(to.forum_id, answered.forum.forum_id);
+    assert!(matches!(result, Err(CoreError::Forbidden)));
 }
