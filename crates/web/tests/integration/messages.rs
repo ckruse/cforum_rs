@@ -23,7 +23,7 @@ use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::badges::{Badge, BadgeType};
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::{Flags, MessageFormat};
 use cf_domains::notifications::ObjectType;
@@ -46,7 +46,8 @@ async fn writable_forum(pool: &PgPool, slug: &str) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await
 }
@@ -211,7 +212,8 @@ async fn outputs_html_postings_unchanged_and_converts_legacy_postings(pool: PgPo
 async fn all_url_redirects_to_unlisted_forum(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("unlisted")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .visible(false)
         .create(&pool)
         .await;
@@ -262,7 +264,12 @@ async fn unknown_or_invisible_messages_are_not_found(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn view_all_is_restricted_to_moderators(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
+    let forum = ForumBuilder::new()
+        .slug("show")
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Write)
+        .create(&pool)
+        .await;
     let thread = thread(&pool, &forum).await;
     let deleted = MessageBuilder::new().thread(&thread).deleted(true).create(&pool).await;
     let draft = MessageBuilder::new().thread(&thread).draft(true).create(&pool).await;
@@ -735,11 +742,7 @@ fn subnav(body: &str) -> &str {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn messages_of_unreadable_forums_are_not_found(pool: PgPool) {
-    let forum = ForumBuilder::new()
-        .slug("private")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let forum = ForumBuilder::new().slug("private").create(&pool).await;
     let thread = thread(&pool, &forum).await;
     let reader = UserBuilder::new().create(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;

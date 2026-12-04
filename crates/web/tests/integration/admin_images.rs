@@ -17,7 +17,7 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::{media, messages};
 use cf_fixtures::{ForumBuilder, MediumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -49,7 +49,8 @@ async fn admin_images_are_forbidden_for_normal_users(pool: PgPool) {
 async fn admin_sees_messages_using_the_image(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;

@@ -17,7 +17,7 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -112,17 +112,13 @@ async fn admin_create_rejects_invalid_group_and_keeps_input(pool: PgPool) {
 async fn removed_member_loses_access_to_private_forum(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let rey = UserBuilder::new().create(&pool).await;
-    let forum = ForumBuilder::new()
-        .slug("intern")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let forum = ForumBuilder::new().slug("intern").create(&pool).await;
     let group = GroupBuilder::new().name("Team").create(&pool).await;
     GroupUserBuilder::new().group(&group).user(&rey).create(&pool).await;
     PermissionBuilder::new()
         .group(&group)
         .forum(&forum)
-        .permission(PermissionType::Read)
+        .permission(AccessLevel::Read)
         .create(&pool)
         .await;
     let app = App::new(pool).await;

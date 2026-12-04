@@ -24,7 +24,7 @@ use jiff_sqlx::ToSqlx;
 
 use super::*;
 use crate::accounts::SessionUser;
-use crate::groups::PermissionType;
+use crate::groups::AccessLevel;
 use crate::messages::{Flags, MessageFormat};
 use crate::threads;
 
@@ -46,7 +46,8 @@ fn forum() -> Forum {
         name: "SELFHTML".to_owned(),
         description: None,
         keywords: None,
-        standard_permission: PermissionType::Write,
+        guest_access: AccessLevel::Write,
+        user_access: AccessLevel::Write,
         position: 0,
         active: true,
         visible: true,
@@ -247,7 +248,8 @@ fn nobody_answers_closed_archived_or_inactive() {
 #[test]
 fn answering_needs_answer_access() {
     let forum = Forum {
-        standard_permission: PermissionType::Read,
+        guest_access: AccessLevel::Read,
+        user_access: AccessLevel::Read,
         ..forum()
     };
     let thread = discussion();
@@ -407,7 +409,8 @@ fn moderators_and_authors_edit_articles() {
     assert!(!may_edit_article(signed_in(&moderator), &blog, &thread, 1));
 
     let read_only = Forum {
-        standard_permission: PermissionType::Read,
+        guest_access: AccessLevel::Read,
+        user_access: AccessLevel::Read,
         ..blog
     };
     assert!(!may_edit_article(signed_in(&author), &read_only, &thread, 1));

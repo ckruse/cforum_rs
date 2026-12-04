@@ -17,7 +17,7 @@
  */
 
 use cf_domains::accounts::User;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
 use cf_domains::messages::jobs::NotifyNewMessageJob;
 use cf_fixtures::{ForumBuilder, MessageBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder};
@@ -45,7 +45,8 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String)> {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_subscribers_of_all_ancestors(pool: PgPool) {
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&pool)
         .await;
     let root_author = UserBuilder::new().username("root").create(&pool).await;

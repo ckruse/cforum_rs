@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
 use cf_fixtures::{
     ForumBuilder, GroupBuilder, GroupUserBuilder, MessageBuilder, ModerationQueueEntryBuilder, PermissionBuilder,
@@ -34,7 +34,8 @@ use super::App;
 async fn forum(pool: &PgPool, slug: &str) -> Forum {
     ForumBuilder::new()
         .slug(slug)
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await
 }
@@ -93,7 +94,7 @@ async fn forum_moderator(pool: &PgPool, forums: &[&Forum]) -> User {
         PermissionBuilder::new()
             .group(&group)
             .forum(forum)
-            .permission(PermissionType::Moderate)
+            .permission(AccessLevel::Moderate)
             .create(pool)
             .await;
     }

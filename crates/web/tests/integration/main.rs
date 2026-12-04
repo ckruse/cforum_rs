@@ -29,7 +29,7 @@ use cf_domains::AppState;
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, UserBuilder};
 use cf_web::{DynSessionStore, MokaStore};
 use sqlx::PgPool;
@@ -200,7 +200,8 @@ pub async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(pool)
         .await
 }

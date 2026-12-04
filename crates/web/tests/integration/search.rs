@@ -19,7 +19,7 @@
 use axum::http::StatusCode;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::search::IndexMessageJob;
 use cf_domains::threads::Thread;
 use cf_fixtures::{ForumBuilder, InterestingMessageBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
@@ -32,7 +32,8 @@ use super::{App, robots};
 async fn readable_forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
         .slug("searching")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(pool)
         .await
 }

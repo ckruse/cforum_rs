@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageVersionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -39,7 +39,8 @@ struct Setup {
 async fn setup(pool: &PgPool) -> Setup {
     let forum = ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).slug(SLUG).create(pool).await;

@@ -22,7 +22,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::live::LiveEvent;
 use cf_domains::messages::MessageFormat;
 use cf_domains::threads::Thread;
@@ -47,12 +47,13 @@ struct Stored {
     draft: bool,
 }
 
-async fn blog_forum(pool: &PgPool, standard_permission: PermissionType) -> Forum {
+async fn blog_forum(pool: &PgPool, access: AccessLevel) -> Forum {
     ForumBuilder::new()
         .slug("weblog")
         .forum_type(ForumType::Blog)
         .host(BLOG_HOST)
-        .standard_permission(standard_permission)
+        .guest_access(access)
+        .user_access(access)
         .create(pool)
         .await
 }
@@ -126,7 +127,7 @@ async fn post_as(app: &App, user: &User, path: &str, fields: &[(&str, &str)], im
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn writers_create_articles_with_thumbnail(pool: PgPool) {
-    let blog = blog_forum(&pool, PermissionType::KnownWrite).await;
+    let blog = blog_forum(&pool, AccessLevel::Write).await;
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().username("Autorin").create(&pool).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
@@ -176,7 +177,7 @@ async fn writers_create_articles_with_thumbnail(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn articles_need_write_access(pool: PgPool) {
-    blog_forum(&pool, PermissionType::Read).await;
+    blog_forum(&pool, AccessLevel::Read).await;
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
 
@@ -185,7 +186,7 @@ async fn articles_need_write_access(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn authors_and_moderators_edit_articles(pool: PgPool) {
-    let blog = blog_forum(&pool, PermissionType::Write).await;
+    let blog = blog_forum(&pool, AccessLevel::Write).await;
     let app = App::new(pool.clone()).await;
     let author = UserBuilder::new().username("Autorin").create(&pool).await;
     let stranger = UserBuilder::new().username("Fremder").create(&pool).await;
@@ -238,7 +239,7 @@ async fn authors_and_moderators_edit_articles(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn login_returns_to_the_blog(pool: PgPool) {
-    blog_forum(&pool, PermissionType::Write).await;
+    blog_forum(&pool, AccessLevel::Write).await;
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new()
         .username("luke")
@@ -271,7 +272,7 @@ async fn login_returns_to_the_blog(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn logout_works_on_the_blog_host(pool: PgPool) {
-    blog_forum(&pool, PermissionType::Write).await;
+    blog_forum(&pool, AccessLevel::Write).await;
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
     let session = super::logged_in_session(&app.store, &user).await;

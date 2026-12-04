@@ -18,7 +18,7 @@
 
 use axum::http::{StatusCode, header};
 use cf_domains::forums::ForumType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::push;
 use cf_fixtures::{ForumBuilder, PushSubscriptionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -49,7 +49,8 @@ async fn host_forums_do_not_link_the_manifest(pool: PgPool) {
         .slug("weblog")
         .forum_type(ForumType::Blog)
         .host(host)
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
 
@@ -225,7 +226,8 @@ fn png() -> Vec<u8> {
 async fn writable_forum(pool: &PgPool) {
     ForumBuilder::new()
         .slug("technik")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await;
 }

@@ -17,7 +17,7 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ReadMessageBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -28,14 +28,11 @@ use super::App;
 async fn shows_threads_of_visible_forums_only(pool: PgPool) {
     let public = ForumBuilder::new()
         .name("Öffentlich")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
-    let private = ForumBuilder::new()
-        .name("Geheim")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let private = ForumBuilder::new().name("Geheim").create(&pool).await;
     ThreadBuilder::new()
         .forum(&public)
         .message(MessageBuilder::new().subject("Sichtbarer Thread"))
@@ -62,7 +59,8 @@ async fn shows_threads_of_visible_forums_only(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn shows_unread_counts_for_logged_in_users(pool: PgPool) {
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let user = UserBuilder::new().create(&pool).await;

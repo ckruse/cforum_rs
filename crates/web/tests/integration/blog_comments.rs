@@ -21,7 +21,7 @@ use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::{Message, MessageFormat};
 use cf_domains::threads::Thread;
 use cf_fixtures::{
@@ -47,7 +47,8 @@ async fn setup(pool: &PgPool, archived: bool, commenter: Option<&User>) -> Setup
         .slug("weblog")
         .forum_type(ForumType::Blog)
         .host(BLOG_HOST)
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await;
 

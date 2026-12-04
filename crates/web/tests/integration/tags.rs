@@ -21,7 +21,7 @@ use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::tags::{self, Tag, synonyms};
 use cf_domains::threads::Thread;
 use cf_fixtures::{
@@ -39,7 +39,8 @@ async fn forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
         .slug("self")
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await
 }

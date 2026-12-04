@@ -18,7 +18,7 @@
 
 use axum::http::StatusCode;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::live::{Affected, LiveEvent};
 use cf_domains::messages::jobs::NotifyNewMessageJob;
 use cf_fixtures::{ForumBuilder, MessageBuilder, SubscriptionBuilder, TagBuilder, ThreadBuilder, UserBuilder};
@@ -28,11 +28,12 @@ use sqlx::PgPool;
 
 use super::{App, NEW_THREAD_FORM};
 
-async fn create_forum(pool: &PgPool, slug: &str, permission: PermissionType) -> Forum {
+async fn create_forum(pool: &PgPool, slug: &str, permission: AccessLevel) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(permission)
+        .guest_access(permission)
+        .user_access(permission)
         .create(pool)
         .await
 }
@@ -52,7 +53,7 @@ async fn websocket_rejects_foreign_origins(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_renders_visible_threads(pool: PgPool) {
-    let forum = create_forum(&pool, "self", PermissionType::Read).await;
+    let forum = create_forum(&pool, "self", AccessLevel::Read).await;
     let thread = ThreadBuilder::new()
         .forum(&forum)
         .message(MessageBuilder::new().subject("Live"))
@@ -73,8 +74,8 @@ async fn entry_renders_visible_threads(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_is_empty_for_threads_outside_the_list(pool: PgPool) {
-    let forum = create_forum(&pool, "self", PermissionType::Read).await;
-    let other = create_forum(&pool, "other", PermissionType::Read).await;
+    let forum = create_forum(&pool, "self", AccessLevel::Read).await;
+    let other = create_forum(&pool, "other", AccessLevel::Read).await;
     let archived = ThreadBuilder::new().forum(&forum).archived(true).create(&pool).await;
     let foreign = ThreadBuilder::new().forum(&other).create(&pool).await;
     let app = App::new(pool).await;
@@ -90,7 +91,7 @@ async fn entry_is_empty_for_threads_outside_the_list(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn entry_is_not_found_in_unreadable_forums(pool: PgPool) {
-    let forum = create_forum(&pool, "secret", PermissionType::KnownRead).await;
+    let forum = create_forum(&pool, "secret", AccessLevel::None).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let app = App::new(pool).await;
 
@@ -103,7 +104,7 @@ async fn entry_is_not_found_in_unreadable_forums(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_threads_are_published(pool: PgPool) {
-    let forum = create_forum(&pool, "self", PermissionType::Write).await;
+    let forum = create_forum(&pool, "self", AccessLevel::Write).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
     let app = App::new(pool).await;
     let mut events = app.state.live.subscribe();
@@ -134,7 +135,7 @@ async fn new_threads_are_published(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifications_are_published_to_recipients(pool: PgPool) {
-    let forum = create_forum(&pool, "self", PermissionType::Write).await;
+    let forum = create_forum(&pool, "self", AccessLevel::Write).await;
     let subscriber = UserBuilder::new().username("subscriber").create(&pool).await;
     let author = UserBuilder::new().username("author").create(&pool).await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;

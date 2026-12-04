@@ -22,13 +22,13 @@ use jiff_sqlx::ToSqlx;
 
 use super::*;
 use crate::accounts::SessionUser;
-use crate::groups::{Permission, PermissionType};
+use crate::groups::{AccessLevel, Permission};
 
 fn now() -> Timestamp {
     "2025-01-01T12:05:00Z".parse().unwrap()
 }
 
-fn forum(standard_permission: PermissionType) -> Forum {
+fn forum(guest_access: AccessLevel, user_access: AccessLevel) -> Forum {
     let ts = now().to_zoned_datetime(TimeZone::UTC).datetime().to_sqlx();
 
     Forum {
@@ -38,7 +38,8 @@ fn forum(standard_permission: PermissionType) -> Forum {
         name: "SELFHTML".to_owned(),
         description: None,
         keywords: None,
-        standard_permission,
+        guest_access,
+        user_access,
         position: 0,
         active: true,
         visible: true,
@@ -84,7 +85,7 @@ fn admin() -> SessionUser {
     }
 }
 
-fn permission(permission: PermissionType) -> Permission {
+fn permission(permission: AccessLevel) -> Permission {
     Permission {
         forum_group_permission_id: 1,
         group_id: 1,
@@ -99,7 +100,7 @@ fn signed_in(user: &SessionUser) -> Actor<'_> {
 
 #[test]
 fn anonymous_users_create_threads_in_writable_forums() {
-    let forum = forum(PermissionType::Write);
+    let forum = forum(AccessLevel::Write, AccessLevel::Write);
 
     assert!(CreateThread::new(Actor::default(), &forum).allowed());
 }
@@ -108,27 +109,31 @@ fn anonymous_users_create_threads_in_writable_forums() {
 fn creating_threads_needs_write_access() {
     let user = user(Vec::new());
 
-    for standard_permission in [PermissionType::Read, PermissionType::Answer, PermissionType::KnownRead] {
-        let forum = forum(standard_permission);
-        assert!(!CreateThread::new(Actor::default(), &forum).allowed(), "{standard_permission:?}");
-        assert!(!CreateThread::new(signed_in(&user), &forum).allowed(), "{standard_permission:?}");
+    for (guest, user_access) in [
+        (AccessLevel::Read, AccessLevel::Read),
+        (AccessLevel::Answer, AccessLevel::Answer),
+        (AccessLevel::None, AccessLevel::Read),
+    ] {
+        let forum = forum(guest, user_access);
+        assert!(!CreateThread::new(Actor::default(), &forum).allowed(), "{guest:?}/{user_access:?}");
+        assert!(!CreateThread::new(signed_in(&user), &forum).allowed(), "{guest:?}/{user_access:?}");
     }
 
-    let forum = forum(PermissionType::KnownWrite);
+    let forum = forum(AccessLevel::None, AccessLevel::Write);
     assert!(!CreateThread::new(Actor::default(), &forum).allowed());
     assert!(CreateThread::new(signed_in(&user), &forum).allowed());
 }
 
 #[test]
 fn group_write_permission_allows_creating_threads() {
-    let forum = forum(PermissionType::Read);
+    let forum = forum(AccessLevel::Read, AccessLevel::Read);
 
-    for granted in [PermissionType::Write, PermissionType::Moderate] {
+    for granted in [AccessLevel::Write, AccessLevel::Moderate] {
         let user = user(vec![permission(granted)]);
         assert!(CreateThread::new(signed_in(&user), &forum).allowed(), "{granted:?}");
     }
 
-    for granted in [PermissionType::Read, PermissionType::Answer] {
+    for granted in [AccessLevel::Read, AccessLevel::Answer] {
         let user = user(vec![permission(granted)]);
         assert!(!CreateThread::new(signed_in(&user), &forum).allowed(), "{granted:?}");
     }
@@ -140,13 +145,13 @@ fn nobody_creates_threads_in_inactive_forums_or_blogs() {
 
     let inactive = Forum {
         active: false,
-        ..forum(PermissionType::Write)
+        ..forum(AccessLevel::Write, AccessLevel::Write)
     };
     assert!(!CreateThread::new(signed_in(&admin), &inactive).allowed());
 
     let blog = Forum {
         r#type: ForumType::Blog,
-        ..forum(PermissionType::Write)
+        ..forum(AccessLevel::Write, AccessLevel::Write)
     };
     assert!(!CreateThread::new(signed_in(&admin), &blog).allowed());
 }
@@ -154,7 +159,7 @@ fn nobody_creates_threads_in_inactive_forums_or_blogs() {
 #[test]
 fn admins_create_threads_everywhere_else() {
     let admin = admin();
-    let forum = forum(PermissionType::Private);
+    let forum = forum(AccessLevel::None, AccessLevel::None);
 
     assert!(CreateThread::new(signed_in(&admin), &forum).allowed());
 }
@@ -165,7 +170,7 @@ fn articles_are_created_in_blogs_with_a_host() {
     let blog = Forum {
         r#type: ForumType::Blog,
         host: Some("blog.example.org".to_owned()),
-        ..forum(PermissionType::KnownWrite)
+        ..forum(AccessLevel::None, AccessLevel::Write)
     };
 
     assert!(CreateArticle::new(signed_in(&user), &blog).allowed());
@@ -177,5 +182,5 @@ fn articles_are_created_in_blogs_with_a_host() {
     };
     assert!(!CreateArticle::new(signed_in(&user), &without_host).allowed());
 
-    assert!(!CreateArticle::new(signed_in(&admin()), &forum(PermissionType::Write)).allowed());
+    assert!(!CreateArticle::new(signed_in(&admin()), &forum(AccessLevel::Write, AccessLevel::Write)).allowed());
 }

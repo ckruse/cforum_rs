@@ -19,7 +19,7 @@
 use cf_core::time;
 use cf_domains::accounts::{self, SessionUserTrait, User};
 use cf_domains::badges::BadgeType;
-use cf_domains::groups::{Permission, PermissionType};
+use cf_domains::groups::{AccessLevel, Permission};
 use cf_fixtures::{
     BadgeBuilder, BadgeUserBuilder, ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
 };
@@ -98,6 +98,7 @@ async fn session_user_has_active_badges_only(db: PgPool) {
 async fn session_user_has_permissions_of_own_groups(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
+    let other_forum = ForumBuilder::new().create(&db).await;
 
     let own_group = GroupBuilder::new().create(&db).await;
     GroupUserBuilder::new().group(&own_group).user(&user).create(&db).await;
@@ -105,18 +106,18 @@ async fn session_user_has_permissions_of_own_groups(db: PgPool) {
     let read = PermissionBuilder::new()
         .group(&own_group)
         .forum(&forum)
-        .permission(PermissionType::Read)
+        .permission(AccessLevel::Read)
         .create(&db)
         .await;
     let write = PermissionBuilder::new()
         .group(&own_group)
-        .forum(&forum)
-        .permission(PermissionType::Write)
+        .forum(&other_forum)
+        .permission(AccessLevel::Write)
         .create(&db)
         .await;
     PermissionBuilder::new()
         .forum(&forum)
-        .permission(PermissionType::Moderate)
+        .permission(AccessLevel::Moderate)
         .create(&db)
         .await;
 
@@ -199,7 +200,7 @@ async fn reset_last_visit_doesnt_refresh_young(db: PgPool) {
     assert!(rslt.is_none(), "young last_visit shouldn't update");
 }
 
-async fn group_member(user: &User, permission: PermissionType, db: &PgPool) {
+async fn group_member(user: &User, permission: AccessLevel, db: &PgPool) {
     let forum = ForumBuilder::new().create(db).await;
     let group = GroupBuilder::new().create(db).await;
     GroupUserBuilder::new().group(&group).user(user).create(db).await;
@@ -225,7 +226,7 @@ async fn admins_badge_holders_and_group_moderators_moderate_any_forum(db: PgPool
     let badge_holder = UserBuilder::new().create(&db).await;
     give_moderator_badge(&badge_holder, true, &db).await;
     let group_moderator = UserBuilder::new().create(&db).await;
-    group_member(&group_moderator, PermissionType::Moderate, &db).await;
+    group_member(&group_moderator, AccessLevel::Moderate, &db).await;
 
     assert!(moderates_any_forum(&admin, &db).await);
     assert!(moderates_any_forum(&badge_holder, &db).await);
@@ -235,7 +236,7 @@ async fn admins_badge_holders_and_group_moderators_moderate_any_forum(db: PgPool
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn writers_and_plain_users_do_not_moderate_any_forum(db: PgPool) {
     let writer = UserBuilder::new().create(&db).await;
-    group_member(&writer, PermissionType::Write, &db).await;
+    group_member(&writer, AccessLevel::Write, &db).await;
     let plain = UserBuilder::new().create(&db).await;
     let inactive_badge = UserBuilder::new().create(&db).await;
     give_moderator_badge(&inactive_badge, false, &db).await;

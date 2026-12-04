@@ -17,7 +17,7 @@
  */
 
 use cf_domains::forums::ForumType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::paths;
 use cf_domains::search::finder::{self, Filter, Order};
 use cf_domains::search::{self, Document, IndexMessageJob, ReindexMessagesJob, query, sections};
@@ -51,7 +51,8 @@ async fn documents(db: &PgPool) -> Vec<StoredDocument> {
 async fn indexes_messages_once(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let message = MessageBuilder::new()
@@ -99,7 +100,8 @@ async fn indexes_blog_articles_with_their_blog_url(db: PgPool) {
     let forum = ForumBuilder::new()
         .forum_type(ForumType::Blog)
         .host("blog.localhost")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let thread = ThreadBuilder::new()
@@ -124,7 +126,8 @@ async fn indexes_blog_articles_with_their_blog_url(db: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn removes_documents_of_messages_that_are_no_longer_visible(db: PgPool) {
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
 
@@ -212,7 +215,8 @@ async fn moving_a_thread_removes_its_document_from_the_old_section(db: PgPool) {
 async fn uses_sections_created_after_startup(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -242,7 +246,8 @@ async fn uses_sections_created_after_startup(db: PgPool) {
 async fn indexes_into_new_section_while_old_one_is_deleted(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -275,7 +280,8 @@ async fn indexes_into_new_section_while_old_one_is_deleted(db: PgPool) {
 async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let first = ThreadBuilder::new()
@@ -325,7 +331,8 @@ async fn reindexes_visible_messages_and_removes_deleted_ones(db: PgPool) {
 async fn resumes_after_last_indexed_thread(db: PgPool) {
     let forum = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let first = ThreadBuilder::new().forum(&forum).create(&db).await;
@@ -369,12 +376,14 @@ async fn resumes_after_last_indexed_thread(db: PgPool) {
 async fn reindexes_only_given_sections(db: PgPool) {
     let selfhtml = ForumBuilder::new()
         .name("SELFHTML")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let other = ForumBuilder::new()
         .name("Anderes")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&db)
         .await;
     let indexed_thread = ThreadBuilder::new().forum(&selfhtml).create(&db).await;

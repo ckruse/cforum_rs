@@ -17,7 +17,7 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -228,7 +228,8 @@ async fn resources_are_loaded_and_can_be_overridden_per_forum(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()
         .slug("technik")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let app = App::new(pool.clone()).await;

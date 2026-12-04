@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::threads::Thread;
 use cf_fixtures::{ForumBuilder, InvisibleThreadBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use jiff::civil::date;
@@ -34,7 +34,8 @@ const BASE: &str = "http://localhost:4001";
 async fn forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(pool)
         .await
 }

@@ -18,7 +18,7 @@
 
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::notifications::ObjectType;
 use cf_domains::settings::OpenClose;
 use cf_fixtures::{
@@ -622,7 +622,8 @@ async fn unhide_requires_login(pool: PgPool) {
 async fn unlisted_forum_is_left_out_of_all(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("unlisted")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .visible(false)
         .create(&pool)
         .await;
@@ -636,11 +637,7 @@ async fn unlisted_forum_is_left_out_of_all(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unreadable_forum_list_is_not_found(pool: PgPool) {
-    let private = ForumBuilder::new()
-        .slug("private")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let private = ForumBuilder::new().slug("private").create(&pool).await;
     ThreadBuilder::new().forum(&private).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;
@@ -658,11 +655,7 @@ async fn unreadable_forum_list_is_not_found(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hide_in_unreadable_forum_is_not_found(pool: PgPool) {
-    let forum = ForumBuilder::new()
-        .slug("private")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let forum = ForumBuilder::new().slug("private").create(&pool).await;
     ThreadBuilder::new()
         .forum(&forum)
         .slug("/2023/nov/17/private")

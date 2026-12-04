@@ -18,18 +18,19 @@
 
 use axum::http::StatusCode;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 use super::App;
 
-async fn forum(pool: &PgPool, slug: &str, permission: PermissionType) -> Forum {
+async fn forum(pool: &PgPool, slug: &str, permission: AccessLevel) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(permission)
+        .guest_access(permission)
+        .user_access(permission)
         .create(pool)
         .await
 }
@@ -54,8 +55,8 @@ async fn get(app: &App, path: &str) -> String {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_stats_hide_private_forums(pool: PgPool) {
-    let public = forum(&pool, "self", PermissionType::Read).await;
-    let private = forum(&pool, "intern", PermissionType::Private).await;
+    let public = forum(&pool, "self", AccessLevel::Read).await;
+    let private = forum(&pool, "intern", AccessLevel::None).await;
     tagged_thread(&pool, &public, "offen").await;
     tagged_thread(&pool, &private, "geheim").await;
 

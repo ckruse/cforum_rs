@@ -18,7 +18,7 @@
 
 use cf_core::CoreError;
 use cf_domains::effects::Effects;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::search::IndexMessageJob;
 use cf_domains::tags::{self, synonyms};
 use cf_domains::visibility::Visibility;
@@ -97,7 +97,8 @@ async fn merge_moves_messages_and_synonyms(db: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn tag_listing_respects_visibility(db: PgPool) {
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&db)
         .await;
     let hidden_forum = ForumBuilder::new().create(&db).await;

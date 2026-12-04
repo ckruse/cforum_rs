@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::forums::{self, Forum, ForumStatsJob};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
@@ -58,14 +58,15 @@ async fn audit_acts(pool: &PgPool, forum_id: i64) -> Vec<(String, Option<i64>)> 
         .unwrap()
 }
 
-fn forum_form<'a>(slug: &'a str, permission: &'a str) -> Vec<(&'a str, &'a str)> {
+fn forum_form<'a>(slug: &'a str, guest: &'a str, user: &'a str) -> Vec<(&'a str, &'a str)> {
     vec![
         ("name", "Selfhtml-Forum"),
         ("short_name", "Forum"),
         ("slug", slug),
         ("description", "Fragen und Antworten"),
         ("keywords", "html, css"),
-        ("standard_permission", permission),
+        ("guest_access", guest),
+        ("user_access", user),
         ("forum_type", "forum"),
         ("position", "3"),
         ("active", "false"),
@@ -133,7 +134,7 @@ async fn admin_creates_forum(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    let response = super::post_as(&app, &admin, "/admin/forums", &forum_form("selfhtml", "read")).await;
+    let response = super::post_as(&app, &admin, "/admin/forums", &forum_form("selfhtml", "read", "read")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/forums"), super::location(&response));
@@ -154,7 +155,8 @@ async fn admin_creates_forum(pool: PgPool) {
     assert_eq!("Forum", forum.short_name);
     assert_eq!(Some("Fragen und Antworten".to_owned()), forum.description);
     assert_eq!(Some("html, css".to_owned()), forum.keywords);
-    assert_eq!(PermissionType::Read, forum.standard_permission);
+    assert_eq!(AccessLevel::Read, forum.guest_access);
+    assert_eq!(AccessLevel::Read, forum.user_access);
     assert_eq!(3, forum.position);
     assert!(forum.active);
     assert!(!forum.visible);
@@ -169,21 +171,22 @@ async fn admin_create_rejects_invalid_forums(pool: PgPool) {
     ForumBuilder::new().slug("vergeben").create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    for (slug, permission, message) in [
-        ("admin", "read", "Dieser Slug ist reserviert!"),
-        ("m123", "read", "Dieser Slug ist reserviert!"),
-        ("vergeben", "read", "Der Slug ist bereits vergeben!"),
-        ("Mit Leer", "read", "Der Slug darf nur aus Kleinbuchstaben"),
-        ("x", "read", "Der Slug muss mindestens 2 Zeichen lang sein!"),
-        ("passt", "moderate", "Bitte wählen Sie ein gültiges Standard-Recht aus!"),
+    for (slug, guest, user, message) in [
+        ("admin", "read", "read", "Dieser Slug ist reserviert!"),
+        ("m123", "read", "read", "Dieser Slug ist reserviert!"),
+        ("vergeben", "read", "read", "Der Slug ist bereits vergeben!"),
+        ("Mit Leer", "read", "read", "Der Slug darf nur aus Kleinbuchstaben"),
+        ("x", "read", "read", "Der Slug muss mindestens 2 Zeichen lang sein!"),
+        ("passt", "moderate", "moderate", "Bitte wählen Sie ein gültiges Recht für Gäste aus!"),
+        ("passt", "write", "read", "Angemeldete Benutzer dürfen nicht weniger Rechte haben als Gäste!"),
     ] {
-        let response = super::post_as(&app, &admin, "/admin/forums", &forum_form(slug, permission)).await;
+        let response = super::post_as(&app, &admin, "/admin/forums", &forum_form(slug, guest, user)).await;
 
-        assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{slug}/{permission}");
+        assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status(), "{slug}/{guest}/{user}");
 
         let body = super::body_text(response).await;
 
-        assert!(body.contains(message), "{slug}/{permission}");
+        assert!(body.contains(message), "{slug}/{guest}/{user}");
         assert!(body.contains("Es ist etwas schiefgelaufen!"));
     }
 
@@ -207,7 +210,7 @@ async fn admin_updates_forum(pool: PgPool) {
     assert!(body.contains(r#"value="alt""#));
     assert!(body.contains("Forum löschen"));
 
-    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "known-write")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "none", "write")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(
@@ -218,7 +221,8 @@ async fn admin_updates_forum(pool: PgPool) {
     let updated = load_forum(&pool, forum.forum_id).await;
 
     assert_eq!("neu", updated.slug);
-    assert_eq!(PermissionType::KnownWrite, updated.standard_permission);
+    assert_eq!(AccessLevel::None, updated.guest_access);
+    assert_eq!(AccessLevel::Write, updated.user_access);
     assert_eq!(vec![("update".to_owned(), Some(admin.user_id))], audit_acts(&pool, forum.forum_id).await);
     assert!(app.state.forums().iter().any(|forum| forum.slug == "neu"));
 }
@@ -236,12 +240,12 @@ async fn slug_is_locked_while_forum_has_threads(pool: PgPool) {
     assert!(body.contains("solange das Forum Threads enthält."));
     assert!(body.contains(" readonly "));
 
-    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "read")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("neu", "read", "read")).await;
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert_eq!("alt", load_forum(&pool, forum.forum_id).await.slug);
 
-    let response = super::post_as(&app, &admin, &path, &forum_form("alt", "read")).await;
+    let response = super::post_as(&app, &admin, &path, &forum_form("alt", "read", "read")).await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 }
@@ -252,7 +256,8 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("weg")
         .name("Weg")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     ThreadBuilder::new().forum(&forum).create(&pool).await;
@@ -302,7 +307,7 @@ async fn admin_deletes_forum_after_slug_confirmation(pool: PgPool) {
 
     for response in [
         get(&app, Some(&admin), &edit).await,
-        super::post_as(&app, &admin, &edit, &forum_form("weg", "read")).await,
+        super::post_as(&app, &admin, &edit, &forum_form("weg", "read", "read")).await,
         get(&app, Some(&admin), &path).await,
         super::post_as(&app, &admin, &path, &[("confirmation", "weg")]).await,
     ] {
@@ -384,7 +389,8 @@ fn blog_form<'a>(slug: &'a str, forum_type: &'a str, host: &'a str) -> Vec<(&'a 
         ("short_name", "Weblog"),
         ("slug", slug),
         ("description", "Artikel"),
-        ("standard_permission", "read"),
+        ("guest_access", "read"),
+        ("user_access", "read"),
         ("forum_type", forum_type),
         ("host", host),
         ("position", "3"),

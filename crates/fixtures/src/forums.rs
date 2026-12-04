@@ -17,7 +17,7 @@
  */
 
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use sqlx::{Acquire, Postgres};
 
 #[derive(Debug, Default)]
@@ -25,7 +25,8 @@ pub struct ForumBuilder {
     slug: Option<String>,
     name: Option<String>,
     description: Option<String>,
-    standard_permission: Option<PermissionType>,
+    guest_access: Option<AccessLevel>,
+    user_access: Option<AccessLevel>,
     forum_type: Option<ForumType>,
     visible: Option<bool>,
     active: Option<bool>,
@@ -54,8 +55,13 @@ impl ForumBuilder {
         self
     }
 
-    pub fn standard_permission(mut self, standard_permission: PermissionType) -> Self {
-        self.standard_permission = Some(standard_permission);
+    pub fn guest_access(mut self, guest_access: AccessLevel) -> Self {
+        self.guest_access = Some(guest_access);
+        self
+    }
+
+    pub fn user_access(mut self, user_access: AccessLevel) -> Self {
+        self.user_access = Some(user_access);
         self
     }
 
@@ -104,7 +110,8 @@ impl ForumBuilder {
             .and_then(|q| q.set("short_name", name.clone()))
             .and_then(|q| q.set("name", name))
             .and_then(|q| q.set("description", self.description))
-            .and_then(|q| q.set("standard_permission", self.standard_permission.unwrap_or(PermissionType::Private)))
+            .and_then(|q| q.set("guest_access", self.guest_access.unwrap_or(AccessLevel::None)))
+            .and_then(|q| q.set("user_access", self.user_access.unwrap_or(AccessLevel::None)))
             .and_then(|q| q.set("type", self.forum_type.unwrap_or(ForumType::Forum)))
             .and_then(|q| q.set("visible", self.visible.unwrap_or(true)))
             .and_then(|q| q.set("active", self.active.unwrap_or(true)))
