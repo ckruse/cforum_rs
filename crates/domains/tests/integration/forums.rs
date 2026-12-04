@@ -17,9 +17,10 @@
  */
 
 use cf_domains::forums::{self, DeleteForumJob, ForumStatsJob};
+use cf_domains::notifications::ObjectType;
 use cf_fixtures::{
-    ForumBuilder, MessageBuilder, MessageTagBuilder, SearchDocumentBuilder, SearchSectionBuilder, TagBuilder,
-    ThreadBuilder, UserBuilder,
+    ForumBuilder, MessageBuilder, MessageTagBuilder, NotificationBuilder, SearchDocumentBuilder, SearchSectionBuilder,
+    TagBuilder, ThreadBuilder, UserBuilder,
 };
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
@@ -148,7 +149,13 @@ async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
 
     for _ in 0..3 {
         let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
-        MessageBuilder::new().thread(&thread).create(&db).await;
+        let message = MessageBuilder::new().thread(&thread).create(&db).await;
+        NotificationBuilder::new()
+            .recipient(&admin)
+            .oid(message.message_id)
+            .otype(ObjectType::MessageAnswer)
+            .create(&db)
+            .await;
     }
 
     let kept = ThreadBuilder::new().forum(&other).create(&db).await;
@@ -191,6 +198,12 @@ async fn delete_forum_job_removes_marked_forum_with_contents(db: PgPool) {
     assert_eq!(0, count("search_sections", forum.forum_id, &db).await);
     assert_eq!(1, count("search_documents", other.forum_id, &db).await);
     assert_eq!(1, count("search_sections", other.forum_id, &db).await);
+
+    let notifications: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notifications")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(0, notifications);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
