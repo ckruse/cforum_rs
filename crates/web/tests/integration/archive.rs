@@ -19,7 +19,6 @@
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
 use cf_domains::messages::Flags;
 use cf_fixtures::{
     ForumBuilder, InvisibleThreadBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
@@ -41,7 +40,6 @@ async fn private_forum(pool: &PgPool, slug: &str) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Private)
         .create(pool)
         .await
 }

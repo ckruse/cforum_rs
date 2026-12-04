@@ -17,7 +17,7 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -75,7 +75,8 @@ async fn removes_cookies_for_the_default_and_ignores_unknown_values(pool: PgPool
 async fn view_query_no_longer_sets_cookies(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("views")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new()

@@ -21,7 +21,7 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::live::LiveEvent;
 use cf_domains::notifications::ObjectType;
 use cf_domains::threads::Thread;
@@ -36,7 +36,8 @@ async fn forum(pool: &PgPool, slug: &str, visible: bool) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .visible(visible)
         .create(pool)
         .await

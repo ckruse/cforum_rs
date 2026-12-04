@@ -19,7 +19,7 @@
 use axum::http::{StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::MessageFormat;
 use cf_domains::threads::Thread;
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
@@ -43,7 +43,8 @@ async fn blog_forum(pool: &PgPool, slug: &str, host: &str) -> Forum {
         .name(format!("Weblog {slug}"))
         .forum_type(ForumType::Blog)
         .host(host)
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await
 }
@@ -178,7 +179,8 @@ async fn archive_and_tags_list_articles(pool: PgPool) {
     let blog = blog_forum(&pool, "weblog", BLOG_HOST).await;
     let forum = ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let tagged = article(&pool, &blog, "/2023/mar/10/tagged", "Getaggt", utc(2023, 3, 10)).await;
@@ -257,7 +259,6 @@ async fn unknown_and_hidden_blogs_are_not_found(pool: PgPool) {
         .slug("hidden")
         .forum_type(ForumType::Blog)
         .host("hidden.localhost:4001")
-        .standard_permission(PermissionType::Private)
         .create(&pool)
         .await;
     let app = App::new(pool).await;

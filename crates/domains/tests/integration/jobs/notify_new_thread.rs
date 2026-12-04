@@ -18,7 +18,7 @@
 
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Flags;
 use cf_domains::messages::jobs::{NotificationMailerJob, NotifyNewThreadJob};
 use cf_domains::settings::{Notify, Options};
@@ -28,8 +28,12 @@ use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn forum(pool: &PgPool, permission: PermissionType) -> Forum {
-    ForumBuilder::new().standard_permission(permission).create(pool).await
+async fn forum(pool: &PgPool, permission: AccessLevel) -> Forum {
+    ForumBuilder::new()
+        .guest_access(permission)
+        .user_access(permission)
+        .create(pool)
+        .await
 }
 
 async fn user(pool: &PgPool, username: &str, options: Options) -> User {
@@ -95,7 +99,7 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String)> {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_mentioned_users_and_watchers_once(pool: PgPool) {
-    let forum = forum(&pool, PermissionType::Write).await;
+    let forum = forum(&pool, AccessLevel::Write).await;
     let author = user(&pool, "author", watching(Notify::Yes)).await;
     let mentioned = user(&pool, "mentioned", Options::default()).await;
     let watcher = user(&pool, "watcher", watching(Notify::Yes)).await;
@@ -116,7 +120,7 @@ async fn notifies_mentioned_users_and_watchers_once(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn skips_users_without_read_access(pool: PgPool) {
-    let forum = forum(&pool, PermissionType::Private).await;
+    let forum = forum(&pool, AccessLevel::None).await;
     let author = user(&pool, "author", Options::default()).await;
     let mentioned = user(&pool, "mentioned", Options::default()).await;
     user(&pool, "watcher", watching(Notify::Yes)).await;
@@ -129,7 +133,7 @@ async fn skips_users_without_read_access(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn sends_mails_to_users_who_want_them(pool: PgPool) {
-    let forum = forum(&pool, PermissionType::Write).await;
+    let forum = forum(&pool, AccessLevel::Write).await;
     let author = user(&pool, "author", Options::default()).await;
     let watcher = user(&pool, "watcher", watching(Notify::Email)).await;
     let thread = thread(&pool, &forum, &author, &[]).await;

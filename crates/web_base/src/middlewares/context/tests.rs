@@ -23,7 +23,7 @@ use axum::middleware::from_fn_with_state;
 use axum::{Json, Router};
 use cf_domains::accounts::User;
 use cf_domains::forums::ForumType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, OptionsBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -101,19 +101,16 @@ async fn logged_in(store: &MokaStore, user: &User) -> Id {
 async fn visible_forums_depend_on_user(pool: PgPool) {
     ForumBuilder::new()
         .slug("public")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     ForumBuilder::new()
         .slug("known")
-        .standard_permission(PermissionType::KnownRead)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
-    let private = ForumBuilder::new()
-        .slug("private")
-        .standard_permission(PermissionType::Private)
-        .create(&pool)
-        .await;
+    let private = ForumBuilder::new().slug("private").create(&pool).await;
 
     let user = UserBuilder::new().create(&pool).await;
     let admin = UserBuilder::new().admin(true).create(&pool).await;
@@ -123,7 +120,7 @@ async fn visible_forums_depend_on_user(pool: PgPool) {
     PermissionBuilder::new()
         .group(&group)
         .forum(&private)
-        .permission(PermissionType::Read)
+        .permission(AccessLevel::Read)
         .create(&pool)
         .await;
 
@@ -176,14 +173,16 @@ async fn background_requests_keep_the_flash(pool: PgPool) {
 async fn context_describes_request(pool: PgPool) {
     ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     ForumBuilder::new()
         .slug("blog")
         .forum_type(ForumType::Blog)
         .host(BLOG_HOST)
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let state = cf_fixtures::app_state(pool).await;

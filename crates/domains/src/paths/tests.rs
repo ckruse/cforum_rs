@@ -25,7 +25,7 @@ use url::Url;
 use super::*;
 use crate::accounts::Author;
 use crate::forums::ForumType;
-use crate::groups::PermissionType;
+use crate::groups::AccessLevel;
 use crate::messages::{Flags, MessageFormat};
 use crate::threads;
 
@@ -46,7 +46,8 @@ fn forum(slug: &str) -> Forum {
         name: "name".to_owned(),
         description: None,
         keywords: None,
-        standard_permission: PermissionType::Write,
+        guest_access: AccessLevel::Write,
+        user_access: AccessLevel::Write,
         position: 0,
         active: true,
         visible: true,

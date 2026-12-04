@@ -18,7 +18,7 @@
 
 use axum::http::StatusCode;
 use cf_domains::badges::BadgeType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -49,7 +49,7 @@ async fn lists_moderators(pool: PgPool) {
     GroupUserBuilder::new().group(&group).user(&grouped).create(&pool).await;
     PermissionBuilder::new()
         .group(&group)
-        .permission(PermissionType::Moderate)
+        .permission(AccessLevel::Moderate)
         .create(&pool)
         .await;
 

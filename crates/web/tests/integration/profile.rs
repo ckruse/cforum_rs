@@ -19,7 +19,7 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::{self, EmailChangeMailerJob, User};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
@@ -116,7 +116,8 @@ async fn invalid_values_are_shown_again(pool: PgPool) {
 async fn mastodon_accounts_are_validated(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;

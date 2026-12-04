@@ -18,7 +18,7 @@
 
 use axum::http::{StatusCode, header};
 use cf_domains::forums::ForumType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::ForumBuilder;
 use pretty_assertions::{assert_eq, assert_ne};
 use sqlx::PgPool;
@@ -62,7 +62,8 @@ async fn checks_origin_against_requested_host(pool: PgPool) {
         .slug("blog")
         .forum_type(ForumType::Blog)
         .host("blog.localhost:4001")
-        .standard_permission(PermissionType::Read)
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
         .create(&pool)
         .await;
     let app = App::new(pool).await;

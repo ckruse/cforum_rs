@@ -18,7 +18,7 @@
 
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::jobs::NotifyThreadMovedJob;
 use cf_domains::settings::Notify;
 use cf_domains::threads::Thread;
@@ -30,11 +30,12 @@ use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn forum(pool: &PgPool, name: &str, permission: PermissionType) -> Forum {
+async fn forum(pool: &PgPool, name: &str, permission: AccessLevel) -> Forum {
     ForumBuilder::new()
         .name(name)
         .slug(name.to_lowercase())
-        .standard_permission(permission)
+        .guest_access(permission)
+        .user_access(permission)
         .create(pool)
         .await
 }
@@ -88,8 +89,8 @@ async fn notifications(pool: &PgPool) -> Vec<(i64, String, String)> {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_participants_who_want_it(pool: PgPool) {
-    let from = forum(&pool, "SELF", PermissionType::Write).await;
-    let to = forum(&pool, "HTML", PermissionType::Write).await;
+    let from = forum(&pool, "SELF", AccessLevel::Write).await;
+    let to = forum(&pool, "HTML", AccessLevel::Write).await;
     let author = user(&pool, "author", Notify::Yes).await;
     let answerer = user(&pool, "answerer", Notify::No).await;
     let subscriber = user(&pool, "subscriber", Notify::Email).await;
@@ -140,8 +141,8 @@ async fn notifies_participants_who_want_it(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn skips_users_without_read_access(pool: PgPool) {
-    let from = forum(&pool, "SELF", PermissionType::Write).await;
-    let to = forum(&pool, "Intern", PermissionType::Private).await;
+    let from = forum(&pool, "SELF", AccessLevel::Write).await;
+    let to = forum(&pool, "Intern", AccessLevel::None).await;
     let author = user(&pool, "author", Notify::Yes).await;
     let moderator = user(&pool, "moderator", Notify::Yes).await;
     let thread = thread(&pool, &to, &author).await;

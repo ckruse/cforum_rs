@@ -19,7 +19,7 @@
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::threads::Thread;
 use cf_fixtures::{GroupBuilder, GroupUserBuilder, MessageBuilder, PermissionBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
@@ -45,7 +45,7 @@ async fn forum_moderator(pool: &PgPool, forum: &Forum) -> User {
     PermissionBuilder::new()
         .group(&group)
         .forum(forum)
-        .permission(PermissionType::Moderate)
+        .permission(AccessLevel::Moderate)
         .create(pool)
         .await;
 

@@ -21,7 +21,6 @@ use std::str::FromStr;
 use atom_syndication::Feed;
 use axum::http::{StatusCode, header};
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
 use cf_domains::messages::Flags;
 use cf_domains::paths;
 use cf_domains::threads::Thread;
@@ -46,7 +45,6 @@ async fn private_forum(pool: &PgPool, slug: &str) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Private)
         .create(pool)
         .await
 }

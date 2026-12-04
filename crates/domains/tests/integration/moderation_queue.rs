@@ -17,8 +17,13 @@
  */
 
 use cf_core::CoreError;
+use cf_domains::badges::BadgeType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::moderation_queue::{self, ReportInput};
-use cf_fixtures::{MessageBuilder, ModerationQueueEntryBuilder, ThreadBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ModerationQueueEntryBuilder, ThreadBuilder,
+    UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -259,4 +264,26 @@ async fn resolve_rejects_closing_archived_threads(db: PgPool) {
     let result = moderation_queue::resolve(&queued, &resolution, target, &session_user, MAX_LENGTH, &mut conn).await;
     assert!(matches!(result, Err(CoreError::Forbidden)));
     assert!(!entry(message.message_id, &db).await.1);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn badge_moderators_are_candidates_only_in_forums_with_write_access(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+    let badge = BadgeBuilder::new()
+        .badge_type(BadgeType::ModeratorTools)
+        .create(&db)
+        .await;
+    BadgeUserBuilder::new().user(&user).badge(&badge).create(&db).await;
+
+    let answer = ForumBuilder::new().user_access(AccessLevel::Answer).create(&db).await;
+    let write = ForumBuilder::new().user_access(AccessLevel::Write).create(&db).await;
+    let mut conn = db.acquire().await.unwrap();
+
+    assert!(
+        moderation_queue::moderator_candidates(&answer, &mut conn)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(vec![user.user_id], moderation_queue::moderator_candidates(&write, &mut conn).await.unwrap());
 }

@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Flags;
 use cf_domains::messages::jobs::NotifyMentionsJob;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
@@ -27,7 +27,8 @@ use sqlx::PgPool;
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn notifies_only_newly_mentioned_users(pool: PgPool) {
     let forum = ForumBuilder::new()
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&pool)
         .await;
     let author = UserBuilder::new().username("author").create(&pool).await;

@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_core::time::today;
 use cf_domains::accounts::User;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_fixtures::{
     AuditEntryBuilder, BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder,
     ThreadBuilder, UserBuilder,
@@ -124,7 +124,8 @@ async fn audit_entries_show_and_link_post_titles(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(&pool)
         .await;
     let thread = ThreadBuilder::new()

@@ -18,7 +18,7 @@
 
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::{Group, GroupUser, Permission, PermissionType};
+use cf_domains::groups::{AccessLevel, Group, GroupUser, Permission};
 use sqlx::{Acquire, Postgres};
 
 use crate::{ForumBuilder, UserBuilder};
@@ -113,7 +113,7 @@ impl GroupUserBuilder {
 pub struct PermissionBuilder {
     group_id: Option<i64>,
     forum_id: Option<i64>,
-    permission: Option<PermissionType>,
+    permission: Option<AccessLevel>,
 }
 
 impl PermissionBuilder {
@@ -131,7 +131,7 @@ impl PermissionBuilder {
         self
     }
 
-    pub fn permission(mut self, permission: PermissionType) -> Self {
+    pub fn permission(mut self, permission: AccessLevel) -> Self {
         self.permission = Some(permission);
         self
     }
@@ -156,7 +156,7 @@ impl PermissionBuilder {
             .table("forums_groups_permissions")
             .set("group_id", group_id)
             .and_then(|q| q.set("forum_id", forum_id))
-            .and_then(|q| q.set("permission", self.permission.unwrap_or(PermissionType::Read)))
+            .and_then(|q| q.set("permission", self.permission.unwrap_or(AccessLevel::Read)))
             .expect("failed to build permission fixture")
             .returning("*")
             .into_query_as::<Permission>()

@@ -18,7 +18,7 @@
 
 use cf_core::CoreError;
 use cf_domains::effects::Effects;
-use cf_domains::groups::{self, GroupData, PermissionRow, PermissionType};
+use cf_domains::groups::{self, AccessLevel, GroupData, PermissionRow};
 use cf_domains::live::Affected;
 use cf_domains::page_cache::Site;
 use cf_fixtures::{ForumBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
@@ -60,7 +60,7 @@ async fn create_group_stores_members_permissions_and_audit(db: PgPool) {
     let data = GroupData {
         name: " Moderatoren ".to_owned(),
         user_ids: vec![finn.user_id, rey.user_id, finn.user_id],
-        permissions: vec![row(forum.forum_id, "moderate"), row(forum.forum_id, "moderate")],
+        permissions: vec![row(forum.forum_id, "moderate")],
     };
 
     let mut conn = db.acquire().await.unwrap();
@@ -93,12 +93,17 @@ async fn create_group_stores_members_permissions_and_audit(db: PgPool) {
 async fn create_group_rejects_taken_name_and_invalid_permissions(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let forum = ForumBuilder::new().create(&db).await;
+    let other = ForumBuilder::new().create(&db).await;
     GroupBuilder::new().name("Moderatoren").create(&db).await;
 
     let data = GroupData {
         name: "Moderatoren".to_owned(),
         user_ids: vec![-1],
-        permissions: vec![row(forum.forum_id, PermissionType::Private.as_str())],
+        permissions: vec![
+            row(forum.forum_id, AccessLevel::None.as_str()),
+            row(other.forum_id, "read"),
+            row(other.forum_id, "write"),
+        ],
     };
 
     let mut conn = db.acquire().await.unwrap();
@@ -109,7 +114,13 @@ async fn create_group_rejects_taken_name_and_invalid_permissions(db: PgPool) {
 
     assert_eq!(vec!["Es gibt bereits eine Gruppe mit diesem Namen!"], errors.get("name"));
     assert!(errors.get("members").is_empty());
-    assert_eq!(vec!["Bitte wählen Sie für jedes Forum ein gültiges Recht aus!"], errors.get("permissions"));
+    assert_eq!(
+        vec![
+            "Bitte wählen Sie für jedes Forum ein gültiges Recht aus!",
+            "Jedes Forum darf nur einmal vorkommen!"
+        ],
+        errors.get("permissions")
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -123,7 +134,7 @@ async fn update_group_replaces_assignments_and_affects_old_and_new_members(db: P
     PermissionBuilder::new()
         .group(&group)
         .forum(&forum)
-        .permission(PermissionType::Write)
+        .permission(AccessLevel::Write)
         .create(&db)
         .await;
 

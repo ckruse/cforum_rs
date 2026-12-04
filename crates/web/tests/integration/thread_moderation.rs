@@ -20,7 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
 use cf_fixtures::{
@@ -43,7 +43,8 @@ struct Setup {
 async fn setup(pool: &PgPool) -> Setup {
     let forum = ForumBuilder::new()
         .slug("self")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await;
     let thread = ThreadBuilder::new().forum(&forum).slug(SLUG).create(pool).await;
@@ -61,7 +62,7 @@ async fn forum_moderator(pool: &PgPool, forums: &[&Forum]) -> User {
         PermissionBuilder::new()
             .group(&group)
             .forum(forum)
-            .permission(PermissionType::Moderate)
+            .permission(AccessLevel::Moderate)
             .create(pool)
             .await;
     }
@@ -141,7 +142,8 @@ async fn moderators_may_not_sticky_archived_threads(pool: PgPool) {
 async fn target_forum(pool: &PgPool) -> Forum {
     ForumBuilder::new()
         .slug("html")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .create(pool)
         .await
 }

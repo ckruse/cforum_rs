@@ -21,7 +21,7 @@ use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::threads::Thread;
 use cf_domains::threads::slug::thread_slug;
 use cf_fixtures::{
@@ -51,17 +51,18 @@ struct StoredMessage {
     flags: serde_json::Value,
 }
 
-async fn forum(pool: &PgPool, slug: &str, permission: PermissionType) -> Forum {
+async fn forum(pool: &PgPool, slug: &str, permission: AccessLevel) -> Forum {
     ForumBuilder::new()
         .slug(slug)
         .name(format!("Forum {slug}"))
-        .standard_permission(permission)
+        .guest_access(permission)
+        .user_access(permission)
         .create(pool)
         .await
 }
 
 async fn writable_forum(pool: &PgPool, slug: &str) -> Forum {
-    forum(pool, slug, PermissionType::Write).await
+    forum(pool, slug, AccessLevel::Write).await
 }
 
 async fn tag(pool: &PgPool, name: &str) {
@@ -376,10 +377,11 @@ async fn preview_renders_without_saving(pool: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
     let writable = writable_forum(&pool, "self").await;
-    let readonly = forum(&pool, "readonly", PermissionType::Read).await;
+    let readonly = forum(&pool, "readonly", AccessLevel::Read).await;
     let blog = ForumBuilder::new()
         .slug("blog")
-        .standard_permission(PermissionType::Write)
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
         .forum_type(ForumType::Blog)
         .create(&pool)
         .await;
@@ -403,7 +405,7 @@ async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn forums_without_write_access_are_forbidden(pool: PgPool) {
-    forum(&pool, "readonly", PermissionType::Read).await;
+    forum(&pool, "readonly", AccessLevel::Read).await;
     tag(&pool, "css").await;
     let app = App::new(pool.clone()).await;
 
@@ -627,7 +629,7 @@ async fn group_moderators_are_not_limited(pool: PgPool) {
     PermissionBuilder::new()
         .group(&group)
         .forum(&forum)
-        .permission(PermissionType::Moderate)
+        .permission(AccessLevel::Moderate)
         .create(&pool)
         .await;
     let app = App::new(pool.clone()).await;

@@ -16,27 +16,22 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use AccessLevel::{Answer, Moderate, None as Nothing, Read, Write};
 use async_trait::async_trait;
 use cf_core::CoreError;
-use cf_domains::abilities::{self, Access};
+use cf_domains::abilities;
 use cf_domains::accounts::{SessionUser, SessionUserTrait};
 use cf_domains::forums::{Forum, ForumType};
-use cf_domains::groups::{Permission, PermissionType};
+use cf_domains::groups::{AccessLevel, Permission};
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::{PgConnection, PgPool};
-
-const NOTHING: [bool; 4] = [false, false, false, false];
-const READ: [bool; 4] = [true, false, false, false];
-const ANSWER: [bool; 4] = [true, true, false, false];
-const WRITE: [bool; 4] = [true, true, true, false];
-const EVERYTHING: [bool; 4] = [true, true, true, true];
 
 fn timestamp() -> DateTime {
     jiff::civil::date(2023, 1, 1).at(0, 0, 0, 0).into()
 }
 
-fn forum(forum_id: i64, standard_permission: PermissionType) -> Forum {
+fn forum(forum_id: i64, guest_access: AccessLevel, user_access: AccessLevel) -> Forum {
     Forum {
         forum_id,
         slug: format!("forum-{forum_id}"),
@@ -44,7 +39,8 @@ fn forum(forum_id: i64, standard_permission: PermissionType) -> Forum {
         name: format!("Forum {forum_id}"),
         description: None,
         keywords: None,
-        standard_permission,
+        guest_access,
+        user_access,
         position: 0,
         active: true,
         visible: true,
@@ -56,7 +52,7 @@ fn forum(forum_id: i64, standard_permission: PermissionType) -> Forum {
     }
 }
 
-fn grant(forum_id: i64, permission: PermissionType) -> Permission {
+fn grant(forum_id: i64, permission: AccessLevel) -> Permission {
     Permission {
         forum_group_permission_id: 1,
         group_id: 1,
@@ -90,105 +86,77 @@ fn user(admin: bool, moderator: bool, permissions: Vec<Permission>) -> SessionUs
     }
 }
 
-async fn accesses<T: SessionUserTrait>(user: Option<&T>, forum: &Forum, conn: &mut PgConnection) -> [bool; 4] {
-    [
-        abilities::access_forum(user, forum, Access::Read, conn).await.unwrap(),
-        abilities::access_forum(user, forum, Access::Answer, conn)
-            .await
-            .unwrap(),
-        abilities::access_forum(user, forum, Access::Write, conn).await.unwrap(),
-        abilities::access_forum(user, forum, Access::Moderate, conn)
-            .await
-            .unwrap(),
-    ]
+async fn level<T: SessionUserTrait>(user: Option<&T>, forum: &Forum, conn: &mut PgConnection) -> AccessLevel {
+    abilities::access_level(user, forum, conn).await.unwrap()
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_has_full_access(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let admin = user(true, false, vec![]);
-    let forum = forum(1, PermissionType::Private);
+    let forum = forum(1, Nothing, Nothing);
 
-    assert_eq!(EVERYTHING, accesses(Some(&admin), &forum, &mut conn).await);
-    assert!(abilities::visible_forum(Some(&admin), &forum, &[]));
+    assert_eq!(Moderate, level(Some(&admin), &forum, &mut conn).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn access_by_standard_permission(db: PgPool) {
+async fn guests_and_users_get_their_forum_level(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
     let user = user(false, false, vec![]);
 
     let cases = [
-        (PermissionType::Read, READ, READ),
-        (PermissionType::Answer, ANSWER, ANSWER),
-        (PermissionType::Write, WRITE, WRITE),
-        (PermissionType::KnownRead, NOTHING, READ),
-        (PermissionType::KnownWrite, NOTHING, WRITE),
-        (PermissionType::Private, NOTHING, NOTHING),
+        (Nothing, Nothing),
+        (Read, Read),
+        (Nothing, Answer),
+        (Read, Write),
+        (Write, Write),
     ];
 
-    for (standard_permission, anonymous, logged_in) in cases {
-        let forum = forum(1, standard_permission);
+    for (guest_access, user_access) in cases {
+        let forum = forum(1, guest_access, user_access);
 
-        let anonymous_access = accesses(None::<&SessionUser>, &forum, &mut conn).await;
-        assert_eq!(anonymous, anonymous_access, "anonymous, {standard_permission:?}");
-        assert_eq!(
-            anonymous_access[0],
-            abilities::visible_forum(None::<&SessionUser>, &forum, &[]),
-            "anonymous visibility, {standard_permission:?}"
-        );
-
-        let user_access = accesses(Some(&user), &forum, &mut conn).await;
-        assert_eq!(logged_in, user_access, "user, {standard_permission:?}");
-        assert_eq!(
-            user_access[0],
-            abilities::visible_forum(Some(&user), &forum, &user.permissions),
-            "user visibility, {standard_permission:?}"
-        );
+        assert_eq!(guest_access, level(None::<&SessionUser>, &forum, &mut conn).await, "{forum:?}");
+        assert_eq!(user_access, level(Some(&user), &forum, &mut conn).await, "{forum:?}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn access_by_group_permission(db: PgPool) {
+async fn groups_raise_the_level_to_their_highest_grant(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
-    let forum = forum(1, PermissionType::Private);
+    let forum = forum(1, Nothing, Answer);
 
     let cases = [
-        (grant(1, PermissionType::Read), READ),
-        (grant(1, PermissionType::Answer), ANSWER),
-        (grant(1, PermissionType::Write), WRITE),
-        (grant(1, PermissionType::Moderate), EVERYTHING),
-        (grant(1, PermissionType::Private), READ),
-        (grant(2, PermissionType::Moderate), NOTHING),
+        (vec![grant(1, Read)], Answer),
+        (vec![grant(1, Write)], Write),
+        (vec![grant(1, Read), grant(1, Moderate)], Moderate),
+        (vec![grant(2, Moderate)], Answer),
     ];
 
-    for (permission, expected) in cases {
-        let label = format!("{:?} on forum {}", permission.permission, permission.forum_id);
-        let user = user(false, false, vec![permission]);
+    for (permissions, expected) in cases {
+        let label = format!("{permissions:?}");
+        let user = user(false, false, permissions);
 
-        let access = accesses(Some(&user), &forum, &mut conn).await;
-        assert_eq!(expected, access, "{label}");
-        assert_eq!(access[0], abilities::visible_forum(Some(&user), &forum, &user.permissions), "visibility, {label}");
+        assert_eq!(expected, level(Some(&user), &forum, &mut conn).await, "{label}");
     }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn moderator_badge_grants_full_access_to_readable_forums(db: PgPool) {
+async fn moderator_badge_moderates_forums_with_write_level(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
     let cases = [
-        (PermissionType::Read, vec![], EVERYTHING),
-        (PermissionType::KnownRead, vec![], EVERYTHING),
-        (PermissionType::Private, vec![], NOTHING),
-        (PermissionType::Private, vec![grant(1, PermissionType::Read)], EVERYTHING),
+        (forum(1, Nothing, Write), vec![], Moderate),
+        (forum(1, Nothing, Nothing), vec![grant(1, Write)], Moderate),
+        (forum(1, Read, Answer), vec![], Answer),
+        (forum(1, Nothing, Nothing), vec![grant(1, Read)], Read),
+        (forum(1, Nothing, Nothing), vec![], Nothing),
     ];
 
-    for (standard_permission, permissions, expected) in cases {
-        let label = format!("{standard_permission:?} with {} grant(s)", permissions.len());
+    for (forum, permissions, expected) in cases {
+        let label = format!("{forum:?} {permissions:?}");
         let moderator = user(false, true, permissions);
-        let forum = forum(1, standard_permission);
 
-        assert_eq!(expected, accesses(Some(&moderator), &forum, &mut conn).await, "{label}");
+        assert_eq!(expected, level(Some(&moderator), &forum, &mut conn).await, "{label}");
     }
 }
 
@@ -218,67 +186,51 @@ impl SessionUserTrait for FailingUser {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn fails_when_user_data_cannot_be_loaded(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
-    let forum = forum(1, PermissionType::Read);
+    let forum = forum(1, Read, Read);
 
     for permissions_fail in [true, false] {
         let user = FailingUser { permissions_fail };
 
         assert!(
-            abilities::access_forum(Some(&user), &forum, Access::Read, &mut conn)
+            abilities::access_forum(Some(&user), &forum, Read, &mut conn)
                 .await
                 .is_err()
         );
     }
 }
 
-fn session_accesses(user: Option<&SessionUser>, forum: &Forum) -> [bool; 4] {
-    [
-        abilities::session_access_forum(user, forum, Access::Read),
-        abilities::session_access_forum(user, forum, Access::Answer),
-        abilities::session_access_forum(user, forum, Access::Write),
-        abilities::session_access_forum(user, forum, Access::Moderate),
-    ]
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn session_access_matches_access_forum(db: PgPool) {
+async fn session_level_matches_access_level(db: PgPool) {
     let mut conn = db.acquire().await.unwrap();
 
-    let standard_permissions = [
-        PermissionType::Read,
-        PermissionType::Answer,
-        PermissionType::Write,
-        PermissionType::KnownRead,
-        PermissionType::KnownWrite,
-        PermissionType::Private,
+    let forums = [
+        forum(1, Nothing, Nothing),
+        forum(1, Read, Read),
+        forum(1, Nothing, Write),
+        forum(1, Answer, Write),
     ];
 
     let users = [
         user(true, false, vec![]),
         user(false, false, vec![]),
         user(false, true, vec![]),
-        user(false, false, vec![grant(1, PermissionType::Read)]),
-        user(false, false, vec![grant(1, PermissionType::Answer)]),
-        user(false, false, vec![grant(1, PermissionType::Write)]),
-        user(false, false, vec![grant(1, PermissionType::Moderate)]),
-        user(false, false, vec![grant(2, PermissionType::Moderate)]),
-        user(false, true, vec![grant(1, PermissionType::Read)]),
+        user(false, false, vec![grant(1, Answer)]),
+        user(false, false, vec![grant(1, Moderate)]),
+        user(false, true, vec![grant(1, Write)]),
     ];
 
-    for standard_permission in standard_permissions {
-        let forum = forum(1, standard_permission);
-
+    for forum in &forums {
         assert_eq!(
-            accesses(None::<&SessionUser>, &forum, &mut conn).await,
-            session_accesses(None, &forum),
-            "anonymous, {standard_permission:?}"
+            level(None::<&SessionUser>, forum, &mut conn).await,
+            abilities::session_access_level(None, forum),
+            "anonymous, {forum:?}"
         );
 
         for (i, user) in users.iter().enumerate() {
             assert_eq!(
-                accesses(Some(user), &forum, &mut conn).await,
-                session_accesses(Some(user), &forum),
-                "user {i}, {standard_permission:?}"
+                level(Some(user), forum, &mut conn).await,
+                abilities::session_access_level(Some(user), forum),
+                "user {i}, {forum:?}"
             );
         }
     }
