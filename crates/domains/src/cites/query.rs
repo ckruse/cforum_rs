@@ -27,6 +27,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{Cite, CitePage, CiteVote};
 use crate::accounts;
 use crate::messages::{self, MessageWithThread};
+use crate::pagination::checked_page_count;
 
 #[derive(Debug, Clone, Default)]
 pub struct CiteQuery {
@@ -157,11 +158,9 @@ impl CiteQuery {
     ) -> Result<Option<CitePage>, CoreError> {
         let page = page.unwrap_or(1);
         let total = self.count(db).await?;
-        let pages = ((total + per_page - 1) / per_page).max(1);
-
-        if page > pages {
+        let Some(pages) = checked_page_count(total, per_page, page) else {
             return Ok(None);
-        }
+        };
 
         let mut cites: Vec<Cite> = self
             .build()?

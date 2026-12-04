@@ -31,6 +31,7 @@ use crate::effects::Effects;
 use crate::forums::Forum;
 use crate::messages::jobs::ModerationMailerJob;
 use crate::messages::{self, Message, MessageRef, MessageWithThread, deletion, no_answer};
+use crate::pagination::checked_page_count;
 use crate::threads;
 
 pub const DEFAULT_ENTRIES_LIMIT: i64 = 50;
@@ -489,11 +490,9 @@ pub async fn list_entries(
     db: &mut PgConnection,
 ) -> Result<Option<EntryPage>, CoreError> {
     let total = count_entries(forum_ids, only_open, &mut *db).await?;
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let entries = sqlx::query_as!(
         Entry,

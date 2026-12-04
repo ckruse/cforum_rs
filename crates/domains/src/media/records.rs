@@ -27,6 +27,7 @@ use sqlx::{Acquire, PgConnection, PgExecutor};
 use super::{ResizeImageJob, is_scalable};
 use crate::auditing::{self, Act, Auditable};
 use crate::messages::{Message, MessageWithThread, with_threads, with_user_flags};
+use crate::pagination::checked_page_count;
 use crate::visibility::Visibility;
 
 pub(super) struct NewMedium<'a> {
@@ -128,11 +129,9 @@ pub async fn list_images(page: i64, per_page: i64, db: &mut PgConnection) -> Res
     let total = sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!" FROM media"#)
         .fetch_one(&mut *db)
         .await?;
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let images = sqlx::query_as!(
         ListedImage,

@@ -27,6 +27,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::effects::Effects;
 use crate::live::LiveEvent;
+use crate::pagination::checked_page_count;
 use crate::push::{self, PushTarget};
 use crate::settings::{self, Notify, Options};
 use crate::{CountResult, paths};
@@ -183,11 +184,9 @@ pub async fn list_conversations(
     .fetch_one(&mut *db)
     .await?;
 
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let direction = if descending { "DESC" } else { "ASC" };
     let query = sql::assert_sql_safe(format!(

@@ -25,6 +25,7 @@ use sqlx::{Connection, PgConnection};
 
 use super::Event;
 use crate::auditing::{self, Act, Auditable};
+use crate::pagination::checked_page_count;
 
 const NAME_TAKEN: &str = "Es gibt bereits einen Termin mit diesem Namen!";
 const MAX_LENGTH: usize = 255;
@@ -140,11 +141,9 @@ pub async fn list_admin_events(
         .fetch_one(&mut *db)
         .await?;
 
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let direction = if descending { "DESC" } else { "ASC" };
 

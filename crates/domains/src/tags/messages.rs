@@ -22,6 +22,7 @@ use sqlx::PgConnection;
 
 use super::Tag;
 use crate::messages::{Message, MessagePage, with_threads, with_user_flags};
+use crate::pagination::checked_page_count;
 use crate::visibility::Visibility;
 
 const RELATED_SAMPLE: i64 = 1000;
@@ -56,11 +57,9 @@ pub async fn messages_for_tag(
         .fetch_one(&mut *db)
         .await?;
 
-    let pages = ((total + per_page - 1) / per_page).max(1);
-
-    if page < 1 || page > pages {
+    let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
-    }
+    };
 
     let query = with_user_flags(tagged_messages(tag.tag_id, vis)?.select("m.*"), vis.user_id)?;
 
