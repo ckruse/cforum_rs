@@ -67,11 +67,11 @@ fn load(config: &Config) -> Result<Manifest, AssetError> {
 }
 
 pub fn check(config: &Config) -> Result<(), AssetError> {
-    #[allow(unused_variables)]
-    let manifest = load(config)?;
+    #[cfg(debug_assertions)]
+    load(config)?;
 
     #[cfg(not(debug_assertions))]
-    let _ = LOADED.set(manifest);
+    let _ = LOADED.set(load(config)?);
 
     cf_domains::paths::load_asset_versions(config)
         .map_err(|err| AssetError::Versions(config.static_dir.clone(), err))?;

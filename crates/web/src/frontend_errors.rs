@@ -47,20 +47,19 @@ struct Params {
     version: Option<String>,
 }
 
-pub fn route(state: &AppState, key: &str) -> MethodRouter {
+pub fn route(state: &AppState, key: &str) -> Result<MethodRouter, reqwest::Error> {
     let forwarder = Forwarder {
         client: reqwest::Client::builder()
             .timeout(UPSTREAM_TIMEOUT)
-            .build()
-            .expect("could not build HTTP client"),
+            .build()?,
         key: key.to_owned(),
     };
 
-    post(forward)
+    Ok(post(forward)
         .with_state(forwarder)
         .layer(DefaultBodyLimit::max(MAX_BODY_SIZE))
         .layer(from_fn_with_state(state.limits.frontend_errors_ip.clone(), rate_limit::by_ip))
-        .layer(from_fn_with_state(state.clone(), same_origin_only))
+        .layer(from_fn_with_state(state.clone(), same_origin_only)))
 }
 
 async fn same_origin_only(State(state): State<AppState>, request: Request, next: Next) -> Response {

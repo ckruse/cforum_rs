@@ -16,8 +16,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::time;
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use jiff_sqlx::DateTime;
 
 use super::{Actor, ModerateForum, Policy, ReadForum};
@@ -320,11 +320,7 @@ impl Policy for AcceptMessage<'_> {
 }
 
 fn age_minutes(value: &DateTime, now: Timestamp) -> i64 {
-    let created = value
-        .to_jiff()
-        .to_zoned_datetime(TimeZone::UTC)
-        .expect("UTC conversion never fails")
-        .timestamp();
+    let created = time::utc(value).timestamp();
 
     (now.as_second() - created.as_second()) / 60
 }

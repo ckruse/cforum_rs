@@ -72,9 +72,9 @@ impl<Ctx: Clone + Send + Sync + 'static> Registry<Ctx> {
         self
     }
 
-    pub fn timezone(mut self, timezone: &str) -> Self {
-        self.cron.set_timezone(timezone);
-        self
+    pub fn timezone(mut self, timezone: &str) -> Result<Self, JobError> {
+        self.cron.set_timezone(timezone)?;
+        Ok(self)
     }
 
     pub fn prune(mut self, config: PruneConfig) -> Self {

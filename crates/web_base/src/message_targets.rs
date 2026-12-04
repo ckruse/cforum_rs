@@ -233,16 +233,13 @@ pub struct MessageTarget<C> {
     pub thread: Thread,
     pub forum: Forum,
     pub mid: i64,
+    message: Message,
     check: PhantomData<C>,
 }
 
 impl<C> MessageTarget<C> {
     pub fn message(&self) -> &Message {
-        self.thread
-            .messages
-            .iter()
-            .find(|m| m.message_id == self.mid)
-            .expect("message is part of the thread")
+        &self.message
     }
 
     pub fn message_ref(&self) -> MessageRef<'_> {
@@ -325,11 +322,14 @@ impl<C: TargetCheck> FromRequestParts<AppState> for MessageTarget<C> {
 
         C::check(&ctx, &forum, &thread, message)?;
 
+        let message = message.clone();
+
         Ok(Self {
             ctx,
             thread,
             forum,
             mid,
+            message,
             check: PhantomData,
         })
     }

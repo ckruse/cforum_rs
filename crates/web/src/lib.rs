@@ -96,7 +96,7 @@ async fn utf8_charset(request: Request, next: Next) -> Response {
     response
 }
 
-pub fn routes(state: AppState, store: DynSessionStore) -> Router {
+pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest::Error> {
     let mut sessions = SessionManagerLayer::new(store)
         .with_name(SESSION_COOKIE)
         .with_secure(state.config.secure_cookies)
@@ -160,7 +160,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
     let mut dynamic = Router::new();
 
     if let Some(key) = &state.config.appsignal_frontend_key {
-        dynamic = dynamic.route("/__errors", frontend_errors::route(&state, key));
+        dynamic = dynamic.route("/__errors", frontend_errors::route(&state, key)?);
     }
 
     let dynamic = dynamic
@@ -172,7 +172,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         .layer(from_fn(middlewares::view_options::load))
         .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract));
 
-    Router::new()
+    Ok(Router::new()
         .merge(assets)
         .nest_service(
             "/uploads",
@@ -190,7 +190,7 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Router {
         )
         .layer(SetRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER), MakeRequestUuid))
         .layer(CompressionLayer::new())
-        .layer(from_fn_with_state(state.clone(), middlewares::security_headers::set_headers))
+        .layer(from_fn_with_state(state.clone(), middlewares::security_headers::set_headers)))
 }
 
 pub fn setup_session_stores(

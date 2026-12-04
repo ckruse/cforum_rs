@@ -40,10 +40,13 @@ pub fn utc_midnight(date: Date) -> DateTime {
         .into()
 }
 
-pub fn local(value: &DateTime) -> ZonedDateTime {
+pub fn utc(value: &DateTime) -> ZonedDateTime {
     value
         .to_jiff()
         .to_zoned_datetime(TimeZone::UTC)
-        .expect("UTC conversion never fails")
-        .with_time_zone(forum_tz())
+        .unwrap_or_else(|_| Timestamp::UNIX_EPOCH.to_zoned_datetime(TimeZone::UTC))
+}
+
+pub fn local(value: &DateTime) -> ZonedDateTime {
+    utc(value).with_time_zone(forum_tz())
 }

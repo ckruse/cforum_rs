@@ -123,6 +123,7 @@ impl App {
         let state = AppState::from_parts(pool, config).await.unwrap();
         let store = MokaStore::new(100);
         let router = cf_web::routes(state.clone(), DynSessionStore::new(store.clone()))
+            .unwrap()
             .layer(Extension(ConnectInfo(SocketAddr::from(([192, 168, 0, 1], 4711)))));
 
         Self { state, store, router }

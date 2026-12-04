@@ -22,7 +22,7 @@ use crate::AppState;
 
 pub async fn start_jobs(state: &AppState) -> Result<WorkerHandle, JobError> {
     Registry::new(state.pool.clone(), state.clone())
-        .timezone("Europe/Berlin")
+        .timezone("Europe/Berlin")?
         .queue("default", 4)
         .queue("mailers", 2)
         .queue(crate::push::QUEUE, 2)

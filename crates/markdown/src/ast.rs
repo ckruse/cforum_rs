@@ -224,9 +224,9 @@ fn inline_ials<'a>(arena: &'a Arena<'a>, root: Node<'a>) {
         let matches = INLINE_IAL
             .captures_iter(&text)
             .filter(|c| !c[1].trim().is_empty())
-            .map(|c| {
-                let whole = c.get(0).unwrap();
-                (whole.start(), whole.end(), parse_ial(c[1].trim()))
+            .filter_map(|c| {
+                let whole = c.get(0)?;
+                Some((whole.start(), whole.end(), parse_ial(c[1].trim())))
             })
             .collect::<Vec<_>>();
 
