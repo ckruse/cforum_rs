@@ -40,6 +40,7 @@ pub enum LiveEvent {
     ThreadChanged {
         forum_id: i64,
         thread_id: i64,
+        revalidate: bool,
     },
 
     MessageScored {
@@ -213,6 +214,7 @@ impl LiveEvent {
         LiveEvent::ThreadChanged {
             forum_id: forum.forum_id,
             thread_id: thread.thread_id,
+            revalidate: false,
         }
     }
 }

@@ -30,6 +30,7 @@ mod tests;
 struct ThreadTouch {
     pages: ThreadPages,
     announce: bool,
+    revalidate: bool,
 }
 
 #[must_use = "effects must be applied after the transaction committed"]
@@ -74,20 +75,29 @@ impl Effects {
         self == &Self::default()
     }
 
-    fn touch_thread(mut self, pages: ThreadPages, announce: bool) -> Self {
+    fn touch_thread(mut self, pages: ThreadPages, announce: bool, revalidate: bool) -> Self {
         match self.threads.iter_mut().find(|touch| touch.pages.same_thread(&pages)) {
             Some(touch) => {
                 touch.pages.merge(pages);
                 touch.announce |= announce;
+                touch.revalidate |= revalidate;
             }
-            None => self.threads.push(ThreadTouch { pages, announce }),
+            None => self.threads.push(ThreadTouch {
+                pages,
+                announce,
+                revalidate,
+            }),
         }
 
         self
     }
 
     pub fn thread_changed(self, forum: &Forum, thread: &Thread, removed_tags: &[Tag]) -> Self {
-        self.touch_thread(ThreadPages::new(forum, thread, removed_tags), true)
+        self.touch_thread(ThreadPages::new(forum, thread, removed_tags), true, false)
+    }
+
+    pub fn thread_visibility_changed(self, forum: &Forum, thread: &Thread, removed_tags: &[Tag]) -> Self {
+        self.touch_thread(ThreadPages::new(forum, thread, removed_tags), true, true)
     }
 
     pub fn message_created(self, forum: &Forum, thread: &Thread, message_id: i64, new_thread: bool) -> Self {
@@ -98,12 +108,12 @@ impl Effects {
             new_thread,
         };
 
-        self.touch_thread(ThreadPages::new(forum, thread, &[]), false)
+        self.touch_thread(ThreadPages::new(forum, thread, &[]), false, false)
             .notify(event)
     }
 
     pub fn message_scored(self, forum: &Forum, thread: &Thread, message_id: i64, upvotes: i64, downvotes: i64) -> Self {
-        self.touch_thread(ThreadPages::new(forum, thread, &[]), false)
+        self.touch_thread(ThreadPages::new(forum, thread, &[]), false, false)
             .notify(LiveEvent::MessageScored {
                 forum_id: forum.forum_id,
                 thread_id: thread.thread_id,
@@ -184,7 +194,7 @@ impl Effects {
 
         let mut this = threads
             .into_iter()
-            .fold(self, |this, touch| this.touch_thread(touch.pages, touch.announce));
+            .fold(self, |this, touch| this.touch_thread(touch.pages, touch.announce, touch.revalidate));
 
         for page in pages {
             push_unique(&mut this.pages, page);
@@ -245,6 +255,7 @@ impl Effects {
             state.live.publish(LiveEvent::ThreadChanged {
                 forum_id: touch.pages.forum_id,
                 thread_id: touch.pages.thread_id,
+                revalidate: touch.revalidate,
             });
         }
 

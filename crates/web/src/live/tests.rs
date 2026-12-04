@@ -199,11 +199,16 @@ fn lag_resyncs_unless_access_changed_meanwhile() {
 
 #[test]
 fn thread_changes_revalidate_subscribed_threads_only() {
-    let changed = |thread_id| LiveEvent::ThreadChanged { forum_id: 1, thread_id };
+    let changed = |thread_id, revalidate| LiveEvent::ThreadChanged {
+        forum_id: 1,
+        thread_id,
+        revalidate,
+    };
     let subscribed = subs(None, None, vec![10]);
 
-    assert_eq!(revalidated_thread(&subscribed, &changed(10)), Some(10));
-    assert_eq!(revalidated_thread(&subscribed, &changed(11)), None);
+    assert_eq!(revalidated_thread(&subscribed, &changed(10, true)), Some(10));
+    assert_eq!(revalidated_thread(&subscribed, &changed(10, false)), None);
+    assert_eq!(revalidated_thread(&subscribed, &changed(11, true)), None);
     assert_eq!(revalidated_thread(&subscribed, &message_created(1)), None);
 }
 

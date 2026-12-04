@@ -70,7 +70,7 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     assert_eq!(
         effects,
         Effects::new()
-            .thread_changed(&target.forum, &target.thread, &[])
+            .thread_visibility_changed(&target.forum, &target.thread, &[])
             .unread_changed(target.forum.forum_id)
             .counts_changed(recipient.user_id)
     );
@@ -115,7 +115,7 @@ async fn restore_undeletes_subtree_and_drops_reason(db: PgPool) {
     assert_eq!(
         effects,
         Effects::new()
-            .thread_changed(&target.forum, &target.thread, &[])
+            .thread_visibility_changed(&target.forum, &target.thread, &[])
             .unread_changed(target.forum.forum_id)
     );
 

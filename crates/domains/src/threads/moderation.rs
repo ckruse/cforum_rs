@@ -162,8 +162,8 @@ pub async fn move_thread(
     tx.commit().await?;
 
     Ok(Effects::new()
-        .thread_changed(from, thread, &[])
-        .thread_changed(to, thread, &[])
+        .thread_visibility_changed(from, thread, &[])
+        .thread_visibility_changed(to, thread, &[])
         .unread_changed(from.forum_id)
         .unread_changed(to.forum_id))
 }
@@ -234,8 +234,8 @@ pub async fn split_thread(
     tx.commit().await?;
 
     let mut effects = Effects::new()
-        .thread_changed(from, thread, &message.tags)
-        .thread_changed(to, &new_thread, &[]);
+        .thread_visibility_changed(from, thread, &message.tags)
+        .thread_visibility_changed(to, &new_thread, &[]);
 
     if from.forum_id != to.forum_id {
         effects = effects.unread_changed(from.forum_id).unread_changed(to.forum_id);

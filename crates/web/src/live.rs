@@ -199,18 +199,18 @@ pub(crate) fn actions(viewer: &Viewer, subs: &Subscriptions, event: &LiveEvent) 
             actions
         }
 
-        LiveEvent::ThreadChanged { forum_id, thread_id } => {
-            [subs.forum_topic(viewer, *forum_id), subs.thread_topic(*thread_id)]
-                .into_iter()
-                .flatten()
-                .map(|topic| {
-                    Action::Send(Frame::ThreadChanged {
-                        topic: topic.to_string(),
-                        thread_id: *thread_id,
-                    })
+        LiveEvent::ThreadChanged {
+            forum_id, thread_id, ..
+        } => [subs.forum_topic(viewer, *forum_id), subs.thread_topic(*thread_id)]
+            .into_iter()
+            .flatten()
+            .map(|topic| {
+                Action::Send(Frame::ThreadChanged {
+                    topic: topic.to_string(),
+                    thread_id: *thread_id,
                 })
-                .collect()
-        }
+            })
+            .collect(),
 
         LiveEvent::MessageScored {
             forum_id,
@@ -316,7 +316,11 @@ pub(crate) fn lag_action(access_seen: u64, current: u64) -> LagAction {
 
 pub(crate) fn revalidated_thread(subs: &Subscriptions, event: &LiveEvent) -> Option<i64> {
     match event {
-        LiveEvent::ThreadChanged { thread_id, .. } if subs.threads.contains(thread_id) => Some(*thread_id),
+        LiveEvent::ThreadChanged {
+            thread_id,
+            revalidate: true,
+            ..
+        } if subs.threads.contains(thread_id) => Some(*thread_id),
         _ => None,
     }
 }
