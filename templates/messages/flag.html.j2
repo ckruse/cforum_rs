@@ -7,7 +7,9 @@
 {% block content %}
   <h1 id="flag-title">{{ title }}</h1>
 
-  {% if !errors.is_empty() %}
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie den <a href="#{% if !error_list("reason").is_empty() %}reason-off-topic{% else if !error_list("duplicate_url").is_empty() %}duplicate_url{% else %}custom_reason{% endif %}">Grund</a>.</div>
   {% endif %}
 
@@ -22,6 +24,10 @@
     {{ form::text_field("duplicate_url", "URL des Original-Beitrags", input.duplicate_url, "url", max_url_length, "", false, "wird nur bei „Duplikat“ verwendet", "") }}
 
     {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", "wird nur bei „sonstiger Grund“ verwendet", "maxlength=\"" ~ max_length ~ "\"") }}
+
+    <div class="cf-hp" aria-hidden="true">
+      <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Beitrag melden</button>

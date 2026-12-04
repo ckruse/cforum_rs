@@ -30,7 +30,7 @@ use cf_domains::AppState;
 use cf_domains::forums::Forum;
 use cf_domains::messages::Message;
 use cf_domains::policies::{CreateThread, Policy};
-use cf_domains::rate_limit::ip_key;
+use cf_domains::rate_limit::{RateLimiter, ip_key};
 use cf_domains::threads::Thread;
 use jiff::Timestamp;
 use jiff_sqlx::DateTime;
@@ -87,10 +87,18 @@ pub fn web_url(url: &str) -> Option<&str> {
 }
 
 pub async fn hit_post_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
+    hit_limit(ctx, ip, &state.limits.post_user, &state.limits.post_ip).await
+}
+
+pub async fn hit_flag_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(), Duration> {
+    hit_limit(ctx, ip, &state.limits.flag_user, &state.limits.flag_ip).await
+}
+
+async fn hit_limit(ctx: &Ctx, ip: IpAddr, by_user: &RateLimiter, by_ip: &RateLimiter) -> Result<(), Duration> {
     match ctx.current_user.as_deref() {
         Some(user) if user.moderates_any_forum() => Ok(()),
-        Some(user) => state.limits.post_user.hit(&user.user_id.to_string()).await,
-        None => state.limits.post_ip.hit(&ip_key(ip)).await,
+        Some(user) => by_user.hit(&user.user_id.to_string()).await,
+        None => by_ip.hit(&ip_key(ip)).await,
     }
 }
 

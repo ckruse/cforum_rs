@@ -19,27 +19,24 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
 use cf_domains::messages::Message;
-use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder};
+use cf_domains::threads::Thread;
+use cf_fixtures::{MessageBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, FLAG_FORM, public_forum};
 
 const SLUG: &str = "/2024/nov/23/gemeldet";
 
 struct Setup {
     forum: Forum,
+    thread: Thread,
     message: Message,
 }
 
 async fn setup(pool: &PgPool, archived: bool) -> Setup {
-    let forum = ForumBuilder::new()
-        .slug("self")
-        .standard_permission(PermissionType::Write)
-        .create(pool)
-        .await;
+    let forum = public_forum(pool, "self").await;
     let thread = ThreadBuilder::new()
         .forum(&forum)
         .slug(SLUG)
@@ -48,13 +45,23 @@ async fn setup(pool: &PgPool, archived: bool) -> Setup {
         .await;
     let message = MessageBuilder::new().thread(&thread).create(pool).await;
 
-    Setup { forum, message }
+    Setup { forum, thread, message }
+}
+
+fn flag_path(setup: &Setup, message: &Message) -> String {
+    format!("/{}{SLUG}/{}/flag", setup.forum.slug, message.message_id)
+}
+
+async fn post_message(app: &App, setup: &Setup, message: &Message, form: &[(&str, &str)]) -> Response<Body> {
+    cf_fixtures::post(&flag_path(setup, message))
+        .cookie(super::form_cookie(&app.state.config, FLAG_FORM, 10))
+        .form(form)
+        .send(&app.router)
+        .await
 }
 
 async fn post(app: &App, setup: &Setup, form: &[(&str, &str)]) -> Response<Body> {
-    let path = format!("/{}{SLUG}/{}/flag", setup.forum.slug, setup.message.message_id);
-
-    cf_fixtures::post(&path).form(form).send(&app.router).await
+    post_message(app, setup, &setup.message, form).await
 }
 
 async fn entries(pool: &PgPool) -> i64 {
@@ -103,4 +110,36 @@ async fn custom_reason_requires_text(pool: PgPool) {
 
     assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
     assert_eq!(entries(&pool).await, 0);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn flags_without_form_cookie_are_rejected(pool: PgPool) {
+    let setup = setup(&pool, false).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = cf_fixtures::post(&flag_path(&setup, &setup.message))
+        .form(&[("reason", "spam")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(entries(&pool).await, 0);
+    assert_eq!(mail_jobs(&pool).await, 0);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn anonymous_flags_are_rate_limited(pool: PgPool) {
+    let setup = setup(&pool, false).await;
+    let app = App::new(pool.clone()).await;
+
+    for _ in 0..5 {
+        let message = MessageBuilder::new().thread(&setup.thread).create(&pool).await;
+        let response = post_message(&app, &setup, &message, &[("reason", "spam")]).await;
+        assert_eq!(StatusCode::SEE_OTHER, response.status());
+    }
+
+    let response = post(&app, &setup, &[("reason", "spam")]).await;
+
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, response.status());
+    assert_eq!(entries(&pool).await, 5);
 }

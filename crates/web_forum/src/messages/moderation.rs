@@ -32,13 +32,16 @@ use cf_domains::threads::moderation::offers_no_archive;
 use cf_web_base::form::Form;
 use cf_web_base::message_targets::{FlagTarget, MessageTarget, ModerateOpenTarget, ModerateTarget};
 use serde::Deserialize;
+use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers;
 use crate::middlewares::auth::CurrentUser;
+use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::return_url::ReturnTo;
+use crate::spam::{self, FormCheck};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ReasonForm {
@@ -245,6 +248,8 @@ pub struct FlagForm {
     duplicate_url: String,
     #[serde(default, deserialize_with = "detrim::string")]
     custom_reason: String,
+    #[serde(default)]
+    website: String,
 }
 
 #[derive(Template, WebTemplate)]
@@ -298,7 +303,9 @@ fn flag_form(target: &FlagTarget, input: ReportInput, errors: FieldErrors) -> Fl
 }
 
 #[debug_handler(state = AppState)]
-pub async fn flag_confirm(target: FlagTarget) -> Result<Response, WebError> {
+pub async fn flag_confirm(target: FlagTarget, cookies: Cookies) -> Result<Response, WebError> {
+    spam::FLAG.start_at(&cookies, &target.ctx.config, &target.action_url("flag"));
+
     Ok(flag_form(&target, ReportInput::default(), FieldErrors::new()).into_response())
 }
 
@@ -306,9 +313,29 @@ pub async fn flag_confirm(target: FlagTarget) -> Result<Response, WebError> {
 pub async fn flag(
     State(state): State<AppState>,
     session: Session,
+    cookies: Cookies,
+    ClientIp(ip): ClientIp,
     target: FlagTarget,
     Form(form): Form<FlagForm>,
 ) -> Result<Response, WebError> {
+    match spam::FLAG.verify(&cookies, &target.ctx.config, &form.website, ip) {
+        FormCheck::Valid => {}
+
+        FormCheck::Expired => {
+            spam::FLAG.start_at(&cookies, &target.ctx.config, &target.action_url("flag"));
+
+            return Ok((StatusCode::UNPROCESSABLE_ENTITY, flag_form(&target, form.into(), spam::expired_errors()))
+                .into_response());
+        }
+
+        FormCheck::Rejected(_) => return Ok(Redirect::to(&target.message_url()).into_response()),
+    }
+
+    if let Err(retry_after) = helpers::hit_flag_limit(&state, &target.ctx, ip).await {
+        tracing::info!(%ip, "flag limit exceeded");
+        return Err(WebError::TooManyRequests(retry_after));
+    }
+
     let input = ReportInput::from(form);
     let max_length = target.ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
     let mut conn = state.pool.acquire().await?;
