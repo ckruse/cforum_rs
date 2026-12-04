@@ -16,6 +16,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use std::sync::Arc;
+
 use cf_core::time;
 use cf_domains::accounts::{self, SessionUserTrait, User};
 use cf_domains::badges::BadgeType;
@@ -213,11 +215,18 @@ async fn group_member(user: &User, permission: AccessLevel, db: &PgPool) {
 }
 
 async fn moderates_any_forum(user: &User, db: &PgPool) -> bool {
+    let forums = cf_domains::forums::list_forums(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Arc::new)
+        .collect::<Vec<_>>();
+
     accounts::get_session_user(user.user_id, db)
         .await
         .unwrap()
         .unwrap()
-        .moderates_any_forum()
+        .moderates_any_forum(&forums)
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -225,6 +234,7 @@ async fn admins_badge_holders_and_group_moderators_moderate_any_forum(db: PgPool
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge_holder = UserBuilder::new().create(&db).await;
     give_moderator_badge(&badge_holder, true, &db).await;
+    ForumBuilder::new().user_access(AccessLevel::Write).create(&db).await;
     let group_moderator = UserBuilder::new().create(&db).await;
     group_member(&group_moderator, AccessLevel::Moderate, &db).await;
 
@@ -244,4 +254,13 @@ async fn writers_and_plain_users_do_not_moderate_any_forum(db: PgPool) {
     assert!(!moderates_any_forum(&writer, &db).await);
     assert!(!moderates_any_forum(&plain, &db).await);
     assert!(!moderates_any_forum(&inactive_badge, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn badge_holders_without_write_access_do_not_moderate_any_forum(db: PgPool) {
+    let badge_holder = UserBuilder::new().create(&db).await;
+    give_moderator_badge(&badge_holder, true, &db).await;
+    ForumBuilder::new().user_access(AccessLevel::Answer).create(&db).await;
+
+    assert!(!moderates_any_forum(&badge_holder, &db).await);
 }

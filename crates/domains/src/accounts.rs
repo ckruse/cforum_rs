@@ -17,6 +17,7 @@
  */
 
 use std::fmt::Debug;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use cf_core::CoreError;
@@ -54,8 +55,10 @@ pub use profile::*;
 pub use registrations::*;
 pub use remember::*;
 
+use crate::abilities;
 use crate::auditing::Auditable;
 use crate::badges::{Badge, BadgeType};
+use crate::forums::Forum;
 use crate::groups::{self, AccessLevel, Permission};
 use crate::settings::{self, Options};
 
@@ -238,13 +241,11 @@ impl SessionUser {
         self.badges.contains(&badge)
     }
 
-    pub fn moderates_any_forum(&self) -> bool {
+    pub fn moderates_any_forum(&self, forums: &[Arc<Forum>]) -> bool {
         self.admin
-            || self.global_moderator
-            || self
-                .permissions
+            || forums
                 .iter()
-                .any(|p| p.permission == AccessLevel::Moderate)
+                .any(|forum| abilities::session_access_forum(Some(self), forum, AccessLevel::Moderate))
     }
 }
 
