@@ -22,15 +22,14 @@ use jiff::{SignedDuration, civil};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::AppState;
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::forums::{self, Forum};
-use crate::notifications;
 use crate::search::IndexMessageJob;
 use crate::settings::ArchiveBy;
 use crate::tags::Tag;
 use crate::threads::Thread;
+use crate::{AppState, notifications};
 
 #[cfg(test)]
 mod tests;

@@ -20,10 +20,9 @@ use cf_jobs::{Job, WorkerError, WorkerJob};
 use jiff::SignedDuration;
 use serde::{Deserialize, Serialize};
 
-use crate::AppState;
 use crate::effects::Effects;
-use crate::notifications;
 use crate::search::{self, DOCUMENTS_PER_STEP};
+use crate::{AppState, notifications};
 
 const THREADS_PER_STEP: i64 = 100;
 
@@ -96,7 +95,11 @@ impl WorkerJob<AppState> for DeleteForumJob {
             .await
             .map_err(|error| WorkerError::Retry(error.to_string()))?;
 
-        Effects::new().all_pages().counts_changed_for(notified).apply(&state).await;
+        Effects::new()
+            .all_pages()
+            .counts_changed_for(notified)
+            .apply(&state)
+            .await;
 
         Ok(())
     }

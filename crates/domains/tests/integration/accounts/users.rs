@@ -94,7 +94,11 @@ async fn list_moderators_skips_badge_holders_without_write_access_and_forums_in_
     let deleted_forum = ForumBuilder::new().in_deletion(true).create(&db).await;
     let group_moderator = UserBuilder::new().create(&db).await;
     let group = GroupBuilder::new().create(&db).await;
-    GroupUserBuilder::new().group(&group).user(&group_moderator).create(&db).await;
+    GroupUserBuilder::new()
+        .group(&group)
+        .user(&group_moderator)
+        .create(&db)
+        .await;
     PermissionBuilder::new()
         .group(&group)
         .forum(&deleted_forum)

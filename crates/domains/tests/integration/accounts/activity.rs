@@ -75,10 +75,7 @@ async fn recalculate_job_resets_stale_activity(db: PgPool) {
     let user = UserBuilder::new().activity(5).create(&db).await;
 
     RecalculateActivityJob
-        .execute(
-            cf_fixtures::app_state(db.clone()).await,
-            &cf_fixtures::job_model::<RecalculateActivityJob>(),
-        )
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<RecalculateActivityJob>())
         .await
         .unwrap();
 
