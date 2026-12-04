@@ -65,6 +65,10 @@ pub async fn serve(State(state): State<AppState>, request: Request, next: Next) 
         return response;
     }
 
+    if request.method() != Method::GET {
+        return next.run(request).await;
+    }
+
     match state.page_cache.acquire(&lookup.key) {
         Slot::Follower(mut leader) => {
             let _ = tokio::time::timeout(FOLLOWER_TIMEOUT, leader.changed()).await;
@@ -76,11 +80,10 @@ pub async fn serve(State(state): State<AppState>, request: Request, next: Next) 
         }
 
         Slot::Leader(guard) => {
-            let is_get = request.method() == Method::GET;
             let generation = state.page_cache.generation();
 
             let response = next.run(request).await;
-            let response = store(&state, &lookup, is_get, generation, &conditional, response).await;
+            let response = store(&state, &lookup, generation, &conditional, response).await;
 
             drop(guard);
             response
@@ -262,7 +265,6 @@ fn content_response(content_type: &str, body: Vec<u8>, gzip: bool) -> Option<Res
 async fn store(
     state: &AppState,
     lookup: &Lookup,
-    is_get: bool,
     generation: u64,
     conditional: &Conditional,
     response: Response,
@@ -274,8 +276,7 @@ async fn store(
         return Response::from_parts(parts, body);
     };
 
-    let storable = is_get
-        && parts.status == StatusCode::OK
+    let storable = parts.status == StatusCode::OK
         && !parts.headers.contains_key(header::SET_COOKIE)
         && !parts.headers.contains_key(header::CONTENT_ENCODING);
 
