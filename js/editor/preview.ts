@@ -1,4 +1,5 @@
 import { enhance } from "../posting-content/enhance";
+import { observeScrollables } from "../posting-content/scrollables";
 import { postJson } from "../utils";
 
 export type PreviewKind = "posting" | "mail" | "advent";
@@ -66,5 +67,6 @@ export const renderPreview = async (
 
   target.innerHTML = html;
   await enhance(target);
+  observeScrollables(target);
   return true;
 };

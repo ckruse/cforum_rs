@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { updateScrollable } from "./scrollables";
+import { observeScrollables, updateScrollable } from "./scrollables";
 
 const region = (scrollWidth: number, clientWidth: number): HTMLElement => {
   const element = document.createElement("div");
@@ -55,5 +55,35 @@ describe("updateScrollable", () => {
     updateScrollable(element);
 
     expect(element.hasAttribute("role")).toBe(false);
+  });
+});
+
+describe("observeScrollables", () => {
+  it("updates scrollables when the container resizes", () => {
+    let notify: (() => void) | undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+
+        observe(): void {}
+      },
+    );
+
+    const container = document.createElement("div");
+    container.className = "cf-posting-content";
+    const element = region(300, 300);
+    container.append(element);
+    document.body.append(container);
+
+    updateScrollable(element);
+    observeScrollables(container);
+    resize(element, 500);
+    notify?.();
+
+    expect(element.getAttribute("tabindex")).toBe("0");
+    vi.unstubAllGlobals();
   });
 });
