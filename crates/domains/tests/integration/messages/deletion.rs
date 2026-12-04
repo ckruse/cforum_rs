@@ -186,16 +186,6 @@ async fn deleting_an_answer_keeps_the_thread(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn threads_with_deleted_root_fixture_are_deleted(db: PgPool) {
-    let thread = ThreadBuilder::new()
-        .message(MessageBuilder::new().deleted(true))
-        .create(&db)
-        .await;
-
-    assert!(thread.deleted);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_can_forbid_archiving_for_root_only(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;

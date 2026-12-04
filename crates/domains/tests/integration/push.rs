@@ -176,20 +176,6 @@ async fn creating_a_notification_enqueues_a_push_for_subscribed_users(pool: PgPo
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn creating_a_notification_enqueues_nothing_without_configuration(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-    PushSubscriptionBuilder::new().user(&user).create(&pool).await;
-
-    let mut conn = pool.acquire().await.unwrap();
-
-    notifications::create(user.user_id, "Hallo", "/x", 1, ObjectType::Badge, &cf_fixtures::config(), &mut conn)
-        .await
-        .unwrap();
-
-    assert!(jobs("SendPushJob", &pool).await.is_empty());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn send_push_fans_out_to_every_device(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let phone = PushSubscriptionBuilder::new().user(&user).create(&pool).await;

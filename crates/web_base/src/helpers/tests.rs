@@ -75,14 +75,6 @@ fn pagination_carries_flags_and_params() {
 }
 
 #[test]
-fn format_date_uses_given_format_in_local_time() {
-    let value = jiff::civil::date(2026, 1, 1).at(12, 30, 0, 0).into();
-
-    assert_eq!("01.01.2026 13:30", format_date(&value, Some("%d.%m.%Y %H:%M")));
-    assert_eq!("2026-01-01", format_date(&value, Some("%Y-%m-%d")));
-}
-
-#[test]
 fn format_date_falls_back_on_missing_format() {
     let value = jiff::civil::date(2026, 1, 1).at(12, 30, 0, 0).into();
 

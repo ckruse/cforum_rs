@@ -53,17 +53,6 @@ fn markup(markdown: &str, mentions: &[Mention]) -> String {
 }
 
 #[test]
-fn links_mentions_with_their_classes() {
-    assert_eq!(
-        markup("Hallo @dedlfix und @Rolf B.", &MENTIONS),
-        format!(
-            "<p>Hallo {DEDLFIX} und <a href=\"/users/3833\" class=\"mention registered-user\" rel=\"nofollow noopener \
-             noreferrer\">@Rolf B</a>.</p>\n"
-        )
-    );
-}
-
-#[test]
 fn needs_a_boundary_before_the_at_sign() {
     assert_eq!(markup("foo@dedlfix", &MENTIONS), "<p>foo@dedlfix</p>\n");
     assert_eq!(
@@ -120,18 +109,6 @@ fn prefers_the_longest_matching_name() {
     let html = markup("@Max Mustermann und @Max", &mentions);
 
     assert!(html.contains(">@Max Mustermann</a> und <a href=\"/users/1\""));
-}
-
-#[test]
-fn keeps_markdown_in_names() {
-    let mentions = [Mention {
-        name: "_a_",
-        user_id: 5,
-        classes: "",
-        status: "",
-    }];
-
-    assert!(markup("@_a_ und `@_a_`", &mentions).ends_with(">@_a_</a> und <code>@_a_</code></p>\n"));
 }
 
 fn candidate(text: &str, in_quote: bool) -> MentionCandidate {

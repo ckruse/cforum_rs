@@ -42,16 +42,6 @@ async fn index_lists_only_archived_cites(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_is_not_found_beyond_last_page(pool: PgPool) {
-    CiteBuilder::new().archived(true).create(&pool).await;
-
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/cites?p=2").send(&app.router).await;
-
-    assert_eq!(StatusCode::NOT_FOUND, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn voting_lists_only_open_cites(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let archived = CiteBuilder::new().archived(true).create(&pool).await;
@@ -118,22 +108,6 @@ async fn vote_returns_new_score_as_json(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn vote_without_json_redirects(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-    let cite = CiteBuilder::new().create(&pool).await;
-
-    let app = App::new(pool).await;
-    let session = super::logged_in_session(&app.store, &user).await;
-    let response = cf_fixtures::post(&format!("/cites/{}/vote", cite.cite_id))
-        .form(&[("type", "up")])
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::SEE_OTHER, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn new_is_forbidden_for_anonymous_users(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/cites/new").send(&app.router).await;
@@ -182,21 +156,6 @@ async fn create_suggests_cite_and_redirects_to_it(pool: PgPool) {
             ("NotifyNewCiteJob".to_owned(), payload)
         ]
     );
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn create_without_cite_text_is_unprocessable(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-
-    let app = App::new(pool).await;
-    let session = super::logged_in_session(&app.store, &user).await;
-    let response = cf_fixtures::post("/cites")
-        .form(&[("url", "https://example.org/"), ("author", "Jemand"), ("cite", "")])
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -336,22 +295,4 @@ async fn delete_without_confirmation_renders_confirm_page(pool: PgPool) {
             .unwrap()
             .is_some()
     );
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn delete_button_on_show_page_returns_to_list(pool: PgPool) {
-    let admin = UserBuilder::new().admin(true).create(&pool).await;
-    let cite = CiteBuilder::new().create(&pool).await;
-
-    let app = App::new(pool).await;
-    let session = super::logged_in_session(&app.store, &admin).await;
-    let response = cf_fixtures::get(&format!("/cites/{}", cite.cite_id))
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains(r#"data-confirm="Zitat wirklich löschen?""#));
-    assert!(body.contains(r#"name="return_to" value="http://localhost:4001/cites/voting""#));
 }

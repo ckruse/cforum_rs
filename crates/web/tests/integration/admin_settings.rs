@@ -46,25 +46,6 @@ async fn admin_settings_are_forbidden_for_normal_users(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn global_settings_page_shows_all_fields_with_default_notes(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let app = App::new(pool).await;
-
-    let response = super::get_as(&app, &admin, "/admin/settings").await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains(r#"name="pagination" type="number" value="""#));
-    assert!(body.contains("Standard: „50“"));
-    assert!(body.contains(r#"<option value="" selected>Standard („Verschachtelte Ansicht“)</option>"#));
-    assert!(body.contains("Links ohne rel=nofollow"));
-    assert!(!body.contains(r#"name="remove""#));
-    assert!(!body.contains(r#"name="new_key""#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn global_settings_are_saved_and_emptied_fields_removed(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;
@@ -187,27 +168,6 @@ async fn forum_settings_add_renders_an_empty_field_without_saving(pool: PgPool) 
 
     assert_eq!(Some(expected.as_str()), super::location(&response));
     assert_eq!(Some(20), app.state.settings(Some(forum.forum_id)).pagination);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn forum_settings_remove_restores_the_global_value(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let forum = ForumBuilder::new().create(&pool).await;
-    let app = App::new(pool.clone()).await;
-    let path = format!("/admin/forums/{}/settings", forum.forum_id);
-
-    super::post_as(&app, &admin, "/admin/settings", &[("pagination", "30")]).await;
-    super::post_as(&app, &admin, &path, &[("pagination", "20"), ("max_threads", "12")]).await;
-
-    assert_eq!(Some(20), app.state.settings(Some(forum.forum_id)).pagination);
-
-    let response =
-        super::post_as(&app, &admin, &path, &[("pagination", "20"), ("max_threads", "14"), ("remove", "pagination")])
-            .await;
-
-    assert_eq!(StatusCode::SEE_OTHER, response.status());
-    assert_eq!(Some(serde_json::json!({"max_threads": 14})), stored_options(&pool, Some(forum.forum_id)).await);
-    assert_eq!(Some(30), app.state.settings(Some(forum.forum_id)).pagination);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

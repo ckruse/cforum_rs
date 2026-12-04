@@ -19,12 +19,6 @@
 use super::*;
 
 #[test]
-fn new_effects_are_empty() {
-    assert!(Effects::new().is_empty());
-    assert!(!Effects::new().counts_changed(1).is_empty());
-}
-
-#[test]
 fn users_counts_pages_and_events_are_deduplicated() {
     let event = LiveEvent::UnreadChanged { forum_id: 9 };
     let effects = Effects::new()

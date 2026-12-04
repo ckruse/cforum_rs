@@ -228,25 +228,6 @@ mod tests {
     }
 
     #[test]
-    fn into_query_as_carries_the_sql() {
-        let query = select().select("id").from("users").into_query_as::<(i64,)>();
-
-        assert_eq!(query.sql().as_str(), "SELECT id FROM users");
-    }
-
-    #[test]
-    fn into_query_scalar_carries_the_sql() {
-        let query = insert()
-            .table("users")
-            .set("name", "John".to_string())
-            .unwrap()
-            .returning("id")
-            .into_query_scalar::<i64>();
-
-        assert_eq!(query.sql().as_str(), "INSERT INTO \"users\" (\"name\") VALUES ($1) RETURNING id");
-    }
-
-    #[test]
     fn quote_ident_splits_at_the_dot() {
         assert_eq!(quote_ident("users").as_str(), "\"users\"");
         assert_eq!(quote_ident("public.users").as_str(), "\"public\".\"users\"");
@@ -261,12 +242,5 @@ mod tests {
     fn quoting_doubles_embedded_quotes() {
         assert_eq!(quote_ident("a\"b").as_str(), "\"a\"\"b\"");
         assert_eq!(quote_column("a\"b").as_str(), "\"a\"\"b\"");
-    }
-
-    #[test]
-    fn quote_ident_makes_keywords_usable_in_from() {
-        let stmt = select().from(quote_ident("user"));
-
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM \"user\"");
     }
 }

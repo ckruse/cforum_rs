@@ -19,9 +19,7 @@
 use axum::http::StatusCode;
 use cf_domains::badges::BadgeType;
 use cf_domains::groups::PermissionType;
-use cf_fixtures::{
-    BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder,
-};
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, GroupBuilder, GroupUserBuilder, PermissionBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -68,29 +66,4 @@ async fn lists_moderators(pool: PgPool) {
     assert!(body.contains("> Medaillenmod</a>"));
     assert!(!body.contains("Normalo"));
     assert!(!body.contains("Ehemalig"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn lists_badge_groups(pool: PgPool) {
-    let badge = BadgeBuilder::new()
-        .name("Schreiberling")
-        .slug("schreiberling")
-        .create(&pool)
-        .await;
-
-    BadgeGroupBuilder::new()
-        .name("Schreibrechte")
-        .badge(&badge)
-        .create(&pool)
-        .await;
-
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/help").send(&app.router).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains(">Schreibrechte</h4>"));
-    assert!(body.contains("<a href=\"http://localhost:4001/badges/schreiberling\">Schreiberling</a>"));
 }

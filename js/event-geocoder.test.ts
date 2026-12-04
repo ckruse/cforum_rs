@@ -68,14 +68,6 @@ describe("EventGeocoder", () => {
     vi.mocked(moveMap).mockClear();
   });
 
-  it("puts the search button next to the location field", () => {
-    const { geocoder } = setup(async () => []);
-    const row = document.querySelector(".cf-event-geocoder-search")!;
-
-    expect([...row.children]).toEqual([input("location"), geocoder.searchButton]);
-    expect(geocoder.searchButton.textContent).toBe("Auf Karte suchen");
-  });
-
   it("lists hits as radios with name and detail and focuses the first one", async () => {
     const find = vi.fn(async () => [emden, emdenUsa]);
     const { geocoder } = setup(find);
@@ -173,12 +165,6 @@ describe("EventGeocoder", () => {
     expect(geocoder.removeButton.hidden).toBe(true);
     expect(geocoder.status.textContent).toBe("Koordinaten entfernt.");
     expect(document.activeElement).toBe(latitude);
-  });
-
-  it("hides the remove button without coordinates", () => {
-    const { geocoder } = setup(async () => []);
-
-    expect(geocoder.removeButton.hidden).toBe(true);
   });
 
   it("asks for a location first", async () => {

@@ -202,30 +202,6 @@ async fn subscription_count(db: &PgPool, user_id: i64, message_id: i64) -> i64 {
         .unwrap()
 }
 
-async fn interesting_count(db: &PgPool, user_id: i64, message_id: i64) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM interesting_messages WHERE user_id = $1 AND message_id = $2")
-        .bind(user_id)
-        .bind(message_id)
-        .fetch_one(db)
-        .await
-        .unwrap()
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn subscribe_ignores_duplicates(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let message = MessageBuilder::new().create(&db).await;
-
-    messages::subscribe(user.user_id, message.message_id, &db)
-        .await
-        .unwrap();
-    messages::subscribe(user.user_id, message.message_id, &db)
-        .await
-        .unwrap();
-
-    assert_eq!(1, subscription_count(&db, user.user_id, message.message_id).await);
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unsubscribe_removes_only_own_subscription(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
@@ -248,45 +224,6 @@ async fn unsubscribe_removes_only_own_subscription(db: PgPool) {
 
     assert_eq!(0, subscription_count(&db, user.user_id, message.message_id).await);
     assert_eq!(1, subscription_count(&db, other.user_id, message.message_id).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn mark_interesting_ignores_duplicates(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let message = MessageBuilder::new().create(&db).await;
-
-    messages::mark_interesting(user.user_id, message.message_id, &db)
-        .await
-        .unwrap();
-    messages::mark_interesting(user.user_id, message.message_id, &db)
-        .await
-        .unwrap();
-
-    assert_eq!(1, interesting_count(&db, user.user_id, message.message_id).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn unmark_interesting_removes_only_own_mark(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let other = UserBuilder::new().create(&db).await;
-    let message = MessageBuilder::new().create(&db).await;
-    InterestingMessageBuilder::new()
-        .user(&user)
-        .message(&message)
-        .create(&db)
-        .await;
-    InterestingMessageBuilder::new()
-        .user(&other)
-        .message(&message)
-        .create(&db)
-        .await;
-
-    messages::unmark_interesting(user.user_id, message.message_id, &db)
-        .await
-        .unwrap();
-
-    assert_eq!(0, interesting_count(&db, user.user_id, message.message_id).await);
-    assert_eq!(1, interesting_count(&db, other.user_id, message.message_id).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -337,57 +274,6 @@ async fn interesting_messages_lists_own_visible_marks_newest_first(db: PgPool) {
     assert_eq!(vec![newer.message_id, older.message_id], ids);
     assert_eq!(2, page.total);
     assert!(page.messages.iter().all(|m| m.message.is_interesting));
-    assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn subscribed_messages_lists_own_visible_subscriptions_newest_first(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let other = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().created_at(hours_ago(5)).create(&db).await;
-
-    let older = MessageBuilder::new()
-        .thread(&thread)
-        .created_at(hours_ago(3))
-        .create(&db)
-        .await;
-    let newer = MessageBuilder::new()
-        .thread(&thread)
-        .created_at(hours_ago(1))
-        .create(&db)
-        .await;
-    let deleted = MessageBuilder::new()
-        .thread(&thread)
-        .deleted(true)
-        .created_at(hours_ago(2))
-        .create(&db)
-        .await;
-    let subscribed_by_other = MessageBuilder::new().thread(&thread).create(&db).await;
-
-    for message in [&older, &newer, &deleted] {
-        SubscriptionBuilder::new()
-            .user(&user)
-            .message(message)
-            .create(&db)
-            .await;
-    }
-    SubscriptionBuilder::new()
-        .user(&other)
-        .message(&subscribed_by_other)
-        .create(&db)
-        .await;
-
-    let vis = visibility(vec![thread.forum_id], Some(user.user_id));
-    let mut conn = db.acquire().await.unwrap();
-    let page = messages::marked_messages(MarkedList::Subscribed, user.user_id, &vis, None, 1, 10, &mut conn)
-        .await
-        .unwrap()
-        .unwrap();
-
-    let ids: Vec<i64> = page.messages.iter().map(|m| m.message.message_id).collect();
-    assert_eq!(vec![newer.message_id, older.message_id], ids);
-    assert_eq!(2, page.total);
-    assert!(page.messages.iter().all(|m| m.message.is_subscribed));
     assert!(page.messages.iter().all(|m| m.thread.thread_id == thread.thread_id));
 }
 

@@ -16,7 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use cf_domains::accounts::User;
 use cf_domains::messages::Message;
 use sqlx::{Acquire, Postgres};
 
@@ -84,12 +83,6 @@ impl ModerationQueueEntryBuilder {
 
     pub fn closer_name(mut self, closer_name: impl Into<String>) -> Self {
         self.closer_name = Some(closer_name.into());
-        self
-    }
-
-    pub fn closer(mut self, closer: &User) -> Self {
-        self.closer_id = Some(closer.user_id);
-        self.closer_name = Some(closer.username.clone());
         self
     }
 

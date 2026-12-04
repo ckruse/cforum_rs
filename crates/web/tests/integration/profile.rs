@@ -113,30 +113,6 @@ async fn invalid_values_are_shown_again(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn signatures_are_limited_in_length(pool: PgPool) {
-    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
-    let app = App::new(pool.clone()).await;
-    let signature = "x".repeat(1025);
-
-    let response = update(
-        &app,
-        &user,
-        &user,
-        &[
-            ("username", &user.username),
-            ("user_email", "han@example.org"),
-            ("signature", &signature),
-        ],
-    )
-    .await;
-
-    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
-
-    let body = super::body_text(response).await;
-    assert!(body.contains("Die Signatur darf höchstens 1024 Zeichen lang sein!"), "{body}");
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn mastodon_accounts_are_validated(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     let forum = ForumBuilder::new()

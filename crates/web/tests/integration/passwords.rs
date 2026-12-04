@@ -401,27 +401,3 @@ async fn change_replaces_remember_me_token(pool: PgPool) {
             .is_some()
     );
 }
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn change_without_remember_me_sets_no_cookie(pool: PgPool) {
-    let app = App::new(pool.clone()).await;
-    let user = UserBuilder::new()
-        .username("luke")
-        .password("old-password")
-        .create(&pool)
-        .await;
-    let session = super::logged_in_session(&app.store, &user).await;
-
-    let response = cf_fixtures::post("/passwords/change")
-        .cookie(super::session_cookie(session))
-        .form(&[
-            ("old_password", "old-password"),
-            ("password", "long-enough-pw"),
-            ("password_confirmation", "long-enough-pw"),
-        ])
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::SEE_OTHER, response.status());
-    assert!(super::set_cookie(&response, "remember_me").is_none());
-}

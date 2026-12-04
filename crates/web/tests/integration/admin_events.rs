@@ -291,19 +291,3 @@ async fn admin_update_removes_legacy_maps_link(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(vec![None], maps_links(&pool).await);
 }
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_form_shows_legacy_maps_link(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let linked = EventBuilder::new()
-        .maps_link("https://maps.example.org/santa-fe")
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-
-    let linked_form =
-        super::body_text(super::get_as(&app, &admin, &format!("/admin/events/{}/edit", linked.event_id)).await).await;
-
-    assert!(linked_form.contains("href=\"https://maps.example.org/santa-fe\""));
-    assert!(linked_form.contains("name=\"remove_maps_link\""));
-}

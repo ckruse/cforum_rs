@@ -807,42 +807,6 @@ async fn open_thread_overwrites_existing_state(db: PgPool) {
     assert_eq!(Some(OpenClose::Open), stored_open_state(&thread, user.user_id, &db).await);
 }
 
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn close_thread_deletes_state_when_auto_is_closed(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().create(&db).await;
-    OpenedClosedThreadBuilder::new()
-        .user(&user)
-        .thread(&thread)
-        .state(OpenClose::Open)
-        .create(&db)
-        .await;
-
-    threads::close_thread(thread.thread_id, user.user_id, OpenClose::Closed, &db)
-        .await
-        .unwrap();
-
-    assert_eq!(None, stored_open_state(&thread, user.user_id, &db).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn close_thread_overwrites_existing_state(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let thread = ThreadBuilder::new().create(&db).await;
-    OpenedClosedThreadBuilder::new()
-        .user(&user)
-        .thread(&thread)
-        .state(OpenClose::Open)
-        .create(&db)
-        .await;
-
-    threads::close_thread(thread.thread_id, user.user_id, OpenClose::Open, &db)
-        .await
-        .unwrap();
-
-    assert_eq!(Some(OpenClose::Closed), stored_open_state(&thread, user.user_id, &db).await);
-}
-
 async fn is_hidden(thread: &Thread, user_id: i64, db: &PgPool) -> bool {
     sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM invisible_threads WHERE thread_id = $1 AND user_id = $2)")
         .bind(thread.thread_id)

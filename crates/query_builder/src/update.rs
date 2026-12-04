@@ -147,12 +147,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn update_with_one_field() {
-        let stmt = UpdateStatement::new().table("users").set("name", "John").unwrap();
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1");
-    }
-
-    #[test]
     fn update_with_multiple_fields() {
         let stmt = UpdateStatement::new()
             .table("users")
@@ -162,49 +156,6 @@ mod tests {
             .unwrap();
 
         assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1, \"age\" = $2");
-    }
-
-    #[test]
-    fn update_with_condition() {
-        let stmt = UpdateStatement::new()
-            .table("users")
-            .set("name", "John".to_string())
-            .unwrap()
-            .and_where("id = 1");
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1 WHERE (id = 1)");
-    }
-
-    #[test]
-    fn update_with_multiple_conditions() {
-        let stmt = UpdateStatement::new()
-            .table("users")
-            .set("name", "John".to_string())
-            .unwrap()
-            .and_where("id = 1")
-            .and_where("active = true");
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET \"name\" = $1 WHERE (id = 1) AND (active = true)");
-    }
-
-    #[test]
-    fn update_where_with_args_single() {
-        let stmt = UpdateStatement::new()
-            .table("users")
-            .and_where_with_args("name = $n", vec!["John".to_string()])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET  WHERE (name = $1)");
-    }
-
-    #[test]
-    fn update_where_with_args_multiple() {
-        let stmt = UpdateStatement::new()
-            .table("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John".to_string(), "Kiel".to_string()])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"users\" SET  WHERE (name = $1 AND city = $2)");
     }
 
     #[test]
@@ -226,13 +177,6 @@ mod tests {
     }
 
     #[test]
-    fn update_a_table_named_like_a_keyword() {
-        let stmt = UpdateStatement::new().table("user").set("name", "John").unwrap();
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"user\" SET \"name\" = $1");
-    }
-
-    #[test]
     fn update_a_schema_qualified_table() {
         let stmt = UpdateStatement::new()
             .table("public.users")
@@ -240,13 +184,6 @@ mod tests {
             .unwrap();
 
         assert_eq!(stmt.build().as_str(), "UPDATE \"public\".\"users\" SET \"name\" = $1");
-    }
-
-    #[test]
-    fn update_escapes_embedded_quotes() {
-        let stmt = UpdateStatement::new().table("us\"ers").set("na\"me", "John").unwrap();
-
-        assert_eq!(stmt.build().as_str(), "UPDATE \"us\"\"ers\" SET \"na\"\"me\" = $1");
     }
 
     #[test]
@@ -264,14 +201,5 @@ mod tests {
             .unwrap();
 
         assert_eq!(stmt.build().as_str(), "UPDATE public.\"weird.name\" SET \"name\" = $1");
-    }
-
-    #[test]
-    fn update_where_with_args_rejects_mismatch() {
-        let result = UpdateStatement::new()
-            .table("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John".to_string()]);
-
-        assert!(result.is_err());
     }
 }

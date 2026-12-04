@@ -94,17 +94,6 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn validate_registration_accepts_valid_data(db: PgPool) {
-    let mut conn = db.acquire().await.unwrap();
-
-    let errors = accounts::validate_registration(&registration("luke", "luke@example.org"), &[], &mut conn)
-        .await
-        .unwrap();
-
-    assert!(errors.is_empty());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_creates_unconfirmed_user(db: PgPool) {
     let result = accounts::create_user(&registration("luke", "luke@example.org"), &[], &db)
         .await

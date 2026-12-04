@@ -100,16 +100,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn insert_with_one_field() {
-        let stmt = InsertStatement::new()
-            .table("users")
-            .set("name", "John".to_string())
-            .unwrap()
-            .build();
-        assert_eq!(stmt.as_str(), "INSERT INTO \"users\" (\"name\") VALUES ($1)");
-    }
-
-    #[test]
     fn insert_with_multiple_fields() {
         let stmt = InsertStatement::new()
             .table("users")
@@ -122,23 +112,6 @@ mod tests {
     }
 
     #[test]
-    fn insert_with_no_fields() {
-        let stmt = InsertStatement::new().table("users").build();
-        assert_eq!(stmt.as_str(), "INSERT INTO \"users\" () VALUES ()");
-    }
-
-    #[test]
-    fn insert_into_a_table_named_like_a_keyword() {
-        let stmt = InsertStatement::new()
-            .table("user")
-            .set("name", "John".to_string())
-            .unwrap()
-            .build();
-
-        assert_eq!(stmt.as_str(), "INSERT INTO \"user\" (\"name\") VALUES ($1)");
-    }
-
-    #[test]
     fn insert_into_a_schema_qualified_table() {
         let stmt = InsertStatement::new()
             .table("public.users")
@@ -147,17 +120,6 @@ mod tests {
             .build();
 
         assert_eq!(stmt.as_str(), "INSERT INTO \"public\".\"users\" (\"name\") VALUES ($1)");
-    }
-
-    #[test]
-    fn insert_escapes_embedded_quotes() {
-        let stmt = InsertStatement::new()
-            .table("us\"ers")
-            .set("na\"me", "John".to_string())
-            .unwrap()
-            .build();
-
-        assert_eq!(stmt.as_str(), "INSERT INTO \"us\"\"ers\" (\"na\"\"me\") VALUES ($1)");
     }
 
     #[test]

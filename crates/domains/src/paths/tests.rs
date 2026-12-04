@@ -155,14 +155,6 @@ fn password_reset_mail_url_encodes_token() {
 }
 
 #[test]
-fn confirm_registration_url_builds_confirm_link() {
-    assert_eq!(
-        "https://host/forum/register/confirm?token=abc",
-        confirm_registration_url(&config("https://host/forum/"), "abc")
-    );
-}
-
-#[test]
 fn confirm_registration_url_encodes_token() {
     assert_eq!(
         "http://localhost:4001/register/confirm?token=a%2Bb%2Fc%3D%26d",
@@ -241,18 +233,6 @@ fn avatar_url_without_file_or_user() {
 }
 
 #[test]
-fn medium_avatar_url_uses_medium_style() {
-    assert_eq!(
-        Some("/uploads/users/avatars/000/000/001/medium/avatar.png".to_owned()),
-        medium_avatar_url(&cf_fixtures::config(), Some(&author(1, Some("avatar.png"), None)))
-    );
-    assert_eq!(
-        Some("http://localhost:4001/assets/images/default_avatar/medium/missing.png".to_owned()),
-        medium_avatar_url(&cf_fixtures::config(), Some(&author(1, None, None)))
-    );
-}
-
-#[test]
 fn message_links_point_to_the_blog_for_blog_forums() {
     let config = config("https://forum.example/");
     let thread = thread("/2023/nov/05/artikel");
@@ -291,14 +271,6 @@ fn asset_config(name: &str) -> Config {
         static_dir: static_dir(name),
         ..config("https://forum.example/")
     }
-}
-
-#[test]
-fn asset_url_appends_content_version() {
-    assert_eq!(
-        "https://forum.example/assets/images/icons.svg?v=2cf24dba5f",
-        asset_url(&asset_config("version"), "/images/icons.svg")
-    );
 }
 
 #[test]

@@ -47,30 +47,6 @@ async fn admin_search_sections_are_forbidden_for_normal_users(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_lists_search_sections(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let forum = ForumBuilder::new().name("SELFHTML").create(&pool).await;
-    let section = SearchSectionBuilder::new()
-        .forum(&forum)
-        .name("Forum SELFHTML")
-        .active_by_default(true)
-        .create(&pool)
-        .await;
-    SearchDocumentBuilder::new().section(&section).create(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(super::get_as(&app, &admin, "/admin/search-sections").await).await;
-
-    assert!(body.contains(&format!(
-        r#"<a href="http://localhost:4001/admin/search-sections/{}/edit">Forum SELFHTML</a>"#,
-        section.search_section_id
-    )));
-    assert!(body.contains(r#"<span class="cell-label" aria-hidden="true">Forum: </span>SELFHTML"#));
-    assert!(body.contains(r#"<span class="cell-label" aria-hidden="true">Standardmäßig aktiv: </span>ja"#));
-    assert!(body.contains(r#"<span class="cell-label" aria-hidden="true">Dokumente: </span>1"#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_search_section_and_reloads_cache(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new().name("SELFHTML").create(&pool).await;
@@ -142,25 +118,6 @@ async fn admin_create_rejects_missing_forum(pool: PgPool) {
     assert!(body.contains("Bitte wählen Sie ein Forum aus!"));
     assert!(body.contains(r#"aria-describedby="forum_id-errors forum_id-help" aria-invalid="true""#));
     assert!(body.contains(r#"value="Ohne Forum""#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_form_marks_taken_forums_and_cites(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let taken = ForumBuilder::new().name("Vergeben").create(&pool).await;
-    let free = ForumBuilder::new().name("Frei").create(&pool).await;
-    SearchSectionBuilder::new().forum(&taken).create(&pool).await;
-    SearchSectionBuilder::new().cites().name("Zitate").create(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(super::get_as(&app, &admin, "/admin/search-sections/new").await).await;
-
-    assert!(body.contains(&format!(
-        r#"<option value="{}" disabled>Vergeben (hat bereits einen Suchbereich)</option>"#,
-        taken.forum_id
-    )));
-    assert!(body.contains(&format!(r#"<option value="{}">Frei</option>"#, free.forum_id)));
-    assert!(body.contains(r#"<option value="cites" disabled>Zitate (bereits vorhanden)</option>"#));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

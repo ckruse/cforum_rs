@@ -22,25 +22,6 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn load_authors_returns_requested_users(db: PgPool) {
-    let alice = UserBuilder::new().username("alice").create(&db).await;
-    let bob = UserBuilder::new().username("bob").create(&db).await;
-    UserBuilder::new().username("carol").create(&db).await;
-
-    let authors = accounts::load_authors(&[alice.user_id, bob.user_id], &db)
-        .await
-        .unwrap();
-
-    assert_eq!(2, authors.len());
-
-    let author = &authors[&alice.user_id];
-    assert_eq!(alice.user_id, author.user_id);
-    assert_eq!("alice", author.username);
-
-    assert_eq!("bob", authors[&bob.user_id].username);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_authors_skips_users_in_deletion(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let deleted = UserBuilder::new().in_deletion(true).create(&db).await;

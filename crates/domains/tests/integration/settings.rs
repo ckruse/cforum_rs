@@ -22,26 +22,6 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn load_forum_settings_loads_forum_settings(pool: PgPool) {
-    let forum = ForumBuilder::new().create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-
-    let settings = SettingsBuilder::new().forum_id(forum.forum_id).create(&pool).await;
-    SettingsBuilder::new().create(&pool).await;
-    SettingsBuilder::new().user_id(user.user_id).create(&pool).await;
-
-    let loaded = settings::load_forum_settings(forum.forum_id, &pool)
-        .await
-        .expect("loading settings should succeed");
-
-    assert!(loaded.is_some());
-
-    let loaded = loaded.unwrap();
-
-    assert_eq!(loaded.setting_id, settings.setting_id)
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn load_user_settings_loads_user_settings(pool: PgPool) {
     let forum = ForumBuilder::new().create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;

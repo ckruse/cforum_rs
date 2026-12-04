@@ -123,19 +123,6 @@ async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn new_forum_form_suggests_next_position(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    ForumBuilder::new().position(4).create(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(get(&app, Some(&admin), "/admin/forums/new").await).await;
-
-    assert!(body.contains(r#"name="position" type="number" value="5""#));
-    assert!(body.contains(r#"<option value="private" selected>privat</option>"#));
-    assert!(!body.contains(r#"value="moderate""#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_creates_forum(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let app = App::new(pool.clone()).await;

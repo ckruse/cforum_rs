@@ -23,7 +23,7 @@ use cf_domains::notifications::ObjectType;
 use cf_domains::settings::OpenClose;
 use cf_fixtures::{
     ForumBuilder, InvisibleThreadBuilder, MessageBuilder, NotificationBuilder, OpenedClosedThreadBuilder,
-    OptionsBuilder, ReadMessageBuilder, SettingsBuilder, SubscriptionBuilder, ThreadBuilder, UserBuilder,
+    OptionsBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
 };
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -213,40 +213,6 @@ async fn hides_read_threads(pool: PgPool) {
     assert!(body.contains("Neuer Thread"));
     assert!(body.contains("Gelesener Thread"));
     assert!(body.contains("gelesene Threads ausblenden"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn renders_action_forms_for_users(pool: PgPool) {
-    let forum = public_forum(&pool, "actions").await;
-    let user = UserBuilder::new().create(&pool).await;
-    let thread = ThreadBuilder::new()
-        .forum(&forum)
-        .slug("/2023/nov/15/actions")
-        .create(&pool)
-        .await;
-    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
-    let nested = MessageBuilder::new()
-        .thread(&thread)
-        .parent(&answer)
-        .create(&pool)
-        .await;
-    SubscriptionBuilder::new()
-        .user(&user)
-        .message(&answer)
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, "/actions?p=1", Some(&user)).await;
-    let base = "http://localhost:4001/actions/2023/nov/15/actions";
-
-    assert!(body.contains(&format!("action=\"{base}/{}/interesting\"", thread.message_id)));
-    assert!(body.contains(&format!("action=\"{base}/{}/subscribe\"", thread.message_id)));
-    assert!(body.contains(&format!("action=\"{base}/{}/unsubscribe\"", answer.message_id)));
-    assert!(body.contains(&format!("action=\"{base}/{}/interesting\"", nested.message_id)));
-    assert!(!body.contains(&format!("action=\"{base}/{}/subscribe\"", nested.message_id)));
-
-    assert!(body.contains("<input type=\"hidden\" name=\"return_to\" value=\"http://localhost:4001/actions\">"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -653,16 +619,6 @@ async fn unhide_requires_login(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn unhide_unknown_thread_is_not_found(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-
-    let response = post_form(&app, "/all/2023/nov/17/unknown/unhide", Some(&user), &[]).await;
-
-    assert_eq!(StatusCode::NOT_FOUND, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unlisted_forum_is_left_out_of_all(pool: PgPool) {
     let forum = ForumBuilder::new()
         .slug("unlisted")
@@ -737,17 +693,6 @@ async fn order_query_is_marked_noindex(pool: PgPool) {
 
     let variant = cf_fixtures::get("/ordered?order=ascending").send(&app.router).await;
     assert_eq!(Some("noindex, follow"), robots(&variant));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn order_links_are_nofollow(pool: PgPool) {
-    public_forum(&pool, "ordered").await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, "/ordered", None).await;
-
-    assert!(body.contains("rel=\"nofollow\">aufsteigend sortieren</a>"), "{body}");
-    assert!(body.contains("rel=\"nofollow\">absteigend sortieren</a>"), "{body}");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

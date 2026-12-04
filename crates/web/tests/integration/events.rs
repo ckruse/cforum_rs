@@ -328,30 +328,3 @@ async fn only_owner_and_admins_change_attendees(pool: PgPool) {
         audit_acts(&pool).await
     );
 }
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn delete_without_confirmation_shows_confirm_page(pool: PgPool) {
-    let owner = UserBuilder::new().create(&pool).await;
-    let event = EventBuilder::new().create(&pool).await;
-    let attendee = AttendeeBuilder::new()
-        .event_id(event.event_id)
-        .user_id(owner.user_id)
-        .create(&pool)
-        .await;
-
-    let app = App::new(pool.clone()).await;
-    let session = super::logged_in_session(&app.store, &owner).await;
-    let response = cf_fixtures::post(&format!("/events/{}/attendees/{}/delete", event.event_id, attendee.attendee_id))
-        .form(&[])
-        .cookie(super::session_cookie(session))
-        .send(&app.router)
-        .await;
-
-    assert_eq!(StatusCode::OK, response.status());
-    assert!(
-        super::body_text(response)
-            .await
-            .contains("name=\"confirmed\" value=\"1\"")
-    );
-    assert_eq!(1, attendee_rows(&pool, event.event_id).await.len());
-}

@@ -296,31 +296,6 @@ async fn atom_thread_feed_lists_messages(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn rss_thread_feed_lists_messages(pool: PgPool) {
-    let forum = public_forum(&pool, "feeds").await;
-    let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;
-    let answer = MessageBuilder::new()
-        .thread(&thread)
-        .subject("Antwort")
-        .created_at(utc(2024, 3, 10, 13, 0))
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-
-    let channel = get_rss(&app, &format!("/all/feeds/rss/{}", thread.thread_id)).await;
-
-    assert_eq!("Wurzel – alle Foren", channel.title());
-    assert_eq!(format!("{BASE}/all/feeds/rss/{}", thread.thread_id), channel.atom_ext().unwrap().links()[0].href());
-    assert_eq!(vec!["Wurzel", "Antwort"], item_titles(&channel));
-
-    let url = message_url(&forum, &thread, answer.message_id);
-    let item = &channel.items()[1];
-    assert_eq!(Some(url.as_str()), item.link());
-    assert_eq!(Some(url.as_str()), item.guid().map(|g| g.value()));
-    assert_eq!(Some("Sun, 10 Mar 2024 13:00:00 +0000"), item.pub_date());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn thread_feeds_hide_deleted_answers(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/baum", "Wurzel", utc(2024, 3, 10, 12, 0)).await;

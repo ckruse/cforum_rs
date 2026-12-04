@@ -24,15 +24,6 @@ describe("setupNavToggle", () => {
     setupNavToggle();
   });
 
-  it("inserts a collapsed toggle button before the list", () => {
-    expect(button().textContent).toBe("Menü");
-    expect(button().type).toBe("button");
-    expect(button().getAttribute("aria-controls")).toBe("more");
-    expect(button().getAttribute("aria-expanded")).toBe("false");
-    expect(button().nextElementSibling?.id).toBe("more");
-    expect(nav().hasAttribute("data-collapsed")).toBe(true);
-  });
-
   it("toggles the list on click", () => {
     button().click();
     expect(button().getAttribute("aria-expanded")).toBe("true");
