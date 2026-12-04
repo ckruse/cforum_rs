@@ -50,7 +50,12 @@ pub async fn messages_for_tag(
     per_page: i64,
     db: &mut PgConnection,
 ) -> Result<Option<MessagePage>, CoreError> {
-    let total = tag.num_messages;
+    let total: i64 = tagged_messages(tag.tag_id, vis)?
+        .select("COUNT(*)")
+        .into_query_scalar()
+        .fetch_one(&mut *db)
+        .await?;
+
     let pages = ((total + per_page - 1) / per_page).max(1);
 
     if page < 1 || page > pages {
