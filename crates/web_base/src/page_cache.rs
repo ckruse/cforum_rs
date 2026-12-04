@@ -57,6 +57,8 @@ pub enum PageKind {
     BlogFeed,
     BlogArchiveMonth,
     BlogArticle,
+    Help,
+    Stats,
     Other,
 }
 
@@ -83,6 +85,7 @@ impl PageKind {
         let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
 
         match segments.as_slice() {
+            ["help"] => return PageKind::Help,
             ["tags"] => return PageKind::Tags,
             ["tags", "new"] => return PageKind::Other,
             ["tags", slug] if !slug.is_empty() => return PageKind::Tag,
@@ -106,6 +109,7 @@ impl PageKind {
         match rest {
             [] | [""] => PageKind::ThreadList,
             ["unanswered"] => PageKind::Unanswered,
+            ["stats"] => PageKind::Stats,
             ["feeds", "atom" | "rss"] => PageKind::Feed,
             ["feeds", "atom" | "rss", id] if is_number(id) => PageKind::ThreadFeed,
             ["archive"] => PageKind::ArchiveYears,
@@ -134,6 +138,8 @@ impl PageKind {
             | PageKind::ThreadFeed
             | PageKind::ArchiveYears
             | PageKind::ArchiveMonths
+            | PageKind::Help
+            | PageKind::Stats
             | PageKind::Other => DimSet::EMPTY,
         }
     }
