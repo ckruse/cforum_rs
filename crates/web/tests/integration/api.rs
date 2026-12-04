@@ -151,6 +151,33 @@ async fn uploaded_images_are_stored_and_delivered(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn uploaded_svgs_are_delivered_sandboxed(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::post("/api/images")
+        .multipart("image", "bild.svg", br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#)
+        .send(&app.router)
+        .await;
+    let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
+    let path = body["location"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("http://localhost:4001")
+        .unwrap()
+        .to_owned();
+
+    let image = cf_fixtures::get(&path).send(&app.router).await;
+
+    assert_eq!("image/svg+xml", image.headers()["content-type"]);
+    assert!(
+        image.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .starts_with("sandbox")
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn uploads_must_be_images(pool: PgPool) {
     let app = App::new(pool).await;
 
