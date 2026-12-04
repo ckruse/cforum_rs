@@ -332,10 +332,12 @@ pub fn message_link(config: &Config, forum: Option<&Forum>, thread: &Thread, mes
 
 pub fn thumbnail_url(config: &Config, message: &Message) -> Option<String> {
     let file = message.thumbnail.as_deref().filter(|file| !file.is_empty())?;
-    let base = config.thumbnail_url.trim_end_matches('/');
     let file = utf8_percent_encode(file, PATH_SEGMENT);
 
-    Some(format!("{base}/{}/{file}", message.message_id))
+    let mut url = root_url_internal(config, 0);
+    url.push_str(&format!("uploads/thumbnails/{}/{file}", message.message_id));
+
+    Some(url)
 }
 
 pub fn blog_url(config: &Config, forum: &Forum) -> Option<String> {
@@ -440,12 +442,12 @@ fn avatar_style_url(config: &Config, user: Option<&impl HasAvatar>, style: &str)
         return Some(asset_url(config, format!("images/default_avatar/{style}/missing.png")));
     };
 
-    let mut url = format!(
-        "{}/{}/{style}/{}",
-        config.avatar_url.trim_end_matches('/'),
+    let mut url = root_url_internal(config, 0);
+    url.push_str(&format!(
+        "uploads/users/avatars/{}/{style}/{}",
         id_partition(user_id),
         utf8_percent_encode(file_name, PATH_SEGMENT)
-    );
+    ));
 
     if let Some(updated_at) = user.avatar_updated_at() {
         let updated_at = TimeZone::UTC.to_timestamp(updated_at.to_jiff()).ok()?;

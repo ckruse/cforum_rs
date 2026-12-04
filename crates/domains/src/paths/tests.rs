@@ -196,19 +196,16 @@ fn message_url_appends_message_id_and_anchor() {
 
 #[test]
 fn avatar_url_partitions_user_id() {
-    let config = Config {
-        avatar_url: "/uploads/users/avatars/".to_owned(),
-        ..cf_fixtures::config()
-    };
+    let config = cf_fixtures::config();
 
     let updated_at = Timestamp::from_second(1_700_000_000).unwrap();
 
     assert_eq!(
-        Some("/uploads/users/avatars/000/013/352/thumb/avatar.png?1700000000".to_owned()),
+        Some("http://localhost:4001/uploads/users/avatars/000/013/352/thumb/avatar.png?1700000000".to_owned()),
         avatar_url(&config, Some(&author(13352, Some("avatar.png"), Some(updated_at))))
     );
     assert_eq!(
-        Some("/uploads/users/avatars/000/013/352/thumb/avatar.png".to_owned()),
+        Some("http://localhost:4001/uploads/users/avatars/000/013/352/thumb/avatar.png".to_owned()),
         avatar_url(&config, Some(&author(13352, Some("avatar.png"), None)))
     );
 }
@@ -216,7 +213,7 @@ fn avatar_url_partitions_user_id() {
 #[test]
 fn avatar_url_encodes_file_name() {
     assert_eq!(
-        Some("/uploads/users/avatars/000/000/001/thumb/a%20b%23c%25d%C3%A4.png".to_owned()),
+        Some("http://localhost:4001/uploads/users/avatars/000/000/001/thumb/a%20b%23c%25d%C3%A4.png".to_owned()),
         avatar_url(&cf_fixtures::config(), Some(&author(1, Some("a b#c%dä.png"), None)))
     );
 }

@@ -293,7 +293,8 @@ async fn forum_view_marks_weblog_article_and_links_canonical(pool: PgPool) {
     assert!(body.contains(&format!("<link rel=\"canonical\" href=\"{BLOG}/2024/nov/05/post\">")), "{body}");
     assert!(
         body.contains(&format!(
-            "<img src=\"/uploads/thumbnails/{}/bild.png\" class=\"cf-weblog-article-thumbnail\" alt=\"Ein Bild\">",
+            "<img src=\"http://localhost:4001/uploads/thumbnails/{}/bild.png\" class=\"cf-weblog-article-thumbnail\" \
+             alt=\"Ein Bild\">",
             thread.message_id
         )),
         "{body}"
