@@ -215,3 +215,41 @@ async fn resolve_solves_only_once_and_audits(db: PgPool) {
     .unwrap();
     assert_eq!(audits, 1);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn resolve_rejects_closing_archived_threads(db: PgPool) {
+    let thread = ThreadBuilder::new().archived(true).create(&db).await;
+    let message = MessageBuilder::new().thread(&thread).create(&db).await;
+    let user = cf_fixtures::UserBuilder::new().create(&db).await;
+    let session_user = cf_domains::accounts::get_session_user(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    let forum: cf_domains::forums::Forum = sqlx::query_as("SELECT * FROM forums WHERE forum_id = $1")
+        .bind(thread.forum_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let mut conn = db.acquire().await.unwrap();
+
+    let queued = moderation_queue::report(&message, &input("spam", ""), MAX_LENGTH, &mut conn)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let resolution = moderation_queue::ResolveInput {
+        resolution_action: "close".to_owned(),
+        resolution: "erledigt".to_owned(),
+        reason: "none".to_owned(),
+        ..Default::default()
+    };
+    let target = cf_domains::messages::MessageRef {
+        forum: &forum,
+        thread: &thread,
+        message: &message,
+    };
+
+    let result = moderation_queue::resolve(&queued, &resolution, target, &session_user, MAX_LENGTH, &mut conn).await;
+    assert!(matches!(result, Err(CoreError::Forbidden)));
+    assert!(!entry(message.message_id, &db).await.1);
+}

@@ -19,9 +19,10 @@
 use cf_core::CoreError;
 use sqlx::{Connection, PgConnection};
 
-use super::{Message, MessageRef, lock_thread_exclusive, subtree_ids};
+use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
+use crate::threads::lock_open_thread_exclusive;
 use crate::threads::moderation::forbid_archive_for_root;
 
 pub async fn forbid(
@@ -34,7 +35,7 @@ pub async fn forbid(
     let message = target.message;
     let mut tx = db.begin().await?;
 
-    lock_thread_exclusive(target.thread.thread_id, &mut tx).await?;
+    lock_open_thread_exclusive(target.thread.thread_id, &mut tx).await?;
 
     let answer_ids = subtree_ids(message.message_id, &mut tx)
         .await?
@@ -77,6 +78,8 @@ pub async fn forbid(
 pub async fn allow(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {
     let message = target.message;
     let mut tx = db.begin().await?;
+
+    lock_open_thread_exclusive(target.thread.thread_id, &mut tx).await?;
 
     let subtree = subtree_ids(message.message_id, &mut tx).await?;
 

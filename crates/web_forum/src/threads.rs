@@ -576,10 +576,6 @@ pub async fn sticky(
     action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let mut conn = state.pool.acquire().await?;
     moderation::stick(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
@@ -597,10 +593,6 @@ pub async fn unsticky(
     action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let mut conn = state.pool.acquire().await?;
     moderation::unstick(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
@@ -618,10 +610,6 @@ pub async fn no_archive(
     action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let mut conn = state.pool.acquire().await?;
     moderation::forbid_archive(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?
@@ -639,10 +627,6 @@ pub async fn do_archive(
     action: ModerateThreadAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let mut conn = state.pool.acquire().await?;
     moderation::allow_archive(&action.forum, &action.thread, action.user_id, &mut conn)
         .await?

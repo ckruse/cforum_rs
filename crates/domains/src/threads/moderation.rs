@@ -21,7 +21,7 @@ use cf_jobs::EnqueueOpts;
 use jiff::Timestamp;
 use sqlx::{Connection, PgConnection};
 
-use super::{Thread, create};
+use super::{Thread, create, lock_open_thread_exclusive};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::forums::Forum;
@@ -178,6 +178,7 @@ pub async fn split_thread(
     db: &mut PgConnection,
 ) -> Result<(Thread, Effects), CoreError> {
     let mut tx = db.begin().await?;
+    lock_open_thread_exclusive(thread.thread_id, &mut tx).await?;
     lock_thread_messages(thread.thread_id, &mut tx).await?;
 
     let message_ids = subtree_ids(message.message_id, &mut tx).await?;
@@ -308,6 +309,8 @@ async fn update_audited(
     db: &mut PgConnection,
 ) -> Result<Effects, CoreError> {
     let mut tx = db.begin().await?;
+
+    lock_open_thread_exclusive(thread.thread_id, &mut tx).await?;
 
     let updated: Thread = sqlx::query_as(query).bind(thread.thread_id).fetch_one(&mut *tx).await?;
 

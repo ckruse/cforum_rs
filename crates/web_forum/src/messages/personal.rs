@@ -24,7 +24,7 @@ use cf_domains::effects::Effects;
 use cf_domains::notifications::{self, MESSAGE_NOTIFICATION_TYPES};
 use cf_domains::{AppState, messages};
 use cf_web_base::form::Form;
-use cf_web_base::message_targets::{MessageAction, RemoveAction};
+use cf_web_base::message_targets::{MessageAction, OpenMessageAction, OpenRemoveAction, RemoveAction};
 
 use crate::error::WebError;
 use crate::middlewares::auth::CurrentUser;
@@ -34,11 +34,7 @@ use crate::thread_queries::list_forum_ids;
 use crate::{helpers, paths};
 
 #[debug_handler(state = AppState)]
-pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
+pub async fn subscribe(action: OpenMessageAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     messages::subscribe(action.user_id, action.mid, &action.pool).await?;
 
     action
@@ -47,11 +43,7 @@ pub async fn subscribe(action: MessageAction, Form(params): Form<ReturnTo>) -> R
 }
 
 #[debug_handler(state = AppState)]
-pub async fn unsubscribe(action: RemoveAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
+pub async fn unsubscribe(action: OpenRemoveAction, Form(params): Form<ReturnTo>) -> Result<Response, WebError> {
     messages::unsubscribe(action.user_id, action.mid, &action.pool).await?;
 
     action
@@ -80,13 +72,9 @@ pub async fn boring(action: RemoveAction, Form(params): Form<ReturnTo>) -> Resul
 #[debug_handler(state = AppState)]
 pub async fn unread(
     State(state): State<AppState>,
-    action: MessageAction,
+    action: OpenMessageAction,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if action.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     messages::mark_message_unread(action.mid, action.user_id, &action.pool).await?;
     Effects::new().counts_changed(action.user_id).apply(&state).await;
 

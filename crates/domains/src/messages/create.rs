@@ -27,7 +27,7 @@ use sqlx::types::Json;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::jobs::{IndexMessageImagesJob, NotifyNewMessageJob};
-use super::{Message, MessageRef, lock_open_thread};
+use super::{Message, MessageRef};
 use crate::auditing::{self, Act};
 use crate::badges::NewMessageBadgeDistributorJob;
 use crate::effects::Effects;
@@ -36,7 +36,7 @@ use crate::search::IndexMessageJob;
 use crate::settings::{Autosubscribe, Options};
 use crate::slug::slugify;
 use crate::tags::{self, ResolvedTags};
-use crate::threads::Thread;
+use crate::threads::{Thread, lock_open_thread};
 
 const SPAM: &str = "Das sieht nach Spam aus.";
 const URL_SCHEME: &str = "Die Adresse muss mit http:// oder https:// beginnen.";

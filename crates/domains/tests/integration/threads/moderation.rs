@@ -224,6 +224,25 @@ async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn split_thread_rejects_archived_threads(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let forum = ForumBuilder::new().slug("self").create(&db).await;
+    let thread = ThreadBuilder::new().forum(&forum).archived(true).create(&db).await;
+    let root: Message = sqlx::query_as("SELECT * FROM messages WHERE message_id = $1")
+        .bind(thread.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let split = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let result =
+        moderation::split_thread(&thread, &split, "Neues Thema", &forum, &forum, moderator.user_id, &mut conn).await;
+
+    assert!(matches!(result, Err(CoreError::Forbidden)));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn split_thread_copies_ancestor_subscriptions(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let a = UserBuilder::new().create(&db).await;

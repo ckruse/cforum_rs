@@ -20,11 +20,12 @@ use cf_core::CoreError;
 use sqlx::{Connection, PgConnection};
 
 use super::jobs::IndexMessageImagesJob;
-use super::{Message, MessageRef, lock_thread_exclusive, subtree_ids};
+use super::{Message, MessageRef, subtree_ids};
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
 use crate::notifications::MESSAGE_NOTIFICATION_TYPES;
 use crate::search::IndexMessageJob;
+use crate::threads::lock_thread_exclusive;
 use crate::threads::moderation::forbid_archive_for_root;
 
 pub async fn delete(
