@@ -17,6 +17,7 @@
  */
 
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -93,31 +94,70 @@ pub enum Affected {
 pub struct Live {
     sender: broadcast::Sender<Arc<LiveEvent>>,
     access_generation: Arc<AtomicU64>,
-    online: Arc<Mutex<HashMap<i64, usize>>>,
+    online: Counter<i64>,
+    connections: Counter<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Counter<K>(Arc<Mutex<HashMap<K, usize>>>);
+
+impl<K: Eq + Hash + Clone> Counter<K> {
+    fn increment(&self, key: K) -> CounterGuard<K> {
+        *lock(&self.0).entry(key.clone()).or_default() += 1;
+        self.guard(key)
+    }
+
+    fn try_increment(&self, key: K, max: usize) -> Option<CounterGuard<K>> {
+        let mut counts = lock(&self.0);
+        let count = counts.get(&key).copied().unwrap_or(0);
+
+        if count >= max {
+            return None;
+        }
+
+        counts.insert(key.clone(), count + 1);
+        drop(counts);
+
+        Some(self.guard(key))
+    }
+
+    fn guard(&self, key: K) -> CounterGuard<K> {
+        CounterGuard {
+            key,
+            counts: self.0.clone(),
+        }
+    }
+
+    fn contains(&self, key: &K) -> bool {
+        lock(&self.0).contains_key(key)
+    }
 }
 
 #[derive(Debug)]
-pub struct PresenceGuard {
-    user_id: i64,
-    online: Arc<Mutex<HashMap<i64, usize>>>,
+pub struct CounterGuard<K: Eq + Hash> {
+    key: K,
+    counts: Arc<Mutex<HashMap<K, usize>>>,
 }
 
-impl Drop for PresenceGuard {
-    fn drop(&mut self) {
-        let mut online = lock(&self.online);
+pub type PresenceGuard = CounterGuard<i64>;
+pub type ConnectionGuard = CounterGuard<String>;
 
-        if let Some(count) = online.get_mut(&self.user_id) {
+impl<K: Eq + Hash> Drop for CounterGuard<K> {
+    fn drop(&mut self) {
+        let mut counts = lock(&self.counts);
+
+        if let Some(count) = counts.get_mut(&self.key) {
             *count = count.saturating_sub(1);
 
             if *count == 0 {
-                online.remove(&self.user_id);
+                counts.remove(&self.key);
             }
         }
     }
 }
 
-fn lock(online: &Mutex<HashMap<i64, usize>>) -> MutexGuard<'_, HashMap<i64, usize>> {
-    online.lock().unwrap_or_else(PoisonError::into_inner)
+fn lock<K>(counts: &Mutex<HashMap<K, usize>>) -> MutexGuard<'_, HashMap<K, usize>> {
+    counts.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Default for Live {
@@ -127,7 +167,8 @@ impl Default for Live {
         Self {
             sender,
             access_generation: Arc::new(AtomicU64::new(0)),
-            online: Arc::new(Mutex::new(HashMap::new())),
+            online: Counter::default(),
+            connections: Counter::default(),
         }
     }
 }
@@ -155,16 +196,15 @@ impl Live {
     }
 
     pub fn connect(&self, user_id: i64) -> PresenceGuard {
-        *lock(&self.online).entry(user_id).or_default() += 1;
+        self.online.increment(user_id)
+    }
 
-        PresenceGuard {
-            user_id,
-            online: self.online.clone(),
-        }
+    pub fn try_connect_ip(&self, key: &str, max: usize) -> Option<ConnectionGuard> {
+        self.connections.try_increment(key.to_owned(), max)
     }
 
     pub fn is_online(&self, user_id: i64) -> bool {
-        lock(&self.online).contains_key(&user_id)
+        self.online.contains(&user_id)
     }
 }
 

@@ -321,3 +321,17 @@ fn presence_counts_every_connection() {
     drop(second);
     assert!(!live.is_online(1));
 }
+
+#[test]
+fn ip_connections_are_capped() {
+    let live = Live::new();
+
+    let first = live.try_connect_ip("192.0.2.1", 2);
+    let _second = live.try_connect_ip("192.0.2.1", 2);
+
+    assert!(live.try_connect_ip("192.0.2.1", 2).is_none());
+    assert!(live.try_connect_ip("192.0.2.2", 2).is_some());
+
+    drop(first);
+    assert!(live.try_connect_ip("192.0.2.1", 2).is_some());
+}
