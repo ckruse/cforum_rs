@@ -120,7 +120,9 @@ async fn sections(state: &AppState, ctx: &Ctx, user: &User) -> Result<Sections, 
     Ok(Sections {
         personal: messages > 0,
         seo: session_user.as_ref().is_some_and(|u| u.has_badge(BadgeType::SeoProfi)),
-        moderator: session_user.as_ref().is_some_and(|u| u.moderates_any_forum()),
+        moderator: session_user
+            .as_ref()
+            .is_some_and(|u| u.moderates_any_forum(&state.forums())),
     })
 }
 

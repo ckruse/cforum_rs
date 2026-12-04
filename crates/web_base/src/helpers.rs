@@ -96,7 +96,7 @@ pub async fn hit_flag_limit(state: &AppState, ctx: &Ctx, ip: IpAddr) -> Result<(
 
 async fn hit_limit(ctx: &Ctx, ip: IpAddr, by_user: &RateLimiter, by_ip: &RateLimiter) -> Result<(), Duration> {
     match ctx.current_user.as_deref() {
-        Some(user) if user.moderates_any_forum() => Ok(()),
+        Some(_) if !ctx.moderated_forums.is_empty() => Ok(()),
         Some(user) => by_user.hit(&user.user_id.to_string()).await,
         None => by_ip.hit(&ip_key(ip)).await,
     }
