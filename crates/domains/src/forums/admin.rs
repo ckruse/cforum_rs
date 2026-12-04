@@ -100,9 +100,14 @@ pub async fn list_admin_forums(db: impl PgExecutor<'_>) -> Result<Vec<AdminListe
             f.type AS "type: ForumType",
             f.in_deletion,
             f.host,
-            (SELECT COUNT(*) FROM threads t WHERE t.forum_id = f.forum_id) AS "threads!",
-            (SELECT COUNT(*) FROM messages m WHERE m.forum_id = f.forum_id) AS "messages!"
+            COALESCE(s.threads, 0) AS "threads!",
+            COALESCE(s.messages, 0) AS "messages!"
         FROM forums f
+        LEFT JOIN (
+            SELECT forum_id, SUM(threads)::bigint AS threads, SUM(messages)::bigint AS messages
+            FROM forum_stats
+            GROUP BY forum_id
+        ) s ON s.forum_id = f.forum_id
         ORDER BY f.position, f.forum_id
         "#
     )
