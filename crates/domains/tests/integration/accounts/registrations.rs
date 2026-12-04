@@ -71,6 +71,7 @@ async fn validate_registration_reports_field_errors(db: PgPool) {
     let cases = [
         ("username", "", "luke@example.org", "Bitte geben Sie einen Benutzernamen an!"),
         ("username", "ab", "luke@example.org", "Der Benutzername muss mindestens 3 Zeichen lang sein!"),
+        ("username", "ab ", "luke@example.org", "Der Benutzername muss mindestens 3 Zeichen lang sein!"),
         (
             "username",
             long_username.as_str(),
