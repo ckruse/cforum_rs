@@ -242,20 +242,7 @@ pub async fn change_password(
         return Ok(None);
     };
 
-    let is_correct = if user.encrypted_password.is_empty() {
-        let _ = authentication::check_password(&data.old_password, &authentication::DUMMY_HASH).await;
-        false
-    } else {
-        match authentication::check_password(&data.old_password, &user.encrypted_password).await {
-            Ok(is_correct) => is_correct,
-            Err(e) => {
-                tracing::error!(user_id, error = %e, "could not verify password hash");
-                false
-            }
-        }
-    };
-
-    if !is_correct {
+    if !authentication::password_matches(&user, &data.old_password).await {
         tokio::time::sleep_until(deadline).await;
 
         let mut errors = FieldErrors::new();
