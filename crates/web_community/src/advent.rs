@@ -21,7 +21,7 @@ use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::extract::{Path, State};
 use axum::response::IntoResponse;
-use cf_domains::{AppState, advent};
+use cf_domains::{AppState, advent, paths as domain_paths};
 
 use crate::error::WebError;
 use crate::middlewares::context::Ctx;
@@ -61,7 +61,9 @@ pub async fn show(
     ctx: Ctx,
     Path(year): Path<String>,
 ) -> Result<impl IntoResponse, WebError> {
-    let year = parse_year(&year).ok_or(WebError::NotFound)?;
+    let year = domain_paths::parse_year(&year)
+        .filter(|y| *y >= 1)
+        .ok_or(WebError::NotFound)?;
     let days = advent::list_days(year as i32, &state.pool).await?;
 
     if days.is_empty() {
@@ -76,14 +78,4 @@ pub async fn show(
         year,
         days,
     })
-}
-
-fn parse_year(value: &str) -> Option<i16> {
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-
-    let year: i16 = value.parse().ok()?;
-
-    if (1..=9999).contains(&year) { Some(year) } else { None }
 }
