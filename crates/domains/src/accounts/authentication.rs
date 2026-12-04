@@ -30,7 +30,7 @@ use super::User;
 pub const MIN_FAILED_LOGIN_DURATION: Duration = Duration::from_millis(500);
 static MAX_PARALLEL_HASHING: Semaphore = Semaphore::const_new(4);
 
-pub(super) static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
+static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
     Argon2::default()
         .hash_password(b"dummy-password")
         .expect("failed to create dummy password hash")
@@ -55,7 +55,7 @@ where
     .map_err(|e| CoreError::General(e.to_string()))
 }
 
-pub(super) async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
+async fn check_password(password: &str, hash: &str) -> Result<bool, CoreError> {
     let password = password.to_owned();
     let hash = hash.to_owned();
 
@@ -87,25 +87,29 @@ pub(super) async fn hash_password(password: &str) -> Result<String, CoreError> {
     .map_err(|e| CoreError::General(e.to_string()))?
 }
 
-async fn verify_user(user: Option<User>, password: &str, db: &PgPool) -> Result<User, CoreError> {
-    let user = match user {
-        Some(user) if user.has_password() => user,
-        _ => {
-            let _ = check_password(password, &DUMMY_HASH).await;
-            return Err(CoreError::AuthenticationFailed);
-        }
-    };
+pub(super) async fn password_matches(user: &User, password: &str) -> bool {
+    if !user.has_password() {
+        let _ = check_password(password, &DUMMY_HASH).await;
+        return false;
+    }
 
-    let is_correct = match check_password(password, &user.encrypted_password).await {
+    match check_password(password, &user.encrypted_password).await {
         Ok(is_correct) => is_correct,
         Err(e) => {
             tracing::error!(user_id = user.user_id, error = %e, "could not verify password hash");
             let _ = check_password(password, &DUMMY_HASH).await;
             false
         }
+    }
+}
+
+async fn verify_user(user: Option<User>, password: &str, db: &PgPool) -> Result<User, CoreError> {
+    let Some(user) = user else {
+        let _ = check_password(password, &DUMMY_HASH).await;
+        return Err(CoreError::AuthenticationFailed);
     };
 
-    if !is_correct {
+    if !password_matches(&user, password).await {
         return Err(CoreError::AuthenticationFailed);
     }
 
