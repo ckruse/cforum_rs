@@ -43,7 +43,7 @@
     <fieldset id="{{ field_id("permissions") }}" class="cf-admin-group-permissions{% if !error_list("permissions").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("permissions", "permissions") }}>
       <legend>Forenrechte{{ form_fields::legend_errors("permissions") }}</legend>
 
-      <p class="help" id="permissions-help">Gruppenrechte ergänzen das Standard-Recht des Forums.</p>
+      <p class="help" id="permissions-help">Gruppenrechte erweitern die Rechte des Forums für Gäste und angemeldete Benutzer. Jedes Forum kann nur einmal vorkommen; ein höheres Recht schließt die niedrigeren ein.</p>
       <ul class="cf-admin-group-rows" data-group-rows="permissions">
         {%- for row in data.permissions %}
         {{ rows_fields::permission_row(loop.index.to_string(), row) }}

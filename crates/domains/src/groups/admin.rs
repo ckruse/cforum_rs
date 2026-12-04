@@ -21,7 +21,7 @@ use cf_core::validations::{self, FieldErrors};
 use jiff_sqlx::DateTime;
 use sqlx::{Connection, PgConnection, PgExecutor};
 
-use super::{Group, Permission, PermissionType};
+use super::{AccessLevel, Group, Permission};
 use crate::accounts::HasAvatar;
 use crate::auditing::{self, Act};
 use crate::effects::Effects;
@@ -151,11 +151,11 @@ pub async fn list_group_permissions(group_id: i64, db: impl PgExecutor<'_>) -> R
     sqlx::query_as!(
         Permission,
         r#"
-        SELECT p.forum_group_permission_id, p.group_id, p.forum_id, p.permission AS "permission: PermissionType"
+        SELECT p.forum_group_permission_id, p.group_id, p.forum_id, p.permission AS "permission: AccessLevel"
         FROM forums_groups_permissions p
         INNER JOIN forums f USING (forum_id)
         WHERE p.group_id = $1
-        ORDER BY f.position, f.forum_id, p.permission
+        ORDER BY f.position, f.forum_id
         "#,
         group_id
     )
@@ -243,14 +243,17 @@ async fn validate<'a>(
             continue;
         };
 
-        let Some(permission) = PermissionType::group_from_str(row.permission.trim()) else {
+        let Some(permission) = AccessLevel::group_from_str(row.permission.trim()) else {
             errors.add("permissions", "Bitte wählen Sie für jedes Forum ein gültiges Recht aus!");
             continue;
         };
 
-        if !pairs.contains(&(forum_id, permission)) {
-            pairs.push((forum_id, permission));
+        if pairs.iter().any(|(id, _)| *id == forum_id) {
+            errors.add("permissions", "Jedes Forum darf nur einmal vorkommen!");
+            continue;
         }
+
+        pairs.push((forum_id, permission));
     }
 
     errors.into_result()?;
