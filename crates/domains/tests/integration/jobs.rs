@@ -87,7 +87,6 @@ async fn sends_reset_mail_with_link(pool: PgPool) {
         .map(|found| found.user_id);
     assert_eq!(Some(user.user_id), found);
 
-
     assert_eq!("luke@example.org", sent[0].to_email);
     assert_eq!("luke", sent[0].to_name);
     assert_eq!("Ihr Link um das Passwort zurückzusetzen", sent[0].subject);
