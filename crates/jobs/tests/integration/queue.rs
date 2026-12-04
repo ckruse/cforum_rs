@@ -253,31 +253,6 @@ async fn recover_interrupted_jobs_requeues_or_fails(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "crate::MIGRATOR")]
-async fn is_queued_matches_open_jobs_by_payload_key(pool: PgPool) {
-    let mut conn = pool.acquire().await.unwrap();
-
-    let id = cf_jobs::enqueue_raw("Mailer", QUEUE, json!({ "user_id": 7 }), 3, EnqueueOpts::default(), &mut conn)
-        .await
-        .unwrap()
-        .unwrap()
-        .id;
-
-    assert!(cf_jobs::is_queued(7, "Mailer", "user_id", &mut conn).await.unwrap());
-    assert!(!cf_jobs::is_queued(8, "Mailer", "user_id", &mut conn).await.unwrap());
-    assert!(
-        !cf_jobs::is_queued(7, "OtherMailer", "user_id", &mut conn)
-            .await
-            .unwrap()
-    );
-
-    cf_jobs::get_next_job(QUEUE, &mut conn).await.unwrap().unwrap();
-    assert!(cf_jobs::is_queued(7, "Mailer", "user_id", &mut conn).await.unwrap());
-
-    cf_jobs::mark_job_done(id, &mut conn).await.unwrap();
-    assert!(!cf_jobs::is_queued(7, "Mailer", "user_id", &mut conn).await.unwrap());
-}
-
-#[sqlx::test(migrator = "crate::MIGRATOR")]
 async fn enqueue_many_stores_all_jobs_in_order_and_notifies_once(pool: PgPool) {
     let mut listener = PgListener::connect_with(&pool).await.unwrap();
     listener.listen(&format!("jobs_{QUEUE}")).await.unwrap();

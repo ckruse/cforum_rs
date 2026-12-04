@@ -23,9 +23,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::broadcast;
 
-use crate::forums::Forum;
-use crate::threads::Thread;
-
 const CAPACITY: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,15 +203,5 @@ impl Live {
 
     pub fn is_online(&self, user_id: i64) -> bool {
         self.online.contains(&user_id)
-    }
-}
-
-impl LiveEvent {
-    pub fn thread_changed(forum: &Forum, thread: &Thread) -> Self {
-        LiveEvent::ThreadChanged {
-            forum_id: forum.forum_id,
-            thread_id: thread.thread_id,
-            revalidate: false,
-        }
     }
 }
