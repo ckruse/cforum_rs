@@ -19,9 +19,10 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
-use cf_domains::forums::{self, Forum};
+use cf_domains::forums::{self, Forum, ForumStatsJob};
 use cf_domains::groups::PermissionType;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -103,6 +104,11 @@ async fn admin_forums_list_orders_by_position_with_counts(pool: PgPool) {
     let thread = ThreadBuilder::new().forum(&second).create(&pool).await;
     MessageBuilder::new().thread(&thread).create(&pool).await;
     let app = App::new(pool.clone()).await;
+
+    ForumStatsJob
+        .execute(app.state.clone(), &cf_fixtures::job_model::<ForumStatsJob>())
+        .await
+        .unwrap();
 
     let response = get(&app, Some(&admin), "/admin/forums").await;
 
