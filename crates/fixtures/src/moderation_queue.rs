@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_domains::accounts::User;
 use cf_domains::messages::Message;
 use sqlx::{Acquire, Postgres};
 
@@ -28,6 +29,7 @@ pub struct ModerationQueueEntryBuilder {
     reported: i32,
     cleared: bool,
     resolution_action: Option<String>,
+    closer_id: Option<i64>,
     closer_name: Option<String>,
 }
 
@@ -39,6 +41,7 @@ impl Default for ModerationQueueEntryBuilder {
             reported: 1,
             cleared: false,
             resolution_action: None,
+            closer_id: None,
             closer_name: None,
         }
     }
@@ -84,6 +87,12 @@ impl ModerationQueueEntryBuilder {
         self
     }
 
+    pub fn closer(mut self, closer: &User) -> Self {
+        self.closer_id = Some(closer.user_id);
+        self.closer_name = Some(closer.username.clone());
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> i64
     where
         A: Acquire<'a, Database = Postgres>,
@@ -103,6 +112,7 @@ impl ModerationQueueEntryBuilder {
             .and_then(|q| q.set("reported", self.reported))
             .and_then(|q| q.set("cleared", self.cleared))
             .and_then(|q| q.set("resolution_action", self.resolution_action))
+            .and_then(|q| q.set("closer_id", self.closer_id))
             .and_then(|q| q.set("closer_name", self.closer_name))
             .and_then(|q| q.set("created_at", now))
             .and_then(|q| q.set("updated_at", now))

@@ -28,7 +28,9 @@ use cf_core::config::Config;
 use cf_domains::AppState;
 use cf_domains::accounts::User;
 use cf_domains::badges::BadgeType;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, UserBuilder};
+use cf_domains::forums::Forum;
+use cf_domains::groups::PermissionType;
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, UserBuilder};
 use cf_web::{DynSessionStore, MokaStore};
 use sqlx::PgPool;
 use tower_cookies::cookie::time::{Duration, OffsetDateTime};
@@ -191,6 +193,15 @@ pub async fn moderator(pool: &PgPool) -> User {
     BadgeUserBuilder::new().user(&user).badge(&badge).create(pool).await;
 
     user
+}
+
+pub async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
+    ForumBuilder::new()
+        .slug(slug)
+        .name(format!("Forum {slug}"))
+        .standard_permission(PermissionType::Read)
+        .create(pool)
+        .await
 }
 
 pub fn form_cookie(config: &Config, name: &str, age_secs: i64) -> String {

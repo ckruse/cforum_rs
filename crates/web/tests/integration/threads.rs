@@ -18,7 +18,6 @@
 
 use axum::http::StatusCode;
 use cf_domains::accounts::User;
-use cf_domains::forums::Forum;
 use cf_domains::groups::PermissionType;
 use cf_domains::notifications::ObjectType;
 use cf_domains::settings::OpenClose;
@@ -32,22 +31,13 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::{App, robots};
+use super::{App, public_forum, robots};
 
 fn hours_ago(hours: i64) -> DateTime {
     (Timestamp::now() - SignedDuration::from_hours(hours))
         .to_zoned_datetime(TimeZone::UTC)
         .datetime()
         .into()
-}
-
-async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
-    ForumBuilder::new()
-        .slug(slug)
-        .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
-        .create(pool)
-        .await
 }
 
 async fn get_body(app: &App, path: &str, user: Option<&User>) -> String {

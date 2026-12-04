@@ -929,22 +929,20 @@ async fn archive_range_with_view_all_includes_deleted_threads_only_in_listed_for
         .created_at(jiff::civil::date(2022, 6, 1).at(12, 0, 0, 0))
         .create(&db)
         .await;
-    let moderated_deleted = ThreadBuilder::new()
+
+    ThreadBuilder::new()
         .forum(&moderated)
         .created_at(jiff::civil::date(2021, 3, 1).at(12, 0, 0, 0))
-        .create(&db)
-        .await;
-    let other_deleted = ThreadBuilder::new()
-        .forum(&other)
-        .created_at(jiff::civil::date(2020, 1, 1).at(12, 0, 0, 0))
+        .message(MessageBuilder::new().deleted(true))
         .create(&db)
         .await;
 
-    sqlx::query("UPDATE threads SET deleted = true WHERE thread_id = ANY($1)")
-        .bind(vec![moderated_deleted.thread_id, other_deleted.thread_id])
-        .execute(&db)
-        .await
-        .unwrap();
+    ThreadBuilder::new()
+        .forum(&other)
+        .created_at(jiff::civil::date(2020, 1, 1).at(12, 0, 0, 0))
+        .message(MessageBuilder::new().deleted(true))
+        .create(&db)
+        .await;
 
     let vis = Visibility {
         view_all_forum_ids: vec![moderated.forum_id],

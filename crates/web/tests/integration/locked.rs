@@ -20,23 +20,13 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
-use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, public_forum};
 
 const NOTICE: &str = "cf-lock-notice";
-
-async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
-    ForumBuilder::new()
-        .slug(slug)
-        .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
-        .create(pool)
-        .await
-}
 
 async fn lock(pool: &PgPool, forum: Option<&Forum>) {
     let mut settings = SettingsBuilder::new().options(OptionsBuilder::new().locked(Some(true)).build());

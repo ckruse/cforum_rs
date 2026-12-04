@@ -248,14 +248,20 @@ async fn index_links_closer_of_solved_entries(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
     let closer = UserBuilder::new().username("Rolf").create(&pool).await;
-    let (message, _) = flagged(&pool, &own, "Gelöster Fall", true).await;
+    let thread = ThreadBuilder::new().forum(&own).create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Gelöster Fall")
+        .create(&pool)
+        .await;
 
-    sqlx::query("UPDATE moderation_queue SET closer_id = $1, closer_name = 'Rolf' WHERE message_id = $2")
-        .bind(closer.user_id)
-        .bind(message.message_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    ModerationQueueEntryBuilder::new()
+        .message(&message)
+        .cleared(true)
+        .resolution_action("manual")
+        .closer(&closer)
+        .create(&pool)
+        .await;
 
     let app = App::new(pool).await;
     let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;

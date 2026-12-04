@@ -37,7 +37,7 @@ use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use tokio::sync::broadcast;
 
-use super::{App, robots, x_cache};
+use super::{App, public_forum, robots, x_cache};
 
 const SLUG: &str = "/2024/nov/17/show";
 const UUID: &str = "5f0c9a7e-1b2d-4c3e-8f4a-6b7c8d9e0f1a";
@@ -47,15 +47,6 @@ async fn writable_forum(pool: &PgPool, slug: &str) -> Forum {
         .slug(slug)
         .name(format!("Forum {slug}"))
         .standard_permission(PermissionType::Write)
-        .create(pool)
-        .await
-}
-
-async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
-    ForumBuilder::new()
-        .slug(slug)
-        .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
         .create(pool)
         .await
 }
