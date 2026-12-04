@@ -32,14 +32,24 @@
     <fieldset>
       <legend>Rechte und Status</legend>
 
-      <div class="cf-cgroup{% if !error_list("standard_permission").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("standard_permission") }}">Standard-Recht{{ form_fields::field_errors("standard_permission") }}</label>
-        <select id="{{ field_id("standard_permission") }}" name="standard_permission" required{{ form_fields::described("standard_permission", "permission") }}>
+      <div class="cf-cgroup{% if !error_list("guest_access").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("guest_access") }}">Rechte für Gäste{{ form_fields::field_errors("guest_access") }}</label>
+        <select id="{{ field_id("guest_access") }}" name="guest_access" required{{ form_fields::described("guest_access", "permission") }}>
           {%- for choice in permissions %}
-          <option value="{{ choice.value }}"{% if data.standard_permission == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          <option value="{{ choice.value }}"{% if data.guest_access == choice.value %} selected{% endif %}>{{ choice.label }}</option>
           {%- endfor %}
         </select>
-        <span class="help" id="standard_permission-help">Gilt für alle Besucher; Gruppenrechte können zusätzlich Rechte vergeben. „angemeldete Benutzer“ heißt: Nicht angemeldete Besucher sehen das Forum nicht.</span>
+        <span class="help" id="guest_access-help">Gilt für nicht angemeldete Besucher. Ein höheres Recht schließt die niedrigeren ein.</span>
+      </div>
+
+      <div class="cf-cgroup{% if !error_list("user_access").is_empty() %} has-error{% endif %}">
+        <label for="{{ field_id("user_access") }}">Rechte für angemeldete Benutzer{{ form_fields::field_errors("user_access") }}</label>
+        <select id="{{ field_id("user_access") }}" name="user_access" required{{ form_fields::described("user_access", "permission") }}>
+          {%- for choice in permissions %}
+          <option value="{{ choice.value }}"{% if data.user_access == choice.value %} selected{% endif %}>{{ choice.label }}</option>
+          {%- endfor %}
+        </select>
+        <span class="help" id="user_access-help">Mindestens so viel wie für Gäste. Gruppenrechte können zusätzlich Rechte vergeben.</span>
       </div>
 
       {{ form_fields::checkbox("active", "Forum ist aktiv (neue Beiträge möglich)", active, "true", "false") }}

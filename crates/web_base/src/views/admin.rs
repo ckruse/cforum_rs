@@ -22,7 +22,7 @@ use cf_domains::accounts::{AdminColumn, NewProfile};
 use cf_domains::auditing::AuditEntry;
 use cf_domains::events::{AdminEventColumn, Event};
 use cf_domains::forums::ForumType;
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::paths as domain_paths;
 use cf_domains::redirections::AdminRedirectionColumn;
 use cf_domains::search::sections::SectionType;
@@ -150,15 +150,13 @@ pub fn audit_rows(ctx: &Ctx, entries: &[AuditEntry]) -> Vec<AuditRow> {
         .collect()
 }
 
-pub fn permission_label(permission: PermissionType) -> &'static str {
+pub fn permission_label(permission: AccessLevel) -> &'static str {
     match permission {
-        PermissionType::Private => "privat",
-        PermissionType::Read => "lesen",
-        PermissionType::Answer => "antworten",
-        PermissionType::Write => "schreiben",
-        PermissionType::KnownRead => "angemeldete Benutzer: lesen",
-        PermissionType::KnownWrite => "angemeldete Benutzer: schreiben",
-        PermissionType::Moderate => "moderieren",
+        AccessLevel::None => "keine",
+        AccessLevel::Read => "lesen",
+        AccessLevel::Answer => "antworten",
+        AccessLevel::Write => "neue Threads",
+        AccessLevel::Moderate => "moderieren",
     }
 }
 

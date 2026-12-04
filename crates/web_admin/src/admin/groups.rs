@@ -27,7 +27,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::Forum;
-use cf_domains::groups::{self, AdminListedGroup, Group, GroupData, GroupMember, PermissionRow, PermissionType};
+use cf_domains::groups::{self, AccessLevel, AdminListedGroup, Group, GroupData, GroupMember, PermissionRow};
 use cf_domains::{AppState, paths as domain_paths};
 use cf_web_base::form::Form;
 use serde::Deserialize;
@@ -148,7 +148,7 @@ impl FormTpl {
             None => ("Neue Gruppe".to_owned(), domain_paths::admin_groups_url(&ctx.config)),
         };
 
-        let permissions = PermissionType::GROUP
+        let permissions = AccessLevel::GROUP
             .into_iter()
             .map(|permission| Choice {
                 value: permission.as_str(),

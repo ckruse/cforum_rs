@@ -24,7 +24,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::{DeleteForumJob, Forum, ForumType};
 use crate::auditing::{self, Act};
-use crate::groups::PermissionType;
+use crate::groups::AccessLevel;
 use crate::slug;
 
 pub const RESERVED_SLUGS: &[&str] = &[
@@ -73,7 +73,8 @@ pub struct AdminListedForum {
     pub slug: String,
     pub short_name: String,
     pub name: String,
-    pub standard_permission: PermissionType,
+    pub guest_access: AccessLevel,
+    pub user_access: AccessLevel,
     pub position: i32,
     pub active: bool,
     pub visible: bool,
@@ -93,7 +94,8 @@ pub async fn list_admin_forums(db: impl PgExecutor<'_>) -> Result<Vec<AdminListe
             f.slug,
             f.short_name,
             f.name,
-            f.standard_permission AS "standard_permission: PermissionType",
+            f.guest_access AS "guest_access: AccessLevel",
+            f.user_access AS "user_access: AccessLevel",
             f.position,
             f.active,
             f.visible,
@@ -152,7 +154,8 @@ pub struct ForumData {
     pub name: String,
     pub description: String,
     pub keywords: String,
-    pub standard_permission: String,
+    pub guest_access: String,
+    pub user_access: String,
     pub forum_type: String,
     pub host: String,
     pub position: String,
@@ -168,7 +171,8 @@ impl ForumData {
             name: forum.name.clone(),
             description: forum.description.clone().unwrap_or_default(),
             keywords: forum.keywords.clone().unwrap_or_default(),
-            standard_permission: forum.standard_permission.as_str().to_owned(),
+            guest_access: forum.guest_access.as_str().to_owned(),
+            user_access: forum.user_access.as_str().to_owned(),
             forum_type: forum.r#type.as_str().to_owned(),
             host: forum.host.clone().unwrap_or_default(),
             position: forum.position.to_string(),
@@ -184,7 +188,8 @@ struct ValidForum<'a> {
     name: &'a str,
     description: &'a str,
     keywords: Option<&'a str>,
-    standard_permission: PermissionType,
+    guest_access: AccessLevel,
+    user_access: AccessLevel,
     forum_type: ForumType,
     host: Option<String>,
     position: i32,
@@ -352,10 +357,22 @@ async fn validate<'a>(
         }
     }
 
-    let standard_permission = PermissionType::standard_from_str(data.standard_permission.trim());
+    let guest_access = AccessLevel::forum_from_str(data.guest_access.trim());
 
-    if standard_permission.is_none() {
-        errors.add("standard_permission", "Bitte wählen Sie ein gültiges Standard-Recht aus!");
+    if guest_access.is_none() {
+        errors.add("guest_access", "Bitte wählen Sie ein gültiges Recht für Gäste aus!");
+    }
+
+    let user_access = AccessLevel::forum_from_str(data.user_access.trim());
+
+    if user_access.is_none() {
+        errors.add("user_access", "Bitte wählen Sie ein gültiges Recht für angemeldete Benutzer aus!");
+    }
+
+    if let (Some(guest), Some(user)) = (guest_access, user_access)
+        && user < guest
+    {
+        errors.add("user_access", "Angemeldete Benutzer dürfen nicht weniger Rechte haben als Gäste!");
     }
 
     let forum_type = ForumType::parse(data.forum_type.trim());
@@ -381,7 +398,8 @@ async fn validate<'a>(
         return Err(CoreError::Validation(errors));
     }
 
-    let (Some(standard_permission), Some(forum_type), Some(position)) = (standard_permission, forum_type, position)
+    let (Some(guest_access), Some(user_access), Some(forum_type), Some(position)) =
+        (guest_access, user_access, forum_type, position)
     else {
         return Err(CoreError::Validation(errors));
     };
@@ -392,7 +410,8 @@ async fn validate<'a>(
         name,
         description,
         keywords: if keywords.is_empty() { None } else { Some(keywords) },
-        standard_permission,
+        guest_access,
+        user_access,
         forum_type,
         host: if host.is_empty() { None } else { Some(host) },
         position,
@@ -427,9 +446,9 @@ pub async fn create_forum(
         Forum,
         r#"
         INSERT INTO forums
-            (slug, short_name, name, description, keywords, standard_permission, type, host, position, active,
-             visible, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+            (slug, short_name, name, description, keywords, guest_access, user_access, type, host, position,
+             active, visible, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING *
         "#,
         valid.slug,
@@ -437,7 +456,8 @@ pub async fn create_forum(
         valid.name,
         valid.description,
         valid.keywords,
-        valid.standard_permission as PermissionType,
+        valid.guest_access as AccessLevel,
+        valid.user_access as AccessLevel,
         valid.forum_type as ForumType,
         valid.host,
         valid.position,
@@ -485,14 +505,15 @@ pub async fn update_forum(
             name = $3,
             description = $4,
             keywords = $5,
-            standard_permission = $6,
-            type = $7,
-            host = $8,
-            position = $9,
-            active = $10,
-            visible = $11,
+            guest_access = $6,
+            user_access = $7,
+            type = $8,
+            host = $9,
+            position = $10,
+            active = $11,
+            visible = $12,
             updated_at = NOW() AT TIME ZONE 'utc'
-        WHERE forum_id = $12
+        WHERE forum_id = $13
         RETURNING *
         "#,
         valid.slug,
@@ -500,7 +521,8 @@ pub async fn update_forum(
         valid.name,
         valid.description,
         valid.keywords,
-        valid.standard_permission as PermissionType,
+        valid.guest_access as AccessLevel,
+        valid.user_access as AccessLevel,
         valid.forum_type as ForumType,
         valid.host,
         valid.position,

@@ -25,7 +25,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::CoreError;
 use cf_core::validations::FieldErrors;
 use cf_domains::forums::{self, AdminListedForum, Forum, ForumData, ForumType};
-use cf_domains::groups::PermissionType;
+use cf_domains::groups::AccessLevel;
 use cf_domains::{AppState, paths as domain_paths};
 use cf_web_base::form::Form;
 use serde::Deserialize;
@@ -55,8 +55,12 @@ struct IndexTpl {
 }
 
 impl IndexTpl {
-    fn permission(&self, forum: &AdminListedForum) -> &'static str {
-        permission_label(forum.standard_permission)
+    fn guest_permission(&self, forum: &AdminListedForum) -> &'static str {
+        permission_label(forum.guest_access)
+    }
+
+    fn user_permission(&self, forum: &AdminListedForum) -> &'static str {
+        permission_label(forum.user_access)
     }
 
     fn kind(&self, forum: &AdminListedForum) -> &'static str {
@@ -104,7 +108,9 @@ pub struct ForumForm {
     #[serde(default)]
     keywords: String,
     #[serde(default)]
-    standard_permission: String,
+    guest_access: String,
+    #[serde(default)]
+    user_access: String,
     #[serde(default)]
     forum_type: String,
     #[serde(default)]
@@ -131,7 +137,8 @@ impl From<ForumForm> for ForumData {
             name: form.name,
             description: form.description,
             keywords: form.keywords,
-            standard_permission: form.standard_permission,
+            guest_access: form.guest_access,
+            user_access: form.user_access,
             forum_type: form.forum_type,
             host: form.host,
             position: form.position,
@@ -139,13 +146,14 @@ impl From<ForumForm> for ForumData {
     }
 }
 
-const FIELDS: [(&str, &str); 9] = [
+const FIELDS: [(&str, &str); 10] = [
     ("name", "Name"),
     ("short_name", "Kurzname"),
     ("slug", "Slug"),
     ("description", "Beschreibung"),
     ("keywords", "Schlüsselwörter"),
-    ("standard_permission", "Standard-Recht"),
+    ("guest_access", "Rechte für Gäste"),
+    ("user_access", "Rechte für angemeldete Benutzer"),
     ("forum_type", "Art"),
     ("host", "Host"),
     ("position", "Position"),
@@ -183,7 +191,7 @@ impl FormTpl {
             None => ("Neues Forum".to_owned(), domain_paths::admin_forums_url(&ctx.config)),
         };
 
-        let permissions = PermissionType::STANDARD
+        let permissions = AccessLevel::FORUM
             .into_iter()
             .map(|permission| Choice {
                 value: permission.as_str(),
@@ -260,7 +268,8 @@ pub async fn new(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<Re
     let position = forums::next_position(&state.pool).await?;
 
     let data = ForumData {
-        standard_permission: PermissionType::Private.as_str().to_owned(),
+        guest_access: AccessLevel::None.as_str().to_owned(),
+        user_access: AccessLevel::None.as_str().to_owned(),
         forum_type: ForumType::Forum.as_str().to_owned(),
         position: position.to_string(),
         active: true,

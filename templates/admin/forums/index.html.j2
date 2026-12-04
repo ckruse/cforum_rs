@@ -16,7 +16,7 @@
           <th scope="col" role="columnheader">Name</th>
           <th scope="col" role="columnheader">Slug</th>
           <th scope="col" role="columnheader">Host</th>
-          <th scope="col" role="columnheader">Standard-Recht</th>
+          <th scope="col" role="columnheader">Rechte</th>
           <th scope="col" role="columnheader">Zustand</th>
           <th scope="col" role="columnheader" class="numeric">Position</th>
           <th scope="col" role="columnheader" class="numeric">Threads</th>
@@ -34,7 +34,7 @@
           </th>
           <td role="cell" class="slug"><span class="cell-label" aria-hidden="true">Slug: </span><code>{{ forum.slug }}</code></td>
           <td role="cell" class="host">{% if let Some(host) = forum.host %}<span class="cell-label" aria-hidden="true">Host: </span><code>{{ host }}</code>{% endif %}</td>
-          <td role="cell"><span class="cell-label" aria-hidden="true">Standard-Recht: </span>{{ permission(forum) }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Rechte: </span>Gäste: {{ guest_permission(forum) }}, Angemeldete: {{ user_permission(forum) }}</td>
           <td role="cell"><span class="cell-label" aria-hidden="true">Zustand: </span>
             {%- if forum.in_deletion %}<span class="cf-admin-warning">wird gelöscht</span>
             {%- else %}
