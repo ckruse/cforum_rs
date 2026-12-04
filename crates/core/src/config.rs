@@ -88,7 +88,6 @@ pub struct Config {
     pub avatar_url: String,
     pub thumbnail_url: String,
     pub static_dir: PathBuf,
-    pub uploads_dir: PathBuf,
     pub media_dir: PathBuf,
     pub avatar_dir: PathBuf,
     pub thumbnail_dir: PathBuf,
@@ -118,7 +117,6 @@ impl std::fmt::Debug for Config {
             .field("avatar_url", &self.avatar_url)
             .field("thumbnail_url", &self.thumbnail_url)
             .field("static_dir", &self.static_dir)
-            .field("uploads_dir", &self.uploads_dir)
             .field("media_dir", &self.media_dir)
             .field("avatar_dir", &self.avatar_dir)
             .field("thumbnail_dir", &self.thumbnail_dir)
@@ -250,7 +248,6 @@ pub fn from_env() -> Result<Config, ConfigError> {
         thumbnail_dir: env::var_os("THUMBNAIL_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| uploads_dir.join("thumbnails")),
-        uploads_dir,
         cookie_key,
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")
             .map(PathBuf::from)

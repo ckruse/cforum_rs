@@ -259,6 +259,10 @@ async fn avatars_are_converted_and_removed(pool: PgPool) {
     assert_eq!((medium.width(), medium.height()), (100, 100));
     assert!(dir.join("thumb").join(&file_name).exists());
 
+    let url = format!("/uploads/users/avatars/000/000/{:03}/medium/{file_name}", user.user_id);
+    let response = cf_fixtures::get(&url).send(&app.router).await;
+    assert_eq!(StatusCode::OK, response.status());
+
     let session = super::logged_in_session(&app.store, &user).await;
     let response = cf_fixtures::post(&format!("/users/{}/avatar/delete", user.user_id))
         .cookie(super::session_cookie(session))
