@@ -144,6 +144,8 @@ async fn tag_listing_respects_visibility(db: PgPool) {
         .map(|tagged| tagged.message.message_id)
         .collect::<Vec<_>>();
     assert_eq!(vec![visible.message_id], ids);
+    assert_eq!(1, page.total);
+    assert_eq!(1, page.pages);
 
     let related = tags::related_tags(css.tag_id, &vis, 10, &mut conn).await.unwrap();
     let related = related
