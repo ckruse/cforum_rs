@@ -27,7 +27,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use cf_domains::accounts::ContextCount;
-use cf_domains::live::{Affected, LiveEvent};
+use cf_domains::live::{Affected, ConnectionGuard, LiveEvent};
 use cf_domains::rate_limit::ip_key;
 use cf_domains::{AppState, accounts};
 use serde::Deserialize;
@@ -47,6 +47,7 @@ const PING_INTERVAL: Duration = Duration::from_secs(30);
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_FRAME_SIZE: usize = 4096;
 const MAX_THREADS: usize = 20;
+const MAX_CONNECTIONS_PER_IP: usize = 20;
 const COUNTS_DELAY_MS: std::ops::RangeInclusive<u64> = 2000..=5000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -353,11 +354,17 @@ pub async fn socket(
         return StatusCode::FORBIDDEN.into_response();
     }
 
+    let limit_key = ip_key(ip);
+
+    let Some(slot) = state.live.try_connect_ip(&limit_key, MAX_CONNECTIONS_PER_IP) else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+
     match ws {
         Ok(ws) => ws
             .max_frame_size(MAX_FRAME_SIZE)
             .max_message_size(MAX_FRAME_SIZE)
-            .on_upgrade(move |socket| run(state, ctx, ip_key(ip), socket)),
+            .on_upgrade(move |socket| run(state, ctx, limit_key, slot, socket)),
         Err(rejection) => rejection.into_response(),
     }
 }
@@ -381,7 +388,7 @@ async fn sleep_until_pending(deadline: Option<Instant>) {
     }
 }
 
-async fn run(state: AppState, ctx: Ctx, limit_key: String, socket: WebSocket) {
+async fn run(state: AppState, ctx: Ctx, limit_key: String, _slot: ConnectionGuard, socket: WebSocket) {
     let mut events = state.live.subscribe();
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut awaiting_pong = false;
