@@ -244,13 +244,7 @@ async fn change_requires_login(pool: PgPool) {
     for (label, request) in requests {
         let response = request.send(&app.router).await;
 
-        assert_eq!(StatusCode::SEE_OTHER, response.status(), "{label}");
-        assert_eq!(Some(ROOT), super::location(&response), "{label}");
-        assert_eq!(
-            Some(json!("Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")),
-            super::flash(&app.store, &response).await,
-            "{label}"
-        );
+        assert_eq!(StatusCode::FORBIDDEN, response.status(), "{label}");
     }
 }
 

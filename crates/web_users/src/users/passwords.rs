@@ -31,6 +31,7 @@ use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::WebError;
+use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
@@ -254,21 +255,13 @@ impl Change {
 }
 
 #[debug_handler]
-pub async fn show_change(session: Session, ctx: Ctx) -> Result<Response, WebError> {
-    if ctx.current_user.is_none() {
-        session
-            .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
-            .await?;
-
-        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
-    }
-
-    Ok(Change {
+pub async fn show_change(_: CurrentUser, ctx: Ctx) -> Response {
+    Change {
         ctx,
         title: "Passwort ändern",
         errors: FieldErrors::new(),
     }
-    .into_response())
+    .into_response()
 }
 
 #[derive(Deserialize)]
@@ -293,20 +286,13 @@ pub async fn change(
     State(state): State<AppState>,
     session: Session,
     cookies: Cookies,
+    CurrentUser(user): CurrentUser,
     ctx: Ctx,
     Form(data): Form<ChangeData>,
 ) -> Result<Response, WebError> {
-    let Some(user_id) = ctx.current_user.as_ref().map(|user| user.user_id) else {
-        session
-            .insert("flash", "Sie müssen eingeloggt sein, um dieses Feature zu nutzen!")
-            .await?;
-
-        return Ok(Redirect::to(&paths::root_url(&ctx)).into_response());
-    };
-
     let data: accounts::PasswordChange = data.into();
 
-    match accounts::change_password(user_id, &data, &state.pool).await {
+    match accounts::change_password(user.user_id, &data, &state.pool).await {
         Ok(Some((session_version, effects))) => {
             effects.apply(&state).await;
 
@@ -317,7 +303,7 @@ pub async fn change(
             if signed.get("remember_me").is_some() {
                 let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * VALID_DAYS);
 
-                match accounts::create_auth_token(user_id, expires, &state.pool).await {
+                match accounts::create_auth_token(user.user_id, expires, &state.pool).await {
                     Ok(token) => {
                         signed.add(build_cookie(token, &ctx.config, VALID_DAYS));
                     }
