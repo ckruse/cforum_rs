@@ -88,6 +88,10 @@ async fn marks_only_current_forum_and_redirects_back(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some(return_to), super::location(&response));
+    assert_eq!(
+        Some(serde_json::json!("Alle Beiträge wurden als gelesen markiert.")),
+        super::flash(&app.store, &response).await
+    );
     assert_eq!(vec![html_thread.message_id], read_ids(&pool, &user).await);
 }
 
