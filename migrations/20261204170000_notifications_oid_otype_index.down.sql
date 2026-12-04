@@ -1,0 +1,1 @@
+DROP INDEX notifications_oid_otype_idx;
