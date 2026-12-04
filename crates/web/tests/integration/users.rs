@@ -17,25 +17,15 @@
  */
 
 use axum::http::StatusCode;
-use cf_domains::forums::Forum;
-use cf_domains::groups::PermissionType;
 use cf_fixtures::{
-    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, OptionsBuilder, ScoreBuilder, SettingsBuilder,
-    ThreadBuilder, UserBuilder, VoteBuilder,
+    BadgeBuilder, BadgeUserBuilder, MessageBuilder, OptionsBuilder, ScoreBuilder, SettingsBuilder, ThreadBuilder,
+    UserBuilder, VoteBuilder,
 };
 use jiff::civil::date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::{App, robots};
-
-async fn public_forum(pool: &PgPool) -> Forum {
-    ForumBuilder::new()
-        .slug("profile")
-        .standard_permission(PermissionType::Read)
-        .create(pool)
-        .await
-}
+use super::{App, public_forum, robots};
 
 async fn upvote(pool: &PgPool, voter_id: i64, message_id: i64, author_id: i64) {
     let vote_id = VoteBuilder::new()
@@ -142,7 +132,7 @@ async fn show_reveals_email_only_to_the_owner(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let fresh = UserBuilder::new().create(&pool).await;
     let veteran = UserBuilder::new().create(&pool).await;
@@ -188,7 +178,7 @@ async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
 
@@ -223,7 +213,7 @@ async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_lists_negative_scores_and_badges(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let message = MessageBuilder::new()
@@ -268,7 +258,7 @@ async fn show_lists_negative_scores_and_badges(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn messages_lists_visible_messages_of_the_user(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
 
@@ -300,7 +290,7 @@ async fn messages_lists_visible_messages_of_the_user(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn scores_hides_negative_points_from_others(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let user = UserBuilder::new().create(&pool).await;
     let voter = UserBuilder::new().create(&pool).await;
@@ -332,7 +322,7 @@ async fn scores_hides_negative_points_from_others(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn votes_are_only_visible_to_the_voter(pool: PgPool) {
-    let forum = public_forum(&pool).await;
+    let forum = public_forum(&pool, "profile").await;
     let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
     let author = UserBuilder::new().create(&pool).await;
     let voter = UserBuilder::new().create(&pool).await;

@@ -29,21 +29,12 @@ use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::App;
+use super::{App, public_forum};
 
 const BASE: &str = "http://localhost:4001";
 
 fn utc(year: i16, month: i8, day: i8, hour: i8, minute: i8) -> DateTime {
     date(year, month, day).at(hour, minute, 0, 0).into()
-}
-
-async fn public_forum(pool: &PgPool, slug: &str) -> Forum {
-    ForumBuilder::new()
-        .slug(slug)
-        .name(format!("Forum {slug}"))
-        .standard_permission(PermissionType::Read)
-        .create(pool)
-        .await
 }
 
 async fn private_forum(pool: &PgPool, slug: &str) -> Forum {

@@ -18,7 +18,7 @@
 
 use cf_core::CoreError;
 use cf_domains::moderation_queue::{self, ReportInput};
-use cf_fixtures::{MessageBuilder, ThreadBuilder};
+use cf_fixtures::{MessageBuilder, ModerationQueueEntryBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -130,13 +130,20 @@ async fn list_entries_filters_forums_and_open_state(db: PgPool) {
     let other = MessageBuilder::new().thread(&other_thread).create(&db).await;
     let mut conn = db.acquire().await.unwrap();
 
-    for message in [&open, &solved, &other] {
-        moderation_queue::report(message, &input("spam", ""), MAX_LENGTH, &mut conn)
-            .await
-            .unwrap();
-    }
+    moderation_queue::report(&open, &input("spam", ""), MAX_LENGTH, &mut conn)
+        .await
+        .unwrap();
 
-    clear(solved.message_id, &db).await;
+    ModerationQueueEntryBuilder::new()
+        .message(&solved)
+        .cleared(true)
+        .resolution_action("none")
+        .create(&db)
+        .await;
+
+    moderation_queue::report(&other, &input("spam", ""), MAX_LENGTH, &mut conn)
+        .await
+        .unwrap();
 
     let message_ids = |page: moderation_queue::EntryPage| {
         page.entries
