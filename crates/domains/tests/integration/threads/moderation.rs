@@ -126,8 +126,8 @@ async fn move_thread_moves_messages_and_writes_redirections(db: PgPool) {
     assert_eq!(
         effects,
         Effects::new()
-            .thread_changed(&from, &thread, &[])
-            .thread_changed(&to, &thread, &[])
+            .thread_visibility_changed(&from, &thread, &[])
+            .thread_visibility_changed(&to, &thread, &[])
             .unread_changed(from.forum_id)
             .unread_changed(to.forum_id)
     );
@@ -188,8 +188,8 @@ async fn split_thread_moves_subtree_into_new_thread(db: PgPool) {
     assert_eq!(
         effects,
         Effects::new()
-            .thread_changed(&from, &thread, &split.tags)
-            .thread_changed(&to, &new_thread, &[])
+            .thread_visibility_changed(&from, &thread, &split.tags)
+            .thread_visibility_changed(&to, &new_thread, &[])
             .unread_changed(from.forum_id)
             .unread_changed(to.forum_id)
     );

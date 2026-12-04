@@ -399,7 +399,7 @@ async fn archive_thread(
 
     Ok(Some(
         Effects::new()
-            .thread_changed(forum, &thread, &removed_tags)
+            .thread_visibility_changed(forum, &thread, &removed_tags)
             .unread_changed(forum.forum_id),
     ))
 }

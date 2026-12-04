@@ -94,7 +94,7 @@ pub async fn delete(
     tx.commit().await?;
 
     Ok(Effects::new()
-        .thread_changed(target.forum, target.thread, &[])
+        .thread_visibility_changed(target.forum, target.thread, &[])
         .unread_changed(target.forum.forum_id)
         .counts_changed_for(notified)
         .merge(archive_effects))
@@ -123,6 +123,6 @@ pub async fn restore(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection
     tx.commit().await?;
 
     Ok(Effects::new()
-        .thread_changed(target.forum, target.thread, &[])
+        .thread_visibility_changed(target.forum, target.thread, &[])
         .unread_changed(target.forum.forum_id))
 }

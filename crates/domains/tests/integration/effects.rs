@@ -65,7 +65,7 @@ async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
         .counts_changed(2)
         .message_scored(&forum, &thread, 7, 1, 0)
         .thread_changed(&forum, &thread, &[])
-        .thread_changed(&forum, &thread, &[])
+        .thread_visibility_changed(&forum, &thread, &[])
         .apply(&state)
         .await;
 
@@ -79,6 +79,7 @@ async fn applies_caches_before_events_in_fixed_order(db: PgPool) {
             LiveEvent::ThreadChanged {
                 forum_id: forum.forum_id,
                 thread_id: thread.thread_id,
+                revalidate: true,
             },
             LiveEvent::MessageScored {
                 forum_id: forum.forum_id,
@@ -143,6 +144,7 @@ async fn falls_back_to_invalidating_everything_when_thread_lookup_fails(db: PgPo
         vec![LiveEvent::ThreadChanged {
             forum_id: forum.forum_id,
             thread_id: thread.thread_id,
+            revalidate: false,
         }]
     );
 }
