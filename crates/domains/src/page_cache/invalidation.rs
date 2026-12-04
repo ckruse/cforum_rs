@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use cf_core::CoreError;
+use cf_core::{CoreError, time};
 
 use super::Site;
 use crate::AppState;
@@ -39,7 +39,7 @@ pub(crate) struct ThreadPages {
 impl ThreadPages {
     pub fn new(forum: &Forum, thread: &Thread, removed_tags: &[Tag]) -> Self {
         let archive = if thread.archived {
-            let created_at = thread.created_at.to_jiff();
+            let created_at = time::local(&thread.created_at);
             let month = MONTHS[usize::from(created_at.month().unsigned_abs()) - 1];
             Some((created_at.year(), month))
         } else {
