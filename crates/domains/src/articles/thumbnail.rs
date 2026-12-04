@@ -67,9 +67,12 @@ impl Thumbnail<'_> {
         let target = path(thumbnail_dir, message_id, &self.file_name)
             .ok_or_else(|| CoreError::General("invalid thumbnail path".to_owned()))?;
 
-        write_file(&target, self.bytes)
-            .await
-            .map_err(|error| CoreError::General(error.to_string()))
+        if let Err(error) = write_file(&target, self.bytes).await {
+            remove(thumbnail_dir, message_id, &self.file_name).await;
+            return Err(CoreError::General(error.to_string()));
+        }
+
+        Ok(())
     }
 }
 
