@@ -23,7 +23,7 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
-use super::{Document, relevance, remove_message_documents, sections, upsert_document};
+use super::{Document, relevance, remove_message_documents, remove_other_forum_documents, sections, upsert_document};
 use crate::forums::Forum;
 use crate::messages::{Message, MessageFormat};
 use crate::threads::{Thread, ThreadQuery};
@@ -139,7 +139,8 @@ pub(super) async fn index_message(
         tags: &tags,
     };
 
-    upsert_document(&document, db).await?;
+    upsert_document(&document, &mut *db).await?;
+    remove_other_forum_documents(message.message_id, section_id, db).await?;
 
     Ok(())
 }
