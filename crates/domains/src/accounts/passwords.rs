@@ -45,7 +45,6 @@ pub async fn create_password_reset_token(user_id: i64, db: impl PgExecutor<'_>) 
             user_id = $2
             AND active = true
             AND NOT in_deletion
-            AND (reset_password_sent_at IS NULL OR reset_password_sent_at < NOW() AT TIME ZONE 'utc' - interval '5 minutes')
         "#,
         hashed,
         user_id
@@ -60,11 +59,33 @@ pub async fn create_password_reset_token(user_id: i64, db: impl PgExecutor<'_>) 
     }
 }
 
+pub async fn mark_password_reset_requested(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    let rslt = sqlx::query!(
+        r#"
+        UPDATE users
+        SET
+            reset_password_token = NULL,
+            reset_password_sent_at = NOW() AT TIME ZONE 'utc',
+            updated_at = NOW() AT TIME ZONE 'utc'
+        WHERE
+            user_id = $1
+            AND active = true
+            AND NOT in_deletion
+            AND (reset_password_sent_at IS NULL OR reset_password_sent_at < NOW() AT TIME ZONE 'utc' - interval '5 minutes')
+        "#,
+        user_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(rslt.rows_affected() > 0)
+}
+
 pub async fn request_password_reset(user_id: i64, db: &mut PgConnection) -> Result<(), CoreError> {
     let mut tx = db.begin().await?;
 
-    if let Some(token) = create_password_reset_token(user_id, &mut *tx).await? {
-        cf_jobs::enqueue(ResetPasswordMailerJob { user_id, token }, EnqueueOpts::default(), &mut tx).await?;
+    if mark_password_reset_requested(user_id, &mut *tx).await? {
+        cf_jobs::enqueue(ResetPasswordMailerJob { user_id }, EnqueueOpts::default(), &mut tx).await?;
     }
 
     tx.commit().await?;

@@ -42,33 +42,6 @@ async fn backdate_reset_token(user_id: i64, interval: &str, db: &PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn password_reset_token_is_rate_limited(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-
-    assert!(
-        accounts::create_password_reset_token(user.user_id, &db)
-            .await
-            .unwrap()
-            .is_some()
-    );
-    assert!(
-        accounts::create_password_reset_token(user.user_id, &db)
-            .await
-            .unwrap()
-            .is_none()
-    );
-
-    backdate_reset_token(user.user_id, "6 minutes", &db).await;
-
-    assert!(
-        accounts::create_password_reset_token(user.user_id, &db)
-            .await
-            .unwrap()
-            .is_some()
-    );
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn no_password_reset_token_for_inactive_user(db: PgPool) {
     let user = UserBuilder::new().active(false).create(&db).await;
     assert!(
@@ -271,13 +244,15 @@ async fn request_password_reset_enqueues_mailer_once_per_window(db: PgPool) {
 
     accounts::request_password_reset(user.user_id, &mut conn).await.unwrap();
     accounts::request_password_reset(user.user_id, &mut conn).await.unwrap();
+    backdate_reset_token(user.user_id, "6 minutes", &db).await;
+    accounts::request_password_reset(user.user_id, &mut conn).await.unwrap();
 
-    let queued: Vec<i64> = sqlx::query_scalar(
-        "SELECT (payload->>'user_id')::bigint FROM jobs WHERE job_name = 'ResetPasswordMailerJob' ORDER BY id",
-    )
-    .fetch_all(&db)
-    .await
-    .unwrap();
+    let queued: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = 'ResetPasswordMailerJob' ORDER BY id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
 
-    assert_eq!(queued, vec![user.user_id]);
+    let expected = serde_json::json!({ "user_id": user.user_id });
+    assert_eq!(queued, vec![expected.clone(), expected]);
 }
