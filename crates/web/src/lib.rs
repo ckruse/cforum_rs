@@ -113,8 +113,10 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest
             .service(ServeDir::new(state.config.static_dir.join(dir)))
     };
 
+    let live_limit = from_fn_with_state(state.limits.live_connect_ip.clone(), middlewares::rate_limit::by_ip);
+
     let app = Router::new()
-        .route("/ws", get(live::socket))
+        .route("/ws", get(live::socket).layer(live_limit))
         .merge(cf_web_users::router(&state))
         .merge(cf_web_forum::router())
         .merge(cf_web_blog::router())
