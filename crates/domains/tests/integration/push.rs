@@ -229,7 +229,47 @@ async fn send_push_fans_out_to_every_device(pool: PgPool) {
             .map(|job| job.push_subscription_id)
             .collect::<Vec<_>>()
     );
-    assert!(deliveries.iter().all(|job| job.payload == expected));
+    assert!(
+        deliveries
+            .iter()
+            .all(|job| job.payload == expected && job.user_id == user.user_id)
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deliver_push_skips_subscriptions_that_changed_owner(pool: PgPool) {
+    let alice = UserBuilder::new().create(&pool).await;
+    let bob = UserBuilder::new().create(&pool).await;
+    let subscription = PushSubscriptionBuilder::new().user(&alice).create(&pool).await;
+    let mut conn = pool.acquire().await.unwrap();
+
+    push::subscribe(bob.user_id, &subscription.endpoint, TEST_P256DH, TEST_AUTH, None, &mut conn)
+        .await
+        .unwrap();
+
+    let state = cf_fixtures::push_app_state(pool.clone()).await;
+    let job = DeliverPushJob {
+        push_subscription_id: subscription.push_subscription_id,
+        user_id: alice.user_id,
+        payload: Payload {
+            title: "SELFHTML Forum".to_owned(),
+            body: "Neue private Nachricht".to_owned(),
+            url: "http://localhost:4001/mails".to_owned(),
+            tag: "mails".to_owned(),
+            badge: 1,
+        },
+    };
+
+    job.execute(state, &cf_fixtures::job_model::<DeliverPushJob>())
+        .await
+        .unwrap();
+
+    let moved = push::get(subscription.push_subscription_id, &pool)
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!((bob.user_id, None), (moved.user_id, moved.last_used_at));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
