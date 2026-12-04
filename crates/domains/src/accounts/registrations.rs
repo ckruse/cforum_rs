@@ -63,6 +63,8 @@ pub(crate) async fn validate_username(
     except: Option<i64>,
     db: impl PgExecutor<'_>,
 ) -> Result<(), CoreError> {
+    let username = username.trim();
+
     validations::required(errors, "username", Some(username), "Bitte geben Sie einen Benutzernamen an!");
 
     validations::min_length(

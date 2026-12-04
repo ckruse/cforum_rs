@@ -302,7 +302,7 @@ pub async fn validate_admin_user(
 ) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
-    validate_username(&mut errors, data.username.trim(), nick_denylist, except, &mut *db).await?;
+    validate_username(&mut errors, &data.username, nick_denylist, except, &mut *db).await?;
     validate_email(&mut errors, "email", data.email.trim());
 
     if email_taken(data.email.trim(), except, &mut *db).await? {
