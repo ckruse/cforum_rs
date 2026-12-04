@@ -207,12 +207,11 @@ pub async fn resolve(names: &[String], db: impl PgExecutor<'_>) -> Result<Resolv
 }
 
 pub async fn create(name: &str, slug: &str, user_id: Option<i64>, db: &mut PgConnection) -> Result<Tag, CoreError> {
-    let tag = sqlx::query_as!(
-        Tag,
+    let row = sqlx::query!(
         r#"
         INSERT INTO tags (tag_name, slug, suggest) VALUES ($1, $2, true)
         ON CONFLICT ((LOWER(tag_name))) DO UPDATE SET tag_name = tags.tag_name
-        RETURNING *
+        RETURNING tag_id, tag_name, slug, suggest, num_messages, (xmax = 0) AS "inserted!"
         "#,
         name,
         slug
@@ -220,7 +219,17 @@ pub async fn create(name: &str, slug: &str, user_id: Option<i64>, db: &mut PgCon
     .fetch_one(&mut *db)
     .await?;
 
-    auditing::audit(&tag, Act::Create, user_id, &mut *db).await?;
+    let tag = Tag {
+        tag_id: row.tag_id,
+        tag_name: row.tag_name,
+        slug: row.slug,
+        suggest: row.suggest,
+        num_messages: row.num_messages,
+    };
+
+    if row.inserted {
+        auditing::audit(&tag, Act::Create, user_id, &mut *db).await?;
+    }
 
     Ok(tag)
 }

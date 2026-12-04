@@ -199,3 +199,19 @@ async fn num_messages_counts_only_visible_messages(db: PgPool) {
         .unwrap();
     assert_eq!(0, num_messages(&db, css.tag_id).await);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn create_audits_only_new_tags(db: PgPool) {
+    let mut conn = db.acquire().await.unwrap();
+    let created = tags::create("Rust", "rust", None, &mut conn).await.unwrap();
+    let existing = tags::create("rust", "rust", None, &mut conn).await.unwrap();
+
+    let audits: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auditing WHERE relation = 'tags' AND relid = $1")
+        .bind(created.tag_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(created.tag_id, existing.tag_id);
+    assert_eq!(1, audits);
+}
