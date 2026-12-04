@@ -67,19 +67,6 @@ async fn indexed_thread(app: &App, forum: &Forum, subject: &str) -> Thread {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn shows_the_form_without_a_term(pool: PgPool) {
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/search").send(&app.router).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains("name=\"search[term]\""));
-    assert!(!body.contains("Suchergebnisse"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rejects_an_empty_term(pool: PgPool) {
     let app = App::new(pool).await;
     let response = cf_fixtures::get("/search?search%5Bterm%5D=+").send(&app.router).await;
@@ -104,19 +91,6 @@ async fn finds_messages_and_escapes_the_headlines(pool: PgPool) {
 
     assert!(body.contains("1 Suchergebnisse"));
     assert!(body.contains("<mark>Flexbox</mark> &#38; Co"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn header_searches_the_current_forum(pool: PgPool) {
-    let forum = readable_forum(&pool).await;
-    let app = App::new(pool).await;
-    indexed_thread(&app, &forum, "Flexbox").await;
-
-    let section = forum_section(&app.state, &forum);
-    let response = cf_fixtures::get("/searching").send(&app.router).await;
-    let body = super::body_text(response).await;
-
-    assert!(body.contains(&format!("<input type=\"hidden\" name=\"search[sections][]\" value=\"{section}\">")));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

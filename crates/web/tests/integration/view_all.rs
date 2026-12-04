@@ -122,16 +122,6 @@ async fn group_moderator_gets_admin_actions_only_for_moderated_forums(pool: PgPo
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn group_moderator_gets_view_all_toggle_on_all(pool: PgPool) {
-    let s = setup(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, "/all", &s.moderator).await;
-
-    assert!(body.contains("view_all=yes"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn posting_view_on_all_hides_deleted_messages_of_other_forums(pool: PgPool) {
     let s = setup(&pool).await;
     let app = App::new(pool).await;

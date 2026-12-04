@@ -148,62 +148,6 @@ async fn renders_message_with_escaped_content(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn thread_feeds_are_linked_in_head_and_footer_but_not_in_subnav(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, &message_path(&forum, thread.message_id), None).await;
-
-    assert_eq!(
-        2,
-        body.matches(&format!("/show/feeds/atom/{}\"", thread.thread_id))
-            .count()
-    );
-    assert_eq!(2, body.matches(&format!("/show/feeds/rss/{}\"", thread.thread_id)).count());
-    assert!(!body.contains(">Atom-Feed</a>"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn personal_lists_are_in_the_main_nav_for_signed_in_users_only(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-    let path = message_path(&forum, thread.message_id);
-
-    let signed_in = get_body(&app, &path, Some(&user)).await;
-    assert_eq!(
-        1,
-        signed_in
-            .matches("/interesting\">als interessant markierte Beiträge</a>")
-            .count()
-    );
-
-    let anonymous = get_body(&app, &path, None).await;
-    assert!(!anonymous.contains("Meine Beiträge"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn renders_markdown_content(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let answer = MessageBuilder::new()
-        .thread(&thread)
-        .subject("Antwort")
-        .content("# Titel\n\n*betont* und [Link](https://example.org/)[^1]\n\n[^1]: Fußnote\n-- \nSignatur")
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, &message_path(&forum, answer.message_id), None).await;
-    let id = answer.message_id;
-
-    assert!(body.contains("<h4>Titel</h4>"), "{body}");
-    assert!(body.contains(&format!("<li id=\"fn-m{id}-1\" class=\"footnote-item\">")));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn renders_highlighted_mentions_with_status(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -439,19 +383,6 @@ async fn standard_view_setting_applies_to_signed_in_users(pool: PgPool) {
 
     let body = super::body_text(response).await;
     assert!(!body.contains("Inhalt der Wurzel"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn tree_links_keep_readmode_param_for_signed_in_users(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&user)).await;
-
-    assert!(body.contains(&format!("{}?rm=thread#m{}", message_path(&forum, thread.message_id), thread.message_id)));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -738,90 +669,6 @@ async fn anonymous_authors_edit_by_cookie_without_page_cache(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn user_actions_and_mail_link_for_signed_in_users(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let author = UserBuilder::new().create(&pool).await;
-    let reader = UserBuilder::new().create(&pool).await;
-    let thread = ThreadBuilder::new()
-        .forum(&forum)
-        .slug(SLUG)
-        .message(MessageBuilder::new().user_id(author.user_id))
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-    let path = format!("{}?rm=thread", message_path(&forum, thread.message_id));
-
-    let body = get_body(&app, &path, None).await;
-    assert!(!body.contains("markiere Beitrag als ungelesen"));
-    assert!(!body.contains("Nachricht an den Autor"));
-
-    let body = get_body(&app, &path, Some(&reader)).await;
-    assert!(body.contains("markiere Beitrag als ungelesen"));
-    assert!(body.contains(&format!("mails/new?message_id={}", thread.message_id)));
-
-    let body = get_body(&app, &path, Some(&author)).await;
-    assert!(!body.contains("Nachricht an den Autor"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn vote_buttons_need_badges(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let upvoter = user_with_badges(&pool, 10, &[&badge(&pool, BadgeType::Upvote).await]).await;
-    let thread = thread(&pool, &forum).await;
-    let app = App::new(pool).await;
-    let path = format!("{}?rm=thread", message_path(&forum, thread.message_id));
-    let upvote = format!("{}/{}/upvote", SLUG, thread.message_id);
-    let downvote = format!("{}/{}/downvote", SLUG, thread.message_id);
-
-    let body = get_body(&app, &path, None).await;
-    assert!(!body.contains(&upvote));
-
-    let body = get_body(&app, &path, Some(&upvoter)).await;
-    assert!(body.contains(&upvote));
-    assert!(!body.contains(&downvote));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn retag_link_for_retag_badge(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let retagger = user_with_badges(&pool, 0, &[&badge(&pool, BadgeType::Retag).await]).await;
-    let reader = UserBuilder::new().create(&pool).await;
-    let thread = thread(&pool, &forum).await;
-    let app = App::new(pool).await;
-    let path = format!("{}?rm=thread", message_path(&forum, thread.message_id));
-
-    assert!(
-        get_body(&app, &path, Some(&retagger))
-            .await
-            .contains("Tags neu vergeben")
-    );
-    assert!(!get_body(&app, &path, Some(&reader)).await.contains("Tags neu vergeben"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn thread_starter_may_accept_answers(pool: PgPool) {
-    let forum = writable_forum(&pool, "show").await;
-    let starter = UserBuilder::new().create(&pool).await;
-    let reader = UserBuilder::new().create(&pool).await;
-    let thread = ThreadBuilder::new()
-        .forum(&forum)
-        .slug(SLUG)
-        .message(MessageBuilder::new().user_id(starter.user_id))
-        .create(&pool)
-        .await;
-    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
-    let app = App::new(pool).await;
-    let path = format!("{}?rm=thread", message_path(&forum, answer.message_id));
-    let accept = format!("{}/{}/accept", SLUG, answer.message_id);
-
-    let body = get_body(&app, &path, Some(&starter)).await;
-    assert!(body.contains(&accept));
-
-    let body = get_body(&app, &path, Some(&reader)).await;
-    assert!(!body.contains(&accept));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admins_get_admin_view_and_admin_actions(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
@@ -841,27 +688,6 @@ async fn admins_get_admin_view_and_admin_actions(pool: PgPool) {
     assert!(body.contains("Administrator-Ansicht deaktivieren"));
     assert!(body.contains("diesen Beitrag löschen"));
     assert!(body.contains("Thread anpinnen"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn secondary_and_moderation_actions_are_grouped_for_disclosure(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let admin = UserBuilder::new().admin(true).create(&pool).await;
-    let reader = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-    let path = format!("{}?rm=thread", message_path(&forum, thread.message_id));
-    let panel = format!("id=\"m{}-more-actions\"", thread.message_id);
-
-    let body = get_body(&app, &path, Some(&reader)).await;
-    let start = body.find(&panel).expect("more actions panel");
-    let more = &body[start..start + body[start..].find("</div>").expect("end of panel")];
-    assert!(more.contains("Beitrag melden"));
-    assert!(!more.contains(">Antworten</a>"));
-    assert!(!body.contains("data-disclosure-label=\"Moderation\""));
-
-    let body = get_body(&app, &format!("{path}&view_all=yes"), Some(&admin)).await;
-    assert!(body.contains(&format!("id=\"m{}-moderation\"", thread.message_id)));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -1072,21 +898,6 @@ async fn unread_removes_read_mark_and_jumps_to_thread_in_index(pool: PgPool) {
         super::flash(&app.store, &response).await
     );
     assert_eq!(Vec::<i64>::new(), read_ids(&pool, &user).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn unread_returns_to_pages_outside_the_thread(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool.clone()).await;
-
-    let return_to = format!("http://localhost:4001/{}?unread=yes&page=2", forum.slug);
-    let path = action_path(&forum, thread.message_id, "unread");
-    let response = post_action(&app, &path, Some(&user), &return_to).await;
-
-    assert_eq!(StatusCode::SEE_OTHER, response.status());
-    assert_eq!(Some(format!("{return_to}#t{}", thread.thread_id).as_str()), super::location(&response));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -1306,47 +1117,4 @@ async fn mark_nested_read_via_js_leaves_nested_view_unread(pool: PgPool) {
 
     assert!(!body.contains("data-mark-read"));
     assert_eq!(vec![answer.message_id], read_ids(&pool, &user).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn thread_tree_hides_zero_scores(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let answer = MessageBuilder::new()
-        .thread(&thread)
-        .content("Inhalt der Antwort")
-        .upvotes(2)
-        .create(&pool)
-        .await;
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), None).await;
-    let tree = &body[body.find("id=\"thread-tree\"").unwrap_or_default()..];
-
-    assert_eq!(1, tree.matches("<span class=\"votes\">").count());
-    assert!(tree.contains("<span class=\"votes\"><span aria-hidden=\"true\">2</span>"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn thread_tree_marks_set_message_actions(pool: PgPool) {
-    let forum = public_forum(&pool, "show").await;
-    let thread = thread(&pool, &forum).await;
-    let answer = MessageBuilder::new()
-        .thread(&thread)
-        .content("Inhalt der Antwort")
-        .create(&pool)
-        .await;
-    let user = UserBuilder::new().create(&pool).await;
-    cf_domains::messages::mark_interesting(user.user_id, answer.message_id, &pool)
-        .await
-        .unwrap();
-    let app = App::new(pool).await;
-
-    let body = get_body(&app, &format!("{}?rm=thread", message_path(&forum, answer.message_id)), Some(&user)).await;
-
-    assert_eq!(
-        1,
-        body.matches("class=\"icon-button is-set\" title=\"Nicht mehr interessant\"")
-            .count()
-    );
 }

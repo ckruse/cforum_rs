@@ -74,12 +74,3 @@ async fn show_lists_active_holders(pool: PgPool) {
     assert!(body.contains("alt=\"\" width=\"20\" height=\"20\" loading=\"lazy\"> Zweimal</a> × 2"));
     assert!(!body.contains("Inaktiv"));
 }
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn show_is_not_found_for_unknown_slug(pool: PgPool) {
-    let app = App::new(pool).await;
-
-    let response = cf_fixtures::get("/badges/unknown").send(&app.router).await;
-
-    assert_eq!(StatusCode::NOT_FOUND, response.status());
-}

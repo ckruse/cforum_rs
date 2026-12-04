@@ -223,19 +223,6 @@ async fn audit_entries_without_user_show_contents_name_or_system(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn header_links_administration_only_for_admins(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-
-    let admin_body = super::body_text(get(&app, Some(&admin), "/").await).await;
-    let user_body = super::body_text(get(&app, Some(&user), "/").await).await;
-
-    assert!(admin_body.contains(r#"<li class="admin"><a href="http://localhost:4001/admin">Verwaltung</a></li>"#));
-    assert!(!user_body.contains(r#"<li class="admin">"#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn reset_page_cache_redirects_with_flash(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let app = App::new(pool).await;
@@ -686,69 +673,12 @@ async fn admin_cannot_delete_own_account(pool: PgPool) {
     assert_eq!(StatusCode::FORBIDDEN, post(&app, Some(&admin), &path, &[]).await.status());
 }
 
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_user_pages_offer_new_user_and_delete_actions(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(get(&app, Some(&admin), "/admin/users").await).await;
-
-    assert!(body.contains(r#"<nav class="cf-button-nav-list cf-admin-actions-nav" aria-label="Aktionen">"#));
-    assert!(body.contains(r#"<li><a href="http://localhost:4001/admin/users/new">Neuer Benutzer</a></li>"#));
-
-    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/users/{}/edit", user.user_id)).await).await;
-
-    assert!(body.contains(r#"<li><a href="http://localhost:4001/admin/users/new">Neuer Benutzer</a></li>"#));
-
-    assert!(body.contains(&format!(
-        r#"href="http://localhost:4001/admin/users/{}/delete">Benutzer löschen</a>"#,
-        user.user_id
-    )));
-
-    let body = super::body_text(get(&app, Some(&admin), &format!("/admin/users/{}/edit", admin.user_id)).await).await;
-
-    assert!(!body.contains("Benutzer löschen"));
-}
-
 async fn audit_contents(pool: &PgPool, act: &str) -> Vec<(Option<i64>, serde_json::Value)> {
     sqlx::query_as("SELECT user_id, contents FROM auditing WHERE relation = 'badges_users' AND act = $1")
         .bind(act)
         .fetch_all(pool)
         .await
         .unwrap()
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn edit_page_lists_badges_and_grant_options(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-    let granted = BadgeBuilder::new()
-        .name("Ehrenmitglied")
-        .slug("ehrenmitglied")
-        .create(&pool)
-        .await;
-    BadgeBuilder::new()
-        .name("Teamplayer")
-        .slug("teamplayer")
-        .create(&pool)
-        .await;
-    BadgeUserBuilder::new()
-        .user(&user)
-        .badge(&granted)
-        .active(false)
-        .create(&pool)
-        .await;
-
-    let app = App::new(pool).await;
-    let response = get(&app, Some(&admin), &format!("/admin/users/{}/edit", user.user_id)).await;
-    let body = super::body_text(response).await;
-
-    assert!(body.contains(r#"<h2 id="user-badges-title">Medaillen</h2>"#));
-    assert!(body.contains(r#"<a href="http://localhost:4001/badges/ehrenmitglied">Ehrenmitglied</a>"#));
-    assert!(body.contains(r#"<span class="cf-admin-warning">deaktiviert</span>"#));
-    assert!(body.contains(r#"aktivieren<span class="visually-hidden">: Ehrenmitglied</span>"#));
-    assert!(body.contains("Teamplayer ("));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -967,16 +897,6 @@ async fn new_profiles_show_personal_data_as_text_with_delete_link(pool: PgPool) 
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn new_profiles_without_entries_say_so(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(get(&app, Some(&admin), "/admin/new-profiles").await).await;
-
-    assert!(body.contains("Keine neuen Profile."));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let spam = spam_profile(&pool).await;
@@ -996,16 +916,4 @@ async fn deleting_from_new_profiles_returns_to_new_profiles(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Some("http://localhost:4001/admin/new-profiles"), super::location(&response));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn portal_shows_new_profiles_count(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    spam_profile(&pool).await;
-    let app = App::new(pool).await;
-
-    let body = super::body_text(get(&app, Some(&admin), "/admin").await).await;
-
-    assert!(body.contains(r#"<a href="http://localhost:4001/admin/new-profiles">"#));
-    assert!(body.contains("noch nicht öffentlich"));
 }

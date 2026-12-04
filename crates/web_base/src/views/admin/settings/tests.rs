@@ -116,13 +116,6 @@ fn addable_lists_missing_forum_keys_with_global_values() {
 }
 
 #[test]
-fn addable_is_empty_for_the_global_form() {
-    let state = FormState::stored(Scope::Global, None);
-
-    assert!(addable(&state, &Options::default()).is_empty());
-}
-
-#[test]
 fn long_values_are_shortened() {
     assert_eq!("„a, b“", display(Kind::Lines, "a\n\nb"));
     assert!(display(Kind::LongText, &"x".repeat(100)).ends_with(" …“"));

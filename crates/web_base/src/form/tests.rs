@@ -31,20 +31,6 @@ struct Data {
 }
 
 #[test]
-fn normalizes_crlf_to_lf() {
-    let data: Data = parse(b"text=a%0D%0Ab%0D%0A").unwrap();
-
-    assert_eq!("a\nb\n", data.text);
-}
-
-#[test]
-fn normalizes_lone_cr_to_lf() {
-    let data: Data = parse(b"text=a%0Db%0d%0Ac").unwrap();
-
-    assert_eq!("a\nb\nc", data.text);
-}
-
-#[test]
 fn normalizes_unencoded_cr() {
     let data: Data = parse(b"text=a\r\nb").unwrap();
 

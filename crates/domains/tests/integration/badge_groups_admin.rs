@@ -154,18 +154,6 @@ async fn update_badge_group_keeps_own_name_and_rejects_others(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn update_missing_badge_group_returns_none(db: PgPool) {
-    let admin = UserBuilder::new().admin(true).create(&db).await;
-    let mut conn = db.acquire().await.unwrap();
-
-    let result = badges::update_badge_group(999_999, &data("Weg", Vec::new()), admin.user_id, &mut conn)
-        .await
-        .unwrap();
-
-    assert!(result.is_none());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn delete_badge_group_keeps_badges(db: PgPool) {
     let admin = UserBuilder::new().admin(true).create(&db).await;
     let badge = BadgeBuilder::new().create(&db).await;

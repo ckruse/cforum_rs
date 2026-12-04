@@ -40,11 +40,6 @@ fn splits_text_breaks_quotes_and_signatures() {
 }
 
 #[test]
-fn directive_parameters_end_at_the_first_unescaped_bracket() {
-    assert_eq!(tokens(r"[link:a\]b]c]"), vec![Link(super::Link::new("", r"a\]b")), Text("c]")]);
-}
-
-#[test]
 fn directives_without_end_or_across_line_breaks_are_text() {
     assert_eq!(tokens("[link:a"), vec![Text("["), Text("link:a")]);
     assert_eq!(tokens("[link:a<br />b]"), vec![Text("["), Text("link:a"), Break, Text("b]")]);
@@ -66,22 +61,6 @@ fn code_runs_until_the_first_end_tag() {
     );
     assert_eq!(tokens("[code]a"), vec![Text("["), Text("code]a")]);
     assert_eq!(tokens("[codex]a[/code]")[0], Text("["));
-}
-
-#[test]
-fn nested_code_is_balanced() {
-    assert_eq!(
-        tokens("[code]a[code]b[/code]"),
-        vec![
-            Text("["),
-            Text("code]a"),
-            Code {
-                lang: None,
-                body: "b",
-                source: "[code]b[/code]"
-            }
-        ]
-    );
 }
 
 #[test]

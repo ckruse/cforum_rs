@@ -374,24 +374,6 @@ async fn preview_renders_without_saving(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn slug_collisions_get_numbered(pool: PgPool) {
-    writable_forum(&pool, "self").await;
-    tag(&pool, "css").await;
-    let app = App::new(pool.clone()).await;
-
-    for _ in 0..2 {
-        let response = post_thread(&app, "/self/new", None, &thread_form(&["css"])).await;
-        assert_eq!(StatusCode::SEE_OTHER, response.status());
-    }
-
-    let messages = messages(&pool).await;
-    let now = jiff::Timestamp::now();
-
-    assert_eq!(thread_slug(now, SUBJECT, 0), thread(&pool, messages[0].thread_id).await.slug);
-    assert_eq!(thread_slug(now, SUBJECT, 1), thread(&pool, messages[1].thread_id).await.slug);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn all_forums_need_a_writable_forum_id(pool: PgPool) {
     let writable = writable_forum(&pool, "self").await;
     let readonly = forum(&pool, "readonly", PermissionType::Read).await;

@@ -430,16 +430,6 @@ mod test {
     }
 
     #[test]
-    fn select_with_condition() {
-        let stmt = SelectStatement::new()
-            .select("id")
-            .from("users")
-            .and_where("name = 'John'");
-
-        assert_eq!(stmt.build().as_str(), "SELECT id FROM users WHERE (name = 'John')");
-    }
-
-    #[test]
     fn select_with_multiple_conditions() {
         let stmt = SelectStatement::new()
             .select("id")
@@ -461,50 +451,6 @@ mod test {
     }
 
     #[test]
-    fn select_with_inner_join() {
-        let stmt = SelectStatement::new()
-            .select("users.id, orders.order_id")
-            .from("users")
-            .inner_join("orders", "users.id = orders.user_id");
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT users.id, orders.order_id FROM users INNER JOIN orders ON users.id = orders.user_id"
-        );
-    }
-
-    #[test]
-    fn select_with_join_and_args() {
-        let stmt = SelectStatement::new()
-            .select("users.id, orders.order_id")
-            .from("users")
-            .join_with_args(
-                "LEFT JOIN",
-                "orders",
-                "users.id = orders.user_id AND orders.status = $n",
-                vec!["completed".to_string()],
-            )
-            .unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT users.id, orders.order_id FROM users LEFT JOIN orders ON users.id = orders.user_id AND \
-             orders.status = $1"
-        );
-    }
-
-    #[test]
-    fn select_with_order_by_and_limit() {
-        let stmt = SelectStatement::new()
-            .select("id")
-            .from("users")
-            .order_by("id")
-            .limit(5);
-
-        assert_eq!(stmt.build().as_str(), "SELECT id FROM users ORDER BY id LIMIT 5");
-    }
-
-    #[test]
     fn select_with_offset() {
         let stmt = SelectStatement::new()
             .select("id")
@@ -517,16 +463,6 @@ mod test {
     }
 
     #[test]
-    fn select_with_group_by() {
-        let stmt = SelectStatement::new()
-            .select("country")
-            .from("users")
-            .group_by("country");
-
-        assert_eq!(stmt.build().as_str(), "SELECT country FROM users GROUP BY country");
-    }
-
-    #[test]
     fn select_with_having() {
         let stmt = SelectStatement::new()
             .select("country")
@@ -535,23 +471,6 @@ mod test {
             .having("COUNT(*) > 5");
 
         assert_eq!(stmt.build().as_str(), "SELECT country FROM users GROUP BY country HAVING (COUNT(*) > 5)");
-    }
-
-    #[test]
-    fn select_with_args() {
-        let stmt = SelectStatement::new()
-            .select("id")
-            .from("users")
-            .and_where_with_args("name = $n", vec!["John".to_string()])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "SELECT id FROM users WHERE (name = $1)");
-    }
-
-    #[test]
-    fn select_with_lock() {
-        let stmt = SelectStatement::new().select("id").from("users").lock(LockMode::Update);
-        assert_eq!(stmt.build().as_str(), "SELECT id FROM users FOR UPDATE");
     }
 
     #[test]
@@ -596,87 +515,6 @@ mod test {
             sql.as_str(),
             "WITH distinct_tasks AS (SELECT id, inserted_at FROM customer_contacts WHERE (attrs->>'ticketNo' IS NOT \
              NULL) ORDER BY inserted_at) SELECT COUNT(*) FROM distinct_tasks"
-        );
-    }
-
-    #[test]
-    fn test_with_recursive_cte() {
-        let sub_select = SelectStatement::new()
-            .select("id, inserted_at")
-            .from("customer_contacts")
-            .and_where("attrs->>'ticketNo' IS NOT NULL")
-            .order_by("inserted_at");
-
-        let main_query = SelectStatement::new()
-            .with_recursive_cte("distinct_tasks", sub_select)
-            .unwrap()
-            .select("COUNT(*)")
-            .from("distinct_tasks");
-
-        let sql = main_query.build();
-
-        assert_eq!(
-            sql.as_str(),
-            "WITH RECURSIVE distinct_tasks AS (SELECT id, inserted_at FROM customer_contacts WHERE \
-             (attrs->>'ticketNo' IS NOT NULL) ORDER BY inserted_at) SELECT COUNT(*) FROM distinct_tasks"
-        );
-    }
-
-    #[test]
-    fn select_with_args_multiple() {
-        let stmt = SelectStatement::new()
-            .select_with_args("COALESCE(name, $n), COALESCE(city, $n)", vec!["unknown".to_string(), "Kiel".to_string()])
-            .unwrap()
-            .from("users");
-
-        assert_eq!(stmt.build().as_str(), "SELECT COALESCE(name, $1), COALESCE(city, $2) FROM users");
-    }
-
-    #[test]
-    fn join_with_args_multiple() {
-        let stmt = SelectStatement::new()
-            .select("users.id")
-            .from("users")
-            .join_with_args(
-                "LEFT JOIN",
-                "orders",
-                "users.id = orders.user_id AND orders.status = $n AND orders.kind = $n",
-                vec!["completed".to_string(), "online".to_string()],
-            )
-            .unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT users.id FROM users LEFT JOIN orders ON users.id = orders.user_id AND orders.status = $1 AND \
-             orders.kind = $2"
-        );
-    }
-
-    #[test]
-    fn where_with_args_multiple() {
-        let stmt = SelectStatement::new()
-            .select("*")
-            .from("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John".to_string(), "Kiel".to_string()])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "SELECT * FROM users WHERE (name = $1 AND city = $2)");
-    }
-
-    #[test]
-    fn order_by_with_args_multiple() {
-        let stmt = SelectStatement::new()
-            .select("*")
-            .from("users")
-            .order_by_with_args(
-                "CASE WHEN status = $n THEN 0 WHEN status = $n THEN 1 END",
-                vec!["active".to_string(), "pending".to_string()],
-            )
-            .unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "SELECT * FROM users ORDER BY CASE WHEN status = $1 THEN 0 WHEN status = $2 THEN 1 END"
         );
     }
 

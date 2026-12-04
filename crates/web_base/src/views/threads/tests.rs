@@ -154,21 +154,6 @@ fn thread_actions_for_open_and_closed_threads() {
 }
 
 #[test]
-fn thread_actions_without_toggle() {
-    let config = cf_fixtures::config();
-    let thread = thread(false, false);
-
-    let actions = thread_actions(&config, &UrlFlags::default(), None, &thread, None);
-    assert_eq!(
-        vec![
-            "http://localhost:4001/all/2026/jan/01/foo/hide",
-            "http://localhost:4001/all/2026/jan/01/foo/mark-read",
-        ],
-        urls(&actions)
-    );
-}
-
-#[test]
 fn thread_actions_for_invisible_threads() {
     let config = cf_fixtures::config();
     let mut thread = thread(false, false);

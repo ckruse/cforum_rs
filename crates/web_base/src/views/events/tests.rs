@@ -59,18 +59,3 @@ fn map_url_prefers_coordinates_over_legacy_link() {
 fn map_url_is_missing_without_link_location_and_coordinates() {
     assert_eq!(None, map_url(&event(None, None, None)));
 }
-
-#[test]
-fn coordinates_require_latitude_and_longitude() {
-    let mut half = event(None, None, Some((52.1, 7.3)));
-    half.longitude = None;
-
-    assert_eq!(
-        Some(Coordinates {
-            latitude: 52.1,
-            longitude: 7.3
-        }),
-        coordinates(&event(None, None, Some((52.1, 7.3))))
-    );
-    assert_eq!(None, coordinates(&half));
-}

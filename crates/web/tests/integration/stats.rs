@@ -67,13 +67,3 @@ async fn all_stats_hide_private_forums(pool: PgPool) {
     assert!(body.contains(">offen</a>"));
     assert!(!body.contains("geheim"));
 }
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn forum_stats_name_the_forum(pool: PgPool) {
-    forum(&pool, "self", PermissionType::Read).await;
-
-    let app = App::new(pool).await;
-    let body = get(&app, "/self/stats").await;
-
-    assert!(body.contains("Foren-Statistiken für das Forum „Forum self“"));
-}

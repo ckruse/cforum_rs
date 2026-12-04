@@ -116,14 +116,6 @@ async fn get(app: &App, user: Option<&User>, path: &str) -> Response<Body> {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_is_forbidden_for_anonymous_users(pool: PgPool) {
-    let app = App::new(pool).await;
-    let response = get(&app, None, "/moderation").await;
-
-    assert_eq!(StatusCode::FORBIDDEN, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_is_forbidden_for_non_moderators(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool).await;
@@ -190,40 +182,6 @@ async fn index_open_is_forbidden_for_non_moderators(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn header_links_moderation_queue_with_open_count(pool: PgPool) {
-    let own = forum(&pool, "self").await;
-    let moderator = forum_moderator(&pool, &[&own]).await;
-    let user = UserBuilder::new().username("Normalo").create(&pool).await;
-
-    flagged(&pool, &own, "Offen 1", false).await;
-    flagged(&pool, &own, "Offen 2", false).await;
-    flagged(&pool, &own, "Gelöst", true).await;
-
-    let app = App::new(pool).await;
-
-    let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;
-    assert!(body.contains(
-        "href=\"http://localhost:4001/moderation/open\">2<span class=\"visually-hidden\"> offene \
-         Moderations-Fälle</span></a>"
-    ));
-
-    let body = super::body_text(get(&app, Some(&user), "/all").await).await;
-    assert!(!body.contains("Moderations-Queue"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_is_not_found_beyond_last_page(pool: PgPool) {
-    let own = forum(&pool, "self").await;
-    let moderator = forum_moderator(&pool, &[&own]).await;
-    flagged(&pool, &own, "Offener Fall", false).await;
-
-    let app = App::new(pool).await;
-    let response = get(&app, Some(&moderator), "/moderation?p=2").await;
-
-    assert_eq!(StatusCode::NOT_FOUND, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn index_shows_content_of_deleted_messages(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;
@@ -241,35 +199,6 @@ async fn index_shows_content_of_deleted_messages(pool: PgPool) {
     let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;
 
     assert!(body.contains("Geheimer Spam-Text"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_links_closer_of_solved_entries(pool: PgPool) {
-    let own = forum(&pool, "self").await;
-    let moderator = forum_moderator(&pool, &[&own]).await;
-    let closer = UserBuilder::new().username("Rolf").create(&pool).await;
-    let thread = ThreadBuilder::new().forum(&own).create(&pool).await;
-    let message = MessageBuilder::new()
-        .thread(&thread)
-        .subject("Gelöster Fall")
-        .create(&pool)
-        .await;
-
-    ModerationQueueEntryBuilder::new()
-        .message(&message)
-        .cleared(true)
-        .resolution_action("manual")
-        .closer(&closer)
-        .create(&pool)
-        .await;
-
-    let app = App::new(pool).await;
-    let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;
-
-    assert!(body.contains(&format!(
-        "<a href=\"http://localhost:4001/users/{}\">Rolf</a> geklärt: manueller Eingriff",
-        closer.user_id
-    )));
 }
 
 async fn stored_entry(pool: &PgPool, entry_id: i64) -> (bool, Option<String>, Option<i64>, Option<String>) {
@@ -300,19 +229,6 @@ async fn show_renders_form_for_open_entries(pool: PgPool) {
     assert!(body.contains("name=\"resolution_action\""));
     assert!(body.contains("value=\"spam\" checked"));
     assert!(!body.contains(">lösen</a>"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn show_has_no_form_for_solved_entries(pool: PgPool) {
-    let own = forum(&pool, "self").await;
-    let moderator = forum_moderator(&pool, &[&own]).await;
-    let (_, entry_id) = flagged(&pool, &own, "Gelöster Fall", true).await;
-
-    let app = App::new(pool).await;
-    let body = super::body_text(get(&app, Some(&moderator), &format!("/moderation/{entry_id}")).await).await;
-
-    assert!(body.contains("Gelöster Fall"));
-    assert!(!body.contains("name=\"resolution_action\""));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

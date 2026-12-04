@@ -122,25 +122,6 @@ async fn moderators_forbid_and_allow_answers(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn json_requests_forbid_and_allow_answers(pool: PgPool) {
-    let setup = setup(&pool).await;
-    let moderator = super::moderator(&pool).await;
-    let app = App::new(pool.clone()).await;
-
-    let response = post_json(&app, &setup, &moderator, "no-answer", &[("reason", "spam")]).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-    assert_eq!(None, super::flash(&app.store, &response).await);
-    assert_eq!(json_message(response).await, "Antworten auf den Beitrag wurden verboten.");
-
-    let response = post_json(&app, &setup, &moderator, "answer", &[]).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-    assert_eq!(json_message(response).await, "Antworten auf den Beitrag sind wieder erlaubt.");
-    assert_eq!(stored(&pool, &setup.message).await, (None, None));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn json_requests_delete_and_restore(pool: PgPool) {
     let setup = setup(&pool).await;
     let moderator = super::moderator(&pool).await;

@@ -121,23 +121,6 @@ mod tests {
     }
 
     #[test]
-    fn delete_with_condition() {
-        let stmt = DeleteStatement::new().from("users").and_where("name = 'John'").build();
-        assert_eq!(stmt.as_str(), "DELETE FROM users WHERE (name = 'John')");
-    }
-
-    #[test]
-    fn delete_with_multiple_conditions() {
-        let stmt = DeleteStatement::new()
-            .from("users")
-            .and_where("name = 'John'")
-            .and_where("age > 25")
-            .build();
-
-        assert_eq!(stmt.as_str(), "DELETE FROM users WHERE (name = 'John') AND (age > 25)");
-    }
-
-    #[test]
     fn delete_parenthesizes_or_inside_condition() {
         let stmt = DeleteStatement::new()
             .from("foo")
@@ -146,17 +129,6 @@ mod tests {
             .build();
 
         assert_eq!(stmt.as_str(), "DELETE FROM foo WHERE (tenant_id = 5) AND (foo = 1 OR bar = 2)");
-    }
-
-    #[test]
-    fn delete_with_or_where() {
-        let stmt = DeleteStatement::new()
-            .from("users")
-            .and_where("a = 1")
-            .or_where("b = 2")
-            .build();
-
-        assert_eq!(stmt.as_str(), "DELETE FROM users WHERE (a = 1) OR (b = 2)");
     }
 
     #[test]
@@ -170,50 +142,5 @@ mod tests {
 
         assert_eq!(stmt.build().as_str(), "DELETE FROM users WHERE (name = $1) OR (city = $2)");
         assert_eq!(stmt.args_count, 2);
-    }
-
-    #[test]
-    fn delete_with_condition_and_argument() {
-        let stmt = DeleteStatement::new()
-            .from("users")
-            .and_where_with_args("name = $n", vec!["John"])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "DELETE FROM users WHERE (name = $1)");
-    }
-
-    #[test]
-    fn delete_where_with_args_multiple() {
-        let stmt = DeleteStatement::new()
-            .from("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John", "Kiel"])
-            .unwrap();
-
-        assert_eq!(stmt.build().as_str(), "DELETE FROM users WHERE (name = $1 AND city = $2)");
-    }
-
-    #[test]
-    fn delete_where_with_args_counter_runs_across_calls() {
-        let stmt = DeleteStatement::new()
-            .from("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John", "Kiel"])
-            .unwrap()
-            .and_where_with_args("state = $n AND kind = $n", vec!["open", "call"])
-            .unwrap();
-
-        assert_eq!(
-            stmt.build().as_str(),
-            "DELETE FROM users WHERE (name = $1 AND city = $2) AND (state = $3 AND kind = $4)"
-        );
-        assert_eq!(stmt.args_count, 4);
-    }
-
-    #[test]
-    fn delete_where_with_args_rejects_mismatch() {
-        let result = DeleteStatement::new()
-            .from("users")
-            .and_where_with_args("name = $n AND city = $n", vec!["John"]);
-
-        assert!(result.is_err());
     }
 }

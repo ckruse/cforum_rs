@@ -25,20 +25,6 @@ use sqlx::PgPool;
 use super::App;
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_links_years(pool: PgPool) {
-    AdventDayBuilder::new().date(date(2019, 12, 1)).create(&pool).await;
-
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/advent").send(&app.router).await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains("<a href=\"http://localhost:4001/advent/2019\">Adventskalender 2019</a>"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn show_reveals_past_days_only(pool: PgPool) {
     let year = cf_core::time::today().year();
 

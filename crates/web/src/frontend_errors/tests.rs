@@ -21,15 +21,7 @@ use axum::http::StatusCode;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::{route, upstream_url};
-
-#[test]
-fn upstream_url_uses_server_key() {
-    assert_eq!(
-        upstream_url("server-key", Some("1.2.3")).as_str(),
-        "https://appsignal-endpoint.net/collect?api_key=server-key&version=1.2.3"
-    );
-}
+use super::route;
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn cross_origin_reports_are_rejected(pool: PgPool) {

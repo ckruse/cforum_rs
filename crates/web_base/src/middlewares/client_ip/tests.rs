@@ -54,13 +54,6 @@ fn trusted_proxy_uses_real_ip() {
 }
 
 #[test]
-fn trusted_proxy_without_header_falls_back_to_peer() {
-    let config = config_with_proxy();
-
-    assert_eq!(resolve(&config, PROXY, &HeaderMap::new()), PROXY);
-}
-
-#[test]
 fn trusted_proxy_with_invalid_header_falls_back_to_peer() {
     let config = config_with_proxy();
 

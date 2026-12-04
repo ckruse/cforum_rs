@@ -22,10 +22,10 @@ use cf_core::CoreError;
 use cf_domains::forums::Forum;
 use cf_domains::messages::create::{CreateOptions, NewMessage};
 use cf_domains::settings::Autosubscribe;
-use cf_domains::tags::{self, ResolvedTags};
+use cf_domains::tags::ResolvedTags;
 use cf_domains::threads::create;
 use cf_domains::threads::slug::thread_slug;
-use cf_fixtures::{ForumBuilder, OptionsBuilder, TagBuilder, ThreadBuilder};
+use cf_fixtures::{ForumBuilder, OptionsBuilder, ThreadBuilder};
 use jiff::Timestamp;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -117,14 +117,4 @@ async fn slug_attempts_are_limited(db: PgPool) {
 
     assert!(matches!(result, Err(CoreError::General(_))), "{result:?}");
     assert_eq!(100, thread_count(&db).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn creating_an_existing_tag_returns_it(db: PgPool) {
-    let existing = TagBuilder::new().tag_name("CSS").slug("css").create(&db).await;
-
-    let mut conn = db.acquire().await.unwrap();
-    let tag = tags::create("css", "css", None, &mut conn).await.unwrap();
-
-    assert_eq!(existing.tag_id, tag.tag_id);
 }

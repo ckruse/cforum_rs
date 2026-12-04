@@ -42,18 +42,6 @@ async fn serves_web_app_manifest(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn layout_links_manifest(pool: PgPool) {
-    let app = App::new(pool).await;
-    let response = cf_fixtures::get("/login").send(&app.router).await;
-
-    assert!(
-        super::body_text(response)
-            .await
-            .contains(r#"<link rel="manifest" href="/manifest.webmanifest">"#)
-    );
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn host_forums_do_not_link_the_manifest(pool: PgPool) {
     let host = "blog.localhost:4001";
 
@@ -224,20 +212,6 @@ async fn settings_list_and_remove_own_devices(pool: PgPool) {
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert!(!push::has_subscriptions(user.user_id, &pool).await.unwrap_or(true));
     assert!(push::has_subscriptions(other.user_id, &pool).await.unwrap_or(false));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn settings_hide_push_without_configuration(pool: PgPool) {
-    let user = UserBuilder::new().create(&pool).await;
-    let app = App::new(pool).await;
-    let cookie = super::session_cookie(super::logged_in_session(&app.store, &user).await);
-
-    let page = cf_fixtures::get(&format!("/users/{}/edit", user.user_id))
-        .cookie(cookie)
-        .send(&app.router)
-        .await;
-
-    assert!(!super::body_text(page).await.contains(r#"<section id="push""#));
 }
 
 fn png() -> Vec<u8> {

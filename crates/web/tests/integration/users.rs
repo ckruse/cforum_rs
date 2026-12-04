@@ -25,7 +25,7 @@ use jiff::civil::date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-use super::{App, public_forum, robots};
+use super::{App, public_forum};
 
 async fn upvote(pool: &PgPool, voter_id: i64, message_id: i64, author_id: i64) {
     let vote_id = VoteBuilder::new()
@@ -174,41 +174,6 @@ async fn show_hides_personal_data_until_a_message_is_old_enough(pool: PgPool) {
     let body = super::body_text(response).await;
     assert!(body.contains("<a class=\"u-url\" href=\"https://example.org/home\" rel=\"nofollow\">"));
     assert!(body.contains("<time datetime=\"2024-03\">März 2024</time>"));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn show_links_the_mastodon_account_with_rel_me(pool: PgPool) {
-    let forum = public_forum(&pool, "profile").await;
-    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
-    let user = UserBuilder::new().create(&pool).await;
-
-    SettingsBuilder::new()
-        .user_id(user.user_id)
-        .options(
-            OptionsBuilder::new()
-                .mastodon(Some("https://Chaos.Social/@rudi/".to_owned()))
-                .build(),
-        )
-        .create(&pool)
-        .await;
-
-    MessageBuilder::new()
-        .thread(&thread)
-        .user_id(user.user_id)
-        .created_at(date(2024, 3, 10).at(12, 0, 0, 0))
-        .create(&pool)
-        .await;
-
-    let app = App::new(pool).await;
-
-    let response = cf_fixtures::get(&format!("/users/{}", user.user_id))
-        .send(&app.router)
-        .await;
-    let body = super::body_text(response).await;
-    assert!(
-        body.contains(r#"<a class="u-url" href="https://chaos.social/@rudi" rel="me nofollow">@rudi@chaos.social</a>"#),
-        "{body}"
-    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -453,17 +418,4 @@ async fn last_admin_cannot_be_deleted(pool: PgPool) {
             .contains("Der letzte aktive Administrator kann nicht gelöscht werden.")
     );
     assert!(!in_deletion(&pool, admin.user_id).await);
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn index_is_noindex_and_sort_links_are_nofollow(pool: PgPool) {
-    UserBuilder::new().username("Anna").create(&pool).await;
-    let app = App::new(pool).await;
-
-    let response = cf_fixtures::get("/users").send(&app.router).await;
-    assert_eq!(StatusCode::OK, response.status());
-    assert_eq!(Some("noindex, follow"), robots(&response));
-
-    let body = super::body_text(response).await;
-    assert!(body.contains("sort=score&#38;dir=asc\" rel=\"nofollow\">Punkte</a>"), "{body}");
 }

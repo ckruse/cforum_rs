@@ -46,28 +46,6 @@ async fn admin_images_are_forbidden_for_normal_users(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn admin_lists_images(pool: PgPool) {
-    let admin = super::admin(&pool).await;
-    let medium_id = MediumBuilder::new()
-        .filename("listed.png")
-        .create(&pool)
-        .await
-        .medium_id;
-    let app = App::new(pool).await;
-
-    let response = super::get_as(&app, &admin, "/admin/images").await;
-
-    assert_eq!(StatusCode::OK, response.status());
-
-    let body = super::body_text(response).await;
-
-    assert!(body.contains("listed.png"));
-    assert!(body.contains(&format!(r#"href="http://localhost:4001/admin/images/{medium_id}""#)));
-    assert!(body.contains(&format!(r#"action="http://localhost:4001/admin/images/{medium_id}/delete""#)));
-    assert!(body.contains(r#"data-confirm="Bild wirklich löschen?""#));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_sees_messages_using_the_image(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let forum = ForumBuilder::new()

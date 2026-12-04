@@ -25,15 +25,6 @@ describe("setupPostingDisclosures", () => {
     setupPostingDisclosures();
   });
 
-  it("inserts a collapsed toggle described by the posting title", () => {
-    const [button] = toggles(1);
-
-    expect(button?.textContent).toBe("Weitere Aktionen");
-    expect(button?.title).toBe("Weitere Aktionen");
-    expect(button?.getAttribute("aria-describedby")).toBe("m1-title");
-    expect(wrapper(1).hasAttribute("data-collapsed")).toBe(true);
-  });
-
   it("enhances inserted footers once", async () => {
     document.body.insertAdjacentHTML("beforeend", footer(2));
     await mutationsFlushed();

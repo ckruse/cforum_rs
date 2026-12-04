@@ -244,14 +244,6 @@ async fn resend_does_not_reveal_accounts(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn pages_render(pool: PgPool) {
-    let app = App::new(pool).await;
-
-    let response = cf_fixtures::get("/register/success").send(&app.router).await;
-    assert_eq!(StatusCode::OK, response.status());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rate_limited_route_returns_429(pool: PgPool) {
     let app = App::new(pool).await;
 

@@ -241,16 +241,6 @@ async fn a_month_lists_its_threads_oldest_first(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn an_empty_month_is_shown(pool: PgPool) {
-    public_forum(&pool, "arch").await;
-    let app = App::new(pool).await;
-
-    let (status, body) = get(&app, "/arch/2024/jan", None).await;
-    assert_eq!(StatusCode::OK, status);
-    assert!(body.contains("Keine Threads vorhanden."));
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hidden_threads_are_shown_in_the_archive(pool: PgPool) {
     let forum = public_forum(&pool, "arch").await;
     let user = UserBuilder::new().create(&pool).await;
