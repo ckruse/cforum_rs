@@ -73,6 +73,29 @@ async fn thread_changes_invalidate_only_affected_pages(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn archived_thread_invalidates_month_in_forum_time_zone(db: PgPool) {
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let forum = ForumBuilder::new().slug("self").create(&db).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2026/jan/1/thread")
+        .archived(true)
+        .created_at(date(2025, 12, 31).at(23, 30, 0, 0))
+        .create(&db)
+        .await;
+
+    let key = CacheKey::new(Site::Forum, "/self/2026/jan", "_").unwrap();
+    state
+        .page_cache
+        .store(&key, "text/html", b"page".to_vec(), CachePolicy::default(), state.page_cache.generation())
+        .await;
+
+    Effects::new().thread_changed(&forum, &thread, &[]).apply(&state).await;
+
+    assert!(!cached(&state.page_cache, Site::Forum, "/self/2026/jan").await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn blog_thread_changes_invalidate_the_whole_blog(db: PgPool) {
     let state = cf_fixtures::app_state(db.clone()).await;
     let blog = ForumBuilder::new()
