@@ -672,6 +672,19 @@ async fn new_tags_must_not_share_a_slug(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn new_tags_must_not_be_too_long(pool: PgPool) {
+    writable_forum(&pool, "self").await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let app = App::new(pool.clone()).await;
+    let name = "a".repeat(51);
+
+    let response = post_thread(&app, "/self/new", Some(&admin), &thread_form(&[&name])).await;
+
+    assert_rejected(response, &format!("„{name}“ ist zu lang (höchstens 50 Zeichen)")).await;
+    assert!(messages(&pool).await.is_empty());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn form_uses_the_settings_of_the_chosen_forum(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     SettingsBuilder::new()
