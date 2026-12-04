@@ -46,6 +46,13 @@ async fn notifies_watchers_except_creator_and_mails_on_request(pool: PgPool) {
     let watcher = user(&pool, "watcher", Notify::Yes).await;
     let mailed = user(&pool, "mailed", Notify::Email).await;
     user(&pool, "ignorant", Notify::No).await;
+    let leaving = UserBuilder::new().in_deletion(true).create(&pool).await;
+    SettingsBuilder::new()
+        .user_id(leaving.user_id)
+        .options(OptionsBuilder::new().notify_on_cite(Some(Notify::Yes)).build())
+        .create(&pool)
+        .await;
+
     let cite = CiteBuilder::new().creator(&creator).create(&pool).await;
     let state = cf_fixtures::app_state(pool.clone()).await;
 

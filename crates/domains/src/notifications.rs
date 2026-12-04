@@ -308,10 +308,14 @@ pub async fn create(
 pub async fn new_thread_watchers(db: impl PgExecutor<'_>) -> Result<Vec<(i64, Notify)>, CoreError> {
     let watchers = sqlx::query!(
         r#"
-        SELECT user_id AS "user_id!", options
-        FROM settings
-        WHERE user_id IS NOT NULL AND options->>'notify_on_new_thread' IN ('yes', 'email')
-        ORDER BY user_id
+        SELECT s.user_id AS "user_id!", s.options
+        FROM settings s
+        INNER JOIN users u USING (user_id)
+        WHERE
+          u.active
+          AND NOT u.in_deletion
+          AND s.options->>'notify_on_new_thread' IN ('yes', 'email')
+        ORDER BY s.user_id
         "#
     )
     .fetch_all(db)
@@ -334,6 +338,7 @@ pub async fn cite_watchers(
         INNER JOIN users u USING (user_id)
         WHERE
           u.active
+          AND NOT u.in_deletion
           AND s.user_id IS DISTINCT FROM $1
           AND s.options->>'notify_on_cite' IN ('yes', 'email')
         ORDER BY s.user_id

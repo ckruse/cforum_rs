@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT s.user_id AS \"user_id!\", s.options\n        FROM settings s\n        INNER JOIN users u USING (user_id)\n        WHERE\n          u.active\n          AND s.user_id IS DISTINCT FROM $1\n          AND s.options->>'notify_on_cite' IN ('yes', 'email')\n        ORDER BY s.user_id\n        ",
+  "query": "\n        SELECT s.user_id AS \"user_id!\", s.options\n        FROM settings s\n        INNER JOIN users u USING (user_id)\n        WHERE\n          u.active\n          AND NOT u.in_deletion\n          AND s.user_id IS DISTINCT FROM $1\n          AND s.options->>'notify_on_cite' IN ('yes', 'email')\n        ORDER BY s.user_id\n        ",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "77a8491920195d4c149d85c08a301fb53d16d341835a5956dd03e34424fd9796"
+  "hash": "31a74fff5b1d76e1adcb7422e548e3e9248180e395e58d5beaf5f3f74e7f82c5"
 }
