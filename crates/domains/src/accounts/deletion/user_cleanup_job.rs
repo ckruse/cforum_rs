@@ -46,6 +46,7 @@ impl WorkerJob<AppState> for UserCleanupJob {
             FROM users
             WHERE
                 NOT in_deletion
+                AND NOT admin
                 AND (
                     (
                         COALESCE(last_visit, created_at) + INTERVAL '30 days' <= NOW() AT TIME ZONE 'utc'

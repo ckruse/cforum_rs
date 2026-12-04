@@ -55,6 +55,12 @@ async fn finds_quiet_users_on_their_anniversary(db: PgPool) {
         .create(&db)
         .await;
     UserBuilder::new()
+        .email("admin@example.org")
+        .admin(true)
+        .created_at(years_ago(2))
+        .create(&db)
+        .await;
+    UserBuilder::new()
         .email("warned@example.org")
         .created_at(years_ago(2))
         .inactivity_notification_sent_at(days_ago(1))
