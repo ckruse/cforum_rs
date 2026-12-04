@@ -90,14 +90,14 @@ pub struct UserPage {
     pub pages: i64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct TagCount {
     pub slug: String,
     pub tag_name: String,
     pub count: i64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct MonthCount {
     pub year: i32,
     pub month: i32,
@@ -247,20 +247,12 @@ pub async fn personal_data_public(user_id: i64, db: impl PgExecutor<'_>) -> Resu
 }
 
 pub async fn count_messages(user_id: i64, vis: &Visibility, db: impl PgExecutor<'_>) -> Result<i64, CoreError> {
-    sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count!"
-             FROM messages m
-            WHERE m.user_id = $1
-              AND m.forum_id = ANY($2)
-              AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))"#,
-        user_id,
-        &vis.forum_ids,
-        vis.user_id,
-        &vis.view_all_forum_ids
-    )
-    .fetch_one(db)
-    .await
-    .map_err(CoreError::from)
+    authored_base(user_id, vis)?
+        .select("COUNT(*)")
+        .into_query_scalar()
+        .fetch_one(db)
+        .await
+        .map_err(CoreError::from)
 }
 
 pub async fn tag_counts(
@@ -269,27 +261,21 @@ pub async fn tag_counts(
     limit: i64,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<TagCount>, CoreError> {
-    sqlx::query_as!(
-        TagCount,
-        r#"SELECT t.slug, t.tag_name, COUNT(*) AS "count!"
-             FROM messages_tags mt
-             JOIN messages m ON m.message_id = mt.message_id
-             JOIN tags t ON t.tag_id = mt.tag_id
-            WHERE m.user_id = $1
-              AND m.forum_id = ANY($2)
-              AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
-            GROUP BY t.slug, t.tag_name
-            ORDER BY COUNT(*) DESC, t.tag_name
-            LIMIT $5"#,
-        user_id,
-        &vis.forum_ids,
-        vis.user_id,
-        &vis.view_all_forum_ids,
-        limit
-    )
-    .fetch_all(db)
-    .await
-    .map_err(CoreError::from)
+    authored_base(user_id, vis)?
+        .inner_join("messages_tags mt", "mt.message_id = m.message_id")
+        .inner_join("tags t", "t.tag_id = mt.tag_id")
+        .select("t.slug")
+        .select("t.tag_name")
+        .select("COUNT(*) AS count")
+        .group_by("t.slug")
+        .group_by("t.tag_name")
+        .order_by("COUNT(*) DESC")
+        .order_by("t.tag_name")
+        .limit(limit)
+        .into_query_as()
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
 }
 
 pub async fn messages_per_month(
@@ -297,37 +283,35 @@ pub async fn messages_per_month(
     vis: &Visibility,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<MonthCount>, CoreError> {
-    sqlx::query_as!(
-        MonthCount,
-        r#"SELECT EXTRACT(YEAR FROM month)::int AS "year!", EXTRACT(MONTH FROM month)::int AS "month!", count AS "count!"
-             FROM (
-               SELECT date_trunc('month', m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin') AS month, COUNT(*) AS count
-                 FROM messages m
-                WHERE m.user_id = $1
-                  AND m.forum_id = ANY($2)
-                  AND (m.forum_id = ANY($4) OR (NOT m.deleted AND (NOT m.draft OR m.user_id = $3)))
-                GROUP BY 1
-             ) months
-            ORDER BY month"#,
-        user_id,
-        &vis.forum_ids,
-        vis.user_id,
-        &vis.view_all_forum_ids
-    )
-    .fetch_all(db)
-    .await
-    .map_err(CoreError::from)
+    let months = authored_base(user_id, vis)?
+        .select("date_trunc('month', m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin') AS m_month")
+        .select("COUNT(*) AS count")
+        .group_by("1");
+
+    sql::select()
+        .with_cte("months", months)?
+        .select("EXTRACT(YEAR FROM m_month)::int AS year")
+        .select("EXTRACT(MONTH FROM m_month)::int AS month")
+        .select("count")
+        .from("months")
+        .order_by("m_month")
+        .into_query_as()
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
 }
 
-fn authored_query(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
+fn authored_base(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
     let query = sql::select()
         .from("messages m")
         .and_where_with_args("m.user_id = $n", vec![user_id])?
         .and_where_with_args("m.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
 
-    let query = with_user_flags(query.select("m.*"), vis.user_id)?;
-
     vis.restrict_messages(query, "m")
+}
+
+fn authored_query(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
+    with_user_flags(authored_base(user_id, vis)?.select("m.*"), vis.user_id)
 }
 
 pub async fn list_messages(
