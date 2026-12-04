@@ -499,3 +499,29 @@ async fn orders_by_relevance_or_date_within_the_sections(db: PgPool) {
     assert_eq!(vec!["Alt und relevant", "Neu"], titles("tabellen", vec![section], Order::Relevance, &db).await);
     assert_eq!(vec!["Neu", "Alt und relevant"], titles("tabellen", vec![section], Order::Date, &db).await);
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn ranks_body_terms(db: PgPool) {
+    let section = search_section("SELFHTML", &db).await;
+
+    for (reference_id, title, content) in [(1, "Dicht", "Tabellen Tabellen Tabellen"), (2, "Dünn", "Tabellen")] {
+        let url = format!("https://example.org/{reference_id}");
+        let document = Document {
+            section_id: section,
+            reference_id,
+            forum_id: None,
+            user_id: None,
+            url: &url,
+            relevance: 1.0,
+            author: "Alice",
+            title,
+            content,
+            created_at: date(2025, 1, 1).at(12, 0, 0, 0).into(),
+            tags: &[],
+        };
+
+        search::upsert_document(&document, &db).await.unwrap();
+    }
+
+    assert_eq!(vec!["Dicht", "Dünn"], titles("body:tabellen", vec![section], Order::Relevance, &db).await);
+}
