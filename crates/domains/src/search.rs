@@ -79,6 +79,28 @@ pub async fn remove_message_documents(message_ids: &[i64], db: impl PgExecutor<'
     Ok(())
 }
 
+pub async fn remove_other_forum_documents(
+    reference_id: i64,
+    keep_section_id: i32,
+    db: impl PgExecutor<'_>,
+) -> Result<(), CoreError> {
+    sqlx::query!(
+        r#"
+        DELETE FROM search_documents
+        WHERE
+            reference_id = $1
+            AND search_section_id <> $2
+            AND search_section_id IN (SELECT search_section_id FROM search_sections WHERE section_type = 'forum')
+        "#,
+        reference_id,
+        keep_section_id
+    )
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
 pub async fn delete_section_documents_step(
     search_section_id: i32,
     limit: i64,

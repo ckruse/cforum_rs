@@ -21,7 +21,10 @@ use cf_domains::groups::PermissionType;
 use cf_domains::paths;
 use cf_domains::search::finder::{self, Filter, Order};
 use cf_domains::search::{self, Document, IndexMessageJob, ReindexMessagesJob, query, sections};
-use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, SearchSectionBuilder, TagBuilder, ThreadBuilder};
+use cf_domains::threads::moderation;
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, MessageTagBuilder, SearchSectionBuilder, TagBuilder, ThreadBuilder, UserBuilder,
+};
 use cf_jobs::{EnqueueOpts, WorkerJob};
 use jiff::ToSpan;
 use jiff::civil::date;
@@ -173,6 +176,36 @@ async fn removes_documents_of_messages_that_are_no_longer_visible(db: PgPool) {
     .unwrap();
 
     assert_eq!(Vec::<StoredDocument>::new(), documents(&db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moving_a_thread_removes_its_document_from_the_old_section(db: PgPool) {
+    let moderator = UserBuilder::new().create(&db).await;
+    let from = ForumBuilder::new().slug("self").create(&db).await;
+    let to = ForumBuilder::new().slug("html").create(&db).await;
+    let thread = ThreadBuilder::new().forum(&from).create(&db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+    let model = cf_fixtures::job_model::<IndexMessageJob>();
+    let job = IndexMessageJob {
+        message_id: thread.message_id,
+    };
+
+    job.execute(state.clone(), &model).await.unwrap();
+
+    let mut conn = db.acquire().await.unwrap();
+    let _ = moderation::move_thread(&thread, &from, &to, moderator.user_id, &mut conn)
+        .await
+        .unwrap();
+
+    job.execute(state.clone(), &model).await.unwrap();
+
+    let new = sections::find_forum_section(&state.search_sections(), to.forum_id).expect("section should exist");
+    let indexed: Vec<i32> = sqlx::query_scalar("SELECT search_section_id FROM search_documents")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+
+    assert_eq!(vec![new], indexed);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
