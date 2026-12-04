@@ -49,9 +49,7 @@ struct Params {
 
 pub fn route(state: &AppState, key: &str) -> Result<MethodRouter, reqwest::Error> {
     let forwarder = Forwarder {
-        client: reqwest::Client::builder()
-            .timeout(UPSTREAM_TIMEOUT)
-            .build()?,
+        client: reqwest::Client::builder().timeout(UPSTREAM_TIMEOUT).build()?,
         key: key.to_owned(),
     };
 
