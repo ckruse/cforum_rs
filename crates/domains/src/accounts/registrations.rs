@@ -19,7 +19,7 @@
 use cf_core::CoreError;
 use cf_core::validations::{self, FieldErrors};
 use cf_jobs::EnqueueOpts;
-use sqlx::{Acquire, PgConnection, PgExecutor, Postgres};
+use sqlx::{Acquire, PgConnection, PgExecutor, PgPool, Postgres};
 
 use super::{
     ResendUserConfirmationMailerJob, User, UserConfirmationMailerJob, authentication, generate_token, hash_token,
@@ -125,17 +125,13 @@ pub enum Create {
     EmailTaken,
 }
 
-pub async fn create_user(
-    data: &RegistrationData,
-    nick_denylist: &[String],
-    db: &mut PgConnection,
-) -> Result<Create, CoreError> {
-    let mut tx = db.begin().await?;
-
-    validate_registration(data, nick_denylist, &mut tx)
+pub async fn create_user(data: &RegistrationData, nick_denylist: &[String], db: &PgPool) -> Result<Create, CoreError> {
+    validate_registration(data, nick_denylist, &mut *db.acquire().await?)
         .await?
         .into_result()?;
+
     let password = authentication::hash_password(&data.password).await?;
+    let mut tx = db.begin().await?;
 
     let result = sqlx::query_as!(
         User,
@@ -172,7 +168,7 @@ pub async fn create_user(
 
             Some("users_email_idx") => {
                 tx.rollback().await?;
-                resend_confirmation(&data.email, true, db).await?;
+                resend_confirmation(&data.email, true, &mut *db.acquire().await?).await?;
 
                 Ok(Create::EmailTaken)
             }

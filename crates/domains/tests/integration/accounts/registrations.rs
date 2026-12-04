@@ -106,9 +106,7 @@ async fn validate_registration_accepts_valid_data(db: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_creates_unconfirmed_user(db: PgPool) {
-    let mut conn = db.acquire().await.unwrap();
-
-    let result = accounts::create_user(&registration("luke", "luke@example.org"), &[], &mut conn)
+    let result = accounts::create_user(&registration("luke", "luke@example.org"), &[], &db)
         .await
         .unwrap();
 
@@ -125,9 +123,7 @@ async fn create_user_creates_unconfirmed_user(db: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
     UserBuilder::new().email("leia@example.org").create(&db).await;
-    let mut conn = db.acquire().await.unwrap();
-
-    let result = accounts::create_user(&registration("luke", "Leia@Example.org"), &[], &mut conn)
+    let result = accounts::create_user(&registration("luke", "Leia@Example.org"), &[], &db)
         .await
         .unwrap();
 
@@ -137,9 +133,7 @@ async fn create_user_reports_taken_email_case_insensitively(db: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn create_user_rejects_invalid_data(db: PgPool) {
-    let mut conn = db.acquire().await.unwrap();
-
-    let result = accounts::create_user(&registration("ab", "luke@example.org"), &[], &mut conn).await;
+    let result = accounts::create_user(&registration("ab", "luke@example.org"), &[], &db).await;
 
     assert!(matches!(result, Err(CoreError::Validation(_))), "{result:?}");
     assert_eq!(0, user_count(&db).await);

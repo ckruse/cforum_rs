@@ -46,8 +46,7 @@ async fn user_snapshot_omits_secrets(db: PgPool) {
         password_confirmation: "a very secret password".to_owned(),
     };
 
-    let mut conn = db.acquire().await.unwrap();
-    let accounts::Create::Created(user) = accounts::create_user(&data, &[], &mut conn).await.unwrap() else {
+    let accounts::Create::Created(user) = accounts::create_user(&data, &[], &db).await.unwrap() else {
         panic!("expected a new user");
     };
 
