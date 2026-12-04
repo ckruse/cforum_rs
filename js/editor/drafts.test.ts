@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { markSubmitted, settleDrafts } from "../drafts";
-import { collectFields, DRAFT_PREFIX, readDraft, writeDraft } from "./drafts";
+import { DRAFT_PREFIX, markSubmitted, settleDrafts } from "../drafts";
+import { collectFields, readDraft, writeDraft } from "./drafts";
 
 const KEY = "/self/2024/oct/30/x/1/new";
 
