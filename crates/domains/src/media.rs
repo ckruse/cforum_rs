@@ -45,6 +45,8 @@ mod tests;
 
 const MAX_DIMENSION: u32 = 8192;
 const MAX_ALLOC: u64 = 256 * 1024 * 1024;
+const MAX_GIF_FRAMES: u64 = 1000;
+const MAX_GIF_PIXELS: u64 = 1 << 29;
 const JPEG_QUALITY: u8 = 85;
 const WEBP_QUALITY: f32 = 80.0;
 const GIF_SPEED: i32 = 10;
@@ -272,6 +274,8 @@ pub async fn delete(
 pub enum ScaleError {
     #[error("{0}")]
     Undecodable(String),
+    #[error("animation exceeds the scaling budget")]
+    TooLarge,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -309,13 +313,18 @@ pub fn write_versions(media_dir: &Path, file_name: &str) -> Result<(), ScaleErro
     match format {
         Some(ImageFormat::Gif) => {
             for version in Version::ALL {
-                write_atomically(&target(version)?, Some(&bytes), |out| scale_gif(&bytes, version.bounds(), out))?;
+                let target = target(version)?;
+
+                match write_atomically(&target, Some(&bytes), |out| scale_gif(&bytes, version.bounds(), out)) {
+                    Err(ScaleError::TooLarge) => copy_original(&target, &bytes)?,
+                    written => written?,
+                }
             }
         }
 
         Some(ImageFormat::WebP) if is_animated_webp(&bytes)? => {
             for version in Version::ALL {
-                write_atomically(&target(version)?, Some(&bytes), |out| Ok(out.write_all(&bytes)?))?;
+                copy_original(&target(version)?, &bytes)?;
             }
         }
 
@@ -413,7 +422,13 @@ fn scale_gif(bytes: &[u8], bounds: (u32, u32), out: &mut BufWriter<File>) -> Res
     let mut encoder = GifEncoder::new_with_speed(out, GIF_SPEED);
     encoder.set_repeat(Repeat::Infinite)?;
 
-    for frame in decoder.into_frames() {
+    let canvas = u64::from(decoder.dimensions().0) * u64::from(decoder.dimensions().1);
+
+    for (index, frame) in (1..).zip(decoder.into_frames()) {
+        if index > MAX_GIF_FRAMES || canvas.saturating_mul(index) > MAX_GIF_PIXELS {
+            return Err(ScaleError::TooLarge);
+        }
+
         let frame = frame.map_err(undecodable)?;
         let delay = frame.delay();
         let scaled = imageops::resize(frame.buffer(), width, height, FilterType::Lanczos3);
@@ -421,6 +436,10 @@ fn scale_gif(bytes: &[u8], bounds: (u32, u32), out: &mut BufWriter<File>) -> Res
     }
 
     Ok(())
+}
+
+fn copy_original(target: &Path, bytes: &[u8]) -> Result<(), ScaleError> {
+    write_atomically(target, Some(bytes), |out| Ok(out.write_all(bytes)?))
 }
 
 fn is_animated_webp(bytes: &[u8]) -> Result<bool, ScaleError> {

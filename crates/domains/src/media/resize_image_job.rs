@@ -64,6 +64,7 @@ impl WorkerJob<AppState> for ResizeImageJob {
         match written {
             Ok(()) => Ok(()),
             Err(ScaleError::Undecodable(error)) => Err(WorkerError::Permanent(error)),
+            Err(error @ ScaleError::TooLarge) => Err(WorkerError::Permanent(error.to_string())),
             Err(ScaleError::Io(error)) => Err(WorkerError::Retry(error.to_string())),
         }
     }

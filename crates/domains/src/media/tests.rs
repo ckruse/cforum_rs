@@ -66,6 +66,32 @@ fn versions_keep_format_and_aspect_ratio() {
 }
 
 #[test]
+fn gifs_over_the_frame_limit_are_kept_as_they_are() {
+    let mut out = Cursor::new(Vec::new());
+    let mut encoder = GifEncoder::new(&mut out);
+
+    for _ in 0..=MAX_GIF_FRAMES {
+        encoder.encode_frame(Frame::new(image::RgbaImage::new(801, 1))).unwrap();
+    }
+
+    drop(encoder);
+
+    let original = out.into_inner();
+    let dir = tempdir();
+    std::fs::write(dir.join("a.gif"), &original).unwrap();
+
+    let mut scratch = BufWriter::new(File::create(dir.join("scratch.gif")).unwrap());
+
+    assert!(matches!(scale_gif(&original, Version::Medium.bounds(), &mut scratch), Err(ScaleError::TooLarge)));
+
+    write_versions(&dir, "a.gif").unwrap();
+
+    assert_eq!(original, std::fs::read(dir.join("medium").join("a.gif")).unwrap());
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn files_are_judged_by_their_content() {
     assert_eq!(
         inspect(&encoded(10, 10, ImageFormat::Png)),
