@@ -95,7 +95,6 @@ pub fn config() -> Config {
         cookie_domain: None,
         base_url: Url::parse("http://localhost:4001").unwrap(),
         static_dir: "./static".into(),
-        uploads_dir: "./uploads".into(),
         media_dir: std::env::temp_dir().join(format!("cf-test-media-{}-{}", std::process::id(), next_id())),
         avatar_url: "/uploads/users/avatars".to_owned(),
         thumbnail_url: "/uploads/thumbnails".to_owned(),

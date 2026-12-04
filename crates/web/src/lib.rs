@@ -16,6 +16,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use std::path::Path;
+
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -115,6 +117,12 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest
 
     let live_limit = from_fn_with_state(state.limits.live_connect_ip.clone(), middlewares::rate_limit::by_ip);
 
+    let uploads = |dir: &Path| {
+        ServiceBuilder::new()
+            .layer(from_fn(long_cache))
+            .service(ServeDir::new(dir))
+    };
+
     let app = Router::new()
         .route("/ws", get(live::socket).layer(live_limit))
         .merge(cf_web_users::router(&state))
@@ -176,12 +184,8 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest
 
     Ok(Router::new()
         .merge(assets)
-        .nest_service(
-            "/uploads",
-            ServiceBuilder::new()
-                .layer(from_fn(long_cache))
-                .service(ServeDir::new(state.config.uploads_dir.clone())),
-        )
+        .nest_service("/uploads/users/avatars", uploads(&state.config.avatar_dir))
+        .nest_service("/uploads/thumbnails", uploads(&state.config.thumbnail_dir))
         .fallback_service(dynamic)
         .layer(PropagateRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER)))
         .layer(CatchPanicLayer::new())
