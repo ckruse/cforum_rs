@@ -162,7 +162,7 @@ pub async fn create(
 
     let mut conn = state.pool.acquire().await?;
 
-    let (message_id, effects) = match create::create_answer(parent, &input, &tags, &mentions, opts, &mut conn).await {
+    let answered = match create::create_answer(parent, &input, &tags, &mentions, opts, &mut conn).await {
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
@@ -173,7 +173,7 @@ pub async fn create(
         Err(err) => return Err(err.into()),
     };
 
-    effects.apply(&state).await;
+    answered.effects.apply(&state).await;
 
     if data.save_identity
         && let Some(uuid) = &uuid
@@ -183,7 +183,8 @@ pub async fn create(
 
     session.insert("flash", "Beitrag erfolgreich gespeichert.").await?;
 
-    Ok(Redirect::to(&paths::message_url(ctx, Some(&target.forum), &target.thread, message_id)).into_response())
+    let url = paths::message_url(ctx, Some(&answered.forum), &answered.thread, answered.message_id);
+    Ok(Redirect::to(&url).into_response())
 }
 
 fn answer_form(
