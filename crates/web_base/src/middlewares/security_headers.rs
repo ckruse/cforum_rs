@@ -27,21 +27,24 @@ use crate::csp::{self, Geocoder, OwnAssets};
 pub async fn set_headers(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
 
-    let extensions = response.extensions();
-    let policy = csp::policy(&state, extensions.get::<OwnAssets>(), extensions.get::<Geocoder>().is_some());
+    if !response.headers().contains_key(header::CONTENT_SECURITY_POLICY) {
+        let extensions = response.extensions();
+        let policy = csp::policy(&state, extensions.get::<OwnAssets>(), extensions.get::<Geocoder>().is_some());
+
+        match HeaderValue::from_str(&policy) {
+            Ok(value) => {
+                response.headers_mut().insert(header::CONTENT_SECURITY_POLICY, value);
+            }
+
+            Err(e) => tracing::error!(error = ?e, policy, "invalid content security policy"),
+        }
+    }
+
     let headers = response.headers_mut();
 
     // needed for CSRF; do not change to `no-referrer`!
     headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("same-origin"));
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-
-    match HeaderValue::from_str(&policy) {
-        Ok(value) => {
-            headers.insert(header::CONTENT_SECURITY_POLICY, value);
-        }
-
-        Err(e) => tracing::error!(error = ?e, policy, "invalid content security policy"),
-    }
 
     response
 }
