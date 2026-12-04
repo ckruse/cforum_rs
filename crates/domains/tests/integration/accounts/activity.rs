@@ -16,7 +16,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_domains::accounts::RecalculateActivityJob;
 use cf_fixtures::{MessageBuilder, UserBuilder};
+use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -66,4 +68,19 @@ async fn unrelated_message_updates_leave_activity_alone(db: PgPool) {
         .unwrap();
 
     assert_eq!(activity(user.user_id, &db).await, 42);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn recalculate_job_resets_stale_activity(db: PgPool) {
+    let user = UserBuilder::new().activity(5).create(&db).await;
+
+    RecalculateActivityJob
+        .execute(
+            cf_fixtures::app_state(db.clone()).await,
+            &cf_fixtures::job_model::<RecalculateActivityJob>(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(activity(user.user_id, &db).await, 0);
 }

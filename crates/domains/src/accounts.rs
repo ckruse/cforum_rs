@@ -27,6 +27,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
+mod activity;
 mod admin_users;
 mod authentication;
 mod authors;
@@ -41,6 +42,7 @@ mod profile;
 mod registrations;
 mod remember;
 
+pub use activity::*;
 pub use admin_users::*;
 pub use authentication::*;
 pub use authors::*;
