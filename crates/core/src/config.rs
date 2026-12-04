@@ -85,8 +85,6 @@ pub struct Config {
     pub secure_cookies: bool,
     pub cookie_domain: Option<String>,
     pub base_url: Url,
-    pub avatar_url: String,
-    pub thumbnail_url: String,
     pub static_dir: PathBuf,
     pub media_dir: PathBuf,
     pub avatar_dir: PathBuf,
@@ -114,8 +112,6 @@ impl std::fmt::Debug for Config {
             .field("secure_cookies", &self.secure_cookies)
             .field("cookie_domain", &self.cookie_domain)
             .field("base_url", &self.base_url)
-            .field("avatar_url", &self.avatar_url)
-            .field("thumbnail_url", &self.thumbnail_url)
             .field("static_dir", &self.static_dir)
             .field("media_dir", &self.media_dir)
             .field("avatar_dir", &self.avatar_dir)
@@ -234,8 +230,6 @@ pub fn from_env() -> Result<Config, ConfigError> {
             .unwrap_or(base_url.scheme() == "https"),
         cookie_domain: env::var("COOKIE_DOMAIN").ok().filter(|s| !s.is_empty()),
         base_url,
-        avatar_url: env::var("AVATAR_URL").unwrap_or_else(|_| "/uploads/users/avatars".to_owned()),
-        thumbnail_url: env::var("THUMBNAIL_URL").unwrap_or_else(|_| "/uploads/thumbnails".to_owned()),
         static_dir: env::var_os("STATIC_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| "./static".into()),
