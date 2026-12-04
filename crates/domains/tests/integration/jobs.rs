@@ -42,9 +42,7 @@ async fn registered_user(pool: &PgPool, username: &str, email: &str) -> User {
         password_confirmation: "a very secret password".to_owned(),
     };
 
-    let mut conn = pool.acquire().await.unwrap();
-
-    match accounts::create_user(&data, &[], &mut conn).await.unwrap() {
+    match accounts::create_user(&data, &[], pool).await.unwrap() {
         accounts::Create::Created(user) => *user,
         accounts::Create::EmailTaken => panic!("email {email} already taken"),
     }

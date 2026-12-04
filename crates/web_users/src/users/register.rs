@@ -122,9 +122,7 @@ pub async fn create(
     }
 
     let data: accounts::RegistrationData = data.into();
-    let mut conn = state.pool.acquire().await?;
-
-    match accounts::create_user(&data, ctx.settings.nick_black_list.as_deref().unwrap_or_default(), &mut conn).await {
+    match accounts::create_user(&data, ctx.settings.nick_black_list.as_deref().unwrap_or_default(), &state.pool).await {
         Ok(accounts::Create::Created(_) | accounts::Create::EmailTaken) => {
             Ok(Redirect::to(&paths::registration_successful_url(&ctx)).into_response())
         }

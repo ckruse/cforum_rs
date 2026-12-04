@@ -60,9 +60,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         password_confirmation,
     };
 
-    let mut conn = pool.acquire().await?;
-
-    match accounts::create_admin_user(&data, nick_denylist, None, &mut conn).await {
+    match accounts::create_admin_user(&data, nick_denylist, None, &pool).await {
         Ok(user) => {
             println!("User {} angelegt (ID {})", user.username, user.user_id);
             Ok(ExitCode::SUCCESS)

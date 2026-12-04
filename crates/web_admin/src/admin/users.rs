@@ -283,9 +283,7 @@ pub async fn create(
     Form(form): Form<UserForm>,
 ) -> Result<Response, WebError> {
     let data = AdminUserData::from(form);
-    let mut conn = state.pool.acquire().await?;
-
-    let user = match accounts::create_admin_user(&data, nick_denylist(&ctx), Some(admin.user_id), &mut conn).await {
+    let user = match accounts::create_admin_user(&data, nick_denylist(&ctx), Some(admin.user_id), &state.pool).await {
         Ok(user) => user,
 
         Err(CoreError::Validation(errors)) => {
@@ -330,9 +328,7 @@ pub async fn update(
     let user = load_user(&state, user_id).await?;
     let own = admin.user_id == user.user_id;
     let data = AdminUserData::from(form);
-    let mut conn = state.pool.acquire().await?;
-
-    let result = accounts::update_admin_user(&user, &data, own, nick_denylist(&ctx), admin.user_id, &mut conn).await;
+    let result = accounts::update_admin_user(&user, &data, own, nick_denylist(&ctx), admin.user_id, &state.pool).await;
 
     let (updated, effects) = match result {
         Ok(updated) => updated,

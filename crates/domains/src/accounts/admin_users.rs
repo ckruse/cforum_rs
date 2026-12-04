@@ -21,7 +21,7 @@ use cf_core::validations::FieldErrors;
 use cf_query_builder::{self as sql, SelectStatement};
 use jiff_sqlx::DateTime;
 use serde::Deserialize;
-use sqlx::{Connection, PgConnection, PgExecutor};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use super::{HasAvatar, User, authentication, delete_all_tokens, validate_email, validate_password, validate_username};
 use crate::auditing::{self, Act};
@@ -337,15 +337,14 @@ pub async fn create_admin_user(
     data: &AdminUserData,
     nick_denylist: &[String],
     actor_id: Option<i64>,
-    db: &mut PgConnection,
+    db: &PgPool,
 ) -> Result<User, CoreError> {
-    let mut tx = db.begin().await?;
-
-    validate_admin_user(data, None, nick_denylist, &mut tx)
+    validate_admin_user(data, None, nick_denylist, &mut *db.acquire().await?)
         .await?
         .into_result()?;
 
     let password = authentication::hash_password(&data.password).await?;
+    let mut tx = db.begin().await?;
 
     let result = sqlx::query_as!(
         User,
@@ -381,11 +380,9 @@ pub async fn update_admin_user(
     own: bool,
     nick_denylist: &[String],
     actor_id: i64,
-    db: &mut PgConnection,
+    db: &PgPool,
 ) -> Result<(User, Effects), CoreError> {
-    let mut tx = db.begin().await?;
-
-    validate_admin_user(data, Some(user.user_id), nick_denylist, &mut tx)
+    validate_admin_user(data, Some(user.user_id), nick_denylist, &mut *db.acquire().await?)
         .await?
         .into_result()?;
 
@@ -402,6 +399,7 @@ pub async fn update_admin_user(
     };
 
     let lost_access = password.is_some() || (user.admin && !admin) || (user.active && !active);
+    let mut tx = db.begin().await?;
 
     let result = sqlx::query_as!(
         User,
