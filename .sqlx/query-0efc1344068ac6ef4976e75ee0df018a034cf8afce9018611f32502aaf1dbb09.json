@@ -82,17 +82,6 @@
       },
       {
         "ordinal": 7,
-        "name": "standard_permission",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "forums",
-            "name": "standard_permission"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
         "name": "keywords",
         "type_info": "Varchar",
         "origin": {
@@ -103,7 +92,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "position",
         "type_info": "Int4",
         "origin": {
@@ -114,7 +103,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "active",
         "type_info": "Bool",
         "origin": {
@@ -125,7 +114,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "visible",
         "type_info": "Bool",
         "origin": {
@@ -136,7 +125,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 11,
         "name": "type",
         "type_info": "Varchar",
         "origin": {
@@ -147,7 +136,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 12,
         "name": "in_deletion",
         "type_info": "Bool",
         "origin": {
@@ -158,13 +147,35 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 13,
         "name": "host",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "forums",
             "name": "host"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "guest_access",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "guest_access"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "user_access",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "forums",
+            "name": "user_access"
           }
         }
       }
@@ -180,14 +191,15 @@
       false,
       false,
       true,
-      false,
       true,
       false,
       false,
       false,
       false,
       false,
-      true
+      true,
+      false,
+      false
     ]
   },
   "hash": "0efc1344068ac6ef4976e75ee0df018a034cf8afce9018611f32502aaf1dbb09"

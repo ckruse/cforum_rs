@@ -23,14 +23,14 @@ use cf_core::CoreError;
 use cf_jobs::EnqueueOpts;
 use sqlx::{Connection, PgConnection};
 
-use crate::abilities::{self, Access};
 use crate::effects::Effects;
 use crate::forums::Forum;
+use crate::groups::AccessLevel;
 use crate::messages::Message;
 use crate::notifications::{self, ObjectType};
 use crate::settings::{self, Notify, Options};
 use crate::threads::{Thread, ThreadQuery};
-use crate::{AppState, accounts, paths};
+use crate::{AppState, abilities, accounts, paths};
 
 mod index_message_images_job;
 mod moderation_mailer_job;
@@ -214,7 +214,7 @@ async fn may_read(user_id: i64, forum: &Forum, conn: &mut PgConnection) -> Resul
         return Ok(false);
     };
 
-    abilities::access_forum(Some(&user), forum, Access::Read, conn).await
+    abilities::access_forum(Some(&user), forum, AccessLevel::Read, conn).await
 }
 
 async fn user_options(

@@ -56,7 +56,7 @@ pub use remember::*;
 
 use crate::auditing::Auditable;
 use crate::badges::{Badge, BadgeType};
-use crate::groups::{self, Permission, PermissionType};
+use crate::groups::{self, AccessLevel, Permission};
 use crate::settings::{self, Options};
 
 pub const LAST_VISIT_UPDATE_INTERVAL: SignedDuration = SignedDuration::from_mins(10);
@@ -244,7 +244,7 @@ impl SessionUser {
             || self
                 .permissions
                 .iter()
-                .any(|p| p.permission == PermissionType::Moderate)
+                .any(|p| p.permission == AccessLevel::Moderate)
     }
 }
 

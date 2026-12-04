@@ -21,99 +21,62 @@ use sqlx::PgConnection;
 
 use crate::accounts::{SessionUser, SessionUserTrait};
 use crate::forums::Forum;
-use crate::groups::{Permission, PermissionType};
+use crate::groups::{AccessLevel, Permission};
 
 pub fn admin<T: SessionUserTrait>(user: Option<&T>) -> bool {
     user.is_some_and(|u| u.is_admin())
 }
 
-pub fn access_forum_anonymous(forum: &Forum) -> bool {
-    matches!(forum.standard_permission, PermissionType::Read | PermissionType::Write | PermissionType::Answer)
-}
+pub async fn access_level<T: SessionUserTrait>(
+    user: Option<&T>,
+    forum: &Forum,
+    db: &mut PgConnection,
+) -> Result<AccessLevel, CoreError> {
+    let Some(user) = user else {
+        return Ok(forum.guest_access);
+    };
 
-pub fn access_forum_user(forum: &Forum, permissions: &[Permission]) -> bool {
-    matches!(forum.standard_permission, PermissionType::KnownRead | PermissionType::KnownWrite)
-        || permissions.iter().any(|p| p.forum_id == forum.forum_id)
-}
+    if user.is_admin() {
+        return Ok(AccessLevel::Moderate);
+    }
 
-#[derive(Clone, Copy, Debug)]
-pub enum Access {
-    Read,
-    Write,
-    Answer,
-    Moderate,
+    let permissions = user.permissions(db).await?;
+    let moderator = user.is_global_moderator(db).await?;
+
+    Ok(user_level(forum, moderator, &permissions))
 }
 
 pub async fn access_forum<T: SessionUserTrait>(
     user: Option<&T>,
     forum: &Forum,
-    access: Access,
+    required: AccessLevel,
     db: &mut PgConnection,
 ) -> Result<bool, CoreError> {
-    if admin(user) {
-        return Ok(true);
-    }
-
-    let Some(user) = user else {
-        return Ok(decide(forum, access, false, false, &[]));
-    };
-
-    let permissions = user.permissions(db).await?;
-    let moderator = user.is_global_moderator(db).await?;
-
-    Ok(decide(forum, access, true, moderator, &granted(forum, &permissions)))
+    Ok(access_level(user, forum, db).await? >= required)
 }
 
-pub fn session_access_forum(user: Option<&SessionUser>, forum: &Forum, access: Access) -> bool {
+pub fn session_access_level(user: Option<&SessionUser>, forum: &Forum) -> AccessLevel {
     match user {
-        Some(user) if user.admin => true,
-        Some(user) => decide(forum, access, true, user.global_moderator, &granted(forum, &user.permissions)),
-        None => decide(forum, access, false, false, &[]),
+        Some(user) if user.admin => AccessLevel::Moderate,
+        Some(user) => user_level(forum, user.global_moderator, &user.permissions),
+        None => forum.guest_access,
     }
 }
 
-fn granted(forum: &Forum, permissions: &[Permission]) -> Vec<PermissionType> {
-    permissions
+pub fn session_access_forum(user: Option<&SessionUser>, forum: &Forum, required: AccessLevel) -> bool {
+    session_access_level(user, forum) >= required
+}
+
+fn user_level(forum: &Forum, global_moderator: bool, permissions: &[Permission]) -> AccessLevel {
+    let level = permissions
         .iter()
         .filter(|p| p.forum_id == forum.forum_id)
         .map(|p| p.permission)
-        .collect()
-}
+        .fold(forum.guest_access.max(forum.user_access), AccessLevel::max);
 
-fn decide(forum: &Forum, access: Access, signed_in: bool, user_is_moderator: bool, granted: &[PermissionType]) -> bool {
-    let public =
-        matches!(forum.standard_permission, PermissionType::Read | PermissionType::Write | PermissionType::Answer);
-
-    let known =
-        signed_in && matches!(forum.standard_permission, PermissionType::KnownRead | PermissionType::KnownWrite);
-
-    let moderator = user_is_moderator && (public || known || !granted.is_empty());
-
-    match access {
-        Access::Read => public || known || !granted.is_empty(),
-
-        Access::Answer => {
-            matches!(forum.standard_permission, PermissionType::Answer | PermissionType::Write)
-                || (signed_in && forum.standard_permission == PermissionType::KnownWrite)
-                || moderator
-                || granted
-                    .iter()
-                    .any(|p| matches!(*p, PermissionType::Answer | PermissionType::Write | PermissionType::Moderate))
-        }
-
-        Access::Write => {
-            forum.standard_permission == PermissionType::Write
-                || (signed_in && forum.standard_permission == PermissionType::KnownWrite)
-                || moderator
-                || granted
-                    .iter()
-                    .any(|p| matches!(*p, PermissionType::Write | PermissionType::Moderate))
-        }
-
-        Access::Moderate => moderator || granted.contains(&PermissionType::Moderate),
+    if global_moderator && level >= AccessLevel::Write {
+        AccessLevel::Moderate
+    } else {
+        level
     }
-}
-
-pub fn visible_forum<T: SessionUserTrait>(user: Option<&T>, forum: &Forum, permissions: &[Permission]) -> bool {
-    admin(user) || access_forum_anonymous(forum) || (user.is_some() && access_forum_user(forum, permissions))
 }

@@ -25,9 +25,10 @@ use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use cf_core::config::Config;
-use cf_domains::abilities::visible_forum;
+use cf_domains::abilities::session_access_forum;
 use cf_domains::accounts::{ContextCount, SessionUser};
 use cf_domains::forums::Forum;
+use cf_domains::groups::AccessLevel;
 use cf_domains::policies::{Actor, CreateThread, ModerateForum, Policy};
 use cf_domains::search::sections;
 use cf_domains::settings::Options;
@@ -415,12 +416,10 @@ fn motds(global: &Options, forum: &Options) -> Vec<String> {
 }
 
 fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum>> {
-    let permissions = user.map(|u| u.permissions.as_slice()).unwrap_or_default();
-
     state
         .forums()
         .iter()
-        .filter(|f| visible_forum(user, f, permissions))
+        .filter(|f| session_access_forum(user, f, AccessLevel::Read))
         .cloned()
         .collect()
 }

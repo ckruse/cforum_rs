@@ -21,9 +21,10 @@ use jiff::Timestamp;
 use jiff_sqlx::DateTime;
 
 use super::{Actor, ModerateForum, Policy, ReadForum};
-use crate::abilities::{Access, session_access_forum};
+use crate::abilities::session_access_forum;
 use crate::badges::BadgeType;
 use crate::forums::{Forum, ForumType};
+use crate::groups::AccessLevel;
 use crate::messages::Message;
 use crate::messages::votes::VoteType;
 use crate::settings::Options;
@@ -57,7 +58,7 @@ impl Policy for AnswerMessage<'_> {
         self.forum.active
             && !self.thread.archived
             && self.parent.is_open()
-            && session_access_forum(self.actor.user, self.forum, Access::Answer)
+            && session_access_forum(self.actor.user, self.forum, AccessLevel::Answer)
     }
 }
 
@@ -157,7 +158,7 @@ impl<'a> EditArticle<'a> {
         let user = self.actor.user;
 
         user.is_some_and(|user| self.message.user_id == Some(user.user_id))
-            && session_access_forum(user, self.forum, Access::Write)
+            && session_access_forum(user, self.forum, AccessLevel::Write)
             && !self.message.deleted
     }
 }
@@ -313,7 +314,7 @@ impl Policy for AcceptMessage<'_> {
         !self.thread.archived
             && self.forum.active
             && (self.message.flags.accepted || self.message.parent_id.is_some())
-            && session_access_forum(self.actor.user, self.forum, Access::Write)
+            && session_access_forum(self.actor.user, self.forum, AccessLevel::Write)
             && root.is_open()
             && (self.actor.admin() || ModerateForum::new(self.actor, self.forum).allowed() || self.actor.owns(root))
     }

@@ -4,11 +4,12 @@
 'DATE' = "jiff_sqlx::Date"
 
 [macros.table-overrides.'forums']
-'standard_permission' = "crate::groups::PermissionType"
+'guest_access' = "crate::groups::AccessLevel"
+'user_access' = "crate::groups::AccessLevel"
 'type' = "crate::forums::ForumType"
 
 [macros.table-overrides.'forums_groups_permissions']
-'permission' = "crate::groups::PermissionType"
+'permission' = "crate::groups::AccessLevel"
 
 [macros.table-overrides.'badges']
 'badge_medal_type' = "crate::badges::BadgeMedalType"

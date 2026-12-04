@@ -22,7 +22,7 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::auditing::{self, Auditable};
-use crate::groups::PermissionType;
+use crate::groups::AccessLevel;
 
 mod admin;
 mod delete_forum_job;
@@ -68,7 +68,8 @@ pub struct Forum {
     pub name: String,
     pub description: Option<String>,
     pub keywords: Option<String>,
-    pub standard_permission: PermissionType,
+    pub guest_access: AccessLevel,
+    pub user_access: AccessLevel,
     pub position: i32,
     pub active: bool,
     pub visible: bool,

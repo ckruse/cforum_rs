@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT forum_id, permission AS \"permission: PermissionType\"\n            FROM forums_groups_permissions\n            WHERE group_id = $1\n            ORDER BY forum_id, permission\n            ",
+  "query": "\n            SELECT forum_id, permission AS \"permission: AccessLevel\"\n            FROM forums_groups_permissions\n            WHERE group_id = $1\n            ORDER BY forum_id, permission\n            ",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "permission: PermissionType",
+        "name": "permission: AccessLevel",
         "type_info": "Varchar",
         "origin": {
           "Table": {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "ca2dce0a1ae7a0cb82457bd9dc40dff5a22f31545fb164d96753a7110fb15dd6"
+  "hash": "418aeb70c08f3ae2a243ecdac05805004b7722d729f155d48a5f8666cd05f50a"
 }
