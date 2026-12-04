@@ -178,6 +178,7 @@ fn rank(query: &Query, alias: &str) -> (String, Vec<String>) {
     for (terms, vector, dict) in [
         (&query.all, "ts_document", SEARCH_DICT),
         (&query.title, "ts_title", SEARCH_DICT),
+        (&query.content, "ts_content", SEARCH_DICT),
         (&query.author, "ts_author", AUTHOR_DICT),
     ] {
         if !terms.is_empty() {
