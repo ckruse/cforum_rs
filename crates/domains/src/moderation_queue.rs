@@ -113,6 +113,13 @@ pub enum ResolutionAction {
 impl ResolutionAction {
     pub const CHOICES: [Self; 5] = [Self::None, Self::Manual, Self::NoArchive, Self::Close, Self::Delete];
 
+    pub fn choices(archived: bool) -> Vec<Self> {
+        Self::CHOICES
+            .into_iter()
+            .filter(|action| !archived || !matches!(action, Self::Close | Self::NoArchive))
+            .collect()
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",

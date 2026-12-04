@@ -30,7 +30,7 @@ use cf_domains::moderation_queue::{self, Reason, ReportInput};
 use cf_domains::policies::{ModerateMessage, Policy};
 use cf_domains::threads::moderation::offers_no_archive;
 use cf_web_base::form::Form;
-use cf_web_base::message_targets::{FlagTarget, ModerateTarget};
+use cf_web_base::message_targets::{FlagTarget, MessageTarget, ModerateOpenTarget, ModerateTarget};
 use serde::Deserialize;
 use tower_sessions::Session;
 
@@ -71,11 +71,11 @@ pub struct ModerateTpl {
     errors: FieldErrors,
 }
 
-fn offer_no_archive(target: &ModerateTarget) -> bool {
+fn offer_no_archive<C>(target: &MessageTarget<C>) -> bool {
     offers_no_archive(&target.thread, target.message())
 }
 
-fn no_archive(target: &ModerateTarget, form: &ReasonForm) -> bool {
+fn no_archive<C>(target: &MessageTarget<C>, form: &ReasonForm) -> bool {
     form.wants_no_archive() && offer_no_archive(target)
 }
 
@@ -105,7 +105,7 @@ fn delete_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) 
     }
 }
 
-fn no_answer_form(target: &ModerateTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
+fn no_answer_form(target: &ModerateOpenTarget, input: ReasonForm, errors: FieldErrors) -> ModerateTpl {
     ModerateTpl {
         title: format!("Antworten auf „{}“ verbieten", target.message().subject),
         details: "Auf den Beitrag und alle Antworten darauf kann nicht mehr geantwortet werden. Ein öffentlicher \
@@ -164,11 +164,7 @@ pub async fn delete(
 }
 
 #[debug_handler(state = AppState)]
-pub async fn no_answer_confirm(target: ModerateTarget) -> Result<Response, WebError> {
-    if target.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
+pub async fn no_answer_confirm(target: ModerateOpenTarget) -> Result<Response, WebError> {
     Ok(no_answer_form(&target, ReasonForm::default(), FieldErrors::new()).into_response())
 }
 
@@ -178,13 +174,9 @@ pub async fn no_answer(
     CurrentUser(user): CurrentUser,
     session: Session,
     headers: HeaderMap,
-    target: ModerateTarget,
+    target: ModerateOpenTarget,
     Form(form): Form<ReasonForm>,
 ) -> Result<Response, WebError> {
-    if target.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let reason = match public_reason(&form) {
         Ok(reason) => reason,
         Err(errors) => {
@@ -210,13 +202,9 @@ pub async fn answer(
     CurrentUser(user): CurrentUser,
     session: Session,
     headers: HeaderMap,
-    target: ModerateTarget,
+    target: ModerateOpenTarget,
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
-    if target.thread.archived {
-        return Err(WebError::Forbidden);
-    }
-
     let mut conn = state.pool.acquire().await?;
     no_answer::allow(target.message_ref(), user.user_id, &mut conn)
         .await?

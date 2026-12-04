@@ -55,6 +55,7 @@ pub struct Versions;
 pub struct Moderate;
 pub struct Flag;
 pub struct Split;
+pub struct ModerateOpen;
 pub struct DeleteVersion;
 pub struct Upvote;
 pub struct Downvote;
@@ -112,6 +113,21 @@ impl TargetCheck for Moderate {
 
     fn check(ctx: &Ctx, forum: &Forum, _thread: &Thread, _message: &Message) -> Result<(), WebError> {
         ModerateForum::new(ctx.actor(), forum).check()?;
+
+        Ok(())
+    }
+}
+
+impl TargetCheck for ModerateOpen {
+    const REQUIRE_LOGIN: bool = true;
+    const WITH_TAGS: bool = false;
+
+    fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, _message: &Message) -> Result<(), WebError> {
+        ModerateForum::new(ctx.actor(), forum).check()?;
+
+        if thread.archived {
+            return Err(WebError::Forbidden);
+        }
 
         Ok(())
     }
@@ -207,6 +223,7 @@ pub type AcceptTarget = MessageTarget<Accept>;
 pub type EditTarget = MessageTarget<Edit>;
 pub type VersionsTarget = MessageTarget<Versions>;
 pub type ModerateTarget = MessageTarget<Moderate>;
+pub type ModerateOpenTarget = MessageTarget<ModerateOpen>;
 pub type FlagTarget = MessageTarget<Flag>;
 pub type SplitTarget = MessageTarget<Split>;
 pub type DeleteVersionTarget = MessageTarget<DeleteVersion>;
@@ -333,9 +350,34 @@ impl ActionKind for Remove {
     const DELETED: Deleted = Deleted::ShowWithReason;
 }
 
-pub type RemoveAction = MessageAction<Remove>;
+pub trait ThreadState {
+    fn check(thread: &Thread) -> Result<(), WebError>;
+}
 
-pub struct MessageAction<K = Add> {
+pub struct AnyThread;
+pub struct OpenThread;
+
+impl ThreadState for AnyThread {
+    fn check(_thread: &Thread) -> Result<(), WebError> {
+        Ok(())
+    }
+}
+
+impl ThreadState for OpenThread {
+    fn check(thread: &Thread) -> Result<(), WebError> {
+        if thread.archived {
+            return Err(WebError::Forbidden);
+        }
+
+        Ok(())
+    }
+}
+
+pub type RemoveAction = MessageAction<Remove>;
+pub type OpenMessageAction = MessageAction<Add, OpenThread>;
+pub type OpenRemoveAction = MessageAction<Remove, OpenThread>;
+
+pub struct MessageAction<K = Add, C = AnyThread> {
     pub ctx: Ctx,
     pub pool: PgPool,
     pub session: Session,
@@ -343,10 +385,10 @@ pub struct MessageAction<K = Add> {
     pub user_id: i64,
     pub thread: Thread,
     pub mid: i64,
-    kind: PhantomData<K>,
+    kind: PhantomData<(K, C)>,
 }
 
-impl<K> MessageAction<K> {
+impl<K, C> MessageAction<K, C> {
     pub async fn redirect(&self, flash: &str, return_to: Option<&str>) -> Result<Response, WebError> {
         let target = back_url(&self.ctx, &self.headers, &self.thread, self.mid, return_to);
 
@@ -382,7 +424,7 @@ fn back_url(ctx: &Ctx, headers: &HeaderMap, thread: &Thread, mid: i64, return_to
     with_anchor(target, Some(&anchor))
 }
 
-impl<K: ActionKind> FromRequestParts<AppState> for MessageAction<K> {
+impl<K: ActionKind, C: ThreadState> FromRequestParts<AppState> for MessageAction<K, C> {
     type Rejection = WebError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
@@ -402,6 +444,8 @@ impl<K: ActionKind> FromRequestParts<AppState> for MessageAction<K> {
             .fetch_optional(&state.pool)
             .await?
             .ok_or(WebError::NotFound)?;
+
+        C::check(&thread)?;
 
         Ok(Self {
             headers: parts.headers.clone(),
