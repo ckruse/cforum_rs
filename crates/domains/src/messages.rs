@@ -270,6 +270,27 @@ pub async fn list_for_threads(
         .map_err(CoreError::from)
 }
 
+pub async fn list_roots_for_threads(
+    thread_ids: &[i64],
+    vis: &Visibility,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<Message>, CoreError> {
+    let query = sql::select()
+        .select("m.*")
+        .from("messages m")
+        .inner_join("threads t", "t.message_id = m.message_id")
+        .and_where_with_args("t.thread_id = ANY($n)", vec![thread_ids.to_vec()])?;
+
+    let query = with_user_flags(query, vis.user_id)?;
+
+    vis.restrict_messages(query, "m")?
+        .order_by("m.thread_id")
+        .into_query_as()
+        .fetch_all(db)
+        .await
+        .map_err(CoreError::from)
+}
+
 pub(crate) fn with_user_flags(query: SelectStatement, user_id: Option<i64>) -> Result<SelectStatement, CoreError> {
     let Some(user_id) = user_id else {
         return Ok(query);

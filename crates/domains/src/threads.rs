@@ -124,6 +124,25 @@ pub async fn load_messages(threads: &mut [Thread], vis: &Visibility, db: &mut Pg
     let thread_ids = threads.iter().map(|t| t.thread_id).collect::<Vec<_>>();
     let messages = messages::list_for_threads(&thread_ids, vis, &mut *db).await?;
 
+    assign_messages(threads, messages, db).await
+}
+
+pub async fn load_root_messages(
+    threads: &mut [Thread],
+    vis: &Visibility,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let thread_ids = threads.iter().map(|t| t.thread_id).collect::<Vec<_>>();
+    let messages = messages::list_roots_for_threads(&thread_ids, vis, &mut *db).await?;
+
+    assign_messages(threads, messages, db).await
+}
+
+async fn assign_messages(
+    threads: &mut [Thread],
+    messages: Vec<Message>,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
     let mut user_ids = messages.iter().filter_map(|m| m.user_id).collect::<Vec<_>>();
     user_ids.sort_unstable();
     user_ids.dedup();

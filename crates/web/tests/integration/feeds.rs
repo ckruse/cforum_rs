@@ -234,6 +234,43 @@ async fn index_feeds_hide_private_forums(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn index_feeds_are_limited(pool: PgPool) {
+    let forum = public_forum(&pool, "feeds").await;
+
+    for minute in 0..=50 {
+        let subject = format!("Thread {minute}");
+        let slug = format!("/2024/mar/10/thread-{minute}");
+        thread_at(&pool, &forum, &slug, &subject, utc(2024, 3, 10, 12, minute)).await;
+    }
+
+    let app = App::new(pool).await;
+
+    let feed = get_atom(&app, "/all/feeds/atom").await;
+    let titles = entry_titles(&feed);
+    assert_eq!(50, titles.len());
+    assert_eq!(Some(&"Thread 50"), titles.first());
+    assert!(!titles.contains(&"Thread 0"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn index_feeds_ignore_sticky(pool: PgPool) {
+    let forum = public_forum(&pool, "feeds").await;
+    ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/mar/10/sticky")
+        .created_at(utc(2024, 3, 10, 12, 0))
+        .sticky(true)
+        .message(MessageBuilder::new().subject("Sticky"))
+        .create(&pool)
+        .await;
+    thread_at(&pool, &forum, "/2024/mar/11/neuer", "Neuer", utc(2024, 3, 11, 12, 0)).await;
+    let app = App::new(pool).await;
+
+    let feed = get_atom(&app, "/all/feeds/atom").await;
+    assert_eq!(vec!["Neuer", "Sticky"], entry_titles(&feed));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn rss_index_lists_threads(pool: PgPool) {
     let forum = public_forum(&pool, "feeds").await;
     let thread = thread_at(&pool, &forum, "/2024/mar/10/rss", "RSS-Thread", utc(2024, 3, 10, 12, 30)).await;
