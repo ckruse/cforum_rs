@@ -59,7 +59,7 @@ pub struct Inner {
     pub moderated_forums: Vec<Arc<Forum>>,
     pub settings: Arc<Options>,
     pub original_path: String,
-    pub config: Config,
+    pub config: Arc<Config>,
     pub flash: Option<String>,
     pub is_blog: bool,
     pub counts: ContextCount,
