@@ -23,10 +23,6 @@ use crate::accounts::{SessionUser, SessionUserTrait};
 use crate::forums::Forum;
 use crate::groups::{AccessLevel, Permission};
 
-pub fn admin<T: SessionUserTrait>(user: Option<&T>) -> bool {
-    user.is_some_and(|u| u.is_admin())
-}
-
 pub async fn access_level<T: SessionUserTrait>(
     user: Option<&T>,
     forum: &Forum,
