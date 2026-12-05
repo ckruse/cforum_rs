@@ -44,7 +44,8 @@ async fn echo(request: Request) -> Json<Value> {
 async fn rewrite(state: &AppState, host: &str, uri: &str) -> Value {
     let router = Router::new()
         .fallback(echo)
-        .layer(from_fn_with_state(state.clone(), forum_slug));
+        .layer(from_fn_with_state(state.clone(), forum_slug))
+        .layer(from_fn_with_state(state.clone(), host_forum));
 
     let response = cf_fixtures::get(uri).header(header::HOST, host).send(&router).await;
     let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
