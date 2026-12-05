@@ -354,7 +354,7 @@ pub async fn socket(
         None
     };
 
-    if !csrf::same_origin(&headers, csrf::expected_origin(&state, host_forum).as_deref()) {
+    if !csrf::same_origin(&headers, &csrf::expected_origin(&state, host_forum)) {
         return StatusCode::FORBIDDEN.into_response();
     }
 

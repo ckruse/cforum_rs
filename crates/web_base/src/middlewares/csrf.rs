@@ -29,20 +29,20 @@ use crate::middlewares::url_rewrite::HostForum;
 #[cfg(test)]
 mod tests;
 
-pub fn expected_origin(state: &AppState, host_forum: Option<&Forum>) -> Option<String> {
+pub fn expected_origin(state: &AppState, host_forum: Option<&Forum>) -> String {
     match host_forum.and_then(|forum| forum.host.as_deref()) {
-        Some(host) => Some(state.config.origin_for_host(host)),
-        None => Some(state.config.origin().to_owned()),
+        Some(host) => state.config.origin_for_host(host),
+        None => state.config.origin().to_owned(),
     }
 }
 
-pub fn same_origin(headers: &HeaderMap, expected: Option<&str>) -> bool {
+pub fn same_origin(headers: &HeaderMap, expected: &str) -> bool {
     if let Some(site) = headers.get("sec-fetch-site") {
         return matches!(site.as_bytes(), b"same-origin" | b"none");
     }
 
     match headers.get(header::ORIGIN) {
-        Some(origin) => expected.is_some_and(|expected| origin.as_bytes().eq_ignore_ascii_case(expected.as_bytes())),
+        Some(origin) => origin.as_bytes().eq_ignore_ascii_case(expected.as_bytes()),
         None => true,
     }
 }
@@ -51,14 +51,13 @@ pub async fn protect(State(state): State<AppState>, request: Request, next: Next
     if matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS)
         || same_origin(
             request.headers(),
-            expected_origin(
+            &expected_origin(
                 &state,
                 request
                     .extensions()
                     .get::<HostForum>()
                     .map(|HostForum(forum)| forum.as_ref()),
-            )
-            .as_deref(),
+            ),
         )
     {
         return next.run(request).await;

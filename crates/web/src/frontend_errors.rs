@@ -64,7 +64,7 @@ async fn same_origin_only(State(state): State<AppState>, request: Request, next:
     let host_forum = url_rewrite::host_forum(&state.forums(), &request);
     let expected = csrf::expected_origin(&state, host_forum.as_deref());
 
-    if csrf::same_origin(request.headers(), expected.as_deref()) {
+    if csrf::same_origin(request.headers(), &expected) {
         next.run(request).await
     } else {
         StatusCode::FORBIDDEN.into_response()
