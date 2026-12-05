@@ -89,7 +89,7 @@ pub struct AppState(Arc<Inner>);
 #[derive(Debug)]
 pub struct Inner {
     pub pool: PgPool,
-    pub config: config::Config,
+    pub config: Arc<config::Config>,
     forums: ArcSwap<Vec<Arc<Forum>>>,
     settings: ArcSwap<PreloadedSettings>,
     search_sections: ArcSwap<Vec<Arc<SearchSection>>>,
@@ -143,7 +143,7 @@ impl AppState {
 
         Ok(Self(Arc::new(Inner {
             pool,
-            config,
+            config: Arc::new(config),
             forums,
             settings,
             search_sections,
