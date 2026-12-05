@@ -17,7 +17,6 @@
  */
 
 use std::borrow::Cow;
-use std::sync::Arc;
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -175,12 +174,7 @@ impl<'a> ThreadListBuilder<'a> {
     pub fn message_header(&self, thread: &'a Thread, message: &'a Message, with_actions: bool) -> Header<'a> {
         let hctx = HeaderContext {
             thread,
-            forum: self
-                .ctx
-                .visible_forums
-                .iter()
-                .map(Arc::as_ref)
-                .find(|f| f.forum_id == thread.forum_id),
+            forum: helpers::thread_forum(self.ctx, thread),
             root: message,
             has_accepted: message.flags.accepted,
             id_prefix: "",
@@ -222,12 +216,7 @@ impl<'a> ThreadListBuilder<'a> {
 
         let hctx = HeaderContext {
             thread,
-            forum: self
-                .ctx
-                .visible_forums
-                .iter()
-                .map(Arc::as_ref)
-                .find(|f| f.forum_id == thread.forum_id),
+            forum: helpers::thread_forum(self.ctx, thread),
             root: tree.message,
             has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
             id_prefix: if opts.is_some() { "tree-" } else { "" },

@@ -17,7 +17,6 @@
  */
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use askama::Template;
 use cf_domains::forums::{Forum, ForumType};
@@ -229,11 +228,7 @@ impl<'a> PostingBuilder<'a> {
         Self {
             ctx,
             thread,
-            forum: ctx
-                .visible_forums
-                .iter()
-                .map(Arc::as_ref)
-                .find(|f| f.forum_id == thread.forum_id),
+            forum: helpers::thread_forum(ctx, thread),
             root,
             has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
             active,
