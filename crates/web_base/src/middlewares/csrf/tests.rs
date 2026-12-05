@@ -28,15 +28,14 @@ const ORIGIN: &str = "http://localhost:4001";
 #[test]
 fn same_origin_decides_by_fetch_metadata_then_origin() {
     let cases = [
-        (Some("same-origin"), None, Some(ORIGIN), true),
-        (Some("none"), None, Some(ORIGIN), true),
-        (Some("same-site"), None, Some(ORIGIN), false),
-        (Some("cross-site"), None, Some(ORIGIN), false),
-        (Some("cross-site"), Some(ORIGIN), Some(ORIGIN), false),
-        (None, Some("HTTP://LOCALHOST:4001"), Some(ORIGIN), true),
-        (None, Some("https://evil.example"), Some(ORIGIN), false),
-        (None, Some(ORIGIN), None, false),
-        (None, None, Some(ORIGIN), true),
+        (Some("same-origin"), None, ORIGIN, true),
+        (Some("none"), None, ORIGIN, true),
+        (Some("same-site"), None, ORIGIN, false),
+        (Some("cross-site"), None, ORIGIN, false),
+        (Some("cross-site"), Some(ORIGIN), ORIGIN, false),
+        (None, Some("HTTP://LOCALHOST:4001"), ORIGIN, true),
+        (None, Some("https://evil.example"), ORIGIN, false),
+        (None, None, ORIGIN, true),
     ];
 
     for (fetch_site, origin, expected, allowed) in cases {
@@ -68,7 +67,7 @@ async fn expected_origin_uses_host_of_host_forum(pool: PgPool) {
     let forum = cf_fixtures::ForumBuilder::new().create(&pool).await;
     let state = cf_fixtures::app_state(pool).await;
 
-    assert_eq!(Some("http://blog.localhost:4001"), expected_origin(&state, Some(&blog)).as_deref());
-    assert_eq!(Some(state.config.origin()), expected_origin(&state, Some(&forum)).as_deref());
-    assert_eq!(Some(state.config.origin()), expected_origin(&state, None).as_deref());
+    assert_eq!("http://blog.localhost:4001", expected_origin(&state, Some(&blog)));
+    assert_eq!(state.config.origin(), expected_origin(&state, Some(&forum)));
+    assert_eq!(state.config.origin(), expected_origin(&state, None));
 }
