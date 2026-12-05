@@ -37,7 +37,7 @@ impl WorkerJob<AppState> for ForumStatsJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
         tracing::info!("regenerating forum statistics");
 
-        sqlx::query!("SELECT gen_forum_stats(forum_id::integer) FROM forums")
+        sqlx::query!("SELECT gen_forum_stats(forum_id) FROM forums")
             .fetch_all(&state.pool)
             .await?;
 
