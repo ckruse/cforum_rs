@@ -211,12 +211,7 @@ fn nav_url(
 }
 
 pub fn message_url(ctx: &Ctx, thread: &Thread, message: &Message) -> String {
-    let forum = ctx
-        .visible_forums
-        .iter()
-        .map(Arc::as_ref)
-        .find(|f| f.forum_id == thread.forum_id);
-    paths::message_url(ctx, forum, thread, message.message_id)
+    paths::message_url(ctx, thread_forum(ctx, thread), thread, message.message_id)
 }
 
 pub fn posting_date(ctx: &Ctx, value: &DateTime) -> String {

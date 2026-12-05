@@ -16,8 +16,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use std::sync::Arc;
-
 use atom_syndication::{
     ContentBuilder, Entry, EntryBuilder, FeedBuilder, FixedDateTime, LinkBuilder, Person, PersonBuilder,
 };
@@ -33,6 +31,7 @@ use rss::extension::atom::AtomExtension;
 use rss::{ChannelBuilder, GuidBuilder, Item, ItemBuilder};
 
 use crate::error::WebError;
+use crate::helpers::thread_forum;
 use crate::middlewares::context::Ctx;
 use crate::views::message::{markdown_config, render_body};
 
@@ -380,13 +379,6 @@ fn index_rss_url(ctx: &Ctx) -> String {
     blog_forum(ctx)
         .and_then(|forum| paths::blog_rss_url(&ctx.config, forum))
         .unwrap_or_else(|| paths::rss_url(&ctx.config, ctx.current_forum.as_deref()))
-}
-
-fn thread_forum<'a>(ctx: &'a Ctx, thread: &Thread) -> Option<&'a Forum> {
-    ctx.visible_forums
-        .iter()
-        .map(Arc::as_ref)
-        .find(|f| f.forum_id == thread.forum_id)
 }
 
 fn message_html(ctx: &Ctx, markdown: &cf_markdown::Config, message: &Message) -> String {
