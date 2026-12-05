@@ -67,6 +67,7 @@ async fn send(state: &AppState, store: &MokaStore, request: cf_fixtures::TestReq
         .fallback(echo)
         .layer(from_fn_with_state(state.clone(), load))
         .layer(from_fn_with_state(state.clone(), url_rewrite::forum_slug))
+        .layer(from_fn_with_state(state.clone(), url_rewrite::host_forum))
         .layer(SessionManagerLayer::new(store.clone()));
 
     let response = request.send(&router).await;

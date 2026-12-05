@@ -44,18 +44,16 @@ pub async fn forum_slug(State(state): State<AppState>, mut request: Request, nex
     let path = request.uri().path().to_owned();
     request.extensions_mut().insert(OriginalPath(path.clone()));
 
-    let forums = state.forums();
-
-    if let Some(forum) = host_forum(&forums, &request) {
+    if let Some(HostForum(forum)) = request.extensions().get::<HostForum>().cloned() {
         if !host_independent(&path)
             && let Err(response) = set_path(&mut request, &blog_path(&path))
         {
             return *response;
         }
 
-        request.extensions_mut().insert(HostForum(forum.clone()));
         request.extensions_mut().insert(forum);
     } else {
+        let forums = state.forums();
         let trimmed = path.trim_start_matches('/');
         let first = trimmed.split('/').next().unwrap_or("");
         let forum = forums.iter().find(|f| f.slug == first).cloned();
@@ -98,7 +96,15 @@ fn set_path(request: &mut Request, path: &str) -> Result<(), Box<Response>> {
     }
 }
 
-pub fn host_forum(forums: &[Arc<Forum>], request: &Request) -> Option<Arc<Forum>> {
+pub async fn host_forum(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
+    if let Some(forum) = find_host_forum(&state.forums(), &request) {
+        request.extensions_mut().insert(HostForum(forum));
+    }
+
+    next.run(request).await
+}
+
+fn find_host_forum(forums: &[Arc<Forum>], request: &Request) -> Option<Arc<Forum>> {
     let host = request
         .headers()
         .get(header::HOST)

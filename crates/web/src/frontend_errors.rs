@@ -25,7 +25,8 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, post};
 use cf_domains::AppState;
-use cf_web_base::middlewares::{csrf, rate_limit, url_rewrite};
+use cf_web_base::middlewares::url_rewrite::HostForum;
+use cf_web_base::middlewares::{csrf, rate_limit};
 use serde::Deserialize;
 use url::Url;
 
@@ -61,8 +62,11 @@ pub fn route(state: &AppState, key: &str) -> Result<MethodRouter, reqwest::Error
 }
 
 async fn same_origin_only(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let host_forum = url_rewrite::host_forum(&state.forums(), &request);
-    let expected = csrf::expected_origin(&state, host_forum.as_deref());
+    let host_forum = request
+        .extensions()
+        .get::<HostForum>()
+        .map(|HostForum(forum)| forum.as_ref());
+    let expected = csrf::expected_origin(&state, host_forum);
 
     if csrf::same_origin(request.headers(), &expected) {
         next.run(request).await
