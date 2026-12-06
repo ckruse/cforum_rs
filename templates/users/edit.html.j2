@@ -72,8 +72,8 @@
     <section id="personal-information" aria-labelledby="personal-information-title">
       <h2 id="personal-information-title">Persönliche Informationen</h2>
 
-      {{ form::text_field("email", "Öffentliche E-Mail-Adresse", value("email"), "email", 0, "mail@example.com", false, "", "") }}
-      {{ form::text_field("url", "Homepage", value("url"), "url", 0, "https://example.com/", false, "", "") }}
+      {{ form::text_field("email", "Öffentliche E-Mail-Adresse", value("email"), "email", 0, "mail@example.com", false, "", "autocomplete=\"email\"") }}
+      {{ form::text_field("url", "Homepage", value("url"), "url", 0, "https://example.com/", false, "", "autocomplete=\"url\"") }}
       {%- if shows("norelnofollow") %}
       {{ form::checkbox("norelnofollow", "rel=nofollow von meiner Homepage-URL entfernen", value("norelnofollow"), "yes", "no") }}
       {%- endif %}
