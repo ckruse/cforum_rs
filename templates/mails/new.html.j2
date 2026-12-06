@@ -9,6 +9,14 @@
 {% endblock %}
 
 {% block content %}
+  <h1 id="mail-form-title">{{ title }}</h1>
+
+  {% if !error_list("form").is_empty() %}
+    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
+  {% else if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
+  {% endif %}
+
   {% if let Some(preview) = preview %}
     <article class="cf-mail preview" aria-labelledby="preview-role preview-title">
       <header class="cf-mail-header">
@@ -36,14 +44,6 @@
         {{ parent.body|safe }}
       </div>
     </article>
-  {% endif %}
-
-  <h1 id="mail-form-title">{{ title }}</h1>
-
-  {% if !error_list("form").is_empty() %}
-    <div class="cf-error cf-alert" role="alert">{% for error in error_list("form") %}{{ error }}{% endfor %}</div>
-  {% else if !errors.is_empty() %}
-    <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
 
   <form class="cf-form cf-posting-form" method="post" data-validate action="{{ paths::mails_url(ctx) }}" aria-labelledby="mail-form-title">

@@ -5,8 +5,6 @@
 {% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block content %}
-  {% include "_posting_preview.html.j2" %}
-
   <h1 id="posting-form-title">{{ title }}</h1>
 
   {% if !error_list("form").is_empty() %}
@@ -14,6 +12,8 @@
   {% else if !posting.errors.is_empty() %}
     <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.</div>
   {% endif %}
+
+  {% include "_posting_preview.html.j2" %}
 
   <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
