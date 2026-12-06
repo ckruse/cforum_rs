@@ -281,9 +281,16 @@
   min-inline-size: var(--target-compact);
   min-block-size: var(--target-compact);
   vertical-align: middle;
+  color: var(--vote-info);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--vote-info-hover);
+  }
 }
 
 .cf-info-icon {
+  inline-size: auto;
   block-size: 0.8em;
 }
 

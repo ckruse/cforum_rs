@@ -14,6 +14,7 @@
     <input type="hidden" name="return_to" value="{{ voting.return_to }}">
     <input type="hidden" name="withdraw" value="{% if button.pressed %}yes{% else %}no{% endif %}">
     <button type="submit" name="type" value="{{ value }}" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="cite-{{ cite_id }}-title" title="{{ button.title() }}" data-title="{{ button.label }}" data-pressed-title="{{ button.pressed_title }}">
+      <svg aria-hidden="true" class="vote-icon" viewBox="0 0 150 150"><use class="inactive" href="{{ cf_domains::paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#{{ button.class }}-inactive"></use><use class="active" href="{{ cf_domains::paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#{{ button.class }}-active"></use></svg>
       <span class="visually-hidden">{{ button.label }}</span>
     </button>
   </form>

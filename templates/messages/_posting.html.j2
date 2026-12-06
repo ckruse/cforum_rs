@@ -9,11 +9,20 @@
   {%- endif -%}
 {%- endmacro -%}
 
+{%- macro vote_icon(name) -%}
+  <svg aria-hidden="true" class="vote-icon" viewBox="0 0 150 150"><use class="inactive" href="{{ paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#{{ name }}-inactive"></use><use class="active" href="{{ paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#{{ name }}-active"></use></svg>
+{%- endmacro -%}
+
+{%- macro info_icon() -%}
+  <svg aria-hidden="true" viewBox="0 0 102 150"><use href="{{ paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#info"></use></svg>
+{%- endmacro -%}
+
 {%- macro vote_button(button) -%}
   <form method="post" action="{{ button.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
     <input type="hidden" name="withdraw" value="{% if button.pressed %}yes{% else %}no{% endif %}">
     <button type="submit" class="vote-button {{ button.class }}" aria-pressed="{{ button.pressed }}" aria-describedby="m{{ message.message_id }}-title" title="{{ button.title() }}" data-title="{{ button.label }}" data-pressed-title="{{ button.pressed_title }}">
+      {{ vote_icon(button.class) }}
       <span class="visually-hidden">{{ button.label }}</span>
     </button>
   </form>
@@ -72,12 +81,12 @@
     {%- if voting.is_empty() %}
     <div class="cf-voting-area top">
       <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
-      <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
+      <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">{{ info_icon() }}<span class="visually-hidden">Informationen zu den Bewertungsregeln</span></a>
     </div>
     {%- else %}
     <div class="cf-voting-area top" aria-hidden="true">
       <span class="votes">{{ score }}</span>
-      <a href="{{ voting_rules_url }}" class="infos" tabindex="-1" title="Bewertungsregeln">Bewertungsregeln</a>
+      <a href="{{ voting_rules_url }}" class="infos" tabindex="-1" title="Bewertungsregeln">{{ info_icon() }}<span class="visually-hidden">Bewertungsregeln</span></a>
     </div>
     {%- endif %}
     {%- endif %}
@@ -146,20 +155,20 @@
         {%- if let Some(button) = voting.accept %}
         {{ vote_button(button) }}
         {%- elif voting.accepted_marker %}
-        <span class="vote-button accept accepted-answer" title="akzeptierte Antwort"><span class="visually-hidden">akzeptierte Antwort</span></span>
+        <span class="vote-button accept accepted-answer" title="akzeptierte Antwort">{{ vote_icon("accept") }}<span class="visually-hidden">akzeptierte Antwort</span></span>
         {%- endif %}
         {%- if let Some(button) = voting.down %}
         {{ vote_button(button) }}
         {%- else %}
-        <span class="vote-button vote-down unavailable" aria-hidden="true"></span>
+        <span class="vote-button vote-down unavailable" aria-hidden="true">{{ vote_icon("vote-down") }}</span>
         {%- endif %}
         <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
         {%- if let Some(button) = voting.up %}
         {{ vote_button(button) }}
         {%- else %}
-        <span class="vote-button vote-up unavailable" aria-hidden="true"></span>
+        <span class="vote-button vote-up unavailable" aria-hidden="true">{{ vote_icon("vote-up") }}</span>
         {%- endif %}
-        <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">Informationen zu den Bewertungsregeln</a>
+        <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">{{ info_icon() }}<span class="visually-hidden">Informationen zu den Bewertungsregeln</span></a>
       </div>
       {%- endif %}
     </div>

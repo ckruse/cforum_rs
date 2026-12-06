@@ -14,85 +14,79 @@
 
   .vote-button,
   .infos {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     inline-size: 1.5rem;
     block-size: 1.5rem;
     padding: 0;
     border: 0;
-    background: transparent no-repeat center / contain;
+    background: transparent;
     cursor: pointer;
+
+    svg {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
   }
 
   .infos {
-    overflow: hidden;
-    color: transparent;
-    font-size: 0;
-    background-image: url("../../static/images/voting-area-icons.svg#info-standard");
+    color: var(--vote-info);
 
     &:hover,
     &:focus-visible {
-      background-image: url("../../static/images/voting-area-icons.svg#info-red");
+      color: var(--vote-info-hover);
     }
   }
 
-  .vote-up {
-    background-image: url("../../static/images/voting-area-icons.svg#vote-up-inactive");
+  .vote-icon .inactive {
+    color: var(--vote-neutral);
+  }
 
-    &:hover,
-    &:focus-visible {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-up-inactive-hover");
+  .vote-up .active,
+  .accept .active {
+    color: var(--vote-up);
+  }
+
+  .vote-down .active {
+    color: var(--vote-down);
+  }
+
+  .unavailable .inactive {
+    color: var(--vote-disabled);
+  }
+
+  .vote-icon .active,
+  .vote-button:is([aria-pressed="true"], .accepted-answer) .inactive {
+    display: none;
+  }
+
+  .vote-button:is([aria-pressed="true"], .accepted-answer) .active {
+    display: inline;
+  }
+
+  button.vote-button:is(:hover, :focus-visible) {
+    .inactive {
+      display: none;
+    }
+
+    .active {
+      display: inline;
     }
 
     &[aria-pressed="true"] {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-up-active");
-    }
+      .inactive {
+        display: inline;
+      }
 
-    &[aria-pressed="true"]:hover,
-    &[aria-pressed="true"]:focus-visible {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-up-active-hover");
-    }
-  }
-
-  .vote-down {
-    background-image: url("../../static/images/voting-area-icons.svg#vote-down-inactive");
-
-    &:hover,
-    &:focus-visible {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-down-inactive-hover");
-    }
-
-    &[aria-pressed="true"] {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-down-active");
-    }
-
-    &[aria-pressed="true"]:hover,
-    &[aria-pressed="true"]:focus-visible {
-      background-image: url("../../static/images/voting-area-icons.svg#vote-down-active-hover");
+      .active {
+        display: none;
+      }
     }
   }
 
-  .vote-up.unavailable {
-    background-image: url("../../static/images/voting-area-icons.svg#vote-up-disabled");
-    cursor: default;
-  }
-
-  .vote-down.unavailable {
-    background-image: url("../../static/images/voting-area-icons.svg#vote-down-disabled");
-    cursor: default;
-  }
-
-  .accept {
-    background-image: url("../../static/images/voting-area-icons.svg#accept-inactive");
-
-    &:hover,
-    &:focus-visible,
-    &[aria-pressed="true"] {
-      background-image: url("../../static/images/voting-area-icons.svg#accept-active");
-    }
-  }
-
-  .accept.accepted-answer {
-    background-image: url("../../static/images/voting-area-icons.svg#accept-active");
+  .unavailable,
+  .accepted-answer {
     cursor: default;
   }
 }
@@ -103,23 +97,20 @@
     .infos {
       inline-size: 2.75rem;
       block-size: 2.75rem;
-      background-size: 1.5rem;
     }
   }
 }
 
 @media (forced-colors: active) {
   .cf-voting-area {
-    .vote-button {
+    .vote-button,
+    .infos {
       inline-size: auto;
       block-size: auto;
-      border: 1px solid ButtonText;
       font-size: 1rem;
 
-      &[aria-pressed="true"] {
-        border-color: Highlight;
-        background-color: Highlight;
-        color: HighlightText;
+      svg {
+        display: none;
       }
 
       & .visually-hidden {
@@ -132,13 +123,18 @@
       }
     }
 
+    .vote-button {
+      border: 1px solid ButtonText;
+
+      &[aria-pressed="true"] {
+        border-color: Highlight;
+        background-color: Highlight;
+        color: HighlightText;
+      }
+    }
+
     .infos {
-      inline-size: auto;
-      block-size: auto;
-      overflow: visible;
       color: LinkText;
-      font-size: 1rem;
-      background-image: none;
     }
   }
 }

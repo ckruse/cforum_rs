@@ -162,7 +162,7 @@
   <section aria-labelledby="badges-title">
     <h2 class="cf-heading" id="badges-title">
       Medaillen
-      <a href="{{ paths::help_url(ctx) }}#badges" class="cf-info-link"><img src="{{ cf_domains::paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#info-standard" class="cf-info-icon" alt="Informationen zu Medaillen"></a>
+      <a href="{{ paths::help_url(ctx) }}#badges" class="cf-info-link"><svg aria-hidden="true" class="cf-info-icon" viewBox="0 0 102 150"><use href="{{ cf_domains::paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#info"></use></svg><span class="visually-hidden">Informationen zu Medaillen</span></a>
     </h2>
 
     {%- if badges.is_empty() %}
