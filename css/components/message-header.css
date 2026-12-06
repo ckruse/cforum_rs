@@ -362,7 +362,10 @@
 }
 
 @media (min-width: 35em) and (hover: hover) and (pointer: fine) {
-  .cf-thread-list .cf-message-header:not(:hover, :focus-within) .message-icons .icon-button:not(.is-set) {
+  .cf-thread-list
+    .cf-message-header:not(:hover, :focus-within)
+    .message-icons
+    .icon-button:not(.is-set) {
     opacity: 0;
   }
 

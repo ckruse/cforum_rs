@@ -150,9 +150,7 @@ cf-editor.enhanced[data-view="preview"]
   }
 
   cf-editor.enhanced[data-view="write"] .cf-editor-preview,
-  cf-editor.enhanced[data-view="preview"]
-    .cf-cgroup
-    > :is(textarea, .cf-editor-draft-status) {
+  cf-editor.enhanced[data-view="preview"] .cf-cgroup > :is(textarea, .cf-editor-draft-status) {
     display: block;
   }
 
@@ -384,8 +382,7 @@ cf-posting-form button[data-busy] {
     }
 
     &.loading {
-      background: url("../../static/images/ajax-loader.svg") no-repeat center scroll
-        transparent;
+      background: url("../../static/images/ajax-loader.svg") no-repeat center scroll transparent;
       background-size: contain;
 
       span {

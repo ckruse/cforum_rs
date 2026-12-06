@@ -332,7 +332,8 @@
   }
 }
 
-.cf-admin-search-section-form:has(#section_section_type option[value="cites"]:checked) .cf-admin-search-section-forum {
+.cf-admin-search-section-form:has(#section_section_type option[value="cites"]:checked)
+  .cf-admin-search-section-forum {
   display: none;
 }
 

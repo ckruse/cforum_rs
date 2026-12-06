@@ -63,7 +63,9 @@
     cursor: pointer;
   }
 
-  &.enhanced .cf-thread-message.folded :is(.cf-posting-content, .posting-footer, .cf-problematic-site) {
+  &.enhanced
+    .cf-thread-message.folded
+    :is(.cf-posting-content, .posting-footer, .cf-problematic-site) {
     display: none;
   }
 }

@@ -160,7 +160,10 @@
 }
 
 @media (min-width: 60em) {
-  .cf-event-place .cf-event-geocoder-results:has(> .cf-event-hits:not([hidden])):has(> .cf-event-map:not([hidden])) {
+  .cf-event-place
+    .cf-event-geocoder-results:has(> .cf-event-hits:not([hidden])):has(
+      > .cf-event-map:not([hidden])
+    ) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
