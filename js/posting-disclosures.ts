@@ -1,7 +1,7 @@
 import { disclosure } from "./disclosure";
 import { postingDisclosureSelector } from "./selectors";
 
-const enhance = (wrapper: HTMLElement): void => {
+const enhance = (wrapper: HTMLElement, open: ReadonlySet<string>): void => {
   const panel = wrapper.querySelector<HTMLElement>(":scope > [id]");
   const label = wrapper.dataset.disclosureLabel;
   if (wrapper.hasAttribute("data-disclosure") || !panel || !label) return;
@@ -21,22 +21,25 @@ const enhance = (wrapper: HTMLElement): void => {
   const article = wrapper.closest("article[id]");
   if (article) menu.button.setAttribute("aria-describedby", `${article.id}-title`);
 
-  if (panel.contains(document.activeElement)) menu.setOpen(true);
+  menu.setOpen(open.has(panel.id) || panel.contains(document.activeElement));
 };
 
-const enhanceWithin = (root: ParentNode): void => {
-  root.querySelectorAll<HTMLElement>(postingDisclosureSelector).forEach(enhance);
+export const enhancePostingDisclosures = (root: ParentNode, open: ReadonlySet<string>): void => {
+  for (const wrapper of root.querySelectorAll<HTMLElement>(postingDisclosureSelector)) {
+    enhance(wrapper, open);
+  }
 };
 
 export const setupPostingDisclosures = (): void => {
-  enhanceWithin(document);
+  const none = new Set<string>();
+  enhancePostingDisclosures(document, none);
 
   new MutationObserver((records) => {
     for (const { addedNodes } of records) {
       for (const node of addedNodes) {
         if (!(node instanceof HTMLElement)) continue;
-        if (node.matches(postingDisclosureSelector)) enhance(node);
-        enhanceWithin(node);
+        if (node.matches(postingDisclosureSelector)) enhance(node, none);
+        enhancePostingDisclosures(node, none);
       }
     }
   }).observe(document.body, { childList: true, subtree: true });

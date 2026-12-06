@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { setupNestedFold } from "./nested-fold";
+import { enhancePostingDisclosures } from "./posting-disclosures";
 import { syncPostings } from "./posting-sync";
 
 const posting = (id: string, classes: string, footer = "old"): string => `
@@ -18,6 +19,9 @@ const moderated = (deleted: boolean, text: string): string => `
     <div class="cf-posting-content${deleted ? " deleted" : ""}"><p>Inhalt</p></div>
     <footer class="posting-footer"></footer>
   </article>`;
+
+const menu = (extra: string): string =>
+  `<div class="cf-posting-disclosure" data-disclosure-label="Weitere Aktionen"><div class="controls" id="m1-more-actions"><a href="/flag">Melden</a>${extra}</div></div>`;
 
 const freshDocument = (html: string): Document =>
   new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
@@ -71,6 +75,48 @@ describe("syncPostings", () => {
     document.body.innerHTML = posting("m1", "");
     syncPostings(freshDocument(posting("m1", "", "fresh")));
     expect(document.querySelector("#m1 .posting-footer")?.textContent).toBe("fresh");
+  });
+
+  it("keeps an unchanged footer", () => {
+    document.body.innerHTML = posting("m1", "");
+    syncPostings(freshDocument(posting("m1", "", "same")));
+    const footer = document.querySelector("#m1 .posting-footer");
+
+    syncPostings(freshDocument(posting("m1", "", "same")));
+    expect(document.querySelector("#m1 .posting-footer")).toBe(footer);
+  });
+
+  it("keeps the focus on the same control when the footer changes", () => {
+    const answer = '<a href="/answer">Antworten</a>';
+    document.body.innerHTML = posting("m1", "", `<a href="/flag">Melden</a>${answer}`);
+    document.querySelector<HTMLAnchorElement>('#m1 a[href="/answer"]')?.focus();
+
+    syncPostings(
+      freshDocument(
+        posting("m1", "", `<a href="/edit">Bearbeiten</a><a href="/flag">Melden</a>${answer}`),
+      ),
+    );
+
+    expect(document.activeElement?.getAttribute("href")).toBe("/answer");
+    expect(document.querySelector("#m1 .posting-footer")?.contains(document.activeElement)).toBe(
+      true,
+    );
+  });
+
+  it("keeps an open disclosure open and focused when the footer changes", () => {
+    document.body.innerHTML = posting("m1", "", menu(""));
+    enhancePostingDisclosures(document, new Set());
+
+    const toggle = document.querySelector<HTMLButtonElement>("#m1 .cf-posting-disclosure-toggle");
+    toggle?.click();
+    toggle?.focus();
+
+    syncPostings(freshDocument(posting("m1", "", menu('<a href="/edit">Bearbeiten</a>'))));
+
+    const fresh = document.querySelector<HTMLButtonElement>("#m1 .cf-posting-disclosure-toggle");
+    expect(fresh).not.toBe(toggle);
+    expect(fresh?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(fresh);
   });
 
   it("keeps the fold button consistent in the nested view", () => {

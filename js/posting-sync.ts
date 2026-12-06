@@ -1,9 +1,74 @@
+import { enhancePostingDisclosures } from "./posting-disclosures";
+import { focusableSelector } from "./selectors";
+
 const CLIENT_CLASSES = ["folded", "active", "new"] as const;
+
+const serverHtml = new WeakMap<Element, string>();
+
+interface FocusedControl {
+  key: string | null;
+  index: number;
+}
+
+const controlKey = (element: Element): string | null => {
+  const controls = element.getAttribute("aria-controls");
+  if (controls) return `controls:${controls}`;
+
+  if (element instanceof HTMLAnchorElement) return `href:${element.getAttribute("href") ?? ""}`;
+
+  const form = element.closest("form");
+  if (form) return `form:${form.getAttribute("action") ?? ""}`;
+
+  return null;
+};
+
+const focusables = (root: Element): HTMLElement[] => [
+  ...root.querySelectorAll<HTMLElement>(focusableSelector),
+];
+
+const focusedControl = (root: Element): FocusedControl | null => {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !root.contains(active)) return null;
+
+  return { key: controlKey(active), index: focusables(root).indexOf(active) };
+};
+
+const openPanels = (root: Element): Set<string> =>
+  new Set(
+    [...root.querySelectorAll('[aria-controls][aria-expanded="true"]')].flatMap(
+      (button) => button.getAttribute("aria-controls") ?? [],
+    ),
+  );
+
+const restoreControl = (root: Element, control: FocusedControl): void => {
+  const candidates = focusables(root);
+  let target: HTMLElement | undefined;
+
+  if (control.key) {
+    target = candidates.find((candidate) => controlKey(candidate) === control.key);
+  }
+
+  target ??= candidates[control.index] ?? candidates[0];
+  target?.focus({ preventScroll: true });
+};
 
 const replaceChild = (article: Element, fresh: Element, selector: string): void => {
   const current = article.querySelector(selector);
   const next = fresh.querySelector(selector);
-  if (current && next) current.replaceWith(document.adoptNode(next));
+  if (!current || !next) return;
+
+  const html = next.outerHTML;
+  if (serverHtml.get(current) === html) return;
+
+  const open = openPanels(current);
+  const focused = focusedControl(current);
+  const node = document.adoptNode(next);
+
+  current.replaceWith(node);
+  serverHtml.set(node, html);
+  enhancePostingDisclosures(node, open);
+
+  if (focused) restoreControl(node, focused);
 };
 
 const syncModerationText = (article: Element, fresh: Element): void => {

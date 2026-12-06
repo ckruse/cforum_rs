@@ -1,4 +1,4 @@
-const focusableSelector = "a[href], button, input, select, textarea, [tabindex]";
+import { focusableSelector } from "../selectors";
 
 interface FocusPosition {
   id: string;
