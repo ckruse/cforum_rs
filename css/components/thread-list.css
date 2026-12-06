@@ -31,6 +31,7 @@
 .cf-thread-list {
   --answer-indent-full: 1.4rem;
   --answer-indent-reduced: 0.4rem;
+  --strikethrough-color: color-mix(in oklab, currentColor 55%, var(--deleted));
 
   .cf-thread {
     position: relative;

@@ -127,6 +127,8 @@
   --thread-muted: var(--muted);
   --thread-connector: var(--muted);
   --personal-new: var(--thread-self);
+  --strikethrough-color: var(--deleted);
+  --text-color: var(--foreground);
 }
 
 :root {
