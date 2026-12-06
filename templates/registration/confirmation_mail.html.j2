@@ -1,3 +1,6 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
 <p>Hallo {{ username }}!</p>
 
 <p>Sie können Ihr Benutzerkonto über den Link unten bestätigen:</p>
@@ -7,3 +10,4 @@
 <p>Freundliche Grüße,<br>
   SELFHTML
 </p>
+{% endblock %}

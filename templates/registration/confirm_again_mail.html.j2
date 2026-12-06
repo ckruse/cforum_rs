@@ -1,3 +1,6 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
 <p>Hallo {{ username }}!</p>
 
 {% if rogue %}
@@ -29,3 +32,4 @@
 <p>Freundliche Grüße,<br>
   SELFHTML
 </p>
+{% endblock %}
