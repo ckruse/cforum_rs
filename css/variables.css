@@ -47,7 +47,7 @@
   --plate-fg: white;
   --active-posting: #006da3;
   --active-posting-background: #e8f4fa;
-  --new-marker: #df6c20;
+  --new-marker: #c85a14;
   --editor-help: #c32e04;
   --editor-help-background: #feebe6;
   --advent-color: #942911;
@@ -121,6 +121,7 @@
     --plate-fg: #1c2023;
     --active-posting: #5cc8f5;
     --active-posting-background: #173343;
+    --new-marker: #df6c20;
     --editor-help: #ffb39e;
     --editor-help-background: #4a2219;
     --advent-color: #ff9b85;
