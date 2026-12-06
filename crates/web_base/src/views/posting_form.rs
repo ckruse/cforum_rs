@@ -28,6 +28,7 @@ use crate::middlewares::context::Ctx;
 pub struct TagInputs {
     pub inputs: Vec<(usize, String)>,
     pub min: i64,
+    max: usize,
     unknown: Vec<String>,
 }
 
@@ -41,12 +42,21 @@ impl TagInputs {
         Self {
             inputs,
             min: settings.min_tags_per_message.unwrap_or_default(),
+            max,
             unknown,
         }
     }
 
     pub fn is_unknown(&self, value: &str) -> bool {
         self.unknown.contains(&value.trim().to_lowercase())
+    }
+
+    pub fn help(&self) -> String {
+        if self.min > 0 {
+            format!("Mindestens {}, höchstens {} Tags.", self.min, self.max)
+        } else {
+            format!("Höchstens {} Tags.", self.max)
+        }
     }
 }
 
