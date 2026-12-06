@@ -34,7 +34,8 @@ export const adventCalendarSelector = "[data-advent-calendar]";
 export const adventAuthorSelector = "form[data-advent-author]";
 export const errorReportingSelector = 'meta[name="cf-error-reporting"]';
 export const postingDisclosureSelector = ".posting-footer [data-disclosure-label]";
-export const focusableSelector = "a[href], button, input, select, textarea, [tabindex]";
+export const focusableSelector =
+  'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]';
 export const eventMapSelector = "[data-event-map]";
 export const eventGeocoderSelector = "[data-event-geocoder]";
 export const foldQuotesSelector = "body[data-fold-quotes]";

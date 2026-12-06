@@ -12,6 +12,7 @@ const thread = (id: number, messages: number[], visited: number[] = []): string 
       .map(
         (mid) => `
       <div class="cf-message-header${visited.includes(mid) ? " visited" : ""}" id="m${mid}">
+        <span class="message-icons"><form method="post" action="/m${mid}/interesting"><input type="hidden" name="return_to" value="/"><button type="submit">Interessant markieren</button></form></span>
         <a class="message-link" href="/m${mid}"><span class="subject">Betreff ${mid}</span><span class="details"><span class="author">Autor</span></span></a>
       </div>`,
       )
@@ -119,7 +120,7 @@ describe("live thread list", () => {
     await settle();
 
     expect(document.querySelector("#t8")).toBeNull();
-    expect(document.activeElement).toBe(document.querySelector("#m90 a"));
+    expect(document.activeElement).toBe(document.querySelector("#m90 button"));
   });
 
   it("refreshes a thread in place after it was read", async () => {
