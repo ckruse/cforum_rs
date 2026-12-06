@@ -84,6 +84,7 @@ pub fn message_headers(
     builder: &ThreadListBuilder<'_>,
     entries: &[MessageWithThread],
     id_prefix: &'static str,
+    heading_level: u8,
 ) -> Vec<String> {
     entries
         .iter()
@@ -91,6 +92,7 @@ pub fn message_headers(
             builder
                 .message_header(&entry.thread, &entry.message, false)
                 .with_id_prefix(id_prefix)
+                .with_heading_level(heading_level)
                 .to_string()
         })
         .collect()
@@ -188,6 +190,7 @@ pub fn score_list_rows(builder: &ThreadListBuilder<'_>, entries: &[ScoreEntry]) 
                 builder
                     .message_header(&message.thread, &message.message, false)
                     .with_id_prefix(format!("s{i}-"))
+                    .with_heading_level(2)
                     .to_string()
             }),
         })

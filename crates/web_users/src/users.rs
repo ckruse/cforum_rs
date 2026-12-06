@@ -217,8 +217,8 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
         tag_counts,
         chart_description: views::chart_description(&months),
         months,
-        newest: views::message_headers(&builder, &newest, "neu-"),
-        best: views::message_headers(&builder, &best, "best-"),
+        newest: views::message_headers(&builder, &newest, "neu-", 3),
+        best: views::message_headers(&builder, &best, "best-", 3),
         scores_heading: if own {
             "Bewertungsverlauf"
         } else {
@@ -271,7 +271,7 @@ pub async fn messages(
 
     Ok(MessagesTpl {
         title: format!("alle Beiträge von Benutzer „{}“", user.username),
-        headers: views::message_headers(&builder, &messages.messages, ""),
+        headers: views::message_headers(&builder, &messages.messages, "", 2),
         page_links: helpers::pagination(page, messages.pages, &base_url, &ctx.url_flags, &[]),
         ctx: ctx.clone(),
     })

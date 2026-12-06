@@ -132,6 +132,11 @@ impl Header<'_> {
         self.id_prefix = id_prefix.into();
         self
     }
+
+    pub fn with_heading_level(mut self, heading_level: u8) -> Self {
+        self.heading_level = heading_level;
+        self
+    }
 }
 
 struct HeaderContext<'a> {

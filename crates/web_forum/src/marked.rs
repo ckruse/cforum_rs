@@ -147,7 +147,12 @@ async fn list(
     let headers = marked
         .messages
         .iter()
-        .map(|entry| builder.message_header(&entry.thread, &entry.message, true).to_string())
+        .map(|entry| {
+            builder
+                .message_header(&entry.thread, &entry.message, true)
+                .with_heading_level(2)
+                .to_string()
+        })
         .collect();
 
     let texts = texts(list);

@@ -136,7 +136,7 @@ pub async fn show(
 
     let current_url = domain_paths::admin_image_url(&ctx.config, image.medium_id);
     let builder = ThreadListBuilder::new(&ctx, &current_url);
-    let headers = message_headers(&builder, &messages, "");
+    let headers = message_headers(&builder, &messages, "", 3);
     let image_url = domain_paths::image_url(&ctx.config, &image.filename);
 
     Ok(ShowTpl {
