@@ -93,6 +93,10 @@
     }
   }
 
+  :where([data-user-id]) & .visited :is(.subject-heading, .subject) {
+    font-weight: normal;
+  }
+
   :where([data-guest]) & .message-link:visited {
     color: var(--muted);
 
