@@ -15,7 +15,7 @@
 
   <form class="cf-form" method="post" action="{{ paths::merge_tag_path(ctx.config, tag) }}" aria-labelledby="merge-title">
     <div class="cf-cgroup{% if !error_list("existing_tag_id").is_empty() %} has-error{% endif %}">
-      <label for="{{ field_id("existing_tag_id") }}">zusammenführen mit{{ form::field_errors("existing_tag_id") }}</label>
+      <label for="{{ field_id("existing_tag_id") }}">zusammenführen mit{{ form::required_mark() }}{{ form::field_errors("existing_tag_id") }}</label>
       <select id="{{ field_id("existing_tag_id") }}" name="existing_tag_id" required aria-describedby="merge-help{% if !error_list("existing_tag_id").is_empty() %} existing_tag_id-errors{% endif %}"{% if !error_list("existing_tag_id").is_empty() %} aria-invalid="true"{% endif %}>
         <option value="">bitte wählen</option>
         {% for other in tags %}

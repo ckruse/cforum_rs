@@ -1,5 +1,7 @@
 {% extends "layout/app.html.j2" %}
 
+{%- import "_form.html.j2" as form -%}
+
 {% block content %}
   <h1 id="password-reset-title">{{ title }}</h1>
 
@@ -7,7 +9,7 @@
 
   <form class="cf-form" method="post" action="{{ paths::reset_password_url(ctx) }}" aria-labelledby="password-reset-title">
     <div class="cf-cgroup">
-      <label for="user_login">Benutzername oder E-Mail-Adresse</label>
+      <label for="user_login">Benutzername oder E-Mail-Adresse{{ form::required_mark() }}</label>
       <input id="user_login" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     </div>
 

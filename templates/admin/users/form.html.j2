@@ -101,7 +101,7 @@
     <h3 id="grant-badge-title">Medaille vergeben</h3>
     <form class="cf-form cf-admin-grant-badge" method="post" action="{{ cf_domains::paths::admin_user_badges_url(ctx.config, user.user_id.clone()) }}" aria-labelledby="grant-badge-title">
       <div class="cf-cgroup">
-        <label for="grant_badge_id">Medaille</label>
+        <label for="grant_badge_id">Medaille{{ form_fields::required_mark() }}</label>
         <select id="grant_badge_id" name="badge_id" required>
           {%- for badge in section.badges %}
           <option value="{{ badge.badge_id }}">{{ badge.name }} ({{ badge.badge_medal_type.title() }})</option>

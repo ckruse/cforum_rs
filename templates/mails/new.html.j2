@@ -52,7 +52,7 @@
       {{ form::text_field("recipient", "Empfänger", form_data.recipient, "text", 0, "", false, "", "readonly") }}
     {%- else %}
       <div class="cf-cgroup{% if !error_list("recipient").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("recipient") }}">Empfänger{{ form::field_errors("recipient") }}</label>
+        <label for="{{ field_id("recipient") }}">Empfänger{{ form::required_mark() }}{{ form::field_errors("recipient") }}</label>
         <input id="{{ field_id("recipient") }}" name="recipient" type="text" value="{{ form_data.recipient }}" required autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" data-user-selector="single"{% if let Some(avatar) = form_data.recipient_avatar %} data-avatar="{{ avatar }}"{% endif %}{{ form::described("recipient", "Benutzername des Empfängers") }}>
         {{- form::help_text("recipient", "Benutzername des Empfängers") }}
       </div>
@@ -62,7 +62,7 @@
 
     <cf-editor{% if max_length > 0 %} data-max="{{ max_length }}"{% endif %} data-upload-max="{{ upload_max }}" data-preview="mail">
       <div class="cf-cgroup cf-textarea-only{% if !error_list("body").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("body") }}">Inhalt der privaten Nachricht{{ form::field_errors("body") }}</label>
+        <label for="{{ field_id("body") }}">Inhalt der privaten Nachricht{{ form::required_mark() }}{{ form::field_errors("body") }}</label>
         <textarea id="{{ field_id("body") }}" name="body" class="big" rows="20"{% if max_length > 0 %} maxlength="{{ max_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("body", "") }}>
 {{ form_data.body }}</textarea>
       </div>

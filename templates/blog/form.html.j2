@@ -77,11 +77,11 @@
         {{ form::text_field("thumbnail_alt", "Alternativtext", article.thumbnail_alt, "text", 250, "", false, "beschreibt das Bild für Menschen, die es nicht sehen", "minlength=\"2\" autocomplete=\"off\"") }}
       </fieldset>
 
-      {{ form::textarea("excerpt", "Anrisstext", article.excerpt, "", "erscheint auf der Startseite und über dem Artikel; leer lassen, um den ersten Absatz zu verwenden", "rows=\"5\" lang=\"de\" spellcheck=\"true\"") }}
+      {{ form::textarea("excerpt", "Anrisstext", article.excerpt, "", false, "erscheint auf der Startseite und über dem Artikel; leer lassen, um den ersten Absatz zu verwenden", "rows=\"5\" lang=\"de\" spellcheck=\"true\"") }}
 
       <cf-editor data-min="{{ posting.min_length }}" data-max="{{ posting.max_length }}" data-upload-max="{{ posting.upload_max }}"{% if let Some(user) = ctx.current_user %} data-current-user="{{ user.username }}"{% endif %}>
         <div class="cf-cgroup cf-textarea-only{% if !error_list("content").is_empty() %} has-error{% endif %}">
-          <label for="message_content">Artikeltext{{ form::field_errors("content") }}</label>
+          <label for="message_content">Artikeltext{{ form::required_mark() }}{{ form::field_errors("content") }}</label>
           <textarea id="message_content" name="content" class="big" rows="25" maxlength="{{ posting.max_length }}"{% if posting.min_length > 0 %} minlength="{{ posting.min_length }}"{% endif %} required lang="de" spellcheck="true" autocapitalize="sentences"{{ form::described("content", "") }}>
 {{ posting.form_data.content }}</textarea>
         </div>

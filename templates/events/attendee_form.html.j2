@@ -31,7 +31,7 @@
     {{ form::text_field("planned_start", "Geplanter Reisebeginn", data.planned_start, "datetime-local", 0, "", false, "Datum und Uhrzeit, z. B. 2026-05-01 09:30", "") }}
     {{ form::text_field("planned_arrival", "Geplante Ankunft", data.planned_arrival, "datetime-local", 0, "", true, "Datum und Uhrzeit, z. B. 2026-05-01 14:00", "") }}
     {{ form::text_field("planned_leave", "Geplante Abreise", data.planned_leave, "datetime-local", 0, "", false, "Datum und Uhrzeit, z. B. 2026-05-03 16:00", "") }}
-    {{ form::textarea("comment", "Kommentar", data.comment, "", "", "rows=\"4\" maxlength=\"2000\"") }}
+    {{ form::textarea("comment", "Kommentar", data.comment, "", false, "", "rows=\"4\" maxlength=\"2000\"") }}
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Speichern</button>

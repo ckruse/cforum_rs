@@ -27,7 +27,7 @@
 
   <form class="cf-form cf-moderation-form" method="post" action="{{ action_url }}" aria-labelledby="resolve-title">
     <div class="cf-cgroup{% if !error_list("resolution_action").is_empty() %} has-error{% endif %}">
-      <label for="resolution_action">Aktion{{ form::field_errors("resolution_action") }}</label>
+      <label for="resolution_action">Aktion{{ form::required_mark() }}{{ form::field_errors("resolution_action") }}</label>
 
       <select id="resolution_action" name="resolution_action" required{{ form::described("resolution_action", "") }}>
         <option value="">Bitte eine Aktion wählen</option>
@@ -54,7 +54,7 @@
       </fieldset>
 
       <div class="custom-reason">
-        {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "class=\"small\"") }}
+        {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", false, "wird nur bei „eigener Grund“ verwendet", "class=\"small\"") }}
       </div>
 
       {%- if offer_no_archive %}
@@ -69,7 +69,7 @@
       {%- endif %}
     </div>
 
-    {{ form::textarea("resolution", "Begründung", input.resolution, "", "nur für Moderatoren sichtbar", "required maxlength=\"" ~ max_length ~ "\"") }}
+    {{ form::textarea("resolution", "Begründung", input.resolution, "", true, "nur für Moderatoren sichtbar", "maxlength=\"" ~ max_length ~ "\"") }}
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Fall klären</button>

@@ -23,7 +23,7 @@
 
     {{ form::text_field("duplicate_url", "URL des Original-Beitrags", input.duplicate_url, "url", max_url_length, "", false, "wird nur bei „Duplikat“ verwendet", "") }}
 
-    {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", "wird nur bei „sonstiger Grund“ verwendet", "maxlength=\"" ~ max_length ~ "\"") }}
+    {{ form::textarea("custom_reason", "sonstiger Grund", input.custom_reason, "", false, "wird nur bei „sonstiger Grund“ verwendet", "maxlength=\"" ~ max_length ~ "\"") }}
 
     <div class="cf-hp" aria-hidden="true">
       <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>

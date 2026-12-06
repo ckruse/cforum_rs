@@ -18,7 +18,7 @@
   <cf-posting-form data-draft-key="{{ action_url }}"{% if !posting.errors.is_empty() %} data-failed{% endif %}>
     <form class="cf-form cf-posting-form" method="post" data-validate action="{{ action_url }}" aria-labelledby="posting-form-title">
       <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
-        <label for="message_forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+        <label for="message_forum_id">Forum{{ form::required_mark() }}{{ form::field_errors("forum_id") }}</label>
 
         <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
           <option value="">Bitte ein Forum wählen</option>

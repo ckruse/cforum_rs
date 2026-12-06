@@ -25,7 +25,7 @@
       {%- endif %}
     </fieldset>
 
-    {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", "wird nur bei „eigener Grund“ verwendet", "") }}
+    {{ form::textarea("custom_reason", "Eigener Grund", input.custom_reason, "", false, "wird nur bei „eigener Grund“ verwendet", "") }}
 
     {%- if offer_no_archive %}
     <div class="cf-cgroup">

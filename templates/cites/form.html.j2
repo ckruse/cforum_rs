@@ -17,7 +17,7 @@
     {%- if let Some(creator) = creator %}
     {{ form::text_field("creator", "Eingereicht von", creator, "text", 0, "", true, "", "") }}
     {%- endif %}
-    {{ form::textarea("cite", "Zitat", input.cite, "", "", cite_attributes()) }}
+    {{ form::textarea("cite", "Zitat", input.cite, "", true, "", cite_attributes()) }}
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">{{ submit }}</button>

@@ -20,18 +20,20 @@
   {%- endif %}
 {%- endmacro -%}
 
+{%- macro required_mark() %} <span class="required">(Pflichtfeld)</span>{% endmacro -%}
+
 {%- macro text_field(name, label, value, kind, maxlength, placeholder, required, help, attributes) -%}
   <div class="cf-cgroup{% if !error_list(name).is_empty() %} has-error{% endif %}">
-    <label for="{{ field_id(name) }}">{{ label }}{{ field_errors(name) }}</label>
+    <label for="{{ field_id(name) }}">{{ label }}{% if required %}{{ required_mark() }}{% endif %}{{ field_errors(name) }}</label>
     <input id="{{ field_id(name) }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}"{% if maxlength > 0 %} maxlength="{{ maxlength }}"{% endif %}{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %} {{ attributes|safe }}{{ described(name, help) }}>
     {{- help_text(name, help) }}
   </div>
 {%- endmacro -%}
 
-{%- macro textarea(name, label, value, placeholder, help, attributes) -%}
+{%- macro textarea(name, label, value, placeholder, required, help, attributes) -%}
   <div class="cf-cgroup{% if !error_list(name).is_empty() %} has-error{% endif %}">
-    <label for="{{ field_id(name) }}">{{ label }}{{ field_errors(name) }}</label>
-    <textarea id="{{ field_id(name) }}" name="{{ name }}"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %} {{ attributes|safe }}{{ described(name, help) }}>
+    <label for="{{ field_id(name) }}">{{ label }}{% if required %}{{ required_mark() }}{% endif %}{{ field_errors(name) }}</label>
+    <textarea id="{{ field_id(name) }}" name="{{ name }}"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %} {{ attributes|safe }}{{ described(name, help) }}>
 {{ value }}</textarea>
     {{- help_text(name, help) }}
   </div>

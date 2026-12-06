@@ -13,7 +13,7 @@
 
   <form class="cf-form" method="post" action="{{ action_url }}" aria-labelledby="move-title">
     <div class="cf-cgroup{% if !error_list("forum_id").is_empty() %} has-error{% endif %}">
-      <label for="forum_id">Forum{{ form::field_errors("forum_id") }}</label>
+      <label for="forum_id">Forum{{ form::required_mark() }}{{ form::field_errors("forum_id") }}</label>
 
       <select id="forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
         <option value="">Bitte ein Forum wählen</option>

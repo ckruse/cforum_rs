@@ -36,7 +36,7 @@
       </dl>
       {%- else %}
       <div class="cf-cgroup{% if !error_list("section_type").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("section_type") }}">Art{{ form_fields::field_errors("section_type") }}</label>
+        <label for="{{ field_id("section_type") }}">Art{{ form_fields::required_mark() }}{{ form_fields::field_errors("section_type") }}</label>
         <select id="{{ field_id("section_type") }}" name="section_type" required{{ form_fields::described("section_type", "section_type") }}>
           {%- for choice in kinds %}
           <option value="{{ choice.value }}"{% if data.section_type == choice.value %} selected{% endif %}{% if choice.taken %} disabled{% endif %}>{{ choice.label }}{% if choice.taken %} (bereits vorhanden){% endif %}</option>

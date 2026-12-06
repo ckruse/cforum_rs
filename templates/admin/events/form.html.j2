@@ -23,7 +23,7 @@
     {{ form_fields::text_field("start_date", "Start-Datum", data.start_date, "date", 0, "", true, "Format JJJJ-MM-TT", "") }}
     {{ form_fields::text_field("end_date", "End-Datum", data.end_date, "date", 0, "", true, "Format JJJJ-MM-TT", "") }}
     {{ form_fields::checkbox("visible", "Termin ist öffentlich sichtbar", visible(), "true", "false") }}
-    {{ form_fields::textarea("description", "Beschreibung", data.description, "", "Markdown wie in Beiträgen.", "rows=\"8\" required") }}
+    {{ form_fields::textarea("description", "Beschreibung", data.description, "", true, "Markdown wie in Beiträgen.", "rows=\"8\"") }}
 
     <fieldset class="cf-event-place" data-event-geocoder data-location-field="{{ field_id("location") }}" data-latitude-field="{{ field_id("latitude") }}" data-longitude-field="{{ field_id("longitude") }}">
       <legend>Ort und Karte</legend>

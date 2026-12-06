@@ -280,9 +280,9 @@ impl FormTpl {
 
     fn cite_attributes(&self) -> String {
         if self.max_length > 0 {
-            format!("maxlength=\"{}\" required", self.max_length)
+            format!("maxlength=\"{}\"", self.max_length)
         } else {
-            "required".to_owned()
+            String::new()
         }
     }
 }

@@ -25,7 +25,7 @@
       {%- else %}
       {{ form_fields::text_field("slug", "Slug", data.slug, "text", 50, "", true, "Teil der Adresse: Kleinbuchstaben, Ziffern und Bindestriche, 2 bis 50 Zeichen.", "pattern=\"[a-z0-9]+(-[a-z0-9]+)*\" minlength=\"2\" autocapitalize=\"none\" spellcheck=\"false\"") }}
       {%- endif %}
-      {{ form_fields::textarea("description", "Beschreibung", data.description, "", "", "required rows=\"3\"") }}
+      {{ form_fields::textarea("description", "Beschreibung", data.description, "", true, "", "rows=\"3\"") }}
       {{ form_fields::text_field("keywords", "Schlüsselwörter", data.keywords, "text", 255, "", false, "Optional, durch Kommas getrennt.", "") }}
     </fieldset>
 
@@ -33,7 +33,7 @@
       <legend>Rechte und Status</legend>
 
       <div class="cf-cgroup{% if !error_list("guest_access").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("guest_access") }}">Rechte für Gäste{{ form_fields::field_errors("guest_access") }}</label>
+        <label for="{{ field_id("guest_access") }}">Rechte für Gäste{{ form_fields::required_mark() }}{{ form_fields::field_errors("guest_access") }}</label>
         <select id="{{ field_id("guest_access") }}" name="guest_access" required{{ form_fields::described("guest_access", "permission") }}>
           {%- for choice in permissions %}
           <option value="{{ choice.value }}"{% if data.guest_access == choice.value %} selected{% endif %}>{{ choice.label }}</option>
@@ -43,7 +43,7 @@
       </div>
 
       <div class="cf-cgroup{% if !error_list("user_access").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("user_access") }}">Rechte für angemeldete Benutzer{{ form_fields::field_errors("user_access") }}</label>
+        <label for="{{ field_id("user_access") }}">Rechte für angemeldete Benutzer{{ form_fields::required_mark() }}{{ form_fields::field_errors("user_access") }}</label>
         <select id="{{ field_id("user_access") }}" name="user_access" required{{ form_fields::described("user_access", "permission") }}>
           {%- for choice in permissions %}
           <option value="{{ choice.value }}"{% if data.user_access == choice.value %} selected{% endif %}>{{ choice.label }}</option>
@@ -56,7 +56,7 @@
       {{ form_fields::checkbox("visible", "Forum ist in der Navigation sichtbar", visible, "true", "false") }}
 
       <div class="cf-cgroup{% if !error_list("forum_type").is_empty() %} has-error{% endif %}">
-        <label for="{{ field_id("forum_type") }}">Art{{ form_fields::field_errors("forum_type") }}</label>
+        <label for="{{ field_id("forum_type") }}">Art{{ form_fields::required_mark() }}{{ form_fields::field_errors("forum_type") }}</label>
         <select id="{{ field_id("forum_type") }}" name="forum_type" required{{ form_fields::described("forum_type", "") }}>
           {%- for choice in kinds %}
           <option value="{{ choice.value }}"{% if data.forum_type == choice.value %} selected{% endif %}>{{ choice.label }}</option>

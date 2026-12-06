@@ -46,7 +46,7 @@
       {%- endif %}
 
       <div class="cf-cgroup">
-        <label for="user_avatar">Neues Bild</label>
+        <label for="user_avatar">Neues Bild{{ form::required_mark() }}</label>
         <input id="user_avatar" name="avatar" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required aria-describedby="avatar-help">
         <span class="help" id="avatar-help">PNG, JPEG, GIF oder WebP; das Bild wird quadratisch zugeschnitten.</span>
       </div>
@@ -80,16 +80,16 @@
       {{ form::text_field("jabber_id", "Jabber-ID", value("jabber_id"), "text", 0, "", false, "", "") }}
       {{ form::text_field("twitter_handle", "Twitter-Name", value("twitter_handle"), "text", 0, "", false, "", "") }}
       {{ form::text_field("mastodon", "Mastodon", value("mastodon"), "text", 0, "@name@mastodon.social", false, "", "") }}
-      {{ form::textarea("description", "Beschreibung", value("description"), "", "", "") }}
+      {{ form::textarea("description", "Beschreibung", value("description"), "", false, "", "") }}
     </section>
     {%- endif %}
 
     <section id="comfort" aria-labelledby="comfort-title">
       <h2 id="comfort-title">Komfort-Funktionen</h2>
 
-      {{ form::textarea("greeting", "Anrede", value("greeting"), "Hallo {$name},", "", "") }}
-      {{ form::textarea("farewell", "Grußformel", value("farewell"), "Viele Grüße", "", "") }}
-      {{ form::textarea("signature", "Signatur", value("signature"), "", "", "") }}
+      {{ form::textarea("greeting", "Anrede", value("greeting"), "Hallo {$name},", false, "", "") }}
+      {{ form::textarea("farewell", "Grußformel", value("farewell"), "Viele Grüße", false, "", "") }}
+      {{ form::textarea("signature", "Signatur", value("signature"), "", false, "", "") }}
       {{ form::checkbox("quote_signature", "Signatur beim Antworten zitieren", value("quote_signature"), "yes", "no") }}
       {{ choice("quote_by_default", "Beim Antworten zitieren", [("yes", "immer"), ("no", "nie"), ("button", "zwei Buttons anzeigen")]) }}
       {{ form::checkbox("show_unread_notifications_in_title", "Anzahl ungelesener Benachrichtigungen im Titel anzeigen", value("show_unread_notifications_in_title"), "yes", "no") }}
@@ -122,8 +122,8 @@
       {{ form::checkbox("open_close_close_when_read", "gelesene Threads zuklappen", value("open_close_close_when_read"), "yes", "no") }}
       {{ form::text_field("own_css_file", "Eigene CSS-Datei", value("own_css_file"), "url", 0, "https://example.com/forum.css", false, "", "") }}
       {{ form::text_field("own_js_file", "Eigene JavaScript-Datei", value("own_js_file"), "url", 0, "https://example.com/forum.js", false, "", "") }}
-      {{ form::textarea("own_css", "Eigenes CSS", value("own_css"), "", "Eigenes CSS und JavaScript sind auf dieser Seite und auf der Seite zum Löschen des Kontos abgeschaltet, damit du dich nicht aussperren kannst.", "class=\"code\"") }}
-      {{ form::textarea("own_js", "Eigenes JavaScript", value("own_js"), "", "", "class=\"code\"") }}
+      {{ form::textarea("own_css", "Eigenes CSS", value("own_css"), "", false, "Eigenes CSS und JavaScript sind auf dieser Seite und auf der Seite zum Löschen des Kontos abgeschaltet, damit du dich nicht aussperren kannst.", "class=\"code\"") }}
+      {{ form::textarea("own_js", "Eigenes JavaScript", value("own_js"), "", false, "", "class=\"code\"") }}
       {{ form::text_field("date_format_index", "Datumsformat in der Übersicht", value("date_format_index"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
       {{ form::text_field("date_format_post", "Datumsformat in Beiträgen", value("date_format_post"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}
       {{ form::text_field("date_format_default", "Datumsformat sonst", value("date_format_default"), "text", 0, "%d.%m.%Y %H:%M", false, "", "") }}

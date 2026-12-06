@@ -19,7 +19,7 @@
     {{ form_fields::text_field("destination", "Ziel", data.destination, "text", 255, "/neuer/pfad", true, "Ein Pfad auf dieser Seite (beginnend mit /) oder eine vollständige http(s)-Adresse.", "autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" inputmode=\"url\"") }}
 
     <div class="cf-cgroup{% if !error_list("http_status").is_empty() %} has-error{% endif %}">
-      <label for="{{ field_id("http_status") }}">HTTP-Status{{ form_fields::field_errors("http_status") }}</label>
+      <label for="{{ field_id("http_status") }}">HTTP-Status{{ form_fields::required_mark() }}{{ form_fields::field_errors("http_status") }}</label>
       <select id="{{ field_id("http_status") }}" name="http_status" required{{ form_fields::described("http_status", "http_status") }}>
         {%- for choice in statuses %}
         <option value="{{ choice.value }}"{% if data.http_status == choice.value %} selected{% endif %}>{{ choice.label }}</option>
@@ -28,7 +28,7 @@
       <span class="help" id="http_status-help">Für dauerhaft umgezogene Inhalte ist 301 die richtige Wahl.</span>
     </div>
 
-    {{ form_fields::textarea("comment", "Kommentar", data.comment, "", "Optional, z. B. warum die Weiterleitung angelegt wurde.", "rows=\"3\"") }}
+    {{ form_fields::textarea("comment", "Kommentar", data.comment, "", false, "Optional, z. B. warum die Weiterleitung angelegt wurde.", "rows=\"3\"") }}
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Speichern</button>
