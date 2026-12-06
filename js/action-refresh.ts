@@ -22,9 +22,13 @@ const focusHeaderControl = (headerId: string, index: number): void => {
 };
 
 const removeThread = (thread: HTMLElement): void => {
-  const next = thread.nextElementSibling?.querySelector<HTMLElement>(".message-link");
+  const neighbour = thread.nextElementSibling ?? thread.previousElementSibling;
+  const target =
+    neighbour?.querySelector<HTMLElement>(".message-link") ??
+    document.getElementById("main-content");
+
   thread.remove();
-  next?.focus();
+  target?.focus();
 };
 
 export const replaceThread = (
