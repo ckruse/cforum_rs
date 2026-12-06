@@ -112,7 +112,7 @@ export class Suggestions {
       return;
     }
 
-    this.combobox.show(options, this.position(match.start));
+    this.combobox.show(options, this.position(match.start), match.kind !== "typography");
   }
 
   private async optionsFor(match: Match, signal: AbortSignal): Promise<Option<Suggestion>[]> {

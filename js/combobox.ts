@@ -63,7 +63,7 @@ export class Combobox<T> {
     return this.options[this.active];
   }
 
-  show(options: Option<T>[], position?: { top: number; left: number }): void {
+  show(options: Option<T>[], position?: { top: number; left: number }, announceCount = true): void {
     if (options.length === 0) {
       this.hide();
       return;
@@ -88,7 +88,7 @@ export class Combobox<T> {
     this.field.setAttribute("aria-expanded", "true");
     this.field.removeAttribute("aria-activedescendant");
 
-    if (changed) {
+    if (changed && announceCount) {
       announce(suggestionsText(options.length));
     }
   }
