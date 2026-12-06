@@ -43,27 +43,27 @@
 
     {{ pager::pagination(page_links, "Seiten oben") }}
 
-    <table class="cf-admin-events-table" aria-labelledby="events-title" aria-describedby="events-count">
-      <thead>
-        <tr>
+    <table class="cf-admin-events-table" role="table" aria-labelledby="events-title" aria-describedby="events-count">
+      <thead role="rowgroup">
+        <tr role="row">
           {% for header in headers %}
-            <th scope="col"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+            <th scope="col" role="columnheader"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
               <a href="{{ header.url }}">{{ header.label }}</a>
               {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">{% if header.aria_sort == Some("descending") %}▼{% else %}▲{% endif %}</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
             </th>
           {% endfor %}
-          <th scope="col"><span class="visually-hidden">Aktionen</span></th>
+          <th scope="col" role="columnheader"><span class="visually-hidden">Aktionen</span></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {%- for event in events %}
-        <tr>
-          <th scope="row" class="event-name"><a href="{{ event.url }}">{{ event.name }}</a></th>
-          <td><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% else %}–{% endif %}</td>
-          <td><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
-          <td><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
-          <td><span class="cell-label" aria-hidden="true">Sichtbar: </span>{% if event.visible %}ja{% else %}nein{% endif %}</td>
-          <td class="actions">
+        <tr role="row">
+          <th scope="row" role="rowheader" class="event-name"><a href="{{ event.url }}">{{ event.name }}</a></th>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% else %}–{% endif %}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Sichtbar: </span>{% if event.visible %}ja{% else %}nein{% endif %}</td>
+          <td role="cell" class="actions">
             <ul class="cf-admin-actions">
               <li><a class="cf-btn" href="{{ event.edit_url }}">bearbeiten<span class="visually-hidden"> ({{ event.name }})</span></a></li>
               <li><form class="cf-inline-form" method="post" action="{{ event.delete_url }}"><button type="submit" class="cf-destructive-btn" data-confirm="Termin samt Teilnehmern wirklich löschen?"><span data-confirm-label>löschen</span><span class="visually-hidden"> ({{ event.name }})</span></button></form></li>

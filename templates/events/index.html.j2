@@ -9,22 +9,22 @@
   {% else %}
     {{ pager::pagination(page_links, "Seiten oben") }}
 
-    <table class="cf-events-table" aria-labelledby="events-title">
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Ort</th>
-          <th scope="col">Start-Datum</th>
-          <th scope="col">End-Datum</th>
+    <table class="cf-events-table" role="table" aria-labelledby="events-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader">Ort</th>
+          <th scope="col" role="columnheader">Start-Datum</th>
+          <th scope="col" role="columnheader">End-Datum</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {% for event in events %}
-          <tr>
-            <th scope="row" class="name"><a href="{{ event.url }}">{{ event.name }}</a></th>
-            <td><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% endif %}</td>
-            <td><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
-            <td><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
+          <tr role="row">
+            <th scope="row" role="rowheader" class="name"><a href="{{ event.url }}">{{ event.name }}</a></th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Ort: </span>{% if let Some(location) = event.location %}{{ location }}{% endif %}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Start-Datum: </span><time datetime="{{ event.start.iso }}">{{ event.start.text }}</time></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">End-Datum: </span><time datetime="{{ event.end.iso }}">{{ event.end.text }}</time></td>
           </tr>
         {% endfor %}
       </tbody>
