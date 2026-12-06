@@ -38,6 +38,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     let reset_confirm_limit = from_fn_with_state(state.limits.password_confirm_ip.clone(), rate_limit::by_ip);
     let change_limit = from_fn_with_state(state.limits.password_change_ip.clone(), rate_limit::by_ip);
     let delete_limit = from_fn_with_state(state.limits.account_delete_ip.clone(), rate_limit::by_ip);
+    let export_limit = from_fn_with_state(state.limits.account_export_ip.clone(), rate_limit::by_ip);
 
     Router::new()
         .route("/login", get(sessions::new).post(sessions::create.layer(login_limit)))
@@ -73,6 +74,8 @@ pub fn router(state: &AppState) -> Router<AppState> {
                 .route("/{id}", get(users::show))
                 .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete.layer(delete_limit)))
                 .route("/{id}/edit", get(users::profile::edit).post(users::profile::update))
+                .route("/{id}/export", get(users::export::show).post(users::export::create.layer(export_limit)))
+                .route("/{id}/export/download", get(users::export::download))
                 .route(
                     "/{id}/avatar",
                     post(users::avatar::upload).layer(DefaultBodyLimit::max(cf_domains::media::BODY_LIMIT)),

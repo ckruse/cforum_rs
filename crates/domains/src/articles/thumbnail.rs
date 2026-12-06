@@ -40,7 +40,7 @@ pub(super) fn check(bytes: &[u8], settings: &Options) -> Result<&'static str, St
     }
 }
 
-fn path(thumbnail_dir: &Path, message_id: i64, file_name: &str) -> Option<PathBuf> {
+pub(crate) fn path(thumbnail_dir: &Path, message_id: i64, file_name: &str) -> Option<PathBuf> {
     if file_name.is_empty() || file_name.starts_with('.') || file_name.contains(['/', '\\']) {
         return None;
     }

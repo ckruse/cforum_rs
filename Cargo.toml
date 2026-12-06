@@ -55,13 +55,14 @@ regex = "1.12.4"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2"] }
 rss = { version = "2.1.2", features = ["atom"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
 serde_html_form = "0.4.1"
+serde_json = "1.0.154"
 serde_urlencoded = "0.7.1"
 sha2 = "0.11.1"
 similar = "3.2.1"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["io", "rt"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-cookies = { version = "0.11.0", features = ["signed"] }
 tower-sessions = "0.15.0"
@@ -73,6 +74,7 @@ url = "2.5.8"
 uuid = { version = "1.29.1", features = ["v4"] }
 web-push-native = "0.5.0"
 webp = { version = "0.3.1", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 #
 # dev-only deps

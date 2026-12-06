@@ -17,6 +17,7 @@ jiff.workspace = true
 serde.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 tower-cookies.workspace = true
 tower-sessions.workspace = true
 tracing.workspace = true

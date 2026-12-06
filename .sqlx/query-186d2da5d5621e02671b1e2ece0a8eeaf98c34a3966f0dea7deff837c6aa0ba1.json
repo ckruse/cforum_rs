@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.attendee_id), '[]') AS \"data!\"\n        FROM (\n            SELECT\n                a.attendee_id, a.event_id, e.name AS event_name, a.name, a.comment, a.starts_at, a.planned_start,\n                a.planned_arrival, a.planned_leave, a.seats, a.created_at, a.updated_at\n            FROM attendees a\n            JOIN events e USING (event_id)\n            WHERE a.user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "186d2da5d5621e02671b1e2ece0a8eeaf98c34a3966f0dea7deff837c6aa0ba1"
+}

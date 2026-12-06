@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.id), '[]') AS \"data!\"\n        FROM (\n            SELECT id, date, subject, author, link, content, inserted_at, updated_at\n            FROM advent_calendar_days\n            WHERE user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "94058070844dbb17e5cf24873b113930756310aafc5401e29db932dca9ba10af"
+}

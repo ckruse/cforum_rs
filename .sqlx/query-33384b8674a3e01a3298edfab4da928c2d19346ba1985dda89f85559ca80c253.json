@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.created_at), '[]') AS \"data!\"\n        FROM (\n            SELECT user_agent, created_at, last_used_at\n            FROM push_subscriptions\n            WHERE user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "33384b8674a3e01a3298edfab4da928c2d19346ba1985dda89f85559ca80c253"
+}

@@ -27,6 +27,7 @@ mod badges;
 mod badges_admin;
 mod cites;
 mod effects;
+mod exports;
 mod forums;
 mod groups;
 mod jobs;

@@ -39,6 +39,7 @@ use crate::{paths, robots};
 
 pub mod avatar;
 pub mod deletion;
+pub mod export;
 pub mod passwords;
 pub mod profile;
 pub mod register;

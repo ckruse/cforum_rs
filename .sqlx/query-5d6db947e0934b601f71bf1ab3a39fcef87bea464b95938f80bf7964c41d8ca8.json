@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT row_to_json(u) AS \"data!\"\n        FROM (\n            SELECT\n                user_id, username, email, unconfirmed_email, admin, active, created_at, updated_at, confirmed_at,\n                confirmation_sent_at, reset_password_sent_at, email_change_sent_at, avatar_file_name,\n                avatar_content_type, avatar_file_size, avatar_updated_at, score, activity, last_visit,\n                inactivity_notification_sent_at\n            FROM users\n            WHERE user_id = $1\n        ) u\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5d6db947e0934b601f71bf1ab3a39fcef87bea464b95938f80bf7964c41d8ca8"
+}

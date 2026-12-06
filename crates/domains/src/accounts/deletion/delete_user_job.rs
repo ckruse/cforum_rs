@@ -19,10 +19,10 @@
 use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
-use crate::AppState;
 use crate::effects::Effects;
 use crate::live::Affected;
 use crate::search::IndexMessageJob;
+use crate::{AppState, exports};
 
 #[derive(Serialize, Deserialize)]
 pub struct DeleteUserJob {
@@ -42,6 +42,11 @@ impl WorkerJob<AppState> for DeleteUserJob {
             .fetch_all(&mut *tx)
             .await?;
 
+        let export_file = sqlx::query_scalar!("SELECT file_name FROM user_exports WHERE user_id = $1", self.user_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .flatten();
+
         let deleted = sqlx::query!("DELETE FROM users WHERE user_id = $1 AND in_deletion = true", self.user_id)
             .execute(&mut *tx)
             .await?;
@@ -56,6 +61,13 @@ impl WorkerJob<AppState> for DeleteUserJob {
         }
 
         tx.commit().await?;
+
+        if deleted.rows_affected() > 0
+            && let Some(file_name) = export_file
+        {
+            exports::remove_file(&state.config.export_dir, &file_name).await;
+        }
+
         effects.apply(&state).await;
 
         Ok(())

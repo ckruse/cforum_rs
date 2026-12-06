@@ -47,6 +47,7 @@ pub mod badges;
 pub mod cites;
 pub mod effects;
 pub mod events;
+pub mod exports;
 pub mod forums;
 pub mod groups;
 pub mod job_registry;

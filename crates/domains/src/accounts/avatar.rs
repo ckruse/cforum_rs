@@ -52,7 +52,7 @@ impl From<std::io::Error> for AvatarError {
     }
 }
 
-fn avatar_path(avatar_dir: &Path, user_id: i64, style: &str, file_name: &str) -> Option<PathBuf> {
+pub(crate) fn avatar_path(avatar_dir: &Path, user_id: i64, style: &str, file_name: &str) -> Option<PathBuf> {
     if file_name.is_empty() || file_name.starts_with('.') || file_name.contains(['/', '\\']) {
         return None;
     }

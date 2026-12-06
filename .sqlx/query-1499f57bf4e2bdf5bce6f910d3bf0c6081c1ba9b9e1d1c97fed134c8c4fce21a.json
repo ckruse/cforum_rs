@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.badge_user_id), '[]') AS \"data!\"\n        FROM (\n            SELECT\n                bu.badge_user_id, b.name, b.slug, b.badge_type, b.badge_medal_type, bu.active, bu.created_at,\n                bu.updated_at\n            FROM badges_users bu\n            JOIN badges b USING (badge_id)\n            WHERE bu.user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1499f57bf4e2bdf5bce6f910d3bf0c6081c1ba9b9e1d1c97fed134c8c4fce21a"
+}

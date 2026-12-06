@@ -89,6 +89,7 @@ pub struct Config {
     pub media_dir: PathBuf,
     pub avatar_dir: PathBuf,
     pub thumbnail_dir: PathBuf,
+    pub export_dir: PathBuf,
     pub cookie_key: cookie::Key,
 
     pub mail: MailConfig,
@@ -116,6 +117,7 @@ impl std::fmt::Debug for Config {
             .field("media_dir", &self.media_dir)
             .field("avatar_dir", &self.avatar_dir)
             .field("thumbnail_dir", &self.thumbnail_dir)
+            .field("export_dir", &self.export_dir)
             .field("cookie_key", &self.cookie_key)
             .field("mail", &self.mail)
             .field("trusted_proxies", &self.trusted_proxies)
@@ -242,6 +244,9 @@ pub fn from_env() -> Result<Config, ConfigError> {
         thumbnail_dir: env::var_os("THUMBNAIL_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| uploads_dir.join("thumbnails")),
+        export_dir: env::var_os("EXPORT_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| "./exports".into()),
         cookie_key,
         page_cache_dir: env::var_os("PAGE_CACHE_DIR")
             .map(PathBuf::from)

@@ -191,6 +191,9 @@
   {%- endif %}
 
   <p class="form-actions">
+    {%- if own %}
+    <a class="cf-btn" href="{{ paths::user_export_url(ctx, user.user_id.clone()) }}">Daten exportieren</a>
+    {%- endif %}
     <a class="cf-btn" href="{{ paths::delete_user_url(ctx, user.user_id.clone()) }}">Benutzerkonto löschen</a>
   </p>
 {% endblock %}

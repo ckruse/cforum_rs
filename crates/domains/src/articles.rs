@@ -30,7 +30,7 @@ use crate::settings::Options;
 use crate::tags::ResolvedTags;
 
 mod create;
-mod thumbnail;
+pub(crate) mod thumbnail;
 mod update;
 
 #[derive(Debug, Clone, Default)]

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.message_version_id), '[]') AS \"data!\"\n        FROM (\n            SELECT message_version_id, message_id, subject, content, author, created_at\n            FROM message_versions\n            WHERE user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "82d2d5831506ad9215acf475d96f7d5ecb84676d6aea489ddfab391e53c60fcf"
+}

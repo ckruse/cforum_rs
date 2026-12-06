@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_domains::accounts::User;
 use cf_domains::media::Medium;
 use cf_domains::messages::Message;
 use jiff_sqlx::DateTime;
@@ -26,6 +27,7 @@ use crate::MessageBuilder;
 #[derive(Debug, Default)]
 pub struct MediumBuilder {
     filename: Option<String>,
+    owner_id: Option<i64>,
     created_at: Option<DateTime>,
 }
 
@@ -36,6 +38,11 @@ impl MediumBuilder {
 
     pub fn filename(mut self, filename: impl Into<String>) -> Self {
         self.filename = Some(filename.into());
+        self
+    }
+
+    pub fn owner(mut self, owner: &User) -> Self {
+        self.owner_id = Some(owner.user_id);
         self
     }
 
@@ -61,6 +68,7 @@ impl MediumBuilder {
             .and_then(|q| q.set("content_type", "image/png"))
             .and_then(|q| q.set("created_at", created_at))
             .and_then(|q| q.set("updated_at", created_at))
+            .and_then(|q| q.set("owner_id", self.owner_id))
             .expect("failed to build medium fixture")
             .returning("*")
             .into_query_as::<Medium>()

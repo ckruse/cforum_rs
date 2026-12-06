@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.message_id), '[]') AS \"data!\"\n        FROM (\n            SELECT\n                m.message_id, m.thread_id, th.slug AS thread_slug, f.slug AS forum_slug, m.parent_id, m.created_at,\n                m.updated_at, m.author, m.email, m.homepage, m.subject, m.content, m.format, m.problematic_site,\n                m.excerpt, m.thumbnail, m.thumbnail_alt, m.upvotes, m.downvotes, m.deleted, m.draft, m.flags, m.ip,\n                m.edit_author,\n                COALESCE(\n                    (\n                        SELECT json_agg(tg.tag_name ORDER BY tg.tag_name)\n                        FROM messages_tags mt\n                        JOIN tags tg USING (tag_id)\n                        WHERE mt.message_id = m.message_id\n                    ),\n                    '[]'\n                ) AS tags\n            FROM messages m\n            JOIN threads th USING (thread_id)\n            JOIN forums f ON f.forum_id = m.forum_id\n            WHERE m.user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bb3daf743bb7464f28374c45c0467aeaad2658a14cbd56926d72aa4cf3de26fc"
+}

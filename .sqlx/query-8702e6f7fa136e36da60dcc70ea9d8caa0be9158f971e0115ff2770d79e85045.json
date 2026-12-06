@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.setting_id), '[]') AS \"data!\"\n        FROM (\n            SELECT s.setting_id, s.forum_id, f.slug AS forum_slug, s.options\n            FROM settings s\n            LEFT JOIN forums f USING (forum_id)\n            WHERE s.user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8702e6f7fa136e36da60dcc70ea9d8caa0be9158f971e0115ff2770d79e85045"
+}

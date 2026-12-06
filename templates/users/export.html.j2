@@ -1,0 +1,65 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {% if !errors.is_empty() %}
+    <div class="cf-error cf-alert" role="alert">
+      {%- let base = error_list("base") -%}
+      {%- if base.is_empty() -%}
+        Es ist etwas schiefgelaufen! Bitte prüfen Sie die untenstehenden Fehler.
+      {%- else -%}
+        {%- for message in base %}{{ message }}{% endfor -%}
+      {%- endif -%}
+    </div>
+  {% endif %}
+
+  <p>Hier können Sie eine Kopie aller Daten anfordern, die wir zu Ihrem Benutzerkonto gespeichert haben (Art. 20 DSGVO). Sie erhalten ein ZIP-Archiv mit maschinenlesbaren JSON-Dateien und Ihren hochgeladenen Bildern.</p>
+
+  <section id="export-contents" aria-labelledby="export-contents-title">
+    <h2 id="export-contents-title">Enthaltene Daten</h2>
+
+    <ul>
+      <li>Profil und Einstellungen</li>
+      <li>Beiträge (auch gelöschte und Entwürfe) samt Bearbeitungsverlauf</li>
+      <li>Private Nachrichten und Benachrichtigungen</li>
+      <li>Bewertungen, erhaltene Punkte und Auszeichnungen</li>
+      <li>Merkliste, Abonnements, gelesene und ausgeblendete Threads</li>
+      <li>Zitate, Teilnahmen an Veranstaltungen und Adventskalender-Beiträge</li>
+      <li>Hochgeladene Bilder, Avatar und Artikel-Vorschaubilder</li>
+      <li>Gruppen, angemeldete Geräte und Protokolleinträge zu Ihrem Konto</li>
+    </ul>
+  </section>
+
+  <section id="export-status" aria-labelledby="export-status-title">
+    <h2 id="export-status-title">Aktueller Export</h2>
+
+    {%- if let Some((finished_at, expires_at)) = ready_export() %}
+    <p>Ihr Export vom <time datetime="{{ crate::helpers::iso_datetime(finished_at) }}">{{ crate::helpers::format_date(finished_at, ctx.settings.date_format_default.as_deref()) }}</time> steht bis <time datetime="{{ crate::helpers::iso_datetime(expires_at) }}">{{ crate::helpers::format_date(expires_at, ctx.settings.date_format_default.as_deref()) }}</time> zum Herunterladen bereit.</p>
+    <p><a class="cf-primary-btn" href="{{ paths::user_export_download_url(ctx, user.user_id.clone()) }}" download>Export herunterladen (ZIP)</a></p>
+    {%- else if is_running() %}
+    <p>Ihr Export wird gerade erstellt. Sie erhalten eine E-Mail, sobald er zum Herunterladen bereitsteht.</p>
+    {%- else %}
+    <p>Es liegt derzeit kein Export vor.</p>
+    {%- endif %}
+  </section>
+
+  {%- if !is_running() %}
+  <form class="cf-form" method="post" action="{{ paths::user_export_url(ctx, user.user_id.clone()) }}" aria-labelledby="export-request-title">
+    <h2 id="export-request-title">Neuen Export anfordern</h2>
+
+    <p>Der Export wird im Hintergrund erstellt und steht danach sieben Tage lang zur Verfügung. Ein vorhandener Export wird dabei ersetzt.</p>
+
+    {{ form::text_field("password", "Ihr Passwort zur Bestätigung", "", "password", 0, "", true, "", "autocomplete=\"current-password\"") }}
+
+    <p class="form-actions">
+      <button type="submit" class="cf-primary-btn">Export anfordern</button>
+      <a class="cf-btn" href="{{ paths::edit_user_url(ctx, user.user_id.clone()) }}">Zurück zu den Einstellungen</a>
+    </p>
+  </form>
+  {%- endif %}
+{% endblock %}

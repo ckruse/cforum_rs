@@ -666,6 +666,14 @@ pub fn delete_user_url(config: &Config, user_id: i64) -> String {
     user_sub_url(config, user_id, "delete")
 }
 
+pub fn user_export_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "export")
+}
+
+pub fn user_export_download_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "export/download")
+}
+
 fn user_sub_url(config: &Config, user_id: i64, action: &str) -> String {
     let mut url = user_url(config, user_id);
     url.push('/');

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.group_id), '[]') AS \"data!\"\n        FROM (\n            SELECT g.group_id, g.name\n            FROM groups_users gu\n            JOIN groups g USING (group_id)\n            WHERE gu.user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "416f1815a827361fd90d151f12cb05c33cde6693c5c5290d87d3248060092f36"
+}

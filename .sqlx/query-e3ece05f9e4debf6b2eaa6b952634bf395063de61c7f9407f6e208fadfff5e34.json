@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.moderation_queue_entry_id), '[]') AS \"data!\"\n        FROM (\n            SELECT\n                moderation_queue_entry_id, message_id, reason, custom_reason, duplicate_url, resolution,\n                resolution_action, cleared, created_at, updated_at\n            FROM moderation_queue\n            WHERE closer_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e3ece05f9e4debf6b2eaa6b952634bf395063de61c7f9407f6e208fadfff5e34"
+}

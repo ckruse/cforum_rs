@@ -31,6 +31,7 @@ use sqlx::PgPool;
 use tower::ServiceBuilder;
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeader;
@@ -196,7 +197,10 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest
                 .on_response(telemetry::on_response),
         )
         .layer(SetRequestIdLayer::new(header::HeaderName::from_static(telemetry::REQUEST_ID_HEADER), MakeRequestUuid))
-        .layer(CompressionLayer::new())
+        .layer(
+            CompressionLayer::new()
+                .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("application/zip"))),
+        )
         .layer(from_fn_with_state(state.clone(), middlewares::security_headers::set_headers)))
 }
 

@@ -12,8 +12,8 @@ cf_query_builder.workspace = true
 arc-swap.workspace = true
 argon2.workspace = true
 askama.workspace = true
-base64.workspace = true
 async-trait.workspace = true
+base64.workspace = true
 deunicode.workspace = true
 http.workspace = true
 image.workspace = true
@@ -37,6 +37,7 @@ url.workspace = true
 uuid.workspace = true
 web-push-native.workspace = true
 webp.workspace = true
+zip.workspace = true
 
 bcrypt = "0.19.3"
 

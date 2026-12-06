@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT message_id, thumbnail AS \"thumbnail!\"\n        FROM messages\n        WHERE user_id = $1 AND thumbnail IS NOT NULL\n        ORDER BY message_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "thumbnail!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "thumbnail"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "0a93ddbfe4551d918144d5a6d3d144cc955114b14aa18e990f7441031b81b152"
+}

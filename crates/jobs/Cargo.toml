@@ -14,9 +14,9 @@ sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+tokio-util.workspace = true
 
 croner = { version = "5.0.1", features = ["jiff", "serde"] }
-tokio-util = { version = "0.7.20", features = ["rt"] }
 
 [dev-dependencies]
 pretty_assertions.workspace = true

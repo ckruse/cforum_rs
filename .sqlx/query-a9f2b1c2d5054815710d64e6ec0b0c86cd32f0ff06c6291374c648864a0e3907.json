@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(json_agg(t ORDER BY t.cite_vote_id), '[]') AS \"data!\"\n        FROM (\n            SELECT cite_vote_id, cite_id, vote_type, created_at, updated_at\n            FROM cites_votes\n            WHERE user_id = $1\n        ) t\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data!",
+        "type_info": "Json",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a9f2b1c2d5054815710d64e6ec0b0c86cd32f0ff06c6291374c648864a0e3907"
+}

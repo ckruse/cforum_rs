@@ -62,6 +62,7 @@ mod csrf;
 mod deletion;
 mod edit;
 mod events;
+mod export;
 mod feeds;
 mod flag;
 mod help;

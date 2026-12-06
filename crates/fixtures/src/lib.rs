@@ -34,6 +34,7 @@ mod auditing;
 mod badges;
 mod cites;
 mod events;
+mod exports;
 mod forums;
 mod groups;
 mod media;
@@ -56,6 +57,7 @@ pub use auditing::AuditEntryBuilder;
 pub use badges::{BadgeBuilder, BadgeGroupBuilder, BadgeUserBuilder};
 pub use cites::{CiteBuilder, CiteVoteBuilder};
 pub use events::{AttendeeBuilder, EventBuilder};
+pub use exports::UserExportBuilder;
 pub use forums::ForumBuilder;
 pub use groups::{GroupBuilder, GroupUserBuilder, PermissionBuilder};
 pub use media::{MediumBuilder, MessageMediumBuilder};
@@ -98,6 +100,7 @@ pub fn config() -> Config {
         media_dir: std::env::temp_dir().join(format!("cf-test-media-{}-{}", std::process::id(), next_id())),
         avatar_dir: std::env::temp_dir().join(format!("cf-test-avatars-{}-{}", std::process::id(), next_id())),
         thumbnail_dir: std::env::temp_dir().join(format!("cf-test-thumbnails-{}-{}", std::process::id(), next_id())),
+        export_dir: std::env::temp_dir().join(format!("cf-test-exports-{}-{}", std::process::id(), next_id())),
         cookie_key: cookie::Key::from(&[0; 64]),
         mail: MailConfig {
             sender: "forum@example.org".to_owned(),
