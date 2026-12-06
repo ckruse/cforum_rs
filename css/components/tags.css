@@ -1,3 +1,12 @@
+a.cf-tag {
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
 .cf-thread-list {
   .cf-tag {
     border: 1px solid transparent;

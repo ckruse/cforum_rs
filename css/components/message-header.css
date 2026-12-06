@@ -252,6 +252,15 @@
   }
 }
 
+a.posting {
+  text-decoration: none;
+
+  &:hover .subject,
+  &:focus-visible .subject {
+    text-decoration: underline;
+  }
+}
+
 @media (min-width: 35em) {
   .cf-thread-list {
     .cf-message-header {

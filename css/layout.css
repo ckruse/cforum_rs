@@ -413,6 +413,15 @@ main h1 {
   }
 }
 
+:is(.cf-top-bar, .cf-page-header, .cf-footer) a:not([aria-current="page"]) {
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
 @media (min-width: 35em) {
   .cf-top-bar {
     display: flex;
