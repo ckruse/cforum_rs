@@ -168,6 +168,7 @@ const onPopState = (event: PopStateEvent): void => {
 
   if (posting) {
     activatePosting(posting);
+    focusHeading(posting);
   } else {
     location.reload();
   }

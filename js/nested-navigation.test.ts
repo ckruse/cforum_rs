@@ -71,6 +71,7 @@ describe("setupNestedNavigation", () => {
     window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
 
     expect(element("m1").classList.contains("active")).toBe(true);
+    expect(document.activeElement).toBe(element("m1-title"));
   });
 
   it("folds the previous posting when folding is enabled", () => {
