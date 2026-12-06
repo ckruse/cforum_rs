@@ -3,6 +3,12 @@ import { announce } from "./announce";
 const FADE_DURATION = 300;
 
 const dismiss = (alert: Element): void => {
+  if (alert.contains(document.activeElement)) {
+    const closeButtons = document.querySelectorAll<HTMLElement>(".cf-alert:not(.dismissed) .close");
+    const next = [...closeButtons].find((button) => !alert.contains(button));
+    (next ?? document.getElementById("main-content"))?.focus();
+  }
+
   alert.classList.add("dismissed");
   setTimeout(() => alert.remove(), FADE_DURATION);
 };
