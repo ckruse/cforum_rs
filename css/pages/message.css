@@ -30,6 +30,11 @@
 .cf-thread-nested {
   --answer-indent-full: 1em;
   --answer-indent-reduced: var(--space-1);
+  container-type: inline-size;
+
+  .cf-thread-message {
+    inline-size: min(var(--content-width), 100cqi);
+  }
 
   .answers {
     margin: 0;
