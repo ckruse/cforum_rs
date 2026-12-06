@@ -2,6 +2,8 @@
 
 {%- import "_pagination.html.j2" as pages -%}
 
+{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
+
 {% block head %}
   <link rel="alternate" type="application/atom+xml" title="Beiträge zum Tag „{{ tag.tag_name }}“" href="{{ paths::tag_feed_path(ctx.config, tag) }}">
 {% endblock %}

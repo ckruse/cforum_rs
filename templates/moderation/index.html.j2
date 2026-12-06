@@ -2,6 +2,8 @@
 {%- import "_pagination.html.j2" as pager -%}
 {%- import "moderation/_entry.html.j2" as moderation -%}
 
+{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
+
 {% block subnav %}
   {{ subnav|safe }}
 {% endblock %}

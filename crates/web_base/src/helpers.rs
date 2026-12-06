@@ -196,6 +196,13 @@ pub fn pagination(
     links
 }
 
+pub fn page_suffix(links: &[PageLink]) -> String {
+    match links.iter().find(|link| link.current) {
+        Some(link) if link.label != "1" => format!(" – Seite {}", link.label),
+        _ => String::new(),
+    }
+}
+
 fn nav_url(
     base_url: &str,
     flags: &UrlFlags,

@@ -2,6 +2,8 @@
 {%- import "_pagination.html.j2" as pager -%}
 {%- import "users/_score_table.html.j2" as scoring -%}
 
+{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
+
 {% block content %}
   <h1>{{ title }}</h1>
 

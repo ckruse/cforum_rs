@@ -1,6 +1,8 @@
 {% extends "layout/app.html.j2" %}
 {%- import "_pagination.html.j2" as pager -%}
 
+{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
+
 {% block content %}
   <h1 id="users-title">{{ title }}</h1>
 

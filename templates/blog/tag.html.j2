@@ -1,7 +1,7 @@
 {% extends "layout/blog.html.j2" %}
 {%- import "_pagination.html.j2" as pager -%}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }}{% endblock %}
 
 {% block content %}
   <h1>Kategorie „{{ tag.tag_name }}“</h1>

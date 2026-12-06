@@ -3,7 +3,7 @@
 {%- import "_form.html.j2" as form_fields -%}
 {%- import "admin/audit/_table.html.j2" as audit -%}
 
-{% block title %}{% if !form.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+{% block title %}{% if !form.errors.is_empty() %}Fehler: {% endif %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block subnav %}
   {{ subnav|safe }}

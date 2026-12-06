@@ -75,6 +75,12 @@ fn pagination_carries_flags_and_params() {
 }
 
 #[test]
+fn page_suffix_names_pages_after_the_first() {
+    assert_eq!("", page_suffix(&pagination(1, 3, "/all", &UrlFlags::default(), &[])));
+    assert_eq!(" – Seite 2", page_suffix(&pagination(2, 3, "/all", &UrlFlags::default(), &[])));
+}
+
+#[test]
 fn format_date_falls_back_on_missing_format() {
     let value = jiff::civil::date(2026, 1, 1).at(12, 30, 0, 0).into();
 
