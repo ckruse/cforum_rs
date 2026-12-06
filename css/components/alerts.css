@@ -21,6 +21,11 @@
     opacity: 0;
   }
 
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     transition: opacity 0.3s;
   }
