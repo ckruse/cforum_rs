@@ -55,20 +55,20 @@
                 <summary>mehr<span class="visually-hidden"> Aktionen für „{{ conversation.subject }}“</span></summary>
                 <ul>
                   {%- if conversation.answerable %}
-                    <li><a class="cf-btn" href="{{ paths::answer_mail_url(ctx, conversation.priv_message_id.clone(), false) }}">ohne Zitat antworten</a></li>
+                    <li><a class="cf-btn" href="{{ paths::answer_mail_url(ctx, conversation.priv_message_id.clone(), false) }}">ohne Zitat antworten<span class="visually-hidden"> auf „{{ conversation.subject }}“</span></a></li>
                   {%- endif %}
                   {%- if !conversation.unread %}
                     <li>
                       <form method="post" action="{{ paths::mail_action_url(ctx, conversation.thread_id.clone(), conversation.priv_message_id.clone(), "unread") }}">
                         {% include "mails/_list_state.html.j2" %}
-                        <button type="submit" class="cf-btn">ungelesen markieren</button>
+                        <button type="submit" class="cf-btn">ungelesen markieren<span class="visually-hidden">: „{{ conversation.subject }}“</span></button>
                       </form>
                     </li>
                   {%- endif %}
                   <li>
                     <form method="post" action="{{ paths::mail_thread_action_url(ctx, conversation.thread_id.clone(), "delete") }}">
                       {% include "mails/_list_state.html.j2" %}
-                      <button type="submit" class="cf-destructive-btn" data-confirm="Unterhaltung wirklich löschen?">Unterhaltung löschen</button>
+                      <button type="submit" class="cf-destructive-btn" data-confirm="Unterhaltung wirklich löschen?">Unterhaltung löschen<span class="visually-hidden">: „{{ conversation.subject }}“</span></button>
                     </form>
                   </li>
                 </ul>
