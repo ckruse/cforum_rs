@@ -38,7 +38,7 @@
     </div>
 
     <div class="public-reason">
-      <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::described("reason", "reason") }}>
+      <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::group_described("reason", "reason") }}>
         <legend>Öffentlicher Grund{{ form::legend_errors("reason") }}</legend>
         <span class="help" id="reason-help">wird nur beim Löschen oder Sperren am Beitrag angezeigt</span>
 

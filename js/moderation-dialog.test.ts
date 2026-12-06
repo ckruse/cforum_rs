@@ -36,10 +36,10 @@ const confirmPage = (error = false): string =>
     ${error ? '<div class="cf-error cf-alert" role="alert">Es ist etwas schief gelaufen!</div>' : ""}
     <p id="moderate-details">Der Beitrag wird gelöscht.</p>
     <form class="cf-form" method="post" action="${THREAD}/1/delete" aria-labelledby="moderate-title" aria-describedby="moderate-details">
-      <fieldset class="cf-cgroup${error ? " has-error" : ""}"${error ? ' aria-invalid="true"' : ""}>
+      <fieldset class="cf-cgroup${error ? " has-error" : ""}">
         <legend>Grund</legend>
-        <label class="radio" for="reason-spam"><input id="reason-spam" name="reason" type="radio" value="spam"> Spam</label>
-        <label class="radio" for="reason-custom"><input id="reason-custom" name="reason" type="radio" value="custom"> eigener Grund</label>
+        <label class="radio" for="reason-spam"><input id="reason-spam" name="reason" type="radio" value="spam"${error ? ' aria-invalid="true"' : ""}> Spam</label>
+        <label class="radio" for="reason-custom"><input id="reason-custom" name="reason" type="radio" value="custom"${error ? ' aria-invalid="true"' : ""}> eigener Grund</label>
       </fieldset>
       <div class="cf-cgroup">
         <label for="custom_reason">Eigener Grund</label>

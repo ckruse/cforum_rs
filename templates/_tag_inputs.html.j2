@@ -2,7 +2,7 @@
 
 {%- let help = tags.help() %}
 <cf-tag-input data-min="{{ tags.min }}" data-max="{{ tags.inputs.len() }}">
-  <fieldset class="cf-form-tags"{{ form::described("tags", help) }}>
+  <fieldset class="cf-form-tags"{{ form::group_described("tags", help) }}>
     <legend>Tags{{ form::legend_errors("tags") }}</legend>
     {{- form::help_text("tags", help) }}
     <ul class="cf-form-tagslist">

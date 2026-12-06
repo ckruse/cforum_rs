@@ -14,6 +14,10 @@
   {%- if !list.is_empty() %} aria-invalid="true"{% endif -%}
 {%- endmacro -%}
 
+{%- macro group_described(name, help) -%}
+  {%- if !help.is_empty() %} aria-describedby="{{ name }}-help"{% endif -%}
+{%- endmacro -%}
+
 {%- macro help_text(name, help) -%}
   {%- if !help.is_empty() %}
   <span class="help" id="{{ name }}-help">{{ help }}</span>
@@ -51,7 +55,7 @@
 
 {%- macro radio(name, value, option, label) -%}
   <label class="radio" for="{{ field_id(name) }}-{{ option }}">
-    <input id="{{ field_id(name) }}-{{ option }}" name="{{ name }}" type="radio" value="{{ option }}"{% if value == option %} checked{% endif %}>
+    <input id="{{ field_id(name) }}-{{ option }}" name="{{ name }}" type="radio" value="{{ option }}"{% if value == option %} checked{% endif %}{% if !error_list(name).is_empty() %} aria-invalid="true"{% endif %}>
     {{ label }}
   </label>
 {%- endmacro -%}

@@ -21,7 +21,7 @@
       {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "autocomplete=\"off\"") }}
     </fieldset>
 
-    <fieldset id="{{ field_id("badges") }}" class="cf-admin-badge-group-badges{% if !error_list("badges").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("badges", "badges") }}>
+    <fieldset id="{{ field_id("badges") }}" class="cf-admin-badge-group-badges{% if !error_list("badges").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::group_described("badges", "badges") }}>
       <legend>Medaillen{{ form_fields::legend_errors("badges") }}</legend>
 
       <p class="help" id="badges-help">Die Gruppe fasst Medaillen auf der Hilfe-Seite zusammen; eine Medaille kann in mehreren Gruppen sein.</p>

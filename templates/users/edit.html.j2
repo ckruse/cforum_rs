@@ -3,7 +3,7 @@
 {%- import "_form.html.j2" as form -%}
 
 {%- macro choice(name, legend, options) -%}
-  <fieldset class="cf-cgroup cf-choice{% if !error_list(name).is_empty() %} has-error{% endif %}"{{ form::described(name, "") }}>
+  <fieldset class="cf-cgroup cf-choice{% if !error_list(name).is_empty() %} has-error{% endif %}"{{ form::group_described(name, "") }}>
     <legend>{{ legend }}{{ form::legend_errors(name) }}</legend>
     {%- for (option, label) in options %}
     {{ form::radio(name, value(name), **option, label) }}

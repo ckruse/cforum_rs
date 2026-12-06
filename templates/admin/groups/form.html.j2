@@ -22,7 +22,7 @@
       {{ form_fields::text_field("name", "Name", data.name, "text", 255, "", true, "", "autocomplete=\"off\"") }}
     </fieldset>
 
-    <fieldset id="{{ field_id("members") }}" class="cf-admin-group-members{% if !error_list("members").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("members", "") }}>
+    <fieldset id="{{ field_id("members") }}" class="cf-admin-group-members{% if !error_list("members").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::group_described("members", "") }}>
       <legend>Mitglieder{{ form_fields::legend_errors("members") }}</legend>
 
       <ul class="cf-admin-group-memberlist" data-group-rows="members">
@@ -40,7 +40,7 @@
       </div>
     </fieldset>
 
-    <fieldset id="{{ field_id("permissions") }}" class="cf-admin-group-permissions{% if !error_list("permissions").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::described("permissions", "permissions") }}>
+    <fieldset id="{{ field_id("permissions") }}" class="cf-admin-group-permissions{% if !error_list("permissions").is_empty() %} has-error{% endif %}" tabindex="-1"{{ form_fields::group_described("permissions", "permissions") }}>
       <legend>Forenrechte{{ form_fields::legend_errors("permissions") }}</legend>
 
       <p class="help" id="permissions-help">Gruppenrechte erweitern die Rechte des Forums für Gäste und angemeldete Benutzer. Jedes Forum kann nur einmal vorkommen; ein höheres Recht schließt die niedrigeren ein.</p>

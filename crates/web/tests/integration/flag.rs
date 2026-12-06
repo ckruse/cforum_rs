@@ -113,6 +113,20 @@ async fn custom_reason_requires_text(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn missing_reason_marks_the_radios_invalid(pool: PgPool) {
+    let setup = setup(&pool, false).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(&app, &setup, &[]).await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+
+    let body = super::body_text(response).await;
+    assert!(body.contains(r#"value="spam" aria-invalid="true""#), "{body}");
+    assert!(!body.contains(r#"aria-describedby="reason-errors""#), "{body}");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn flags_without_form_cookie_are_rejected(pool: PgPool) {
     let setup = setup(&pool, false).await;
     let app = App::new(pool.clone()).await;
