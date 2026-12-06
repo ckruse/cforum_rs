@@ -81,6 +81,7 @@
             rust-analyzer
             entr
             pkgsUnstable.sqlx-cli
+            cargo-outdated
             pkg-config
             nodejs
             just
