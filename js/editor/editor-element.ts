@@ -9,7 +9,7 @@ import listOlIcon from "../../static/images/list-ol.svg?url";
 import codeIcon from "../../static/images/code.svg?url";
 import quoteLeftIcon from "../../static/images/quote-left.svg?url";
 import smileOIcon from "../../static/images/smile-o.svg?url";
-import { announce } from "../announce";
+import { announce, createLiveRegion } from "../announce";
 import { Combobox } from "../combobox";
 import { debounce, postFile } from "../utils";
 import { applyEdit } from "./apply-edit";
@@ -554,7 +554,7 @@ export class CfEditor extends HTMLElement {
 
     actions.append(ok, cancel);
     form.append(...fields, actions);
-    dialog.append(heading, form);
+    dialog.append(heading, form, createLiveRegion());
 
     const selection = {
       start: this.textarea.selectionStart,
