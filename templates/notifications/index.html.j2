@@ -42,12 +42,12 @@
                 <input type="checkbox" name="notifications" value="{{ notification.notification_id }}" id="select-{{ notification.notification_id }}">
                 <label for="select-{{ notification.notification_id }}"><span class="visually-hidden">„{{ notification.subject }}“ auswählen</span></label>
               </td>
-              <td role="cell" class="subject">
+              <th scope="row" role="rowheader" class="subject">
                 <a href="{{ paths::notification_url(ctx, notification.notification_id.clone()) }}">{{ notification.subject }}{% if !notification.is_read %}<span class="visually-hidden"> (ungelesen)</span>{% endif %}</a>
                 {%- if let Some(description) = notification.description %}
                   <div class="notification-description">{{ description }}</div>
                 {%- endif %}
-              </td>
+              </th>
               <td role="cell" class="date"><time datetime="{{ helpers::iso_datetime(notification.created_at) }}">{{ helpers::format_date(notification.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
               <td role="cell" class="actions">
                 <button type="submit" class="cf-destructive-btn" formaction="{{ paths::notification_action_url(ctx, notification.notification_id.clone(), "delete") }}" data-confirm="wirklich löschen?"><span class="visually-hidden">„{{ notification.subject }}“ </span><span data-confirm-label>löschen</span></button>

@@ -11,7 +11,7 @@
   <tbody role="rowgroup">
     {%- for row in rows %}
     <tr role="row">
-      <td role="cell" class="act">{{ row.act }}</td>
+      <th scope="row" role="rowheader" class="act">{{ row.act }}</th>
       <td role="cell" class="user"><span class="cell-label" aria-hidden="true">Benutzer: </span>
         {%- match row.actor %}
         {%- when crate::views::admin::Actor::User with { name, url } %}<a href="{{ url }}">{{ name }}</a>

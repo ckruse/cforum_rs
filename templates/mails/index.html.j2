@@ -43,9 +43,9 @@
               <a href="{{ paths::mails_with_partner_url(ctx, conversation.partner_name) }}"><span class="visually-hidden">Unterhaltungen mit </span>{{ conversation.partner_name }}</a>
             </td>
             <td role="cell" class="count">{{ helpers::number(conversation.messages) }}<span class="visually-hidden">{% if conversation.messages == 1 %} Nachricht{% else %} Nachrichten{% endif %}</span></td>
-            <td role="cell" class="subject">
+            <th scope="row" role="rowheader" class="subject">
               <a href="{{ paths::mail_url(ctx, conversation.thread_id.clone(), conversation.priv_message_id.clone()) }}">{{ conversation.subject }}{% if conversation.unread %}<span class="visually-hidden"> (ungelesen)</span>{% endif %}</a>
-            </td>
+            </th>
             <td role="cell" class="date"><time datetime="{{ helpers::iso_datetime(conversation.created_at) }}">{{ helpers::format_date(conversation.created_at, ctx.settings.date_format_index.as_deref()) }}</time></td>
             <td role="cell" class="actions">
               {%- if conversation.answerable %}

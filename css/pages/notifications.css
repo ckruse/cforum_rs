@@ -24,9 +24,11 @@
     border-block-end: 1px solid var(--border);
   }
 
-  td {
+  td,
+  tbody th {
     display: block;
     padding: 0;
+    font-weight: normal;
     text-align: start;
   }
 
@@ -134,7 +136,8 @@
     }
 
     th,
-    td {
+    td,
+    tbody th {
       display: table-cell;
       padding: 0.5em;
       text-align: start;

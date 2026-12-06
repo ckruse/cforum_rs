@@ -1,5 +1,11 @@
 {% macro score_table(rows, label) -%}
 <table class="cf-score-table" aria-label="{{ label }}">
+  <thead class="visually-hidden">
+    <tr>
+      <th scope="col">Bewertung</th>
+      <th scope="col">Beitrag</th>
+    </tr>
+  </thead>
   <tbody>
     {%- for row in rows %}
     <tr>
