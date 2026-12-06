@@ -29,7 +29,11 @@
       {%- endif %}
 
       {%- if let Some(origin) = view.origin %}
+      {%- if with_title %}
       <h3 class="origin"><a class="p-name u-uid u-url" href="{{ origin.url }}">{{ origin.title }}</a></h3>
+      {%- else %}
+      <h2 class="origin"><a class="p-name u-uid u-url" href="{{ origin.url }}">{{ origin.title }}</a></h2>
+      {%- endif %}
       {%- endif %}
 
       <div class="details">
