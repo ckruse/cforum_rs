@@ -128,6 +128,9 @@ async fn failed_login_does_not_log_in(pool: PgPool) {
             None => false,
         };
         assert!(!logged_in, "{case}");
+
+        let body = super::body_text(response).await;
+        assert!(body.contains("<title>Fehler: "), "{case}");
     }
 }
 

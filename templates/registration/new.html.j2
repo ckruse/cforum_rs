@@ -2,6 +2,8 @@
 
 {%- import "_form.html.j2" as form -%}
 
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
 {% block content %}
   <h1 id="registration-title">{{ title }}</h1>
 
