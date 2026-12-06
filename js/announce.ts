@@ -1,12 +1,15 @@
-let region: HTMLElement | undefined;
-
 const liveRegion = (): HTMLElement => {
-  if (!region?.isConnected) {
-    region = document.createElement("p");
-    region.className = "visually-hidden";
-    region.setAttribute("aria-live", "polite");
-    document.body.append(region);
+  const existing = document.getElementById("live-region");
+
+  if (existing) {
+    return existing;
   }
+
+  const region = document.createElement("p");
+  region.id = "live-region";
+  region.className = "visually-hidden";
+  region.setAttribute("aria-live", "polite");
+  document.body.append(region);
 
   return region;
 };
