@@ -192,6 +192,11 @@ export class EventGeocoder {
     const hits = await this.find(query);
 
     this.searchButton.disabled = false;
+
+    if (document.activeElement === document.body) {
+      this.searchButton.focus();
+    }
+
     this.renderHits(query, hits);
 
     if (hits.length === 0) {

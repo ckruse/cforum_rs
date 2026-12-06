@@ -69,6 +69,10 @@ const vote = async (
 
   button.disabled = false;
 
+  if (document.activeElement === document.body) {
+    button.focus();
+  }
+
   if (result.ok) {
     showResult(cite, result.value);
   } else {
