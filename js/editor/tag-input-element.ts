@@ -171,7 +171,7 @@ export class CfTagInput extends HTMLElement {
   }
 
   private changed(): void {
-    this.dispatchEvent(new Event("input", { bubbles: true }));
+    this.input.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   private chip(tag: string): HTMLLIElement {
