@@ -51,7 +51,7 @@ pub async fn delete(
         r#"
         UPDATE messages
         SET deleted = true,
-            flags = CASE WHEN $2::text IS NULL THEN flags - 'reason' ELSE jsonb_set(flags, '{reason}', to_jsonb($2::text)) END
+            flags = CASE WHEN $2::text IS NULL THEN flags - 'reason' ELSE jsonb_set(flags, '{reason}', to_jsonb($2::text)) END - 'accepted'
         WHERE message_id = $1
         RETURNING *
         "#,
@@ -62,10 +62,17 @@ pub async fn delete(
     .await?;
 
     sqlx::query!(
-        "UPDATE messages SET deleted = true, flags = flags - 'reason' WHERE message_id = ANY($1)",
+        "UPDATE messages SET deleted = true, flags = flags - 'reason' - 'accepted' WHERE message_id = ANY($1)",
         &answer_ids
     )
     .execute(&mut *tx)
+    .await?;
+
+    let unscored = sqlx::query_scalar!(
+        "DELETE FROM scores WHERE message_id = ANY($1) AND vote_id IS NULL RETURNING user_id",
+        &subtree
+    )
+    .fetch_all(&mut *tx)
     .await?;
 
     sqlx::query!("DELETE FROM messages_media WHERE message_id = ANY($1)", &subtree)
@@ -82,11 +89,15 @@ pub async fn delete(
 
     tx.commit().await?;
 
-    Ok(Effects::new()
+    let effects = Effects::new()
         .thread_visibility_changed(target.forum, target.thread, &[])
         .unread_changed(target.forum.forum_id)
         .counts_changed_for(notified)
-        .merge(archive_effects))
+        .merge(archive_effects);
+
+    Ok(unscored
+        .into_iter()
+        .fold(effects, |effects, author_id| effects.user_changed(author_id).counts_changed(author_id)))
 }
 
 pub async fn restore(target: MessageRef<'_>, user_id: i64, db: &mut PgConnection) -> Result<Effects, CoreError> {

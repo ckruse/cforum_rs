@@ -17,10 +17,10 @@
  */
 
 use cf_domains::effects::Effects;
-use cf_domains::messages::{Message, deletion};
+use cf_domains::messages::{Flags, Message, deletion};
 use cf_domains::notifications::ObjectType;
 use cf_domains::search::IndexMessageJob;
-use cf_fixtures::{MessageBuilder, NotificationBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{MessageBuilder, NotificationBuilder, ScoreBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::Job;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -50,10 +50,21 @@ async fn audits(message_id: i64, act: &str, db: &PgPool) -> i64 {
 async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
     let moderator = UserBuilder::new().create(&db).await;
     let recipient = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
     let thread = ThreadBuilder::new().create(&db).await;
     let root = MessageBuilder::new().thread(&thread).create(&db).await;
     let deleted = MessageBuilder::new().thread(&thread).parent(&root).create(&db).await;
-    let answer = MessageBuilder::new().thread(&thread).parent(&deleted).create(&db).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .parent(&deleted)
+        .user_id(author.user_id)
+        .flags(Flags {
+            accepted: true,
+            ..Flags::default()
+        })
+        .create(&db)
+        .await;
+    ScoreBuilder::new().user(&author).message(&answer).value(15).create(&db).await;
     NotificationBuilder::new()
         .recipient(&recipient)
         .oid(answer.message_id)
@@ -73,7 +84,18 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
             .thread_visibility_changed(&target.forum, &target.thread, &[])
             .unread_changed(target.forum.forum_id)
             .counts_changed(recipient.user_id)
+            .user_changed(author.user_id)
+            .counts_changed(author.user_id)
     );
+
+    assert!(!load(answer.message_id, &db).await.flags.accepted);
+
+    let scores: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM scores WHERE message_id = $1")
+        .bind(answer.message_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(scores, 0);
 
     assert_eq!(queued_message_ids(IndexMessageJob::NAME, &db).await, vec![deleted.message_id, answer.message_id]);
 

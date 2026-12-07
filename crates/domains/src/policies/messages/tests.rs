@@ -600,6 +600,10 @@ fn nobody_accepts_in_closed_or_archived_threads() {
     archived.archived = true;
     assert!(!may_accept(signed_in(&starter), &archived, 2));
 
+    let mut deleted = discussion();
+    deleted.messages[1].deleted = true;
+    assert!(!may_accept(signed_in(&starter), &deleted, 2));
+
     let inactive = Forum {
         active: false,
         ..forum()

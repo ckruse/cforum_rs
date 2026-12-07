@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET deleted = true, flags = flags - 'reason' - 'accepted' WHERE message_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "406d7b53dd3b69332752a2e3728231b8bb014908fa252e94bb2eaa22cfe6d02c"
+}

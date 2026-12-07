@@ -313,6 +313,7 @@ impl Policy for AcceptMessage<'_> {
 
         !self.thread.archived
             && self.forum.active
+            && !self.message.deleted
             && (self.message.flags.accepted || self.message.parent_id.is_some())
             && session_access_forum(self.actor.user, self.forum, AccessLevel::Write)
             && root.is_open()
