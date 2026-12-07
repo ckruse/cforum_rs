@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at\n        FROM push_subscriptions\n        WHERE user_id = $1\n        ORDER BY created_at DESC, push_subscription_id DESC\n        ",
+  "query": "\n        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at,\n            deactivated_at\n        FROM push_subscriptions\n        WHERE user_id = $1\n        ORDER BY created_at DESC, push_subscription_id DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "last_used_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "deactivated_at",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "push_subscriptions",
+            "name": "deactivated_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -105,8 +116,9 @@
       false,
       true,
       false,
+      true,
       true
     ]
   },
-  "hash": "d287fb9cd72acb1c54aefbe836c547f899fe559b140bae732eeecab6d883cc27"
+  "hash": "9adeab9027564df91d5351a424cfd1e7995fec3970193b086050399891937b22"
 }

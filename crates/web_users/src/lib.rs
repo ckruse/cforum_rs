@@ -45,6 +45,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .route("/logout", post(sessions::logout))
         .route("/push/subscriptions", post(push::subscribe))
         .route("/push/subscriptions/unsubscribe", post(push::unsubscribe))
+        .route("/push/subscriptions/reactivate", post(push::reactivate))
         .route("/push/subscriptions/{id}/delete", post(push::delete))
         .route("/register/new", get(users::register::new).post(users::register::create.layer(register_limit)))
         .route("/register/success", get(users::register::created))

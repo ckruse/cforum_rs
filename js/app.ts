@@ -53,9 +53,12 @@ if ("serviceWorker" in navigator && document.querySelector(manifestSelector)) {
   const logoutForm = document.querySelector<HTMLFormElement>(logoutFormSelector);
 
   if (pushSettings || logoutForm) {
-    void import("./push").then(({ setupPushSettings, setupLogoutUnsubscribe }) => {
+    void import("./push").then(({ setupPushSettings, setupLogoutEndpoint, reactivateDevice }) => {
       if (pushSettings) setupPushSettings(pushSettings);
-      if (logoutForm) setupLogoutUnsubscribe(logoutForm);
+      if (!logoutForm) return;
+
+      setupLogoutEndpoint(logoutForm);
+      void reactivateDevice(logoutForm).catch(() => undefined);
     });
   }
 }

@@ -43,4 +43,4 @@ export const localThreadsSelector = "body[data-guest] .cf-thread-list[data-threa
 export const guestSelector = "body[data-guest]";
 export const manifestSelector = 'link[rel="manifest"]';
 export const pushSettingsSelector = "[data-push-settings]";
-export const logoutFormSelector = "form[data-push-unsubscribe-url]";
+export const logoutFormSelector = "form[data-push-reactivate-url]";

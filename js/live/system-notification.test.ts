@@ -19,6 +19,8 @@ const stub = ({
   };
 
   vi.stubGlobal("Notification", { permission: "granted" });
+  document.body.dataset.userId = "1";
+  localStorage.setItem("cf_push_user", "1");
   vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
   vi.spyOn(document, "hasFocus").mockReturnValue(focused);
   Object.defineProperty(navigator, "serviceWorker", {
@@ -30,6 +32,8 @@ const stub = ({
 };
 
 afterEach(() => {
+  localStorage.clear();
+  delete document.body.dataset.userId;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "serviceWorker");
@@ -51,6 +55,15 @@ describe("notifySystem", () => {
 
   it("stays quiet when this device is not subscribed", async () => {
     const show = stub({ hidden: true, focused: false, subscribed: false });
+
+    await notifySystem("Neue Antwort", "/notifications/1");
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when the subscription belongs to another user", async () => {
+    const show = stub({ hidden: true, focused: false, subscribed: true });
+    localStorage.setItem("cf_push_user", "2");
 
     await notifySystem("Neue Antwort", "/notifications/1");
 

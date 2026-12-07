@@ -1,4 +1,5 @@
 import { announce } from "./announce";
+import { claimPush, currentUserId, pushOwnedByCurrentUser, releasePush } from "./push-owner";
 import { sendJson } from "./utils";
 
 type PushState = "unsupported" | "apple-mobile" | "denied" | "inactive" | "active";
@@ -60,7 +61,10 @@ const subscribeDevice = async (
     applicationServerKey: key,
   });
 
-  return (await sendJson(url, subscription.toJSON())) ? subscription.endpoint : null;
+  if (!(await sendJson(url, subscription.toJSON()))) return null;
+
+  claimPush();
+  return subscription.endpoint;
 };
 
 const unsubscribeDevice = async (url: string): Promise<string | null | undefined> => {
@@ -69,6 +73,7 @@ const unsubscribeDevice = async (url: string): Promise<string | null | undefined
 
   const { endpoint } = subscription;
   await subscription.unsubscribe();
+  releasePush();
 
   return (await sendJson(url, { endpoint })) ? endpoint : null;
 };
@@ -106,8 +111,8 @@ const detectState = async (known: ReadonlySet<string>): Promise<PushState> => {
 
 const registeredEndpoints = (section: HTMLElement): Set<string> =>
   new Set(
-    [...section.querySelectorAll<HTMLElement>("[data-push-endpoint]")].flatMap((item) =>
-      item.dataset.pushEndpoint ? [item.dataset.pushEndpoint] : [],
+    [...section.querySelectorAll<HTMLElement>("[data-push-endpoint][data-push-active]")].flatMap(
+      (item) => (item.dataset.pushEndpoint ? [item.dataset.pushEndpoint] : []),
     ),
   );
 
@@ -178,9 +183,9 @@ export const setupPushSettings = (section: HTMLElement): void => {
 
 const LOGOUT_TIMEOUT = 1500;
 
-export const setupLogoutUnsubscribe = (form: HTMLFormElement): void => {
-  const url = form.dataset.pushUnsubscribeUrl;
-  if (!url || !pushSupported()) return;
+export const setupLogoutEndpoint = (form: HTMLFormElement): void => {
+  const field = form.elements.namedItem("push_endpoint");
+  if (!(field instanceof HTMLInputElement) || !pushSupported()) return;
 
   let leaving = false;
 
@@ -189,19 +194,48 @@ export const setupLogoutUnsubscribe = (form: HTMLFormElement): void => {
 
     event.preventDefault();
     leaving = true;
+    releasePush();
 
-    const unsubscribe = currentSubscription().then(async (subscription) => {
-      if (!subscription) return;
-
-      const { endpoint } = subscription;
-      await subscription.unsubscribe();
-      await sendJson(url, { endpoint }, { keepalive: true });
+    const endpoint = currentSubscription().then((subscription) => {
+      if (subscription) field.value = subscription.endpoint;
     });
 
     const timeout = new Promise((resolve) => setTimeout(resolve, LOGOUT_TIMEOUT));
 
-    void Promise.race([unsubscribe, timeout])
+    void Promise.race([endpoint, timeout])
       .catch(() => undefined)
       .finally(() => form.requestSubmit());
   });
+};
+
+const REACTIVATION_CHECKED = "cf_push_reactivation_checked";
+
+const reactivationChecked = (userId: string): boolean => {
+  try {
+    return sessionStorage.getItem(REACTIVATION_CHECKED) === userId;
+  } catch {
+    return true;
+  }
+};
+
+const markReactivationChecked = (userId: string): void => {
+  try {
+    sessionStorage.setItem(REACTIVATION_CHECKED, userId);
+  } catch {
+    return;
+  }
+};
+
+export const reactivateDevice = async (form: HTMLFormElement): Promise<void> => {
+  const url = form.dataset.pushReactivateUrl;
+  const userId = currentUserId();
+
+  if (!url || !userId || !pushSupported() || Notification.permission !== "granted") return;
+  if (pushOwnedByCurrentUser() || reactivationChecked(userId)) return;
+
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+
+  if (await sendJson(url, { endpoint: subscription.endpoint })) claimPush();
+  else markReactivationChecked(userId);
 };

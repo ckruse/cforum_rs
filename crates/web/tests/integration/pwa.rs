@@ -111,7 +111,7 @@ async fn subscribes_and_unsubscribes_a_device(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn logout_removes_devices_registered_in_the_session(pool: PgPool) {
+async fn logout_deactivates_devices_registered_in_the_session(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let elsewhere = PushSubscriptionBuilder::new().user(&user).create(&pool).await;
     let app = push_app(pool.clone()).await;
@@ -131,6 +131,70 @@ async fn logout_removes_devices_registered_in_the_session(pool: PgPool) {
     assert_eq!(
         vec![elsewhere.push_subscription_id],
         push::subscription_ids(user.user_id, &pool).await.unwrap_or_default()
+    );
+    assert_eq!(2, push::list(user.user_id, &pool).await.unwrap_or_default().len());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn logout_deactivates_the_submitted_endpoint(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let device = PushSubscriptionBuilder::new().user(&user).create(&pool).await;
+    let app = push_app(pool.clone()).await;
+    let cookie = super::session_cookie(super::logged_in_session(&app.store, &user).await);
+
+    let response = cf_fixtures::post("/logout")
+        .cookie(cookie)
+        .form(&[("push_endpoint", &device.endpoint)])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert!(
+        push::subscription_ids(user.user_id, &pool)
+            .await
+            .unwrap_or_default()
+            .is_empty()
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn reactivates_only_own_devices(pool: PgPool) {
+    let owner = UserBuilder::new().create(&pool).await;
+    let other = UserBuilder::new().create(&pool).await;
+    let device = PushSubscriptionBuilder::new()
+        .user(&owner)
+        .deactivated_at(jiff::civil::date(2026, 12, 1).at(12, 0, 0, 0))
+        .create(&pool)
+        .await;
+    let app = push_app(pool.clone()).await;
+    let request = serde_json::json!({ "endpoint": device.endpoint });
+
+    let other_cookie = super::session_cookie(super::logged_in_session(&app.store, &other).await);
+    let response = cf_fixtures::post("/push/subscriptions/reactivate")
+        .cookie(other_cookie)
+        .json(&request)
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+    assert!(
+        push::subscription_ids(owner.user_id, &pool)
+            .await
+            .unwrap_or_default()
+            .is_empty()
+    );
+
+    let owner_cookie = super::session_cookie(super::logged_in_session(&app.store, &owner).await);
+    let response = cf_fixtures::post("/push/subscriptions/reactivate")
+        .cookie(owner_cookie)
+        .json(&request)
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::NO_CONTENT, response.status());
+    assert_eq!(
+        vec![device.push_subscription_id],
+        push::subscription_ids(owner.user_id, &pool).await.unwrap_or_default()
     );
 }
 

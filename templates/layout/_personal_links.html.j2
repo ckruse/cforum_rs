@@ -32,7 +32,8 @@
         </a>
       </li>
       <li id="optionen-logout">
-        <form action="{{ crate::paths::logout_url(ctx) }}" method="post" data-push-unsubscribe-url="{{ crate::paths::push_unsubscribe_url(ctx) }}">
+        <form action="{{ crate::paths::logout_url(ctx) }}" method="post" data-push-reactivate-url="{{ crate::paths::push_reactivate_url(ctx) }}">
+          <input type="hidden" name="push_endpoint" value="">
           <button class="btn-link" type="submit">
             {{ icon("svg-logout") }}<span class="desc">abmelden</span>
           </button>

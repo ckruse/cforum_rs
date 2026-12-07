@@ -18,13 +18,23 @@
 
 use cf_domains::live::Live;
 use cf_domains::notifications::{self, ObjectType};
-use cf_domains::push::{self, DeliverPushJob, Payload, PushTarget, SendPushJob};
+use cf_domains::push::{self, DeliverPushJob, Payload, PushSubscriptionCleanupJob, PushTarget, SendPushJob};
 use cf_fixtures::{
     NotificationBuilder, PrivMessageBuilder, PushSubscriptionBuilder, TEST_AUTH, TEST_P256DH, UserBuilder,
 };
 use cf_jobs::WorkerJob;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+
+fn days_ago(days: i64) -> DateTime {
+    (Timestamp::now() - SignedDuration::from_hours(24 * days))
+        .to_zoned_datetime(TimeZone::UTC)
+        .datetime()
+        .into()
+}
 
 async fn jobs(name: &str, pool: &PgPool) -> Vec<serde_json::Value> {
     sqlx::query_scalar("SELECT payload FROM jobs WHERE job_name = $1 ORDER BY id")
@@ -139,20 +149,52 @@ async fn users_only_remove_their_own_subscriptions(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn delete_many_only_removes_own_subscriptions(pool: PgPool) {
+async fn deactivate_many_only_deactivates_own_subscriptions(pool: PgPool) {
     let alice = UserBuilder::new().create(&pool).await;
     let bob = UserBuilder::new().create(&pool).await;
     let own = PushSubscriptionBuilder::new().user(&alice).create(&pool).await;
     let kept = PushSubscriptionBuilder::new().user(&alice).create(&pool).await;
     let foreign = PushSubscriptionBuilder::new().user(&bob).create(&pool).await;
 
-    let removed = push::delete_many(alice.user_id, &[own.push_subscription_id, foreign.push_subscription_id], &pool)
+    let deactivated =
+        push::deactivate_many(alice.user_id, &[own.push_subscription_id, foreign.push_subscription_id], &pool)
+            .await
+            .unwrap();
+
+    assert_eq!(1, deactivated);
+    assert_eq!(vec![kept.push_subscription_id], push::subscription_ids(alice.user_id, &pool).await.unwrap());
+    assert_eq!(vec![foreign.push_subscription_id], push::subscription_ids(bob.user_id, &pool).await.unwrap());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn cleanup_removes_long_deactivated_subscriptions(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    PushSubscriptionBuilder::new()
+        .user(&user)
+        .deactivated_at(days_ago(31))
+        .create(&pool)
+        .await;
+
+    let recent = PushSubscriptionBuilder::new()
+        .user(&user)
+        .deactivated_at(days_ago(5))
+        .create(&pool)
+        .await;
+    let state = cf_fixtures::app_state(pool.clone()).await;
+
+    PushSubscriptionCleanupJob
+        .execute(state, &cf_fixtures::job_model::<PushSubscriptionCleanupJob>())
         .await
         .unwrap();
 
-    assert_eq!(1, removed);
-    assert_eq!(vec![kept.push_subscription_id], push::subscription_ids(alice.user_id, &pool).await.unwrap());
-    assert_eq!(vec![foreign.push_subscription_id], push::subscription_ids(bob.user_id, &pool).await.unwrap());
+    let ids = push::list(user.user_id, &pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|subscription| subscription.push_subscription_id)
+        .collect::<Vec<_>>();
+
+    assert_eq!(vec![recent.push_subscription_id], ids);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

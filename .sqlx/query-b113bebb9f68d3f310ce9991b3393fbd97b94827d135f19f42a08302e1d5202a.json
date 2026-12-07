@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE push_subscriptions\n        SET deactivated_at = NULL\n        WHERE user_id = $1 AND endpoint = $2\n        RETURNING push_subscription_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "push_subscription_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "push_subscriptions",
+            "name": "push_subscription_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b113bebb9f68d3f310ce9991b3393fbd97b94827d135f19f42a08302e1d5202a"
+}

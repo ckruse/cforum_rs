@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { decodeKey, isAppleMobile, setupPushSettings } from "./push";
+import {
+  decodeKey,
+  isAppleMobile,
+  reactivateDevice,
+  setupLogoutEndpoint,
+  setupPushSettings,
+} from "./push";
 
 const section = (devices = ""): HTMLElement => {
   document.body.innerHTML = `
@@ -66,7 +72,21 @@ const stubPush = (
   });
 };
 
+const logoutForm = (): HTMLFormElement => {
+  document.body.dataset.userId = "1";
+  document.body.innerHTML = `
+    <form action="/logout" method="post" data-push-reactivate-url="/push/subscriptions/reactivate">
+      <input type="hidden" name="push_endpoint" value="">
+      <button type="submit">abmelden</button>
+    </form>`;
+
+  return document.querySelector("form") as HTMLFormElement;
+};
+
 afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  delete document.body.dataset.userId;
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "serviceWorker");
 });
@@ -109,8 +129,8 @@ describe("setupPushSettings", () => {
   it("marks the registered device and offers deactivation", async () => {
     stubPush("https://push.example.org/a", "granted");
     const element = section(`
-      <li data-push-endpoint="https://push.example.org/a"><span class="device-label">Firefox auf Android</span></li>
-      <li data-push-endpoint="https://push.example.org/b"><span class="device-label">Chrome auf Windows</span></li>`);
+      <li data-push-endpoint="https://push.example.org/a" data-push-active><span class="device-label">Firefox auf Android</span></li>
+      <li data-push-endpoint="https://push.example.org/b" data-push-active><span class="device-label">Chrome auf Windows</span></li>`);
 
     setupPushSettings(element);
     await flush();
@@ -146,7 +166,7 @@ describe("setupPushSettings", () => {
   it("reports the device as inactive right after deactivating it", async () => {
     stubPush("https://push.example.org/a", "granted");
     const element = section(`
-      <li data-push-endpoint="https://push.example.org/a"><span class="device-label">Firefox auf Android</span></li>`);
+      <li data-push-endpoint="https://push.example.org/a" data-push-active><span class="device-label">Firefox auf Android</span></li>`);
 
     setupPushSettings(element);
     await flush();
@@ -223,5 +243,41 @@ describe("setupPushSettings", () => {
 
     expect(element.querySelector("[data-push-status]")?.textContent).toContain("blockiert");
     expect(element.querySelector<HTMLElement>("[data-push-actions]")?.hidden).toBe(true);
+  });
+});
+
+describe("setupLogoutEndpoint", () => {
+  it("submits the endpoint with the logout form without unsubscribing the browser", async () => {
+    stubPush("https://push.example.org/a", "granted");
+    const form = logoutForm();
+    localStorage.setItem("cf_push_user", "1");
+    const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
+    const subscription = await (
+      await navigator.serviceWorker.getRegistration()
+    )?.pushManager.getSubscription();
+
+    setupLogoutEndpoint(form);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flush();
+    await flush();
+
+    expect(form.querySelector<HTMLInputElement>("[name=push_endpoint]")?.value).toBe(
+      "https://push.example.org/a",
+    );
+    expect(subscription?.unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem("cf_push_user")).toBeNull();
+    expect(submit).toHaveBeenCalled();
+  });
+});
+
+describe("reactivateDevice", () => {
+  it("reactivates the device and claims it for the current user", async () => {
+    stubPush("https://push.example.org/a", "granted");
+    const form = logoutForm();
+
+    await reactivateDevice(form);
+
+    expect(fetch).toHaveBeenCalledWith("/push/subscriptions/reactivate", expect.anything());
+    expect(localStorage.getItem("cf_push_user")).toBe("1");
   });
 });

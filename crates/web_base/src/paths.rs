@@ -277,6 +277,10 @@ pub fn push_unsubscribe_url(ctx: &Ctx) -> String {
     domain::push_unsubscribe_url(&ctx.config)
 }
 
+pub fn push_reactivate_url(ctx: &Ctx) -> String {
+    domain::push_reactivate_url(&ctx.config)
+}
+
 pub fn delete_push_subscription_url(ctx: &Ctx, push_subscription_id: i64) -> String {
     with_params(&domain::delete_push_subscription_url(&ctx.config, push_subscription_id), &ctx.url_flags, &[])
 }

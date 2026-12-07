@@ -185,12 +185,12 @@
     {%- else %}
     <ul class="cf-push-devices" aria-labelledby="push-devices-title">
       {%- for device in push.devices %}
-      <li data-push-endpoint="{{ device.endpoint }}">
-        <span class="device-label">{{ device.label }}</span>
+      <li data-push-endpoint="{{ device.endpoint }}"{% if device.active %} data-push-active{% endif %}>
+        <span class="device-label">{{ device.label }}{% if !device.active %} <span class="device-state">(abgemeldet)</span>{% endif %}</span>
         <span class="device-dates">registriert <time datetime="{{ crate::helpers::iso_datetime(device.created_at) }}">{{ crate::helpers::format_date(device.created_at, ctx.settings.date_format_default.as_deref()) }}</time>
           {%- if let Some(used) = device.last_used_at %}, zuletzt benachrichtigt <time datetime="{{ crate::helpers::iso_datetime(used) }}">{{ crate::helpers::format_date(used, ctx.settings.date_format_default.as_deref()) }}</time>{% endif %}</span>
         <form class="cf-inline-form" method="post" action="{{ paths::delete_push_subscription_url(ctx, device.push_subscription_id.clone()) }}">
-          <button type="submit" class="cf-btn">Entfernen<span class="visually-hidden">: {{ device.label }}</span></button>
+          <button type="submit" class="cf-btn">Entfernen<span class="visually-hidden">: {{ device.label }}{% if !device.active %} (abgemeldet){% endif %}</span></button>
         </form>
       </li>
       {%- endfor %}

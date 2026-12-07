@@ -1,3 +1,5 @@
+import { pushOwnedByCurrentUser } from "../push-owner";
+
 const NOTIFICATION_TITLE = "SELFHTML Forum";
 const NOTIFICATION_ICON = "/assets/images/icon-192.png";
 
@@ -59,7 +61,7 @@ const subscribed = async (): Promise<boolean> => {
   const registration = await workerRegistration();
   const subscription = await registration?.pushManager?.getSubscription();
 
-  return Boolean(subscription);
+  return Boolean(subscription) && pushOwnedByCurrentUser();
 };
 
 export const notifySystem = async (body: string, url: string): Promise<void> => {

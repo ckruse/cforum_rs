@@ -28,12 +28,14 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection, PgExecutor};
 use web_push_native::jwt_simple::algorithms::{ECDSAP256PublicKeyLike, ES256KeyPair};
 
+mod cleanup_job;
 mod deliver_push_job;
 mod send_push_job;
 
 #[cfg(test)]
 mod tests;
 
+pub use cleanup_job::PushSubscriptionCleanupJob;
 pub use deliver_push_job::{DeliverPushJob, Outcome, outcome};
 pub use send_push_job::{PushTarget, SendPushJob};
 
@@ -145,6 +147,7 @@ pub struct PushSubscription {
     pub user_agent: Option<String>,
     pub created_at: DateTime,
     pub last_used_at: Option<DateTime>,
+    pub deactivated_at: Option<DateTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -220,7 +223,8 @@ pub async fn subscribe(
         VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (endpoint) DO UPDATE
         SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
-            user_agent = EXCLUDED.user_agent, created_at = NOW() AT TIME ZONE 'utc', last_used_at = NULL
+            user_agent = EXCLUDED.user_agent, created_at = NOW() AT TIME ZONE 'utc', last_used_at = NULL,
+            deactivated_at = NULL
         RETURNING push_subscription_id
         "#,
         user_id,
@@ -274,13 +278,33 @@ pub async fn delete(user_id: i64, push_subscription_id: i64, db: impl PgExecutor
     Ok(result.rows_affected())
 }
 
-pub async fn delete_many(
+pub async fn deactivate(user_id: i64, endpoint: &str, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE push_subscriptions
+        SET deactivated_at = NOW() AT TIME ZONE 'utc'
+        WHERE user_id = $1 AND endpoint = $2 AND deactivated_at IS NULL
+        "#,
+        user_id,
+        endpoint
+    )
+    .execute(db)
+    .await?;
+
+    Ok(result.rows_affected())
+}
+
+pub async fn deactivate_many(
     user_id: i64,
     push_subscription_ids: &[i64],
     db: impl PgExecutor<'_>,
 ) -> Result<u64, CoreError> {
     let result = sqlx::query!(
-        "DELETE FROM push_subscriptions WHERE user_id = $1 AND push_subscription_id = ANY($2)",
+        r#"
+        UPDATE push_subscriptions
+        SET deactivated_at = NOW() AT TIME ZONE 'utc'
+        WHERE user_id = $1 AND push_subscription_id = ANY($2) AND deactivated_at IS NULL
+        "#,
         user_id,
         push_subscription_ids
     )
@@ -290,11 +314,28 @@ pub async fn delete_many(
     Ok(result.rows_affected())
 }
 
+pub async fn reactivate(user_id: i64, endpoint: &str, db: impl PgExecutor<'_>) -> Result<Option<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        UPDATE push_subscriptions
+        SET deactivated_at = NULL
+        WHERE user_id = $1 AND endpoint = $2
+        RETURNING push_subscription_id
+        "#,
+        user_id,
+        endpoint
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn list(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<PushSubscription>, CoreError> {
     sqlx::query_as!(
         PushSubscription,
         r#"
-        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at
+        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at,
+            deactivated_at
         FROM push_subscriptions
         WHERE user_id = $1
         ORDER BY created_at DESC, push_subscription_id DESC
@@ -310,7 +351,8 @@ pub async fn get(push_subscription_id: i64, db: impl PgExecutor<'_>) -> Result<O
     sqlx::query_as!(
         PushSubscription,
         r#"
-        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at
+        SELECT push_subscription_id, user_id, endpoint, p256dh, auth, user_agent, created_at, last_used_at,
+            deactivated_at
         FROM push_subscriptions
         WHERE push_subscription_id = $1
         "#,
@@ -323,7 +365,12 @@ pub async fn get(push_subscription_id: i64, db: impl PgExecutor<'_>) -> Result<O
 
 pub async fn subscription_ids(user_id: i64, db: impl PgExecutor<'_>) -> Result<Vec<i64>, CoreError> {
     sqlx::query_scalar!(
-        "SELECT push_subscription_id FROM push_subscriptions WHERE user_id = $1 ORDER BY push_subscription_id",
+        r#"
+        SELECT push_subscription_id
+        FROM push_subscriptions
+        WHERE user_id = $1 AND deactivated_at IS NULL
+        ORDER BY push_subscription_id
+        "#,
         user_id
     )
     .fetch_all(db)
@@ -332,10 +379,13 @@ pub async fn subscription_ids(user_id: i64, db: impl PgExecutor<'_>) -> Result<V
 }
 
 pub async fn has_subscriptions(user_id: i64, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
-    sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id = $1) AS "exists!""#, user_id)
-        .fetch_one(db)
-        .await
-        .map_err(CoreError::from)
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id = $1 AND deactivated_at IS NULL) AS "exists!""#,
+        user_id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(CoreError::from)
 }
 
 pub(crate) async fn touch(push_subscription_id: i64, db: impl PgExecutor<'_>) -> Result<(), CoreError> {

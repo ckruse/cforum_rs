@@ -33,6 +33,7 @@ pub struct PushSubscriptionBuilder {
     endpoint: Option<String>,
     user_agent: Option<String>,
     last_used_at: Option<DateTime>,
+    deactivated_at: Option<DateTime>,
 }
 
 impl PushSubscriptionBuilder {
@@ -57,6 +58,11 @@ impl PushSubscriptionBuilder {
 
     pub fn last_used_at(mut self, last_used_at: impl Into<DateTime>) -> Self {
         self.last_used_at = Some(last_used_at.into());
+        self
+    }
+
+    pub fn deactivated_at(mut self, deactivated_at: impl Into<DateTime>) -> Self {
+        self.deactivated_at = Some(deactivated_at.into());
         self
     }
 
@@ -93,6 +99,7 @@ impl PushSubscriptionBuilder {
             .set("auth", TEST_AUTH)?
             .set("user_agent", self.user_agent)?
             .set("last_used_at", self.last_used_at)?
+            .set("deactivated_at", self.deactivated_at)?
             .returning("*");
 
         Ok(q)

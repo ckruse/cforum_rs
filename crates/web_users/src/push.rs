@@ -57,6 +57,7 @@ pub struct Device {
     pub label: String,
     pub created_at: DateTime,
     pub last_used_at: Option<DateTime>,
+    pub active: bool,
 }
 
 pub struct PushSettings {
@@ -107,6 +108,7 @@ fn device(subscription: PushSubscription) -> Device {
         endpoint: subscription.endpoint,
         created_at: subscription.created_at,
         last_used_at: subscription.last_used_at,
+        active: subscription.deactivated_at.is_none(),
     }
 }
 
@@ -176,7 +178,16 @@ async fn remember_device(session: &Session, push_subscription_id: i64) -> Result
     Ok(())
 }
 
-pub async fn forget_session_devices(state: &AppState, session: &Session, user_id: i64) -> Result<(), CoreError> {
+pub async fn deactivate_devices(
+    state: &AppState,
+    session: &Session,
+    user_id: i64,
+    endpoint: Option<&str>,
+) -> Result<(), CoreError> {
+    if let Some(endpoint) = endpoint {
+        push::deactivate(user_id, endpoint, &state.pool).await?;
+    }
+
     let ids = session_devices(session)
         .await
         .map_err(|error| CoreError::General(error.to_string()))?;
@@ -185,7 +196,7 @@ pub async fn forget_session_devices(state: &AppState, session: &Session, user_id
         return Ok(());
     }
 
-    push::delete_many(user_id, &ids, &state.pool).await?;
+    push::deactivate_many(user_id, &ids, &state.pool).await?;
 
     Ok(())
 }
@@ -197,6 +208,26 @@ pub async fn unsubscribe(
     Json(request): Json<UnsubscribeRequest>,
 ) -> Result<Response, ApiError> {
     push::unsubscribe(user.user_id, &request.endpoint, &state.pool).await?;
+
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+#[debug_handler]
+pub async fn reactivate(
+    State(state): State<AppState>,
+    session: Session,
+    CurrentUser(user): CurrentUser,
+    Json(request): Json<UnsubscribeRequest>,
+) -> Result<Response, ApiError> {
+    if state.push.is_none() {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
+    let Some(push_subscription_id) = push::reactivate(user.user_id, &request.endpoint, &state.pool).await? else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+
+    remember_device(&session, push_subscription_id).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }

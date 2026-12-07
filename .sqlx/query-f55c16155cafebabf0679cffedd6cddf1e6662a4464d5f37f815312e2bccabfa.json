@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE push_subscriptions\n        SET deactivated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $1 AND endpoint = $2 AND deactivated_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f55c16155cafebabf0679cffedd6cddf1e6662a4464d5f37f815312e2bccabfa"
+}

@@ -27,7 +27,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
 use cf_domains::{AppState, accounts, rate_limit};
-use cf_web_base::form::Form;
+use cf_web_base::form::{Form, FormRejection};
 use cf_web_base::return_url::{self, ReturnTo};
 use serde::Deserialize;
 use tower_cookies::Cookies;
@@ -207,14 +207,26 @@ fn too_many_failures_message(retry_after: Duration) -> String {
     format!("Zu viele fehlgeschlagene Anmeldeversuche. Bitte versuchen Sie es in {minutes} {unit} erneut.")
 }
 
+#[derive(Debug, Deserialize)]
+pub struct LogoutData {
+    #[serde(default)]
+    push_endpoint: Option<String>,
+}
+
 pub async fn logout(
     State(state): State<AppState>,
     session: Session,
     cookies: Cookies,
     ctx: Ctx,
+    form: Result<Form<LogoutData>, FormRejection>,
 ) -> Result<Response, WebError> {
+    let push_endpoint = form
+        .ok()
+        .and_then(|Form(data)| data.push_endpoint)
+        .filter(|endpoint| !endpoint.is_empty());
+
     if let Some(user_id) = ctx.user_id()
-        && let Err(e) = crate::push::forget_session_devices(&state, &session, user_id).await
+        && let Err(e) = crate::push::deactivate_devices(&state, &session, user_id, push_endpoint.as_deref()).await
     {
         tracing::error!(e = ?e, "error removing push subscriptions of session");
     }

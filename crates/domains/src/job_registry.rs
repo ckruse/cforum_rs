@@ -63,6 +63,7 @@ pub async fn start_jobs(state: &AppState) -> Result<WorkerHandle, JobError> {
         .register_cron::<crate::accounts::CleanTokensJob>()
         .register_cron::<crate::accounts::UserCleanupJob>()
         .register_cron::<crate::exports::UserExportCleanupJob>()
+        .register_cron::<crate::push::PushSubscriptionCleanupJob>()
         .register_cron::<crate::accounts::InactivityNotificationJob>()
         .register_cron::<crate::accounts::RecalculateActivityJob>()
         .register_cron::<crate::auditing::AuditingCleanupJob>()

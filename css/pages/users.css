@@ -476,8 +476,13 @@
     font-weight: bold;
   }
 
-  .device-dates {
+  .device-dates,
+  .device-state {
     color: var(--muted);
+  }
+
+  .device-state {
+    font-weight: normal;
   }
 }
 

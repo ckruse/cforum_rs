@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM push_subscriptions\n            WHERE deactivated_at < NOW() AT TIME ZONE 'utc' - INTERVAL '30 days'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "785c1de8a2988cc5a3b77ec416746e6e5d295cb09fc1225ebdc920b83f2a9f93"
+}

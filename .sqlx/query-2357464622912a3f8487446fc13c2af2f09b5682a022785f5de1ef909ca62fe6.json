@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id = $1) AS \"exists!\"",
+  "query": "SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE user_id = $1 AND deactivated_at IS NULL) AS \"exists!\"",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "bf2577f139e4c27d03b023565286c23b086c88a842115c9e4aaddbb68e2f100c"
+  "hash": "2357464622912a3f8487446fc13c2af2f09b5682a022785f5de1ef909ca62fe6"
 }

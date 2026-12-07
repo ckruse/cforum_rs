@@ -143,7 +143,7 @@ impl WorkerJob<AppState> for DeliverPushJob {
             return Ok(());
         };
 
-        if subscription.user_id != self.user_id {
+        if subscription.user_id != self.user_id || subscription.deactivated_at.is_some() {
             return Ok(());
         }
 

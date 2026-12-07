@@ -508,6 +508,13 @@ pub fn push_unsubscribe_url(config: &Config) -> String {
     url
 }
 
+pub fn push_reactivate_url(config: &Config) -> String {
+    let mut url = push_subscriptions_url(config);
+    url.push_str("/reactivate");
+
+    url
+}
+
 pub fn delete_push_subscription_url(config: &Config, push_subscription_id: i64) -> String {
     let mut url = push_subscriptions_url(config);
     url.push('/');
