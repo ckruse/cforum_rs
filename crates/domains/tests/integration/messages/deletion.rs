@@ -64,7 +64,12 @@ async fn delete_marks_subtree_and_keeps_reason_on_root_only(db: PgPool) {
         })
         .create(&db)
         .await;
-    ScoreBuilder::new().user(&author).message(&answer).value(15).create(&db).await;
+    ScoreBuilder::new()
+        .user(&author)
+        .message(&answer)
+        .value(15)
+        .create(&db)
+        .await;
     NotificationBuilder::new()
         .recipient(&recipient)
         .oid(answer.message_id)

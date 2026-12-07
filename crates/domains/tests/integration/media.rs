@@ -120,7 +120,13 @@ async fn clean_images_keeps_referenced_and_recent_images(pool: PgPool) {
         .unwrap();
 
     assert_eq!(
-        vec!["in-advent.png", "in-content.png", "in-pm.png", "indexed.png", "recent.png"],
+        vec![
+            "in-advent.png",
+            "in-content.png",
+            "in-pm.png",
+            "indexed.png",
+            "recent.png"
+        ],
         remaining(&pool).await
     );
 }

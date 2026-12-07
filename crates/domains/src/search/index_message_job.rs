@@ -122,7 +122,11 @@ pub(super) async fn index_message(
         .unwrap_or(1.0);
     let url = paths::message_link(&state.config, Some(forum), thread, message);
     let content = plain_content(state, message);
-    let tags = message.tags.iter().map(|tag| tag.tag_name.to_lowercase()).collect::<Vec<_>>();
+    let tags = message
+        .tags
+        .iter()
+        .map(|tag| tag.tag_name.to_lowercase())
+        .collect::<Vec<_>>();
     let section_id = forum_section_id(state, forum).await?;
 
     let document = Document {
