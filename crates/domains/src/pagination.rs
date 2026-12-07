@@ -28,3 +28,11 @@ pub fn checked_page_count(total: i64, per_page: i64, page: i64) -> Option<i64> {
     let pages = page_count(total, per_page);
     (1..=pages).contains(&page).then_some(pages)
 }
+
+pub fn checked_offset(page: i64, per_page: i64) -> Option<i64> {
+    if page < 1 {
+        return None;
+    }
+
+    (page - 1).checked_mul(per_page)
+}

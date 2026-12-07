@@ -33,3 +33,10 @@ fn checked_page_count_rejects_pages_out_of_range() {
     assert_eq!(checked_page_count(25, 10, 3), Some(3));
     assert_eq!(checked_page_count(25, 10, 4), None);
 }
+
+#[test]
+fn checked_offset_rejects_invalid_and_overflowing_pages() {
+    assert_eq!(checked_offset(0, 25), None);
+    assert_eq!(checked_offset(i64::MAX, 25), None);
+    assert_eq!(checked_offset(3, 25), Some(50));
+}

@@ -25,7 +25,7 @@ use sqlx::{PgConnection, PgExecutor};
 use crate::accounts::{Author, HasAvatar, User};
 use crate::badges::BadgeMedalType;
 use crate::messages::{Message, MessagePage, MessageWithThread, load_with_threads, with_threads, with_user_flags};
-use crate::pagination::{checked_page_count, page_count};
+use crate::pagination::{checked_offset, checked_page_count, page_count};
 use crate::visibility::Visibility;
 
 pub const PUBLIC_AFTER_DAYS: i64 = 7;
@@ -366,6 +366,10 @@ pub async fn received_scores(
     per_page: i64,
     db: &mut PgConnection,
 ) -> Result<Option<ScorePage>, CoreError> {
+    let Some(offset) = checked_offset(page, per_page) else {
+        return Ok(None);
+    };
+
     let rows = sqlx::query!(
         r#"SELECT s.value, COALESCE(m1.message_id, m2.message_id) AS message_id, COUNT(*) OVER () AS "total!"
              FROM scores s
@@ -383,7 +387,7 @@ pub async fn received_scores(
         &vis.view_all_forum_ids,
         own,
         per_page,
-        (page - 1) * per_page
+        offset
     )
     .fetch_all(&mut *db)
     .await?;
@@ -401,6 +405,10 @@ pub async fn own_votes(
     per_page: i64,
     db: &mut PgConnection,
 ) -> Result<Option<ScorePage>, CoreError> {
+    let Some(offset) = checked_offset(page, per_page) else {
+        return Ok(None);
+    };
+
     let rows = sqlx::query!(
         r#"SELECT m.message_id, sc.value AS "value?", COUNT(*) OVER () AS "total!"
              FROM votes v
@@ -417,7 +425,7 @@ pub async fn own_votes(
         &vis.forum_ids,
         &vis.view_all_forum_ids,
         per_page,
-        (page - 1) * per_page
+        offset
     )
     .fetch_all(&mut *db)
     .await?;
@@ -436,7 +444,7 @@ async fn score_page(
     vis: &Visibility,
     db: &mut PgConnection,
 ) -> Result<Option<ScorePage>, CoreError> {
-    if page < 1 || (rows.is_empty() && page > 1) {
+    if rows.is_empty() && page > 1 {
         return Ok(None);
     }
 
