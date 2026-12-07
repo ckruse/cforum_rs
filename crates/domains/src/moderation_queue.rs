@@ -588,13 +588,17 @@ impl ResolveInput {
     }
 }
 
-pub fn validate_resolution(input: &ResolveInput, max_length: usize) -> FieldErrors {
+pub fn validate_resolution(input: &ResolveInput, archived: bool, max_length: usize) -> FieldErrors {
     let mut errors = FieldErrors::new();
 
     let action = input.action();
 
-    if action.is_none() {
-        errors.add("resolution_action", "Bitte wählen Sie eine Aktion.");
+    match action {
+        None => errors.add("resolution_action", "Bitte wählen Sie eine Aktion."),
+        Some(action) if !ResolutionAction::choices(archived).contains(&action) => {
+            errors.add("resolution_action", "Diese Aktion ist für archivierte Threads nicht möglich.");
+        }
+        Some(_) => {}
     }
 
     if input.resolution.is_empty() {
@@ -620,7 +624,7 @@ pub async fn resolve(
     max_length: usize,
     db: &mut PgConnection,
 ) -> Result<Option<Effects>, CoreError> {
-    validate_resolution(input, max_length).into_result()?;
+    validate_resolution(input, target.thread.archived, max_length).into_result()?;
 
     let Some(action) = input.action() else {
         return Err(CoreError::Forbidden);

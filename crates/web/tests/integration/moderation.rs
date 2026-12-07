@@ -387,6 +387,31 @@ async fn update_close_forbids_answers(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn update_close_is_rejected_for_archived_threads(pool: PgPool) {
+    let own = forum(&pool, "self").await;
+    let moderator = forum_moderator(&pool, &[&own]).await;
+    let thread = ThreadBuilder::new().forum(&own).archived(true).create(&pool).await;
+    let entry_id = queue_entry(&pool, thread.message_id, false).await;
+
+    let app = App::new(pool.clone()).await;
+    let response = super::post_as(
+        &app,
+        &moderator,
+        &format!("/moderation/{entry_id}"),
+        &[
+            ("resolution_action", "close"),
+            ("resolution", "reicht"),
+            ("reason", "custom"),
+            ("custom_reason", "Bitte sachlich bleiben"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert_eq!(stored_entry(&pool, entry_id).await, (false, None, None, None));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn update_no_archive_flags_thread(pool: PgPool) {
     let own = forum(&pool, "self").await;
     let moderator = forum_moderator(&pool, &[&own]).await;

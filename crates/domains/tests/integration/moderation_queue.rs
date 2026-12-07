@@ -262,7 +262,7 @@ async fn resolve_rejects_closing_archived_threads(db: PgPool) {
     };
 
     let result = moderation_queue::resolve(&queued, &resolution, target, &session_user, MAX_LENGTH, &mut conn).await;
-    assert!(matches!(result, Err(CoreError::Forbidden)));
+    assert!(matches!(result, Err(CoreError::Validation(_))));
     assert!(!entry(message.message_id, &db).await.1);
 }
 

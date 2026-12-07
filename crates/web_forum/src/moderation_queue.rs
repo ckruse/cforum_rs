@@ -264,7 +264,7 @@ pub async fn update(
     input.no_archive &= offers_no_archive(&item.message.thread, &item.message.message);
 
     let max_length = ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
-    let errors = moderation_queue::validate_resolution(&input, max_length);
+    let errors = moderation_queue::validate_resolution(&input, item.message.thread.archived, max_length);
 
     if !errors.is_empty() {
         let page = show_page(ctx, &item, input, errors);
