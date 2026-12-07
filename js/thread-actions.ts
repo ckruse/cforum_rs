@@ -5,6 +5,8 @@ import { fetchThreadEntry } from "./thread-entry";
 import { postForm, postFormForDocument } from "./utils";
 
 const ACTIONS = [
+  "open",
+  "close",
   "hide",
   "unhide",
   "mark-read",
