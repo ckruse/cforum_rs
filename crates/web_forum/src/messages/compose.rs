@@ -40,7 +40,7 @@ use crate::error::WebError;
 use crate::helpers::hit_post_limit;
 use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::client_ip::ClientIp;
-use crate::middlewares::context::{Ctx, user_settings};
+use crate::middlewares::context::Ctx;
 use crate::spam::{self, FormCheck};
 use crate::views::message::{PostingBuilder, preview_html};
 use crate::views::posting_form::{Authorship, PostingFormFields, TagInputs};
@@ -83,12 +83,12 @@ pub async fn new(
     let ctx = &target.ctx;
     let with_quote = params
         .with_quote
-        .unwrap_or(ctx.settings.quote_by_default == Some(QuoteByDefault::Yes));
+        .unwrap_or(target.settings.quote_by_default == Some(QuoteByDefault::Yes));
 
     spam::NEW_ANSWER.start_at(&cookies, &ctx.config, &target.action_url("new"));
     let form_data = MessageInput::for_answer(ctx, &cookies, target.message(), with_quote);
 
-    Ok((robots::NOINDEX, answer_form(&target, &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None))
+    Ok((robots::NOINDEX, answer_form(&target, &target.settings, form_data, FieldErrors::new(), Vec::new(), None))
         .into_response())
 }
 
@@ -112,7 +112,7 @@ pub async fn create(
 
             return Ok((
                 StatusCode::UNPROCESSABLE_ENTITY,
-                answer_form(&target, &ctx.settings, data, spam::expired_errors(), Vec::new(), None),
+                answer_form(&target, &target.settings, data, spam::expired_errors(), Vec::new(), None),
             )
                 .into_response());
         }
@@ -120,7 +120,7 @@ pub async fn create(
         FormCheck::Rejected(_) => return Ok(Redirect::to(&parent_url).into_response()),
     }
 
-    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let settings = target.settings.clone();
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let uuid = identity::anonymous_uuid(ctx);
     let input = data.to_new_message(ctx, uuid.clone());
@@ -258,8 +258,8 @@ fn retag_form(
 }
 
 #[debug_handler(state = AppState)]
-pub async fn edit_tags(State(state): State<AppState>, target: RetagTarget) -> Result<Response, WebError> {
-    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+pub async fn edit_tags(target: RetagTarget) -> Result<Response, WebError> {
+    let settings = target.settings.clone();
     let tags = target
         .message()
         .tags
@@ -278,7 +278,7 @@ pub async fn retag(
     Form(data): Form<RetagForm>,
 ) -> Result<Response, WebError> {
     let ctx = &target.ctx;
-    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let settings = target.settings.clone();
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let names = normalize_tags(&data.tags);
 
@@ -348,8 +348,8 @@ fn edit_form(
 }
 
 #[debug_handler(state = AppState)]
-pub async fn edit(State(state): State<AppState>, target: EditTarget) -> Result<Response, WebError> {
-    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+pub async fn edit(target: EditTarget) -> Result<Response, WebError> {
+    let settings = target.settings.clone();
     let form_data = MessageInput::for_edit(&target.ctx, target.message());
 
     Ok(edit_form(&target, &settings, form_data, FieldErrors::new(), Vec::new(), None).into_response())
@@ -370,7 +370,7 @@ pub async fn update(
 
     let ctx = &target.ctx;
     let message = target.message();
-    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let settings = target.settings.clone();
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let change_author = ModerateForum::new(ctx.actor(), &target.forum).allowed();
     let input = data.to_edited_message(message, change_author);

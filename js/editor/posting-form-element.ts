@@ -13,6 +13,13 @@ const dateFormat = new Intl.DateTimeFormat("de-DE", {
   timeStyle: "short",
 });
 
+const FORUM_LIMITS = [
+  ["cf-editor", "min", "minLength"],
+  ["cf-editor", "max", "maxLength"],
+  ["cf-tag-input", "min", "minTags"],
+  ["cf-tag-input", "max", "maxTags"],
+] as const;
+
 const restoreTagFields = (form: HTMLFormElement, tags: string[]): void => {
   const inputs = form.querySelectorAll<HTMLInputElement>('input[name="tags"]');
 
@@ -97,6 +104,10 @@ export class CfPostingForm extends HTMLElement {
       }
     });
 
+    form
+      .querySelector('select[name="forum_id"]')
+      ?.addEventListener("change", () => this.applyForumLimits());
+
     const save = debounce(() => this.save(), 1000);
 
     form.addEventListener("input", () => {
@@ -176,8 +187,27 @@ export class CfPostingForm extends HTMLElement {
     }
   }
 
+  private applyForumLimits(): void {
+    const select = this.form.querySelector<HTMLSelectElement>('select[name="forum_id"]');
+    const limits = select?.options[select.selectedIndex]?.dataset;
+
+    if (!limits) {
+      return;
+    }
+
+    for (const [selector, key, source] of FORUM_LIMITS) {
+      const element = this.querySelector<HTMLElement>(selector);
+      const value = limits[source];
+
+      if (element && value !== undefined) {
+        element.dataset[key] = value;
+      }
+    }
+  }
+
   private restore(draft: Draft): void {
     const tags = restoreFields(this.form, draft.fields);
+    this.applyForumLimits();
     const tagInput = this.querySelector<TagInput>("cf-tag-input");
 
     if (tagInput && "setTags" in tagInput) {

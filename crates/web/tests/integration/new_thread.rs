@@ -683,4 +683,9 @@ async fn form_uses_the_settings_of_the_chosen_forum(pool: PgPool) {
     let body = super::body_text(post_thread(&app, "/all/new", None, &form).await).await;
 
     assert!(body.contains(r#"maxlength="20000""#), "{body}");
+
+    let body = super::body_text(cf_fixtures::get("/all/new").send(&app.router).await).await;
+    let option = format!(r#"<option value="{forum_id}" data-min-length="10" data-max-length="20000""#);
+
+    assert!(body.contains(&option), "{body}");
 }

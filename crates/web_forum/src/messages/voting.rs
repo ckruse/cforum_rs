@@ -85,7 +85,7 @@ async fn change_vote<C>(
         return Ok("Die Bewertung wurde zurückgenommen.");
     }
 
-    votes::vote(target.message_ref(), user_id, vote_type, &target.ctx.settings, &mut conn)
+    votes::vote(target.message_ref(), user_id, vote_type, &target.settings, &mut conn)
         .await?
         .apply(state)
         .await;
@@ -103,7 +103,7 @@ pub async fn accept(
     Form(params): Form<ReturnTo>,
 ) -> Result<Response, WebError> {
     let mut conn = state.pool.acquire().await?;
-    votes::accept(target.message_ref(), user.user_id, &target.ctx.settings, &mut conn)
+    votes::accept(target.message_ref(), user.user_id, &target.settings, &mut conn)
         .await?
         .apply(&state)
         .await;

@@ -40,7 +40,7 @@ use crate::error::WebError;
 use crate::message_input::MessageInput;
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::client_ip::ClientIp;
-use crate::middlewares::context::{Ctx, user_settings};
+use crate::middlewares::context::Ctx;
 use crate::paths;
 use crate::views::message::preview_html;
 use crate::views::posting_form::{Authorship, PostingFormFields};
@@ -92,8 +92,8 @@ fn split_form(
 }
 
 #[debug_handler(state = AppState)]
-pub async fn split_confirm(State(state): State<AppState>, target: SplitTarget) -> Result<Response, WebError> {
-    let settings = user_settings(&state, target.ctx.current_user.as_deref(), Some(&target.forum));
+pub async fn split_confirm(target: SplitTarget) -> Result<Response, WebError> {
+    let settings = target.settings.clone();
     let mut form_data = MessageInput::for_edit(&target.ctx, target.message());
     form_data.forum_id = Some(target.thread.forum_id);
 
@@ -116,7 +116,7 @@ pub async fn split(
 
     let ctx = &target.ctx;
     let message = target.message();
-    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&target.forum));
+    let settings = target.settings.clone();
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let input = data.to_edited_message(message, true);
 

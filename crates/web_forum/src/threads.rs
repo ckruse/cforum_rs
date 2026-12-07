@@ -44,7 +44,7 @@ use crate::error::WebError;
 use crate::helpers::{self, PageLink, hit_post_limit};
 use crate::message_input::MessageInput;
 use crate::middlewares::client_ip::ClientIp;
-use crate::middlewares::context::{Ctx, user_settings};
+use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
 use crate::return_url::ReturnTo;
 use crate::spam::{self, FormCheck};
@@ -52,7 +52,7 @@ use crate::thread_queries::base_query;
 use crate::url_flags::UrlFlags;
 use crate::view_options::{ViewOptions, readmode_str};
 use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
-use crate::views::posting_form::PostingFormFields;
+use crate::views::posting_form::{PostingFormFields, PostingLimits};
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{Params, ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
 use crate::{identity, page_cache, paths, robots};
@@ -711,8 +711,14 @@ pub struct NewTpl {
     ctx: Ctx,
     title: &'static str,
     posting: PostingFormFields,
-    forums: Vec<Arc<Forum>>,
+    forums: Vec<ForumChoice>,
     cancel_url: String,
+}
+
+#[derive(Debug)]
+pub struct ForumChoice {
+    pub forum: Arc<Forum>,
+    pub limits: PostingLimits,
 }
 
 impl NewTpl {
@@ -727,6 +733,11 @@ impl NewTpl {
     fn forum_selected(&self, forum_id: &i64) -> bool {
         self.posting.form_data.forum_id == Some(*forum_id)
     }
+
+    fn loosest_limits(&self) -> Option<PostingLimits> {
+        let limits = self.forums.iter().map(|choice| choice.limits).collect::<Vec<_>>();
+        PostingLimits::loosest(&limits)
+    }
 }
 
 #[debug_handler]
@@ -736,8 +747,7 @@ pub async fn new(ctx: Ctx, cookies: Cookies) -> Result<Response, WebError> {
     spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
     let form_data = MessageInput::from_env(&ctx, &cookies);
 
-    Ok((robots::NOINDEX, new_thread_form(ctx.clone(), &ctx.settings, form_data, FieldErrors::new(), Vec::new(), None))
-        .into_response())
+    Ok((robots::NOINDEX, new_thread_form(ctx.clone(), form_data, FieldErrors::new(), Vec::new(), None)).into_response())
 }
 
 #[debug_handler]
@@ -761,7 +771,7 @@ pub async fn create(
 
             return Ok((
                 StatusCode::UNPROCESSABLE_ENTITY,
-                new_thread_form(ctx.clone(), &ctx.settings, data, spam::expired_errors(), Vec::new(), None),
+                new_thread_form(ctx.clone(), data, spam::expired_errors(), Vec::new(), None),
             )
                 .into_response());
         }
@@ -773,14 +783,11 @@ pub async fn create(
         let mut errors = FieldErrors::new();
         errors.add("forum_id", "Bitte wählen Sie ein Forum aus.");
 
-        return Ok((
-            StatusCode::UNPROCESSABLE_ENTITY,
-            new_thread_form(ctx.clone(), &ctx.settings, data, errors, Vec::new(), None),
-        )
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, new_thread_form(ctx.clone(), data, errors, Vec::new(), None))
             .into_response());
     };
 
-    let settings = user_settings(&state, ctx.current_user.as_deref(), Some(&forum));
+    let settings = ctx.settings_for(&forum);
     let create_tags = CreateTag::new(ctx.actor()).allowed();
     let uuid = identity::anonymous_uuid(&ctx);
     let input = data.to_new_message(&ctx, uuid.clone());
@@ -789,10 +796,7 @@ pub async fn create(
     let errors = create::validate(&input, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
     if !errors.is_empty() {
-        return Ok((
-            StatusCode::UNPROCESSABLE_ENTITY,
-            new_thread_form(ctx, &settings, data, errors, tags.unknown.clone(), None),
-        )
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, new_thread_form(ctx, data, errors, tags.unknown.clone(), None))
             .into_response());
     }
 
@@ -800,7 +804,7 @@ pub async fn create(
 
     if data.preview {
         let preview = preview_html(&ctx, &input.content, &mentions);
-        return Ok(new_thread_form(ctx, &settings, data, errors, Vec::new(), Some(preview)).into_response());
+        return Ok(new_thread_form(ctx, data, errors, Vec::new(), Some(preview)).into_response());
     }
 
     if let Err(retry_after) = hit_post_limit(&state, &ctx, ip).await {
@@ -820,7 +824,7 @@ pub async fn create(
         Ok(created) => created,
 
         Err(CoreError::Validation(errors)) => {
-            let form = new_thread_form(ctx, &settings, data, errors, tags.unknown.clone(), None);
+            let form = new_thread_form(ctx, data, errors, tags.unknown.clone(), None);
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, form).into_response());
         }
 

@@ -23,6 +23,28 @@ export class CfTagInput extends HTMLElement {
   private max = 3;
   private min = 1;
 
+  static readonly observedAttributes = ["data-min", "data-max"];
+
+  attributeChangedCallback(): void {
+    if (!this.chips) {
+      return;
+    }
+
+    this.max = Number(this.dataset.max ?? 3);
+    this.min = Number(this.dataset.min ?? 1);
+
+    const help = this.querySelector("#tags-help");
+
+    if (help) {
+      help.textContent =
+        this.min > 0
+          ? `Mindestens ${this.min}, höchstens ${this.max} Tags.`
+          : `Höchstens ${this.max} Tags.`;
+    }
+
+    this.render();
+  }
+
   connectedCallback(): void {
     if (this.chips) {
       return;

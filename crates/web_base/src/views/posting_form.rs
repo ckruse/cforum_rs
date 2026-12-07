@@ -24,6 +24,34 @@ use crate::helpers::DEFAULT_MAX_TAGS;
 use crate::message_input::MessageInput;
 use crate::middlewares::context::Ctx;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PostingLimits {
+    pub min_length: i64,
+    pub max_length: i64,
+    pub min_tags: i64,
+    pub max_tags: usize,
+}
+
+impl PostingLimits {
+    pub fn new(settings: &Options) -> Self {
+        Self {
+            min_length: settings.min_message_length.unwrap_or_default(),
+            max_length: settings.max_message_length.unwrap_or_default(),
+            min_tags: settings.min_tags_per_message.unwrap_or_default(),
+            max_tags: settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize,
+        }
+    }
+
+    pub fn loosest(limits: &[Self]) -> Option<Self> {
+        limits.iter().copied().reduce(|a, b| Self {
+            min_length: a.min_length.min(b.min_length),
+            max_length: a.max_length.max(b.max_length),
+            min_tags: a.min_tags.min(b.min_tags),
+            max_tags: a.max_tags.max(b.max_tags),
+        })
+    }
+}
+
 #[derive(Debug)]
 pub struct TagInputs {
     pub inputs: Vec<(usize, String)>,
@@ -34,15 +62,18 @@ pub struct TagInputs {
 
 impl TagInputs {
     pub fn new(settings: &Options, values: &[String], unknown: Vec<String>) -> Self {
-        let max = settings.max_tags_per_message.unwrap_or(DEFAULT_MAX_TAGS).max(0) as usize;
-        let inputs = (0..max.max(values.len()))
+        Self::with_limits(&PostingLimits::new(settings), values, unknown)
+    }
+
+    fn with_limits(limits: &PostingLimits, values: &[String], unknown: Vec<String>) -> Self {
+        let inputs = (0..limits.max_tags.max(values.len()))
             .map(|i| (i + 1, values.get(i).cloned().unwrap_or_default()))
             .collect();
 
         Self {
             inputs,
-            min: settings.min_tags_per_message.unwrap_or_default(),
-            max,
+            min: limits.min_tags,
+            max: limits.max_tags,
             unknown,
         }
     }
@@ -88,6 +119,26 @@ impl PostingFormFields {
         unknown_tags: Vec<String>,
         preview: Option<String>,
     ) -> Self {
+        Self::with_limits(
+            PostingLimits::new(settings),
+            media::max_upload_bytes(settings),
+            authorship,
+            form_data,
+            errors,
+            unknown_tags,
+            preview,
+        )
+    }
+
+    pub fn with_limits(
+        limits: PostingLimits,
+        upload_max: i64,
+        authorship: Authorship<'_>,
+        form_data: MessageInput,
+        errors: FieldErrors,
+        unknown_tags: Vec<String>,
+        preview: Option<String>,
+    ) -> Self {
         let (show_author, anonymous, preview_author) = match authorship {
             Authorship::New(ctx) => match ctx.current_user.as_deref() {
                 Some(user) => (false, false, user.username.clone()),
@@ -97,10 +148,10 @@ impl PostingFormFields {
         };
 
         Self {
-            tags: TagInputs::new(settings, &form_data.tags, unknown_tags),
-            min_length: settings.min_message_length.unwrap_or_default(),
-            max_length: settings.max_message_length.unwrap_or_default(),
-            upload_max: media::max_upload_bytes(settings),
+            tags: TagInputs::with_limits(&limits, &form_data.tags, unknown_tags),
+            min_length: limits.min_length,
+            max_length: limits.max_length,
+            upload_max,
             preview_author,
             show_author,
             anonymous,

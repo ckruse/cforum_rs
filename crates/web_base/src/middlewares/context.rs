@@ -31,7 +31,7 @@ use cf_domains::forums::Forum;
 use cf_domains::groups::AccessLevel;
 use cf_domains::policies::{Actor, CreateThread, ModerateForum, Policy};
 use cf_domains::search::sections;
-use cf_domains::settings::Options;
+use cf_domains::settings::{Options, PreloadedSettings};
 use cf_domains::visibility::{Deleted, Visibility};
 use cf_domains::{AppState, accounts, messages, moderation_queue, paths};
 use tower_sessions::Session;
@@ -58,6 +58,7 @@ pub struct Inner {
     pub visible_forums: Vec<Arc<Forum>>,
     pub moderated_forums: Vec<Arc<Forum>>,
     pub settings: Arc<Options>,
+    preloaded_settings: Arc<PreloadedSettings>,
     pub original_path: String,
     pub config: Arc<Config>,
     pub flash: Option<String>,
@@ -206,6 +207,10 @@ impl Ctx {
         }))
     }
 
+    pub fn settings_for(&self, forum: &Forum) -> Arc<Options> {
+        merge_user_settings(self.current_user.as_deref(), self.preloaded_settings.get(Some(forum.forum_id)))
+    }
+
     pub fn actor(&self) -> Actor<'_> {
         Actor::new(self.current_user.as_deref(), self.anonymous_uuid.as_deref())
     }
@@ -256,7 +261,12 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let original_path = original_path(&request);
     let header_search_sections =
         header_search_sections(&state, &visible_forums, current_forum.as_deref(), &original_path);
-    let settings = user_settings(&state, current_user.as_deref(), current_forum.as_deref());
+    let preloaded_settings = state.preloaded_settings();
+    let settings = merge_user_settings(
+        current_user.as_deref(),
+        preloaded_settings.get(current_forum.as_ref().map(|f| f.forum_id)),
+    );
+
     let unread_messages = unread_messages(&state, current_user.as_deref(), &settings, &visible_forums).await;
     let moderated_forums = moderated_forums(current_user.as_deref(), &visible_forums);
     let can_moderate = can_moderate(current_user.as_deref(), current_forum.as_deref(), &moderated_forums);
@@ -265,6 +275,7 @@ pub async fn load(State(state): State<AppState>, session: Session, mut request: 
     let ctx = Ctx(Arc::new(Inner {
         url_flags: url_flags(request.uri().query(), !anonymous, can_moderate),
         settings,
+        preloaded_settings,
         counts: counts(&state, current_user.as_deref()).await,
         unread_messages,
         flash: if background_request(request.headers()) {
@@ -424,9 +435,7 @@ fn visible_forums(state: &AppState, user: Option<&SessionUser>) -> Vec<Arc<Forum
         .collect()
 }
 
-pub fn user_settings(state: &AppState, user: Option<&SessionUser>, forum: Option<&Forum>) -> Arc<Options> {
-    let forum_settings = state.settings(forum.map(|f| f.forum_id));
-
+fn merge_user_settings(user: Option<&SessionUser>, forum_settings: Arc<Options>) -> Arc<Options> {
     match user.and_then(|user| user.settings.as_ref()) {
         Some(user_settings) => Arc::new(user_settings.or(&forum_settings)),
         None => forum_settings,

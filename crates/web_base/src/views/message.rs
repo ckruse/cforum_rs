@@ -17,6 +17,7 @@
  */
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use askama::Template;
 use cf_domains::forums::{Forum, ForumType};
@@ -28,7 +29,7 @@ use cf_domains::paths as domain_paths;
 use cf_domains::policies::{
     AcceptMessage, Actor, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
 };
-use cf_domains::settings::QuoteByDefault;
+use cf_domains::settings::{Options, QuoteByDefault};
 use cf_domains::tags::Tag;
 use cf_domains::threads::Thread;
 use cf_domains::threads::tree::Node;
@@ -210,6 +211,7 @@ pub struct PostingBuilder<'a> {
     ctx: &'a Ctx,
     thread: &'a Thread,
     forum: Option<&'a Forum>,
+    settings: Arc<Options>,
     root: &'a Message,
     has_accepted: bool,
     active: i64,
@@ -225,17 +227,21 @@ pub struct PostingBuilder<'a> {
 
 impl<'a> PostingBuilder<'a> {
     pub fn new(ctx: &'a Ctx, thread: &'a Thread, root: &'a Message, active: i64, return_to: &'a str) -> Self {
+        let forum = helpers::thread_forum(ctx, thread);
+        let settings = forum.map_or_else(|| ctx.settings.clone(), |f| ctx.settings_for(f));
+
         Self {
             ctx,
             thread,
-            forum: helpers::thread_forum(ctx, thread),
+            forum,
+            markdown: settings_markdown_config(&ctx.config, &settings),
+            settings,
             root,
             has_accepted: thread.messages.iter().any(|m| m.flags.accepted),
             active,
             return_to,
             actor: ctx.actor(),
             now: Timestamp::now(),
-            markdown: markdown_config(ctx),
             controls: true,
             reduced_controls: false,
             deleted_body: false,
@@ -484,7 +490,7 @@ impl<'a> PostingBuilder<'a> {
 
     fn may_edit(&self, message: &Message) -> bool {
         self.forum.is_some_and(|f| {
-            EditMessage::new(self.actor, f, self.thread, message, &self.ctx.settings)
+            EditMessage::new(self.actor, f, self.thread, message, &self.settings)
                 .now(self.now)
                 .allowed()
         })
@@ -492,7 +498,7 @@ impl<'a> PostingBuilder<'a> {
 
     fn may_retag(&self, message: &Message) -> bool {
         self.forum.is_some_and(|f| {
-            RetagMessage::new(self.actor, f, self.thread, message, &self.ctx.settings)
+            RetagMessage::new(self.actor, f, self.thread, message, &self.settings)
                 .now(self.now)
                 .allowed()
         })
@@ -522,7 +528,7 @@ impl<'a> PostingBuilder<'a> {
                     .primary(),
             );
 
-            if self.ctx.settings.quote_by_default == Some(QuoteByDefault::Button) {
+            if self.settings.quote_by_default == Some(QuoteByDefault::Button) {
                 links.push(
                     Control::link(
                         "Mit Zitat antworten",

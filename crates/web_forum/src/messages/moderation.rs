@@ -294,7 +294,7 @@ fn flag_form(target: &FlagTarget, input: ReportInput, errors: FieldErrors) -> Fl
         reasons: Reason::ALL,
         action_url: target.action_url("flag"),
         cancel_url: target.message_url(),
-        max_length: target.ctx.settings.max_message_length.unwrap_or_default(),
+        max_length: target.settings.max_message_length.unwrap_or_default(),
         max_url_length: moderation_queue::MAX_URL_LENGTH,
         ctx: target.ctx.clone(),
         input,
@@ -337,7 +337,7 @@ pub async fn flag(
     }
 
     let input = ReportInput::from(form);
-    let max_length = target.ctx.settings.max_message_length.unwrap_or_default().max(0) as usize;
+    let max_length = target.settings.max_message_length.unwrap_or_default().max(0) as usize;
     let mut conn = state.pool.acquire().await?;
 
     match moderation_queue::report(target.message(), &input, max_length, &mut conn).await {

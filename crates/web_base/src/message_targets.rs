@@ -17,6 +17,7 @@
  */
 
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
@@ -28,6 +29,7 @@ use cf_domains::messages::{Message, MessageRef};
 use cf_domains::policies::{
     AcceptMessage, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
 };
+use cf_domains::settings::Options;
 use cf_domains::threads::Thread;
 use cf_domains::visibility::Deleted;
 use sqlx::PgPool;
@@ -77,7 +79,7 @@ impl TargetCheck for Retag {
     const WITH_TAGS: bool = true;
 
     fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
-        RetagMessage::new(ctx.actor(), forum, thread, message, &ctx.settings).check()?;
+        RetagMessage::new(ctx.actor(), forum, thread, message, &ctx.settings_for(forum)).check()?;
 
         Ok(())
     }
@@ -88,7 +90,7 @@ impl TargetCheck for Edit {
     const WITH_TAGS: bool = true;
 
     fn check(ctx: &Ctx, forum: &Forum, thread: &Thread, message: &Message) -> Result<(), WebError> {
-        EditMessage::new(ctx.actor(), forum, thread, message, &ctx.settings).check()?;
+        EditMessage::new(ctx.actor(), forum, thread, message, &ctx.settings_for(forum)).check()?;
 
         Ok(())
     }
@@ -232,6 +234,7 @@ pub struct MessageTarget<C> {
     pub ctx: Ctx,
     pub thread: Thread,
     pub forum: Forum,
+    pub settings: Arc<Options>,
     pub mid: i64,
     message: Message,
     check: PhantomData<C>,
@@ -323,11 +326,13 @@ impl<C: TargetCheck> FromRequestParts<AppState> for MessageTarget<C> {
         C::check(&ctx, &forum, &thread, message)?;
 
         let message = message.clone();
+        let settings = ctx.settings_for(&forum);
 
         Ok(Self {
             ctx,
             thread,
             forum,
+            settings,
             mid,
             message,
             check: PhantomData,

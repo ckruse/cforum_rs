@@ -2,6 +2,10 @@
 
 {%- import "_form.html.j2" as form -%}
 
+{%- macro limit_attrs(limits) -%}
+  {{ " " }}data-min-length="{{ limits.min_length }}" data-max-length="{{ limits.max_length }}" data-min-tags="{{ limits.min_tags }}" data-max-tags="{{ limits.max_tags }}"
+{%- endmacro -%}
+
 {% block title %}{% if !posting.errors.is_empty() %}Fehler: {% endif %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block content %}
@@ -22,10 +26,10 @@
           <label for="message_forum_id">Forum{{ form::required_mark() }}{{ form::field_errors("forum_id") }}</label>
 
           <select id="message_forum_id" name="forum_id" required{{ form::described("forum_id", "") }}>
-            <option value="">Bitte ein Forum wählen</option>
-            {% for forum in forums %}
-              <option value="{{ forum.forum_id }}"{% if forum_selected(forum.forum_id) %} selected{% endif %}>
-                {{ forum.name }}
+            <option value=""{% if let Some(limits) = loosest_limits() %}{{ limit_attrs(limits) }}{% endif %}>Bitte ein Forum wählen</option>
+            {% for choice in forums %}
+              <option value="{{ choice.forum.forum_id }}"{{ limit_attrs(choice.limits) }}{% if forum_selected(choice.forum.forum_id) %} selected{% endif %}>
+                {{ choice.forum.name }}
               </option>
             {% endfor %}
           </select>

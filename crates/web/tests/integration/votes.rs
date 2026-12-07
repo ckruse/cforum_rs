@@ -23,8 +23,11 @@ use cf_domains::badges::{Badge, BadgeType};
 use cf_domains::forums::Forum;
 use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    BadgeBuilder, BadgeUserBuilder, ForumBuilder, MessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
+use serde_json::json;
 use sqlx::PgPool;
 
 use super::App;
@@ -245,4 +248,31 @@ async fn json_requests_get_the_new_voting_state(pool: PgPool) {
     let result = post_json(&app, &setup, &setup.starter, &setup.answer, "accept").await;
     assert_eq!(true, result["accepted"]);
     assert!(result["accept_url"].as_str().unwrap().ends_with("/unaccept"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn votes_in_the_all_view_score_with_the_forum_value(pool: PgPool) {
+    let setup = setup(&pool).await;
+    SettingsBuilder::new()
+        .forum_id(setup.forum.forum_id)
+        .raw_options(json!({ "vote_up_value": "25" }))
+        .create(&pool)
+        .await;
+    let upvoter = voter(&pool, 10, &badge(&pool, BadgeType::Upvote).await).await;
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &upvoter).await;
+
+    let response = cf_fixtures::post(&format!("/all{SLUG}/{}/upvote", setup.root.message_id))
+        .form(&[])
+        .cookie(super::session_cookie(session))
+        .send(&app.router)
+        .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let score: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(value), 0) FROM scores WHERE user_id = $1")
+        .bind(setup.starter.user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(25, score);
 }

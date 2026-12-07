@@ -174,7 +174,7 @@ pub async fn share(
     form_data.content =
         composition::compose(&ctx.settings, None, &shared_content(&shared.text, &shared.url, image.as_deref()));
 
-    Ok(new_thread_form(ctx.clone(), &ctx.settings, form_data, errors, Vec::new(), None).into_response())
+    Ok(new_thread_form(ctx.clone(), form_data, errors, Vec::new(), None).into_response())
 }
 
 #[cfg(test)]

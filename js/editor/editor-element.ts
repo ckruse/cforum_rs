@@ -176,6 +176,8 @@ export class CfEditor extends HTMLElement {
   private dragDepth = 0;
   private dragWatch?: AbortController;
 
+  static readonly observedAttributes = ["data-min", "data-max"];
+
   connectedCallback(): void {
     if (!this.textarea && !this.setup()) {
       return;
@@ -183,6 +185,12 @@ export class CfEditor extends HTMLElement {
 
     this.watchDrags();
     this.watchPreview();
+  }
+
+  attributeChangedCallback(): void {
+    if (this.counter) {
+      this.updateCounter();
+    }
   }
 
   disconnectedCallback(): void {

@@ -28,13 +28,13 @@ use cf_domains::effects::Effects;
 use cf_domains::forums::Forum;
 use cf_domains::notifications::MESSAGE_NOTIFICATION_TYPES;
 use cf_domains::policies::{CreateThread, ModerateForum, Policy};
-use cf_domains::settings::{OpenClose, Options, SortOrder, SortThreads};
+use cf_domains::settings::{OpenClose, SortOrder, SortThreads};
 use cf_domains::threads::{Thread, ThreadQuery, tree};
-use cf_domains::{AppState, messages, notifications, paths as domain_paths};
+use cf_domains::{AppState, media, messages, notifications, paths as domain_paths};
 use sqlx::PgPool;
 use tower_sessions::Session;
 
-use super::{LiveList, MoveForm, MoveTpl, NewTpl};
+use super::{ForumChoice, LiveList, MoveForm, MoveTpl, NewTpl};
 use crate::error::WebError;
 use crate::helpers::{self, writable_forums};
 use crate::message_input::MessageInput;
@@ -45,7 +45,7 @@ use crate::paths;
 use crate::return_url::return_url;
 use crate::thread_queries::{base_query, list_forum_ids};
 use crate::view_options::{ViewOptions, order_str};
-use crate::views::posting_form::{Authorship, PostingFormFields};
+use crate::views::posting_form::{Authorship, PostingFormFields, PostingLimits};
 
 pub trait ThreadCheck {
     fn check(ctx: &Ctx, forum: &Forum, thread: &Thread) -> Result<(), WebError>;
@@ -286,7 +286,6 @@ pub fn move_page(action: &ModerateThreadAction, input: MoveForm, errors: FieldEr
 
 pub fn new_thread_form(
     ctx: Ctx,
-    settings: &Options,
     form_data: MessageInput,
     errors: FieldErrors,
     unknown_tags: Vec<String>,
@@ -296,13 +295,42 @@ pub fn new_thread_form(
         Vec::new()
     } else {
         writable_forums(&ctx)
+            .into_iter()
+            .map(|forum| ForumChoice {
+                limits: PostingLimits::new(&ctx.settings_for(&forum)),
+                forum,
+            })
+            .collect()
     };
+
+    let limits = new_thread_limits(&ctx, &forums, form_data.forum_id);
 
     NewTpl {
         title: "neuen Thread erstellen",
-        posting: PostingFormFields::new(settings, Authorship::New(&ctx), form_data, errors, unknown_tags, preview),
+        posting: PostingFormFields::with_limits(
+            limits,
+            media::max_upload_bytes(&ctx.settings),
+            Authorship::New(&ctx),
+            form_data,
+            errors,
+            unknown_tags,
+            preview,
+        ),
         cancel_url: paths::forum_url(&ctx, ctx.current_forum.as_deref()),
         forums,
         ctx,
     }
+}
+
+fn new_thread_limits(ctx: &Ctx, forums: &[ForumChoice], forum_id: Option<i64>) -> PostingLimits {
+    if ctx.current_forum.is_some() {
+        return PostingLimits::new(&ctx.settings);
+    }
+
+    if let Some(choice) = forums.iter().find(|choice| forum_id == Some(choice.forum.forum_id)) {
+        return choice.limits;
+    }
+
+    let limits = forums.iter().map(|choice| choice.limits).collect::<Vec<_>>();
+    PostingLimits::loosest(&limits).unwrap_or_else(|| PostingLimits::new(&ctx.settings))
 }

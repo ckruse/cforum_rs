@@ -678,6 +678,17 @@ impl Options {
             search_cites_relevance: None,
         }
     }
+
+    pub fn without_global_only(self) -> Self {
+        Self {
+            max_image_filesize: None,
+            links_white_list: None,
+            cites_min_age_to_archive: None,
+            search_forum_relevance: None,
+            search_cites_relevance: None,
+            ..self
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -706,7 +717,7 @@ impl PreloadedSettings {
 
         let forums = forums
             .into_iter()
-            .map(|(forum_id, options)| (forum_id, Arc::new(options.or(&global))))
+            .map(|(forum_id, options)| (forum_id, Arc::new(options.without_global_only().or(&global))))
             .collect();
 
         Self {

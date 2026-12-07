@@ -216,6 +216,10 @@ impl AppState {
         self.settings.load().get(forum_id)
     }
 
+    pub fn preloaded_settings(&self) -> Arc<PreloadedSettings> {
+        self.settings.load_full()
+    }
+
     pub async fn reload_settings(&self) -> Result<(), CoreError> {
         let settings = settings::load_settings(&self.pool).await?;
         self.settings.store(Arc::new(PreloadedSettings::new(settings)));

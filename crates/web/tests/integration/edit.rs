@@ -22,8 +22,11 @@ use cf_domains::accounts::User;
 use cf_domains::forums::Forum;
 use cf_domains::groups::AccessLevel;
 use cf_domains::messages::{Message, MessageFormat};
-use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, MessageTagBuilder, SettingsBuilder, TagBuilder, ThreadBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
+use serde_json::json;
 use sqlx::PgPool;
 
 use super::App;
@@ -253,4 +256,20 @@ async fn edits_keep_the_markdown_blog_format(pool: PgPool) {
     let stored = stored(&pool, &message).await;
     assert_eq!("neuer Text mit mehr Inhalt", stored.content);
     assert_eq!("markdown-blog", stored.format);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn forum_settings_apply_in_the_all_view(pool: PgPool) {
+    let setup = setup(&pool).await;
+    SettingsBuilder::new()
+        .forum_id(setup.forum.forum_id)
+        .raw_options(json!({ "editing_enabled": "no" }))
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let path = format!("/all{SLUG}/{}/edit", setup.message.message_id);
+    let response = request(&app, &path, &setup.owner, Some(&form("Rolf B"))).await;
+    assert_eq!(StatusCode::FORBIDDEN, response.status());
+    assert_eq!("alter Text", stored(&pool, &setup.message).await.content);
 }

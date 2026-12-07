@@ -82,6 +82,28 @@ async fn load_settings_loads_all_non_user_settings(pool: PgPool) {
     assert_eq!(3, result.len());
 }
 
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn forum_settings_ignore_global_only_keys(pool: PgPool) {
+    let forum = ForumBuilder::new().create(&pool).await;
+    SettingsBuilder::new()
+        .raw_options(serde_json::json!({ "max_image_filesize": "2" }))
+        .create(&pool)
+        .await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .raw_options(serde_json::json!({ "max_image_filesize": "50", "pagination": "7" }))
+        .create(&pool)
+        .await;
+
+    let loaded = settings::load_settings(&pool)
+        .await
+        .expect("loading settings should succeed");
+    let forum_settings = settings::PreloadedSettings::new(loaded).get(Some(forum.forum_id));
+
+    assert_eq!(Some(2), forum_settings.max_image_filesize);
+    assert_eq!(Some(7), forum_settings.pagination);
+}
+
 fn admin_input(values: &[(&str, &str)], remove: &[&str]) -> settings::AdminInput {
     let mut form = values
         .iter()
