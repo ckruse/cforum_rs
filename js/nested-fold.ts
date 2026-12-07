@@ -50,7 +50,13 @@ const allButton = (nested: Element): (() => void) => {
 };
 
 const hashTarget = (nested: Element): Element | null => {
-  const id = decodeURIComponent(location.hash.slice(1));
+  let id: string;
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return null;
+  }
+
   const target = id ? document.getElementById(id) : null;
   return target && nested.contains(target) ? target.closest(postingSelector) : null;
 };

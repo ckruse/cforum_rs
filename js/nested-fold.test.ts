@@ -57,6 +57,18 @@ describe("setupNestedFold", () => {
     expect(element("m1").classList.contains("folded")).toBe(true);
   });
 
+  it("survives a malformed hash", async () => {
+    location.hash = "#%";
+    document.body.innerHTML = `<div class="cf-thread-nested" data-fold>${posting("m9", "")}</div>`;
+    expect(() => setupNestedFold()).not.toThrow();
+
+    document
+      .querySelector(".cf-thread-nested")
+      ?.insertAdjacentHTML("beforeend", posting("m10", ""));
+    await Promise.resolve();
+    expect(button("m10")).not.toBeNull();
+  });
+
   it("does nothing without the option", () => {
     document.body.innerHTML = `<div class="cf-thread-nested">${posting("m9", "")}</div>`;
     setupNestedFold();
