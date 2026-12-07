@@ -17,6 +17,7 @@
  */
 
 use cf_core::CoreError;
+use cf_core::text::normalize_name;
 use cf_core::validations::{self, FieldErrors};
 use cf_jobs::EnqueueOpts;
 use sqlx::{Acquire, PgConnection, PgExecutor, PgPool, Postgres};
@@ -63,7 +64,8 @@ pub(crate) async fn validate_username(
     except: Option<i64>,
     db: impl PgExecutor<'_>,
 ) -> Result<(), CoreError> {
-    let username = username.trim();
+    let username = normalize_name(username);
+    let username = username.as_str();
 
     validations::required(errors, "username", Some(username), "Bitte geben Sie einen Benutzernamen an!");
 
@@ -140,7 +142,7 @@ pub async fn create_user(data: &RegistrationData, nick_denylist: &[String], db: 
         VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING *
         "#,
-        data.username,
+        normalize_name(&data.username),
         data.email,
         password
     )

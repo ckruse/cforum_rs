@@ -18,6 +18,8 @@
 
 use std::borrow::Cow;
 
+use crate::validations::is_format_char;
+
 #[cfg(test)]
 mod tests;
 
@@ -27,4 +29,25 @@ pub fn normalize_newlines(value: &str) -> Cow<'_, str> {
     } else {
         Cow::Borrowed(value)
     }
+}
+
+pub fn normalize_name(value: &str) -> String {
+    let mut normalized = String::with_capacity(value.len());
+    let mut pending_space = false;
+
+    for c in value.chars().filter(|c| !is_format_char(*c)) {
+        if c.is_whitespace() {
+            pending_space = true;
+            continue;
+        }
+
+        if pending_space && !normalized.is_empty() {
+            normalized.push(' ');
+        }
+
+        pending_space = false;
+        normalized.push(c);
+    }
+
+    normalized
 }

@@ -18,6 +18,7 @@
 
 use std::collections::HashMap;
 
+use cf_core::text::normalize_name;
 use cf_core::validations::{self, FieldErrors};
 use cf_core::{CoreError, time};
 use cf_jobs::EnqueueOpts;
@@ -207,7 +208,7 @@ pub async fn update_profile(
         WHERE user_id = $3
         RETURNING *
         "#,
-        data.username.trim(),
+        normalize_name(&data.username),
         unconfirmed_email,
         user.user_id
     )

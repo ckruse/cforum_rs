@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_core::text::normalize_name;
 use cf_domains::messages::create::NewMessage;
 use cf_domains::messages::{Message, MessageFormat, composition};
 use serde::Deserialize;
@@ -115,7 +116,7 @@ impl MessageInput {
 
     pub fn to_edited_message(&self, message: &Message, change_author: bool) -> NewMessage {
         let author = if change_author {
-            self.author.clone()
+            normalize_name(&self.author)
         } else {
             message.author.clone()
         };
@@ -136,7 +137,7 @@ impl MessageInput {
     pub fn to_new_message(&self, ctx: &Ctx, uuid: Option<String>) -> NewMessage {
         let author = match ctx.current_user.as_deref() {
             Some(user) => user.username.clone(),
-            None => self.author.clone(),
+            None => normalize_name(&self.author),
         };
 
         NewMessage {

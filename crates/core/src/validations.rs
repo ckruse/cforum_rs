@@ -71,7 +71,7 @@ fn present(value: Option<&str>) -> Option<&str> {
     value.filter(|v| !v.chars().all(|c| c.is_whitespace() || is_format_char(c)))
 }
 
-fn is_format_char(c: char) -> bool {
+pub(crate) fn is_format_char(c: char) -> bool {
     matches!(
         c,
         '\u{00AD}'

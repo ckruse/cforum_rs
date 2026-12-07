@@ -283,6 +283,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (thread_form(&["css", "html", "js", "php"]), "Bitte geben Sie höchstens 3 Tags an."),
         (thread_form(&["css", "unbekannt"]), "Folgende Tags sind unbekannt: unbekannt"),
         (with(thread_form(&["css"]), "author", "rolf b"), "Dieser Name ist bereits vergeben."),
+        (with(thread_form(&["css"]), "author", "ro\u{ad}lf\u{a0} b"), "Dieser Name ist bereits vergeben."),
         (with(thread_form(&["css"]), "email", "keine-mail"), "Bitte geben Sie eine gültige E-Mail-Adresse an."),
     ];
 

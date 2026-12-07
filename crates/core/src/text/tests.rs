@@ -18,7 +18,7 @@
 
 use pretty_assertions::assert_eq;
 
-use super::normalize_newlines;
+use super::{normalize_name, normalize_newlines};
 
 #[test]
 fn converts_crlf_to_lf() {
@@ -28,4 +28,9 @@ fn converts_crlf_to_lf() {
 #[test]
 fn converts_lone_cr_to_lf() {
     assert_eq!("a\nb\n\nc", normalize_newlines("a\rb\r\n\rc"));
+}
+
+#[test]
+fn normalizes_names() {
+    assert_eq!("ckruse Max", normalize_name("\u{a0} ck\u{ad}ru\u{200b}se \u{a0}\u{3000} Max\t"));
 }

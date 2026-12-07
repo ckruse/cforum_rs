@@ -17,6 +17,7 @@
  */
 
 use cf_core::CoreError;
+use cf_core::text::normalize_name;
 use cf_core::validations::FieldErrors;
 use cf_query_builder::{self as sql, SelectStatement};
 use jiff_sqlx::DateTime;
@@ -350,7 +351,7 @@ pub async fn create_admin_user(
         VALUES ($1, $2, $3, $4, $5, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING *
         "#,
-        data.username.trim(),
+        normalize_name(&data.username),
         data.email.trim(),
         password,
         data.admin,
@@ -417,7 +418,7 @@ pub async fn update_admin_user(
         WHERE user_id = $7
         RETURNING *
         "#,
-        data.username.trim(),
+        normalize_name(&data.username),
         data.email.trim(),
         admin,
         active,
