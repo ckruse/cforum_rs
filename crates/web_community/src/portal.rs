@@ -87,11 +87,19 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         .order(SortThreads::Descending)
         .limit(UNANSWERED);
 
-    let (latest, unanswered, unread, advent_years) = tokio::try_join!(
+    let advent_window = advent_views::teaser_window(cf_core::time::today());
+    let has_advent_entry = async {
+        match &advent_window {
+            Some(window) => advent::exists_between(window.from, window.until, &state.pool).await,
+            None => Ok(false),
+        }
+    };
+
+    let (latest, unanswered, unread, has_advent_entry) = tokio::try_join!(
         query.fetch_latest_per_forum(THREADS_PER_FORUM, &state.pool),
         unanswered_query.fetch_all(&state.pool),
         messages::count_unread_by_forum(&visibility, &state.pool),
-        advent::list_years(&state.pool),
+        has_advent_entry,
     )?;
 
     let unread_total = user_id.map(|_| UnreadCount {
@@ -142,7 +150,9 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         ctx: ctx.clone(),
         title: "Übersicht",
         unread_total,
-        advent: advent_views::teaser(&ctx.config, &advent_years, cf_core::time::today()),
+        advent: advent_window
+            .filter(|_| has_advent_entry)
+            .map(|window| advent_views::teaser(&ctx.config, window)),
         sections,
     }
     .into_response();

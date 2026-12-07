@@ -32,6 +32,22 @@ async fn list_years_returns_distinct_years_ascending(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn exists_between_checks_the_inclusive_date_range(db: PgPool) {
+    AdventDayBuilder::new().date(date(2025, 12, 3)).create(&db).await;
+
+    assert!(
+        advent::exists_between(date(2025, 12, 3), date(2025, 12, 3), &db)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !advent::exists_between(date(2025, 12, 5), date(2025, 12, 5), &db)
+            .await
+            .unwrap()
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn list_days_returns_only_the_requested_year_ordered_by_date(db: PgPool) {
     AdventDayBuilder::new()
         .date(date(2025, 12, 24))

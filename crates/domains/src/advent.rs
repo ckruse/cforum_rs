@@ -17,6 +17,7 @@
  */
 
 use cf_core::CoreError;
+use jiff::civil::Date;
 use sqlx::PgExecutor;
 
 mod admin;
@@ -41,6 +42,17 @@ pub async fn list_years(db: impl PgExecutor<'_>) -> Result<Vec<i16>, CoreError> 
         "SELECT DISTINCT EXTRACT(YEAR FROM date)::int2 AS \"year!\" FROM advent_calendar_days ORDER BY 1"
     )
     .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
+pub async fn exists_between(from: Date, until: Date, db: impl PgExecutor<'_>) -> Result<bool, CoreError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS(SELECT 1 FROM advent_calendar_days WHERE date >= $1 AND date <= $2) AS \"exists!\"",
+        jiff_sqlx::Date::from(from),
+        jiff_sqlx::Date::from(until)
+    )
+    .fetch_one(db)
     .await
     .map_err(CoreError::from)
 }

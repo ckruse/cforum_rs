@@ -70,28 +70,43 @@ pub struct Teaser {
 
 pub const TEASER_UNTIL_JANUARY: i8 = 6;
 
-pub fn teaser(config: &Config, years: &[i16], today: Date) -> Option<Teaser> {
+#[derive(Debug, PartialEq, Eq)]
+pub struct TeaserWindow {
+    pub year: i16,
+    pub from: Date,
+    pub until: Date,
+    pub day: Option<i8>,
+}
+
+pub fn teaser_window(today: Date) -> Option<TeaserWindow> {
     let year = match (today.month(), today.day()) {
+        (12, day) if day <= DAYS => {
+            return Some(TeaserWindow {
+                year: today.year(),
+                from: today,
+                until: today,
+                day: Some(day),
+            });
+        }
         (12, _) => today.year(),
         (1, day) if day <= TEASER_UNTIL_JANUARY => today.year() - 1,
         _ => return None,
     };
 
-    if !years.contains(&year) {
-        return None;
-    }
-
-    let day = if today.month() == 12 && today.day() <= DAYS {
-        Some(today.day())
-    } else {
-        None
-    };
-
-    Some(Teaser {
+    Some(TeaserWindow {
         year,
-        url: paths::advent_year_url(config, year),
-        day,
+        from: Date::new(year, 12, 1).ok()?,
+        until: Date::new(year, 12, DAYS).ok()?,
+        day: None,
     })
+}
+
+pub fn teaser(config: &Config, window: TeaserWindow) -> Teaser {
+    Teaser {
+        year: window.year,
+        url: paths::advent_year_url(config, window.year),
+        day: window.day,
+    }
 }
 
 pub fn markdown(ctx: &Ctx) -> cf_markdown::Config {
