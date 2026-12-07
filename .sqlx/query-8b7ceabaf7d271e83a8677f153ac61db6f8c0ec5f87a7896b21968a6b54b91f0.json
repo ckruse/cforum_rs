@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT f.filename AS \"filename!\"\n        FROM unnest($1::text[], $2::text[]) AS f(filename, pattern)\n        WHERE\n          EXISTS (SELECT 1 FROM messages WHERE content LIKE f.pattern)\n          OR EXISTS (SELECT 1 FROM priv_messages WHERE body LIKE f.pattern)\n          OR EXISTS (SELECT 1 FROM advent_calendar_days WHERE content LIKE f.pattern)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "filename!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8b7ceabaf7d271e83a8677f153ac61db6f8c0ec5f87a7896b21968a6b54b91f0"
+}

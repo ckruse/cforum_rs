@@ -18,8 +18,9 @@
 
 use cf_domains::media::CleanImagesJob;
 use cf_domains::messages;
-use cf_fixtures::{MediumBuilder, MessageBuilder, ThreadBuilder};
+use cf_fixtures::{AdventDayBuilder, MediumBuilder, MessageBuilder, PrivMessageBuilder, ThreadBuilder};
 use cf_jobs::WorkerJob;
+use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::DateTime;
@@ -69,7 +70,26 @@ async fn clean_images_keeps_referenced_and_recent_images(pool: PgPool) {
         .content("![Bild](/images/in-content.png)")
         .create(&pool)
         .await;
+    PrivMessageBuilder::new()
+        .body("![Bild](/images/in-pm.png)")
+        .create(&pool)
+        .await;
+    AdventDayBuilder::new()
+        .date(date(2026, 12, 24))
+        .content("![Bild](/images/in-advent.png)")
+        .create(&pool)
+        .await;
 
+    MediumBuilder::new()
+        .filename("in-pm.png")
+        .created_at(days_ago(15))
+        .create(&pool)
+        .await;
+    MediumBuilder::new()
+        .filename("in-advent.png")
+        .created_at(days_ago(15))
+        .create(&pool)
+        .await;
     MediumBuilder::new()
         .filename("indexed.png")
         .created_at(days_ago(15))
@@ -99,5 +119,8 @@ async fn clean_images_keeps_referenced_and_recent_images(pool: PgPool) {
         .await
         .unwrap();
 
-    assert_eq!(vec!["in-content.png", "indexed.png", "recent.png"], remaining(&pool).await);
+    assert_eq!(
+        vec!["in-advent.png", "in-content.png", "in-pm.png", "indexed.png", "recent.png"],
+        remaining(&pool).await
+    );
 }

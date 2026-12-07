@@ -225,7 +225,10 @@ pub(super) async fn referenced_in_content(
         r#"
         SELECT f.filename AS "filename!"
         FROM unnest($1::text[], $2::text[]) AS f(filename, pattern)
-        WHERE EXISTS (SELECT 1 FROM messages WHERE content LIKE f.pattern)
+        WHERE
+          EXISTS (SELECT 1 FROM messages WHERE content LIKE f.pattern)
+          OR EXISTS (SELECT 1 FROM priv_messages WHERE body LIKE f.pattern)
+          OR EXISTS (SELECT 1 FROM advent_calendar_days WHERE content LIKE f.pattern)
         "#,
         &names,
         &patterns
