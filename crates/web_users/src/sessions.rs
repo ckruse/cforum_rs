@@ -26,7 +26,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use cf_domains::effects::Effects;
 use cf_domains::live::Affected;
-use cf_domains::{AppState, accounts};
+use cf_domains::{AppState, accounts, rate_limit};
 use cf_web_base::form::Form;
 use cf_web_base::return_url::{self, ReturnTo};
 use serde::Deserialize;
@@ -34,6 +34,7 @@ use tower_cookies::Cookies;
 use tower_sessions::Session;
 
 use crate::error::{self, WebError};
+use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::remember_me::{VALID_DAYS, build_cookie};
 use crate::{paths, robots, spam};
@@ -105,6 +106,7 @@ pub async fn create(
     session: Session,
     cookies: Cookies,
     ctx: Ctx,
+    ClientIp(ip): ClientIp,
     Form(data): Form<LoginData>,
 ) -> Result<Response, WebError> {
     if ctx.current_user.is_some() {
@@ -115,12 +117,23 @@ pub async fn create(
 
     let user = accounts::find_user_for_login(&data.login, &state.pool).await?;
 
-    let attempt_key = match &user {
+    let account_key = match &user {
         Some(user) => format!("user:{}", user.user_id),
         None => format!("login:{}", data.login.to_lowercase()),
     };
 
-    if let Err(retry_after) = state.limits.login_failures.hit(&attempt_key).await {
+    let ip_attempt_key = format!("{account_key}:{}", rate_limit::ip_key(ip));
+
+    let ip_hit = state.limits.login_failures.hit(&ip_attempt_key).await;
+    let account_hit = state.limits.login_account_failures.hit(&account_key).await;
+
+    let blocked = match (ip_hit, account_hit) {
+        (Ok(()), Ok(())) => None,
+        (Err(a), Err(b)) => Some(a.max(b)),
+        (Err(retry_after), Ok(())) | (Ok(()), Err(retry_after)) => Some(retry_after),
+    };
+
+    if let Some(retry_after) = blocked {
         tracing::info!("login attempt limit exceeded");
 
         let retry_after_header = [(header::RETRY_AFTER, error::retry_after(retry_after).to_string())];
@@ -143,7 +156,8 @@ pub async fn create(
     let (error, unconfirmed, email) = match accounts::authenticate_loaded_user(user, &data.password, &state.pool).await
     {
         Ok(user) if user.is_confirmed() => {
-            state.limits.login_failures.reset(&attempt_key).await;
+            state.limits.login_failures.reset(&ip_attempt_key).await;
+            state.limits.login_account_failures.reset(&account_key).await;
 
             session.insert("user_id", user.user_id).await?;
             session.insert("session_version", user.session_version).await?;
@@ -163,7 +177,8 @@ pub async fn create(
 
         Ok(user) => {
             // authenticated successfully, so this is no failed attempt
-            state.limits.login_failures.reset(&attempt_key).await;
+            state.limits.login_failures.reset(&ip_attempt_key).await;
+            state.limits.login_account_failures.reset(&account_key).await;
             spam::RESEND_CONFIRMATION.start(&cookies, &ctx.config);
             ("Ihr Benutzer wurde noch nicht bestätigt".to_owned(), true, user.email)
         }

@@ -212,7 +212,11 @@ async fn resend_offer_only_after_correct_password(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
-    let app = App::new(pool.clone()).await;
+    let config = Config {
+        trusted_proxies: vec![[192, 168, 0, 1].into()],
+        ..cf_fixtures::config()
+    };
+    let app = App::with_config(pool.clone(), config).await;
     UserBuilder::new()
         .username("luke")
         .email("luke@example.org")
@@ -227,6 +231,7 @@ async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
 
     for login in ["luke", "luke@example.org"].repeat(5) {
         let response = cf_fixtures::post("/login")
+            .header("x-real-ip", "192.0.2.1")
             .form(&[("login", login), ("password", "wrong")])
             .send(&app.router)
             .await;
@@ -234,6 +239,7 @@ async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
     }
 
     let blocked = cf_fixtures::post("/login")
+        .header("x-real-ip", "192.0.2.1")
         .form(&[("login", " LUKE "), ("password", "secret")])
         .send(&app.router)
         .await;
@@ -246,11 +252,20 @@ async fn login_is_blocked_after_too_many_failures(pool: PgPool) {
     assert!(body.contains("Zu viele fehlgeschlagene Anmeldeversuche"), "{body}");
 
     let other = cf_fixtures::post("/login")
+        .header("x-real-ip", "192.0.2.1")
         .form(&[("login", "leia"), ("password", "secret")])
         .send(&app.router)
         .await;
 
     assert_eq!(StatusCode::SEE_OTHER, other.status());
+
+    let other_ip = cf_fixtures::post("/login")
+        .header("x-real-ip", "192.0.2.2")
+        .form(&[("login", "luke"), ("password", "secret")])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, other_ip.status());
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
