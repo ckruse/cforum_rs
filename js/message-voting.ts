@@ -1,4 +1,3 @@
-import { showSuccess } from "./alerts";
 import { announce } from "./announce";
 import { messageVotingSelector } from "./selectors";
 import { postForm } from "./utils";
@@ -79,7 +78,7 @@ const submit = async (
   showResult(article, result.value);
 
   if (button.classList.contains("accept")) {
-    showSuccess(result.value.message);
+    announce(result.value.message);
   } else {
     announce(`${result.value.message} ${result.value.score_title}`);
   }

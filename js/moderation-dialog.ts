@@ -1,5 +1,5 @@
 import { footerPosition, headerIndex, refreshHeader, refreshPosting } from "./action-refresh";
-import { showSuccess } from "./alerts";
+import { announce } from "./announce";
 import { moderationDialogSelector } from "./selectors";
 import { getDocument, postFormResponse } from "./utils";
 
@@ -140,7 +140,7 @@ const submit = async (
   dialog.dataset.done = "";
   dialog.close();
 
-  if (await refresh(trigger)) showSuccess(message);
+  if (await refresh(trigger)) announce(message);
 };
 
 const open = (trigger: HTMLAnchorElement, content: Content): void => {

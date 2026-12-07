@@ -55,6 +55,11 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
+const announced = async (): Promise<string | null | undefined> => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return document.getElementById("live-region")?.textContent;
+};
+
 const trigger = (): HTMLAnchorElement =>
   document.querySelector<HTMLAnchorElement>('#m1 a[title="löschen"]')!;
 
@@ -147,9 +152,8 @@ describe("moderation dialog", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(document.getElementById("m1")!.classList.contains("deleted")).toBe(true);
     expect(document.activeElement?.getAttribute("title")).toBe("wiederherstellen");
-    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
-      "Der Beitrag wurde gelöscht.",
-    );
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
+    expect(await announced()).toBe("Der Beitrag wurde gelöscht.");
   });
 
   it("shows validation errors in the dialog", async () => {

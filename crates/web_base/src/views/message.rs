@@ -99,6 +99,7 @@ pub struct Control {
     pub confirm: bool,
     pub inline_answer: bool,
     pub primary: bool,
+    pub active: bool,
 }
 
 impl Control {
@@ -110,6 +111,7 @@ impl Control {
             confirm: false,
             inline_answer: false,
             primary: false,
+            active: false,
         }
     }
 
@@ -121,7 +123,13 @@ impl Control {
             confirm: false,
             inline_answer: false,
             primary: false,
+            active: false,
         }
+    }
+
+    fn active(mut self) -> Self {
+        self.active = true;
+        self
     }
 
     fn confirmed(mut self) -> Self {
@@ -588,7 +596,9 @@ impl<'a> PostingBuilder<'a> {
         }
 
         if message.is_interesting {
-            actions.push(Control::post("Interessant-Markierung entfernen", self.message_action(message, "boring")));
+            actions.push(
+                Control::post("Interessant-Markierung entfernen", self.message_action(message, "boring")).active(),
+            );
         } else {
             actions
                 .push(Control::post("Beitrag als interessant markieren", self.message_action(message, "interesting")));
@@ -596,7 +606,7 @@ impl<'a> PostingBuilder<'a> {
 
         if !self.thread.archived && !self.parent_subscribed(message) {
             if message.is_subscribed {
-                actions.push(Control::post("Baum deabonnieren", self.message_action(message, "unsubscribe")));
+                actions.push(Control::post("Baum deabonnieren", self.message_action(message, "unsubscribe")).active());
             } else {
                 actions.push(Control::post("Baum abonnieren", self.message_action(message, "subscribe")));
             }

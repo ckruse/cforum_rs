@@ -200,6 +200,15 @@
     margin-block: var(--space-2);
   }
 
+  .posting-footer .cf-btn.is-set {
+    background: color-mix(in oklab, var(--thread-accent) 12%, var(--background));
+    border-color: var(--thread-accent);
+
+    &::before {
+      content: "✓ " / "";
+    }
+  }
+
   .button-container {
     display: flex;
     flex-direction: column;
@@ -305,5 +314,11 @@
     .message-links {
       flex: 1 1 auto;
     }
+  }
+}
+
+@media (forced-colors: active) {
+  .cf-thread-message .posting-footer .cf-btn.is-set {
+    border-color: Highlight;
   }
 }

@@ -13,22 +13,20 @@ const dismiss = (alert: Element): void => {
   setTimeout(() => alert.remove(), FADE_DURATION);
 };
 
+const dismissTransient = (except?: EventTarget | null): void => {
+  for (const alert of document.querySelectorAll(".cf-alert[data-transient]:not(.dismissed)")) {
+    if (except instanceof Node && alert.contains(except)) continue;
+
+    dismiss(alert);
+  }
+};
+
 const addCloseButton = (alert: Element): void => {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "close";
   button.setAttribute("aria-label", "schließen");
   alert.prepend(button);
-};
-
-export const showSuccess = (message: string): void => {
-  const alert = document.createElement("div");
-  alert.className = "cf-success cf-alert";
-  alert.textContent = message;
-
-  addCloseButton(alert);
-  document.getElementById("alerts-container")?.append(alert);
-  announce(message);
 };
 
 export const showNotice = (message: string, href: string): HTMLElement => {
@@ -41,6 +39,7 @@ export const showNotice = (message: string, href: string): HTMLElement => {
   alert.append(link);
 
   addCloseButton(alert);
+  dismissTransient();
   document.getElementById("alerts-container")?.append(alert);
   announce(message);
 
@@ -51,6 +50,13 @@ export const setupAlerts = (): void => {
   for (const alert of document.querySelectorAll(".cf-alert")) {
     addCloseButton(alert);
   }
+
+  for (const alert of document.querySelectorAll<HTMLElement>("#alerts-container .cf-success")) {
+    alert.dataset.transient = "";
+  }
+
+  document.addEventListener("pointerdown", (event) => dismissTransient(event.target), true);
+  document.addEventListener("keydown", (event) => dismissTransient(event.target), true);
 
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;

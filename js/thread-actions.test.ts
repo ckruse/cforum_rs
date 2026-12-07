@@ -55,6 +55,11 @@ const liveList = (threads: string): string =>
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const announced = async (): Promise<string | null | undefined> => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return document.getElementById("live-region")?.textContent;
+};
+
 const click = async (selector: string): Promise<HTMLButtonElement> => {
   const button = document.querySelector<HTMLButtonElement>(selector)!;
   button.click();
@@ -88,9 +93,8 @@ describe("thread actions", () => {
     );
     expect(document.getElementById("m1")!.classList.contains("visited")).toBe(true);
     expect(document.activeElement?.getAttribute("title")).toBe("Thread gelesen markieren");
-    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
-      "Der Thread wurde erfolgreich als gelesen markiert.",
-    );
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
+    expect(await announced()).toBe("Der Thread wurde erfolgreich als gelesen markiert.");
   });
 
   it("removes threads missing from the rendered page", async () => {
@@ -128,9 +132,7 @@ describe("thread actions", () => {
     expect(fetch).toHaveBeenLastCalledWith("/self/threads/1/entry", expect.anything());
     expect(document.getElementById("m1")!.classList.contains("visited")).toBe(true);
     expect(document.activeElement?.getAttribute("title")).toBe("Thread gelesen markieren");
-    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
-      "Der Thread wurde erfolgreich als gelesen markiert.",
-    );
+    expect(await announced()).toBe("Der Thread wurde erfolgreich als gelesen markiert.");
   });
 
   it("removes threads from live lists when the entry is gone", async () => {

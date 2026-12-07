@@ -23,6 +23,11 @@ const page = (status: string): string => `
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const announced = async (): Promise<string | null | undefined> => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return document.getElementById("live-region")?.textContent;
+};
+
 const click = async (): Promise<HTMLButtonElement> => {
   const button = document.querySelector<HTMLButtonElement>("#m7 button")!;
   button.click();
@@ -49,9 +54,8 @@ describe("mark unread", () => {
     expect(button.textContent).toBe("als ungelesen markiert");
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.disabled).toBe(false);
-    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
-      "Der Beitrag wurde als ungelesen markiert.",
-    );
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
+    expect(await announced()).toBe("Der Beitrag wurde als ungelesen markiert.");
   });
 
   it("falls back to a plain submit on errors", async () => {

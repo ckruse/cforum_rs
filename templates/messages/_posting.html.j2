@@ -2,7 +2,7 @@
   {%- if action.post -%}
   <form method="post" action="{{ action.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
-    <button type="submit" class="cf-btn" aria-describedby="m{{ message.message_id }}-title"{% if action.confirm %} data-confirm="Sind Sie sicher?"{% endif %}>{{ action.label }}</button>
+    <button type="submit" class="cf-btn{% if action.active %} is-set{% endif %}" aria-describedby="m{{ message.message_id }}-title"{% if action.confirm %} data-confirm="Sind Sie sicher?"{% endif %}>{{ action.label }}</button>
   </form>
   {%- else -%}
   <a class="{% if action.primary %}cf-primary-btn{% else %}cf-btn{% endif %}" href="{{ action.url }}" rel="nofollow" aria-describedby="m{{ message.message_id }}-title"{% if action.inline_answer %} data-inline-answer{% endif %}>{{ action.label }}</a>

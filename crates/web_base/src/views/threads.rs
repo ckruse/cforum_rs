@@ -506,6 +506,7 @@ pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Fo
                 "Dieser Thread ist zur Zeit angepinnt. Löse ihn.",
                 "svg-sticky",
             )
+            .active()
         } else {
             Action::post(
                 paths::thread_action_url(config, flags, forum, thread, "sticky"),
@@ -520,6 +521,7 @@ pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Fo
                 "Dieser Thread wird zur Zeit nicht archiviert. Archivierung wieder einschalten.",
                 "svg-do-archive",
             )
+            .active()
         } else {
             Action::post(
                 paths::thread_action_url(config, flags, forum, thread, "no-archive"),

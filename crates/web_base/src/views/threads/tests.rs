@@ -182,6 +182,7 @@ fn admin_thread_actions_toggle_state() {
     let actions = admin_thread_actions(&config, &UrlFlags::default(), None, &thread(true, true));
     assert!(actions[0].url.ends_with("/unsticky"));
     assert!(actions[2].url.ends_with("/do-archive"));
+    assert_eq!(vec![true, false, true], actions.iter().map(|a| a.active).collect::<Vec<_>>());
 }
 
 #[test]

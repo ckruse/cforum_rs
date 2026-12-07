@@ -1,5 +1,5 @@
 import { applyThreadDocument, entryUrlOf, headerIndex, replaceThread } from "./action-refresh";
-import { showSuccess } from "./alerts";
+import { announce } from "./announce";
 import { threadActionsSelector } from "./selectors";
 import { fetchThreadEntry } from "./thread-entry";
 import { postForm, postFormForDocument } from "./utils";
@@ -46,7 +46,7 @@ const submitForEntry = async (
   }
 
   replaceThread(thread, entry, header, headerIndex(header, button));
-  showSuccess(result.value.message);
+  announce(result.value.message);
 };
 
 const submitForDocument = async (
@@ -67,7 +67,7 @@ const submitForDocument = async (
   applyThreadDocument(thread, header, headerIndex(header, button), doc);
 
   const flash = doc.querySelector("#alerts-container .cf-success")?.textContent?.trim();
-  if (flash) showSuccess(flash);
+  if (flash) announce(flash);
 };
 
 const submit = (

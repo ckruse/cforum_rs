@@ -1,4 +1,4 @@
-import { showSuccess } from "./alerts";
+import { announce } from "./announce";
 import { markUnreadSelector } from "./selectors";
 import { isUnreadAction, postForm } from "./utils";
 
@@ -44,7 +44,7 @@ const submit = async (
 
   markTreeUnread(article);
   button.textContent = "als ungelesen markiert";
-  showSuccess(result.value.message);
+  announce(result.value.message);
 };
 
 export const setupMarkUnread = (): void => {

@@ -118,9 +118,7 @@ describe("message voting", () => {
     expect(document.getElementById("m2")!.classList.contains("accepted-answer")).toBe(true);
     expect(document.getElementById("tree-m2")!.classList.contains("accepted-answer")).toBe(true);
 
-    const alert = document.querySelector("#alerts-container .cf-success")!;
-    expect(alert.textContent).toBe("Die Antwort wurde als Lösung akzeptiert.");
-    expect(alert.hasAttribute("role")).toBe(false);
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
     expect(await announced()).toBe("Die Antwort wurde als Lösung akzeptiert.");
   });
 

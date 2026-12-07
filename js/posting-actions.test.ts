@@ -33,6 +33,11 @@ const marked =
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const announced = async (): Promise<string | null | undefined> => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return document.getElementById("live-region")?.textContent;
+};
+
 const button = (label: string): HTMLButtonElement =>
   [...document.querySelectorAll<HTMLButtonElement>("#m7 button")].find(
     (candidate) => candidate.textContent === label,
@@ -72,9 +77,8 @@ describe("posting actions", () => {
     expect(document.getElementById("m7")!.classList.contains("interesting")).toBe(true);
     expect(document.getElementById("tree-m7")!.classList.contains("interesting")).toBe(true);
     expect(document.activeElement?.textContent).toBe("Interessant-Markierung entfernen");
-    expect(document.querySelector("#alerts-container .cf-success")!.textContent).toBe(
-      "Die Nachricht wurde erfolgreich als interessant markiert.",
-    );
+    expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
+    expect(await announced()).toBe("Die Nachricht wurde erfolgreich als interessant markiert.");
   });
 
   it("falls back to a plain submit on errors", async () => {

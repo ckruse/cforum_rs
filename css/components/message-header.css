@@ -192,6 +192,11 @@
     line-height: 1;
   }
 
+  .thread-icons .icon-button.is-set {
+    background: color-mix(in oklab, currentColor 15%, transparent);
+    border-color: currentColor;
+  }
+
   .cf-message-header {
     display: flow-root;
   }
@@ -407,6 +412,10 @@ a.posting {
 
     .cf-message-header.active {
       border-inline-start-color: Highlight;
+    }
+
+    .thread-icons .icon-button.is-set {
+      border-color: Highlight;
     }
   }
 }

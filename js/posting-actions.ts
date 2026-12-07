@@ -1,5 +1,5 @@
 import { applyPostingDocument, footerPosition } from "./action-refresh";
-import { showSuccess } from "./alerts";
+import { announce } from "./announce";
 import { postingActionsSelector } from "./selectors";
 import { isUnreadAction, postFormForDocument } from "./utils";
 
@@ -21,7 +21,7 @@ const submit = async (
   applyPostingDocument(article.id, footerPosition(footer, button), doc);
 
   const flash = doc.querySelector("#alerts-container .cf-success")?.textContent?.trim();
-  if (flash) showSuccess(flash);
+  if (flash) announce(flash);
 };
 
 export const setupPostingActions = (): void => {
