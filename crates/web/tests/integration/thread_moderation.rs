@@ -19,7 +19,7 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
 use cf_domains::accounts::User;
-use cf_domains::forums::Forum;
+use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::AccessLevel;
 use cf_domains::messages::Message;
 use cf_domains::threads::Thread;
@@ -304,6 +304,43 @@ async fn forum_moderators_may_not_split_into_unmoderated_forums(pool: PgPool) {
     let target = target_forum(&pool).await;
     TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
     let moderator = forum_moderator(&pool, &[&setup.forum]).await;
+    let app = App::new(pool.clone()).await;
+
+    let response = split(&app, &setup, &moderator, target.forum_id).await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert_eq!(thread_and_subject(&pool, &setup.answer).await.0, setup.thread.thread_id);
+}
+
+async fn blog_forum(pool: &PgPool) -> Forum {
+    ForumBuilder::new()
+        .slug("blog")
+        .forum_type(ForumType::Blog)
+        .user_access(AccessLevel::Write)
+        .create(pool)
+        .await
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderators_may_not_move_into_blog_forums(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = blog_forum(&pool).await;
+    let moderator = super::moderator(&pool).await;
+    let app = App::new(pool.clone()).await;
+
+    let forum_id_param = target.forum_id.to_string();
+    let response = post(&app, &setup, &moderator, "move", &[("forum_id", &forum_id_param)]).await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert_eq!(forum_id(&pool, &setup.thread).await, setup.forum.forum_id);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderators_may_not_split_into_blog_forums(pool: PgPool) {
+    let setup = setup(&pool).await;
+    let target = blog_forum(&pool).await;
+    TagBuilder::new().tag_name("css").slug("css").create(&pool).await;
+    let moderator = super::moderator(&pool).await;
     let app = App::new(pool.clone()).await;
 
     let response = split(&app, &setup, &moderator, target.forum_id).await;

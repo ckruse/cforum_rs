@@ -259,7 +259,7 @@ pub fn move_targets(action: &ModerateThreadAction) -> Vec<Arc<Forum>> {
         .ctx
         .moderated_forums
         .iter()
-        .filter(|forum| forum.forum_id != action.thread.forum_id)
+        .filter(|forum| forum.forum_id != action.thread.forum_id && forum.r#type == action.forum.r#type)
         .cloned()
         .collect()
 }

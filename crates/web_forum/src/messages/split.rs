@@ -70,6 +70,16 @@ impl SplitTpl {
     }
 }
 
+fn split_targets(target: &SplitTarget) -> Vec<Arc<Forum>> {
+    target
+        .ctx
+        .moderated_forums
+        .iter()
+        .filter(|forum| forum.r#type == target.forum.r#type)
+        .cloned()
+        .collect()
+}
+
 fn split_form(
     target: &SplitTarget,
     settings: &Options,
@@ -86,7 +96,7 @@ fn split_form(
         posting: PostingFormFields::new(settings, authorship, form_data, errors, unknown_tags, preview),
         action_url: target.action_url("split"),
         cancel_url: target.message_url(),
-        forums: ctx.moderated_forums.clone(),
+        forums: split_targets(target),
         ctx: ctx.clone(),
     }
 }
@@ -124,11 +134,9 @@ pub async fn split(
     let mut errors =
         update::validate(&input, message, &tags, &settings, create_tags, &mut *state.pool.acquire().await?).await?;
 
-    let to = match ctx
-        .moderated_forums
-        .iter()
+    let to = match split_targets(&target)
+        .into_iter()
         .find(|f| Some(f.forum_id) == data.forum_id)
-        .cloned()
     {
         Some(forum) if errors.is_empty() => forum,
         forum => {
