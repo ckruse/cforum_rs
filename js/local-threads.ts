@@ -1,6 +1,7 @@
 import { announce } from "./announce";
 import { createdAtOf, type ReadState } from "./guest/read";
 import { setWatched, watchedThreads, type Prefs, type Visit } from "./guest/store";
+import { suppressPreview } from "./utils";
 import { markNew } from "./live/markers";
 
 const THREAD = "article.cf-thread";
@@ -22,14 +23,19 @@ interface Notice {
   label: HTMLElement;
 }
 
-const icon = (sprite: string, name: string): SVGSVGElement => {
+const useIcon = (sprite: string, name: string, className: string): SVGUseElement => {
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("class", className);
+  use.setAttribute("href", `${sprite}#${name}`);
+  return use;
+};
+
+const icon = (sprite: string, name: string, preview?: string): SVGSVGElement => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("viewBox", "0 0 1792 1792");
-
-  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", `${sprite}#${name}`);
-  svg.append(use);
+  svg.append(useIcon(sprite, name, "state"));
+  if (preview) svg.append(useIcon(sprite, preview, "preview"));
 
   return svg;
 };
@@ -40,6 +46,7 @@ const iconButton = (
   label: string,
   action: string,
   describedBy: string | undefined,
+  preview?: string,
 ): HTMLButtonElement => {
   const button = document.createElement("button");
   button.type = "button";
@@ -52,8 +59,20 @@ const iconButton = (
   text.className = "visually-hidden";
   text.textContent = label;
 
-  button.append(icon(sprite, name), text);
+  button.append(icon(sprite, name, preview), text);
   return button;
+};
+
+const setToggleIcons = (
+  sprite: string,
+  button: HTMLButtonElement,
+  state: string,
+  preview: string,
+  title: string,
+): void => {
+  button.querySelector("use.state")?.setAttribute("href", `${sprite}#${state}`);
+  button.querySelector("use.preview")?.setAttribute("href", `${sprite}#${preview}`);
+  button.title = title;
 };
 
 const answersOf = (thread: Element): HTMLElement | null =>
@@ -73,9 +92,13 @@ const setClosed = (
 ): void => {
   thread.classList.toggle("closed", closed);
   button.setAttribute("aria-expanded", String(!closed));
-  button
-    .querySelector("use")
-    ?.setAttribute("href", `${sprite}#svg-folder-${closed ? "closed" : "open"}`);
+  setToggleIcons(
+    sprite,
+    button,
+    `svg-folder-${closed ? "closed" : "open"}`,
+    `svg-folder-${closed ? "open" : "closed"}`,
+    closed ? "Thread öffnen" : "Thread schließen",
+  );
 
   const link = rootHeader(thread)?.querySelector(".message-link");
   const status = link?.querySelector(`.${CLOSED_STATUS}`);
@@ -93,9 +116,13 @@ const setClosed = (
 const setWatchButton = (sprite: string, button: HTMLButtonElement, watched: boolean): void => {
   button.setAttribute("aria-pressed", String(watched));
   button.classList.toggle("is-set", watched);
-  button
-    .querySelector("use")
-    ?.setAttribute("href", `${sprite}#svg-${watched ? "unsubscribe" : "subscribe"}`);
+  setToggleIcons(
+    sprite,
+    button,
+    `svg-${watched ? "subscribe" : "unsubscribe"}`,
+    `svg-${watched ? "unsubscribe" : "subscribe"}`,
+    watched ? "Nicht mehr merken" : "Thread merken",
+  );
 };
 
 const showUnread = (header: HTMLElement, unread: number): void => {
@@ -259,14 +286,28 @@ export const setupLocalThreads = (
     const icons = document.createElement("span");
     icons.className = "thread-icons";
 
-    const watch = iconButton(sprite, "svg-subscribe", "Thread merken", "watch", subject);
+    const watch = iconButton(
+      sprite,
+      "svg-unsubscribe",
+      "Thread merken",
+      "watch",
+      subject,
+      "svg-subscribe",
+    );
     setWatchButton(sprite, watch, watched);
     icons.append(watch);
 
     const answers = answersOf(thread);
 
     if (answers) {
-      const toggle = iconButton(sprite, "svg-folder-open", "Antworten anzeigen", "toggle", subject);
+      const toggle = iconButton(
+        sprite,
+        "svg-folder-open",
+        "Antworten anzeigen",
+        "toggle",
+        subject,
+        "svg-folder-closed",
+      );
       const state = store.getItem(`${thread.id}${OPEN_CLOSE_SUFFIX}`);
       answers.id ||= `${thread.id}-answers`;
       toggle.setAttribute("aria-controls", answers.id);
@@ -336,9 +377,11 @@ export const setupLocalThreads = (
     switch (button.dataset.localAction) {
       case "toggle":
         toggleThread(thread, button);
+        suppressPreview(button);
         break;
       case "watch":
         toggleWatch(thread, button);
+        suppressPreview(button);
         break;
       default:
         hideThread(thread);

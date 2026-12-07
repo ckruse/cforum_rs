@@ -220,4 +220,17 @@ export const setupModerationDialog = (): void => {
 
     void load(trigger);
   });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== " " || event.defaultPrevented) return;
+
+    const trigger =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>(moderationDialogSelector)
+        : null;
+    if (trigger?.getAttribute("role") !== "button") return;
+
+    event.preventDefault();
+    trigger.click();
+  });
 };

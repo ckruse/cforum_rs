@@ -75,6 +75,8 @@ async fn lists_only_messages_subscribed_by_the_user(pool: PgPool) {
     let base = "http://localhost:4001/subscribing/2024/nov/17/subscribed";
 
     assert!(body.contains(&format!("action=\"{base}/{}/unsubscribe\"", thread.message_id)));
+    assert!(body.contains(r#"title="Abonnement beenden" aria-pressed="true""#));
+    assert!(body.contains(r#"#svg-subscribe"></use><use class="preview""#));
     assert!(!body.contains(&format!("{base}/{}", unsubscribed.message_id)));
     assert!(!body.contains(&format!("{base}/{}", subscribed_by_other.message_id)));
     assert!(body.contains("<input type=\"hidden\" name=\"return_to\" value=\"http://localhost:4001/subscriptions\">"));

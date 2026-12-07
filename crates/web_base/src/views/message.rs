@@ -100,6 +100,7 @@ pub struct Control {
     pub inline_answer: bool,
     pub primary: bool,
     pub active: bool,
+    pub pressed: Option<bool>,
 }
 
 impl Control {
@@ -112,6 +113,7 @@ impl Control {
             inline_answer: false,
             primary: false,
             active: false,
+            pressed: None,
         }
     }
 
@@ -124,11 +126,13 @@ impl Control {
             inline_answer: false,
             primary: false,
             active: false,
+            pressed: None,
         }
     }
 
-    fn active(mut self) -> Self {
-        self.active = true;
+    fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self.active = pressed;
         self
     }
 
@@ -595,21 +599,25 @@ impl<'a> PostingBuilder<'a> {
             actions.push(Control::post("markiere Beitrag als ungelesen", self.message_action(message, "unread")));
         }
 
-        if message.is_interesting {
-            actions.push(
-                Control::post("Interessant-Markierung entfernen", self.message_action(message, "boring")).active(),
-            );
+        let action = if message.is_interesting {
+            "boring"
         } else {
-            actions
-                .push(Control::post("Beitrag als interessant markieren", self.message_action(message, "interesting")));
-        }
+            "interesting"
+        };
+        actions.push(
+            Control::post("Beitrag als interessant markieren", self.message_action(message, action))
+                .pressed(message.is_interesting),
+        );
 
         if !self.thread.archived && !self.parent_subscribed(message) {
-            if message.is_subscribed {
-                actions.push(Control::post("Baum deabonnieren", self.message_action(message, "unsubscribe")).active());
+            let action = if message.is_subscribed {
+                "unsubscribe"
             } else {
-                actions.push(Control::post("Baum abonnieren", self.message_action(message, "subscribe")));
-            }
+                "subscribe"
+            };
+            actions.push(
+                Control::post("Baum abonnieren", self.message_action(message, action)).pressed(message.is_subscribed),
+            );
         }
 
         actions
@@ -672,21 +680,16 @@ impl<'a> PostingBuilder<'a> {
 
         if message.parent_id.is_none() && !self.reduced_controls {
             if !archived {
-                if self.thread.sticky {
-                    actions.push(Control::post("Thread lösen", self.thread_action("unsticky")));
-                } else {
-                    actions.push(Control::post("Thread anpinnen", self.thread_action("sticky")));
-                }
+                let action = if self.thread.sticky { "unsticky" } else { "sticky" };
+                actions.push(Control::post("Thread anpinnen", self.thread_action(action)).pressed(self.thread.sticky));
             }
 
             actions.push(Control::link("Thread verschieben", self.thread_action("move")));
 
             if !archived {
-                if self.thread.flags.no_archive {
-                    actions.push(Control::post("Thread archivieren", self.thread_action("do-archive")));
-                } else {
-                    actions.push(Control::post("Thread nicht archivieren", self.thread_action("no-archive")));
-                }
+                let no_archive = self.thread.flags.no_archive;
+                let action = if no_archive { "do-archive" } else { "no-archive" };
+                actions.push(Control::post("Thread nicht archivieren", self.thread_action(action)).pressed(no_archive));
             }
         }
 
@@ -704,14 +707,15 @@ impl<'a> PostingBuilder<'a> {
 
         if message.flags.no_answer() {
             actions.push(
-                Control::post("antworten auf diesen Beitrag erlauben", self.message_action(message, "answer"))
+                Control::post("Antworten auf diesen Beitrag verbieten", self.message_action(message, "answer"))
+                    .pressed(true)
                     .confirmed(),
             );
         } else {
-            actions.push(Control::link(
-                "antworten auf diesen Beitrag verbieten",
-                self.message_action(message, "no-answer"),
-            ));
+            actions.push(
+                Control::link("Antworten auf diesen Beitrag verbieten", self.message_action(message, "no-answer"))
+                    .pressed(false),
+            );
         }
 
         if message.parent_id.is_some() && !self.reduced_controls {

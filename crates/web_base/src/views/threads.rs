@@ -45,13 +45,42 @@ pub struct Params {
     pub unread: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToggleState {
+    Pressed(bool),
+    Expanded(bool),
+}
+
+impl ToggleState {
+    pub fn is_on(self) -> bool {
+        match self {
+            Self::Pressed(on) | Self::Expanded(on) => on,
+        }
+    }
+
+    pub fn aria_attr(self) -> &'static str {
+        match self {
+            Self::Pressed(_) => "aria-pressed",
+            Self::Expanded(_) => "aria-expanded",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
     pub url: String,
     pub label: &'static str,
+    pub title: &'static str,
     pub icon: &'static str,
+    pub preview_icon: Option<&'static str>,
+    pub state: Option<ToggleState>,
     pub get: bool,
     pub active: bool,
+}
+
+struct Side {
+    icon: &'static str,
+    title: &'static str,
 }
 
 impl Action {
@@ -59,7 +88,10 @@ impl Action {
         Self {
             url,
             label,
+            title: label,
             icon,
+            preview_icon: None,
+            state: None,
             get: false,
             active: false,
         }
@@ -67,16 +99,28 @@ impl Action {
 
     fn get(url: String, label: &'static str, icon: &'static str) -> Self {
         Self {
-            url,
-            label,
-            icon,
             get: true,
-            active: false,
+            ..Self::post(url, label, icon)
         }
     }
 
-    fn active(mut self) -> Self {
-        self.active = true;
+    fn toggle(url: String, label: &'static str, state: ToggleState, on: Side, off: Side) -> Self {
+        let (current, other) = if state.is_on() { (on, off) } else { (off, on) };
+
+        Self {
+            url,
+            label,
+            title: current.title,
+            icon: current.icon,
+            preview_icon: Some(other.icon),
+            state: Some(state),
+            get: false,
+            active: state.is_on() && matches!(state, ToggleState::Pressed(_)),
+        }
+    }
+
+    fn with_get(mut self) -> Self {
+        self.get = true;
         self
     }
 }
@@ -456,18 +500,20 @@ pub fn thread_actions(
 ) -> Vec<Action> {
     let mut actions = Vec::with_capacity(3);
 
-    match toggle {
-        Some(true) => actions.push(Action::post(
-            paths::thread_action_url(config, flags, forum, thread, "close"),
-            "Thread schließen",
-            "svg-folder-open",
-        )),
-        Some(false) => actions.push(Action::post(
-            paths::thread_action_url(config, flags, forum, thread, "open"),
-            "Thread öffnen",
-            "svg-folder-closed",
-        )),
-        None => {}
+    if let Some(open) = toggle {
+        actions.push(Action::toggle(
+            paths::thread_action_url(config, flags, forum, thread, if open { "close" } else { "open" }),
+            "Antworten anzeigen",
+            ToggleState::Expanded(open),
+            Side {
+                icon: "svg-folder-open",
+                title: "Thread schließen",
+            },
+            Side {
+                icon: "svg-folder-closed",
+                title: "Thread öffnen",
+            },
+        ));
     }
 
     actions.push(if thread.is_invisible {
@@ -500,35 +546,43 @@ pub fn admin_thread_actions(config: &Config, flags: &UrlFlags, forum: Option<&Fo
     }
 
     vec![
-        if thread.sticky {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "unsticky"),
-                "Dieser Thread ist zur Zeit angepinnt. Löse ihn.",
-                "svg-sticky",
-            )
-            .active()
-        } else {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "sticky"),
-                "Dieser Thread ist zur Zeit nicht angepinnt. Pinne ihn an.",
-                "svg-sticky",
-            )
-        },
+        Action::toggle(
+            paths::thread_action_url(config, flags, forum, thread, if thread.sticky { "unsticky" } else { "sticky" }),
+            "Thread angepinnt",
+            ToggleState::Pressed(thread.sticky),
+            Side {
+                icon: "svg-sticky",
+                title: "Thread lösen",
+            },
+            Side {
+                icon: "svg-unsticky",
+                title: "Thread anpinnen",
+            },
+        ),
         move_action,
-        if thread.flags.no_archive {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "do-archive"),
-                "Dieser Thread wird zur Zeit nicht archiviert. Archivierung wieder einschalten.",
-                "svg-do-archive",
-            )
-            .active()
-        } else {
-            Action::post(
-                paths::thread_action_url(config, flags, forum, thread, "no-archive"),
-                "Dieser Thread wird zur Zeit archiviert. Archivierung ausschalten.",
-                "svg-no-archive",
-            )
-        },
+        Action::toggle(
+            paths::thread_action_url(
+                config,
+                flags,
+                forum,
+                thread,
+                if thread.flags.no_archive {
+                    "do-archive"
+                } else {
+                    "no-archive"
+                },
+            ),
+            "Thread nicht archivieren",
+            ToggleState::Pressed(thread.flags.no_archive),
+            Side {
+                icon: "svg-no-archive",
+                title: "Archivierung wieder einschalten",
+            },
+            Side {
+                icon: "svg-do-archive",
+                title: "Archivierung ausschalten",
+            },
+        ),
     ]
 }
 
@@ -540,36 +594,56 @@ pub fn message_actions(
     message: &Message,
     parent_subscribed: bool,
 ) -> Vec<Action> {
-    let mut actions = vec![if message.is_interesting {
-        Action::post(
-            paths::message_action_url(config, flags, forum, thread, message.message_id, "boring"),
-            "Nicht mehr interessant",
-            "svg-mark-boring",
-        )
-        .active()
-    } else {
-        Action::post(
-            paths::message_action_url(config, flags, forum, thread, message.message_id, "interesting"),
-            "Interessant markieren",
-            "svg-mark-interesting",
-        )
-    }];
+    let mut actions = vec![Action::toggle(
+        paths::message_action_url(
+            config,
+            flags,
+            forum,
+            thread,
+            message.message_id,
+            if message.is_interesting {
+                "boring"
+            } else {
+                "interesting"
+            },
+        ),
+        "Interessant",
+        ToggleState::Pressed(message.is_interesting),
+        Side {
+            icon: "svg-mark-interesting",
+            title: "Nicht mehr interessant",
+        },
+        Side {
+            icon: "svg-mark-boring",
+            title: "Interessant markieren",
+        },
+    )];
 
     if !thread.archived && !parent_subscribed {
-        actions.push(if message.is_subscribed {
-            Action::post(
-                paths::message_action_url(config, flags, forum, thread, message.message_id, "unsubscribe"),
-                "Abonnement beenden",
-                "svg-unsubscribe",
-            )
-            .active()
-        } else {
-            Action::post(
-                paths::message_action_url(config, flags, forum, thread, message.message_id, "subscribe"),
-                "Abonnieren",
-                "svg-subscribe",
-            )
-        });
+        actions.push(Action::toggle(
+            paths::message_action_url(
+                config,
+                flags,
+                forum,
+                thread,
+                message.message_id,
+                if message.is_subscribed {
+                    "unsubscribe"
+                } else {
+                    "subscribe"
+                },
+            ),
+            "Abonniert",
+            ToggleState::Pressed(message.is_subscribed),
+            Side {
+                icon: "svg-subscribe",
+                title: "Abonnement beenden",
+            },
+            Side {
+                icon: "svg-unsubscribe",
+                title: "Abonnieren",
+            },
+        ));
     }
 
     actions
@@ -602,18 +676,31 @@ pub fn admin_message_actions(
         return actions;
     }
 
-    actions.push(if message.flags.no_answer() {
-        Action::post(
-            paths::message_action_url(config, flags, forum, thread, message.message_id, "answer"),
-            "antworten auf diesen Beitrag erlauben",
-            "no-answer",
-        )
+    let no_answer = message.flags.no_answer();
+    let answer_toggle = Action::toggle(
+        paths::message_action_url(
+            config,
+            flags,
+            forum,
+            thread,
+            message.message_id,
+            if no_answer { "answer" } else { "no-answer" },
+        ),
+        "Antworten gesperrt",
+        ToggleState::Pressed(no_answer),
+        Side {
+            icon: "no-answer",
+            title: "Antworten auf diesen Beitrag erlauben",
+        },
+        Side {
+            icon: "do-answer",
+            title: "Antworten auf diesen Beitrag verbieten",
+        },
+    );
+    actions.push(if no_answer {
+        answer_toggle
     } else {
-        Action::get(
-            paths::message_action_url(config, flags, forum, thread, message.message_id, "no-answer"),
-            "antworten auf diesen Beitrag verbieten",
-            "do-answer",
-        )
+        answer_toggle.with_get()
     });
 
     if message.parent_id.is_some() {

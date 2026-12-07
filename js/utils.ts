@@ -192,3 +192,16 @@ export const storage = (): Storage | undefined => {
     return undefined;
   }
 };
+
+export const suppressPreview = (control: Element | null | undefined): void => {
+  if (!(control instanceof HTMLElement)) return;
+
+  control.dataset.noPreview = "";
+  control.addEventListener(
+    "pointerleave",
+    () => {
+      delete control.dataset.noPreview;
+    },
+    { once: true },
+  );
+};

@@ -283,3 +283,85 @@ fn action_urls_carry_url_flags() {
     let actions = message_actions(&config, &flags, None, &thread, &message(None, None, 0, 0), false);
     assert_eq!("http://localhost:4001/all/2026/jan/01/foo/1/interesting?srt=yes", actions[0].url);
 }
+
+fn icons(actions: &[Action]) -> Vec<(&'static str, Option<&'static str>)> {
+    actions.iter().map(|a| (a.icon, a.preview_icon)).collect()
+}
+
+#[test]
+fn toggles_show_state_and_preview_the_target_state() {
+    let config = cf_fixtures::config();
+    let thread_ = thread(false, false);
+
+    let open = thread_actions(&config, &UrlFlags::default(), None, &thread_, Some(true));
+    assert_eq!(("svg-folder-open", Some("svg-folder-closed")), icons(&open)[0]);
+    assert_eq!(Some(ToggleState::Expanded(true)), open[0].state);
+    assert_eq!("Antworten anzeigen", open[0].label);
+    assert_eq!("Thread schließen", open[0].title);
+    assert!(!open[0].active);
+
+    let closed = thread_actions(&config, &UrlFlags::default(), None, &thread_, Some(false));
+    assert_eq!(("svg-folder-closed", Some("svg-folder-open")), icons(&closed)[0]);
+    assert_eq!(Some(ToggleState::Expanded(false)), closed[0].state);
+    assert_eq!("Thread öffnen", closed[0].title);
+
+    assert_eq!(None, open[1].state);
+    assert_eq!(None, open[1].preview_icon);
+    assert_eq!(open[1].label, open[1].title);
+
+    let mut msg = message(None, None, 0, 0);
+    let actions = message_actions(&config, &UrlFlags::default(), None, &thread_, &msg, false);
+    assert_eq!(
+        vec![
+            ("svg-mark-boring", Some("svg-mark-interesting")),
+            ("svg-unsubscribe", Some("svg-subscribe")),
+        ],
+        icons(&actions)
+    );
+    assert_eq!(vec!["Interessant", "Abonniert"], actions.iter().map(|a| a.label).collect::<Vec<_>>());
+    assert_eq!(Some(ToggleState::Pressed(false)), actions[1].state);
+    assert_eq!("Abonnieren", actions[1].title);
+
+    msg.is_interesting = true;
+    msg.is_subscribed = true;
+    let actions = message_actions(&config, &UrlFlags::default(), None, &thread_, &msg, false);
+    assert_eq!(
+        vec![
+            ("svg-mark-interesting", Some("svg-mark-boring")),
+            ("svg-subscribe", Some("svg-unsubscribe")),
+        ],
+        icons(&actions)
+    );
+    assert_eq!(Some(ToggleState::Pressed(true)), actions[1].state);
+    assert_eq!("Abonnement beenden", actions[1].title);
+    assert!(actions.iter().all(|a| a.active));
+}
+
+#[test]
+fn admin_toggles_show_state() {
+    let config = cf_fixtures::config();
+
+    let actions = admin_thread_actions(&config, &UrlFlags::default(), None, &thread(false, false));
+    assert_eq!(("svg-unsticky", Some("svg-sticky")), icons(&actions)[0]);
+    assert_eq!(("svg-do-archive", Some("svg-no-archive")), icons(&actions)[2]);
+    assert_eq!(Some(ToggleState::Pressed(false)), actions[0].state);
+    assert_eq!(None, actions[1].state);
+
+    let actions = admin_thread_actions(&config, &UrlFlags::default(), None, &thread(true, true));
+    assert_eq!(("svg-sticky", Some("svg-unsticky")), icons(&actions)[0]);
+    assert_eq!(("svg-no-archive", Some("svg-do-archive")), icons(&actions)[2]);
+    assert_eq!("Thread lösen", actions[0].title);
+
+    let thread_ = thread(false, false);
+    let mut msg = message(None, None, 0, 0);
+    let actions = admin_message_actions(&config, &UrlFlags::default(), None, &thread_, &msg);
+    assert_eq!(("do-answer", Some("no-answer")), icons(&actions)[1]);
+    assert_eq!(Some(ToggleState::Pressed(false)), actions[1].state);
+    assert!(actions[1].get);
+
+    msg.flags.no_answer = true;
+    let actions = admin_message_actions(&config, &UrlFlags::default(), None, &thread_, &msg);
+    assert_eq!(("no-answer", Some("do-answer")), icons(&actions)[1]);
+    assert_eq!(Some(ToggleState::Pressed(true)), actions[1].state);
+    assert!(!actions[1].get);
+}

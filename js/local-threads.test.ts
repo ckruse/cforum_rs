@@ -41,6 +41,9 @@ const setup = (prefs: Partial<Prefs> = {}, previous = Date.now()): void => {
   });
 };
 
+const icons = (b: HTMLElement): (string | null | undefined)[] =>
+  ["state", "preview"].map((c) => b.querySelector(`use.${c}`)?.getAttribute("href"));
+
 describe("setupLocalThreads", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -91,6 +94,42 @@ describe("setupLocalThreads", () => {
 
     button(1, "watch").click();
     expect(watchedThreads(localStorage).has("1")).toBe(false);
+  });
+
+  it("shows the state, previews the other state and suppresses the preview after a click", () => {
+    setup();
+
+    const watch = button(1, "watch");
+    expect(icons(watch)).toEqual([
+      "/images/icons.svg#svg-unsubscribe",
+      "/images/icons.svg#svg-subscribe",
+    ]);
+    expect(watch.title).toBe("Thread merken");
+
+    watch.click();
+    expect(icons(watch)).toEqual([
+      "/images/icons.svg#svg-subscribe",
+      "/images/icons.svg#svg-unsubscribe",
+    ]);
+    expect(watch.title).toBe("Nicht mehr merken");
+    expect(watch.hasAttribute("data-no-preview")).toBe(true);
+
+    watch.dispatchEvent(new Event("pointerleave"));
+    expect(watch.hasAttribute("data-no-preview")).toBe(false);
+
+    const toggle = button(1, "toggle");
+    expect(icons(toggle)).toEqual([
+      "/images/icons.svg#svg-folder-open",
+      "/images/icons.svg#svg-folder-closed",
+    ]);
+    expect(toggle.title).toBe("Thread schließen");
+
+    toggle.click();
+    expect(icons(toggle)).toEqual([
+      "/images/icons.svg#svg-folder-closed",
+      "/images/icons.svg#svg-folder-open",
+    ]);
+    expect(toggle.title).toBe("Thread öffnen");
   });
 
   it("hides a thread, shows the notice and moves focus", () => {

@@ -65,7 +65,7 @@
     display: inline;
   }
 
-  button.vote-button:is(:hover, :focus-visible) {
+  button.vote-button:focus-visible:not([data-no-preview]) {
     .inactive {
       display: none;
     }
@@ -81,6 +81,28 @@
 
       .active {
         display: none;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    button.vote-button:hover:not([data-no-preview]) {
+      .inactive {
+        display: none;
+      }
+
+      .active {
+        display: inline;
+      }
+
+      &[aria-pressed="true"] {
+        .inactive {
+          display: inline;
+        }
+
+        .active {
+          display: none;
+        }
       }
     }
   }

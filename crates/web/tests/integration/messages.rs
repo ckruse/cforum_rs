@@ -694,7 +694,11 @@ async fn admins_get_admin_view_and_admin_actions(pool: PgPool) {
     let body = get_body(&app, &format!("{path}&view_all=yes"), Some(&admin)).await;
     assert!(body.contains("Administrator-Ansicht deaktivieren"));
     assert!(body.contains("diesen Beitrag löschen"));
-    assert!(body.contains("Thread anpinnen"));
+    assert!(body.contains(&format!(
+        r#"aria-pressed="false" aria-describedby="m{}-title">Thread anpinnen</button>"#,
+        thread.message_id
+    )));
+    assert!(body.contains(r#"rel="nofollow" role="button" aria-pressed="false""#));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

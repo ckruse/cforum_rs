@@ -93,6 +93,9 @@ describe("thread actions", () => {
     );
     expect(document.getElementById("m1")!.classList.contains("visited")).toBe(true);
     expect(document.activeElement?.getAttribute("title")).toBe("Thread gelesen markieren");
+    expect(document.activeElement?.hasAttribute("data-no-preview")).toBe(true);
+    document.activeElement?.dispatchEvent(new Event("pointerleave"));
+    expect(document.activeElement?.hasAttribute("data-no-preview")).toBe(false);
     expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
     expect(await announced()).toBe("Der Thread wurde erfolgreich als gelesen markiert.");
   });

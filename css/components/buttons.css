@@ -107,6 +107,32 @@
   &:focus-visible {
     border-color: currentColor;
   }
+
+  & .preview {
+    display: none;
+  }
+
+  &:focus-visible:not([data-no-preview]):has(.preview) {
+    .state {
+      display: none;
+    }
+
+    .preview {
+      display: inline;
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover:not([data-no-preview]):has(.preview) {
+      .state {
+        display: none;
+      }
+
+      .preview {
+        display: inline;
+      }
+    }
+  }
 }
 
 .icon-button[data-busy],

@@ -1,6 +1,6 @@
 import { syncPostings, syncTree } from "./posting-sync";
 import { fetchThreadEntry } from "./thread-entry";
-import { getDocument, pageUrl } from "./utils";
+import { getDocument, pageUrl, suppressPreview } from "./utils";
 
 const HEADER_CONTROLS = ":is(.thread-icons, .message-icons) :is(button, a[href])";
 const FOOTER_GROUPS = ":is(.controls, .admin-links)";
@@ -18,7 +18,9 @@ const focusHeaderControl = (headerId: string, index: number): void => {
   const controls = document
     .getElementById(headerId)
     ?.querySelectorAll<HTMLElement>(HEADER_CONTROLS);
-  controls?.[index]?.focus();
+  const control = controls?.[index];
+  suppressPreview(control);
+  control?.focus();
 };
 
 const removeThread = (thread: HTMLElement): void => {

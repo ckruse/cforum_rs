@@ -170,6 +170,31 @@ describe("moderation dialog", () => {
     expect(document.activeElement).toBe(dialog.querySelector("#reason-spam"));
   });
 
+  it("opens the dialog with Space on toggle links with role button", async () => {
+    document.body.innerHTML = page(liveList(thread(false)));
+    const link = document.querySelector<HTMLAnchorElement>('#m1 a[title="antworten verbieten"]')!;
+    link.setAttribute("role", "button");
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(confirmPage()));
+
+    const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(fetch).toHaveBeenCalledWith(`${THREAD}/1/no-answer`, expect.anything());
+    expect(document.querySelector<HTMLDialogElement>("dialog.cf-moderation-dialog")?.open).toBe(
+      true,
+    );
+  });
+
+  it("leaves Space alone on plain links", () => {
+    document.body.innerHTML = page(liveList(thread(false)));
+    const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    trigger().dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it("follows the link when the form cannot be loaded", async () => {
     document.body.innerHTML = page(liveList(thread(false)));
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 500 }));
