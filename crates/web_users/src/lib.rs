@@ -74,6 +74,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
                 .route("/{id}", get(users::show))
                 .route("/{id}/delete", get(users::deletion::confirm).post(users::deletion::delete.layer(delete_limit)))
                 .route("/{id}/edit", get(users::profile::edit).post(users::profile::update))
+                .route("/{id}/email-change/discard", post(users::profile::discard_email_change))
                 .route("/{id}/export", get(users::export::show).post(users::export::create.layer(export_limit)))
                 .route("/{id}/export/download", get(users::export::download))
                 .route(

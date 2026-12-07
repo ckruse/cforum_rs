@@ -17,6 +17,7 @@
  */
 
 mod email_change_mailer_job;
+mod email_change_notice_mailer_job;
 mod inactivity_notification_error_mailer_job;
 mod inactivity_notification_job;
 mod inactivity_notification_mailer_job;
@@ -25,6 +26,7 @@ mod reset_password_mailer_job;
 mod user_confirmation_mailer_job;
 
 pub use email_change_mailer_job::EmailChangeMailerJob;
+pub use email_change_notice_mailer_job::EmailChangeNoticeMailerJob;
 pub use inactivity_notification_error_mailer_job::InactivityNotificationErrorMailerJob;
 pub use inactivity_notification_job::InactivityNotificationJob;
 pub use inactivity_notification_mailer_job::InactivityNotificationMailerJob;

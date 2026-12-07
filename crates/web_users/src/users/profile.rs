@@ -39,7 +39,7 @@ use crate::middlewares::context::Ctx;
 use crate::push::PushSettings;
 use crate::thread_queries::visibility;
 use crate::views::users as views;
-use crate::{paths, robots};
+use crate::{helpers, paths, robots};
 
 const PERSONAL_KEYS: [&str; 7] = [
     "email",
@@ -99,14 +99,9 @@ impl EditTpl {
         self.sections.shows(name)
     }
 
-    fn email_help(&self) -> String {
-        let help = "Wird nicht veröffentlicht. Eine neue Adresse muss über einen Link per Mail bestätigt werden. Ein \
-                    neuer Bestätigungslink kann höchstens alle 10 Minuten verschickt werden.";
-
-        match &self.user.unconfirmed_email {
-            Some(pending) => format!("{help} Die Adresse {pending} wartet noch auf ihre Bestätigung."),
-            None => help.to_owned(),
-        }
+    fn email_help(&self) -> &'static str {
+        "Wird nicht veröffentlicht. Eine neue Adresse muss über einen Link per Mail bestätigt werden. Ein neuer \
+         Bestätigungslink kann höchstens alle 10 Minuten verschickt werden."
     }
 }
 
@@ -187,6 +182,7 @@ pub async fn update(
     let data = ProfileData {
         username: values.get("username").cloned().unwrap_or_default(),
         email: values.get("user_email").cloned().unwrap_or_default(),
+        password: values.get("current_password").cloned().unwrap_or_default(),
         settings: values
             .iter()
             .filter(|(key, _)| sections.shows(key))
@@ -217,16 +213,45 @@ pub async fn update(
             session.insert("flash", "Das Profil wurde gespeichert.").await?;
         }
 
-        ProfileUpdate::EmailChanged => {
-            session
-                .insert(
-                    "flash",
-                    "Das Profil wurde gespeichert. Die neue E-Mail-Adresse wird übernommen, sobald sie über den Link \
-                     in der Mail bestätigt wurde.",
-                )
-                .await?;
+        ProfileUpdate::EmailChanged { mail_at } => {
+            let flash = match mail_at {
+                Some(at) => format!(
+                    "Das Profil wurde gespeichert. Die Mail mit dem Bestätigungslink für die neue E-Mail-Adresse wird \
+                     ab {} Uhr verschickt.",
+                    helpers::format_date(&at, Some("%H:%M"))
+                ),
+
+                None => "Das Profil wurde gespeichert. Die neue E-Mail-Adresse wird übernommen, sobald sie über den \
+                         Link in der Mail bestätigt wurde."
+                    .to_owned(),
+            };
+
+            session.insert("flash", flash).await?;
         }
     }
+
+    Ok(Redirect::to(&paths::edit_user_url(&ctx, user.user_id)).into_response())
+}
+
+#[debug_handler]
+pub async fn discard_email_change(
+    State(state): State<AppState>,
+    session: Session,
+    ctx: Ctx,
+    Path(user_id): Path<i64>,
+) -> Result<Response, WebError> {
+    let (user, _) = editable_user(&state, &ctx, user_id).await?;
+    let editor_id = ctx.user_id().ok_or(WebError::Forbidden)?;
+    let mut conn = state.pool.acquire().await?;
+
+    accounts::discard_email_change(user.user_id, editor_id, &mut conn)
+        .await?
+        .apply(&state)
+        .await;
+
+    session
+        .insert("flash", "Die Änderung der E-Mail-Adresse wurde verworfen.")
+        .await?;
 
     Ok(Redirect::to(&paths::edit_user_url(&ctx, user.user_id)).into_response())
 }

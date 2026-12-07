@@ -628,6 +628,10 @@ pub fn delete_user_avatar_url(config: &Config, user_id: i64) -> String {
     user_sub_url(config, user_id, "avatar/delete")
 }
 
+pub fn discard_email_change_url(config: &Config, user_id: i64) -> String {
+    user_sub_url(config, user_id, "email-change/discard")
+}
+
 pub fn confirm_email_url(config: &Config, token: &str) -> String {
     let mut url = root_url_internal(config, 26 + token.len());
     url.push_str("users/confirm-email?token=");

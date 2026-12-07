@@ -1,0 +1,15 @@
+{% extends "layout/mail.html.j2" %}
+
+{% block body %}
+<p>Hallo {{ username }}!</p>
+
+<p>Für Ihr Benutzerkonto wurde die neue E-Mail-Adresse {{ new_email }} angegeben. Sie wird erst übernommen, wenn sie über den Link in einer Mail an diese Adresse bestätigt wurde.</p>
+
+<p>Wenn Sie die Änderung nicht veranlasst haben, ändern Sie bitte Ihr Passwort und verwerfen Sie die Änderung in Ihrem Profil:</p>
+
+<p><a href="{{ url }}">{{ url }}</a></p>
+
+<p>Freundliche Grüße,<br>
+  SELFHTML
+</p>
+{% endblock %}

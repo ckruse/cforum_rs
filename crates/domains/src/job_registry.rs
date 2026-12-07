@@ -31,6 +31,7 @@ pub async fn start_jobs(state: &AppState) -> Result<WorkerHandle, JobError> {
         .register::<crate::accounts::ResendUserConfirmationMailerJob>()
         .register::<crate::accounts::ResetPasswordMailerJob>()
         .register::<crate::accounts::EmailChangeMailerJob>()
+        .register::<crate::accounts::EmailChangeNoticeMailerJob>()
         .register::<crate::accounts::InactivityNotificationMailerJob>()
         .register::<crate::accounts::InactivityNotificationErrorMailerJob>()
         .register::<crate::messages::jobs::NotifyNewThreadJob>()

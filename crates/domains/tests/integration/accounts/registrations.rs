@@ -281,6 +281,36 @@ async fn email_change_token_is_rate_limited_for_ten_minutes(db: PgPool) {
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn changing_email_again_invalidates_pending_token(db: PgPool) {
     let user = UserBuilder::new()
+        .password("secret123")
+        .unconfirmed_email("first@example.org")
+        .create(&db)
+        .await;
+    let token = accounts::create_email_change_token(user.user_id, &db)
+        .await
+        .unwrap()
+        .unwrap();
+    let user = accounts::get_active_user(user.user_id, &db).await.unwrap().unwrap();
+
+    let data = ProfileData {
+        username: user.username.clone(),
+        email: "second@example.org".to_owned(),
+        password: "secret123".to_owned(),
+        settings: HashMap::new(),
+    };
+
+    let mut conn = db.acquire().await.unwrap();
+    let (update, _) = accounts::update_profile(&user, &data, &Options::default(), user.user_id, &mut conn)
+        .await
+        .unwrap();
+    assert!(matches!(update, ProfileUpdate::EmailChanged { mail_at: Some(_) }));
+
+    let (confirmation, _) = accounts::confirm_email_change(&token, &mut conn).await.unwrap();
+    assert!(matches!(confirmation, EmailConfirmation::Invalid));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn discarding_email_change_invalidates_pending_token(db: PgPool) {
+    let user = UserBuilder::new()
         .unconfirmed_email("first@example.org")
         .create(&db)
         .await;
@@ -289,17 +319,13 @@ async fn changing_email_again_invalidates_pending_token(db: PgPool) {
         .unwrap()
         .unwrap();
 
-    let data = ProfileData {
-        username: user.username.clone(),
-        email: "second@example.org".to_owned(),
-        settings: HashMap::new(),
-    };
-
     let mut conn = db.acquire().await.unwrap();
-    let (update, _) = accounts::update_profile(&user, &data, &Options::default(), user.user_id, &mut conn)
+    let _effects = accounts::discard_email_change(user.user_id, user.user_id, &mut conn)
         .await
         .unwrap();
-    assert_eq!(ProfileUpdate::EmailChanged, update);
+
+    let discarded = accounts::get_active_user(user.user_id, &db).await.unwrap().unwrap();
+    assert_eq!(None, discarded.unconfirmed_email);
 
     let (confirmation, _) = accounts::confirm_email_change(&token, &mut conn).await.unwrap();
     assert!(matches!(confirmation, EmailConfirmation::Invalid));

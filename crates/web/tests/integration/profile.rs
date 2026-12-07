@@ -18,7 +18,7 @@
 
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
-use cf_domains::accounts::{self, EmailChangeMailerJob, User};
+use cf_domains::accounts::{self, EmailChangeMailerJob, EmailChangeNoticeMailerJob, User};
 use cf_domains::groups::AccessLevel;
 use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
@@ -163,11 +163,22 @@ async fn mastodon_accounts_are_validated(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
-    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    let user = UserBuilder::new()
+        .email("han@example.org")
+        .password("secret123")
+        .create(&pool)
+        .await;
     let app = App::new(pool.clone()).await;
 
-    let response =
-        update(&app, &user, &user, &[("username", &user.username), ("user_email", "solo@example.org")]).await;
+    let form = [("username", user.username.as_str()), ("user_email", "solo@example.org")];
+
+    let response = update(&app, &user, &user, &[form.as_slice(), &[("current_password", "wrong")]].concat()).await;
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+
+    let unchanged = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
+    assert_eq!(None, unchanged.unconfirmed_email);
+
+    let response = update(&app, &user, &user, &[form.as_slice(), &[("current_password", "secret123")]].concat()).await;
     assert_eq!(StatusCode::SEE_OTHER, response.status());
 
     let pending = accounts::get_active_user(user.user_id, &pool).await.unwrap().unwrap();
@@ -179,8 +190,19 @@ async fn email_changes_take_effect_after_confirmation(pool: PgPool) {
         .await
         .expect("mail should be sent");
 
+    EmailChangeNoticeMailerJob {
+        user_id: user.user_id,
+        email: "han@example.org".to_owned(),
+        new_email: "solo@example.org".to_owned(),
+    }
+    .execute(app.state.clone(), &cf_fixtures::job_model::<EmailChangeNoticeMailerJob>())
+    .await
+    .expect("notice should be sent");
+
     let sent = app.state.outbox.sent();
     assert_eq!("solo@example.org", sent[0].to_email);
+    assert_eq!("han@example.org", sent[1].to_email);
+    assert!(sent[1].text.contains("s…@example.org"));
 
     let token = sent[0]
         .text

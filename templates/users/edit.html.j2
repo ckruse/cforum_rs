@@ -66,6 +66,15 @@
 
       {{ form::text_field("username", "Benutzername", value("username"), "text", 60, "", true, "", "autocomplete=\"username\"") }}
       {{ form::text_field("user_email", "E-Mail-Adresse", value("user_email"), "email", 255, "", true, email_help(), "autocomplete=\"email\"") }}
+      {%- if let Some(pending) = user.unconfirmed_email %}
+      <p>
+        Die Adresse {{ pending }} wartet noch auf ihre Bestätigung.
+        <button type="submit" class="cf-btn" formaction="{{ paths::discard_email_change_url(ctx, user.user_id.clone()) }}" formnovalidate>Änderung verwerfen</button>
+      </p>
+      {%- endif %}
+      {%- if own %}
+      {{ form::text_field("current_password", "Aktuelles Passwort", "", "password", 0, "", false, "Nur nötig, wenn Sie die E-Mail-Adresse ändern.", "autocomplete=\"current-password\"") }}
+      {%- endif %}
     </section>
 
     {%- if shows("email") %}
