@@ -59,7 +59,7 @@ async fn indexes_messages_once(db: PgPool) {
         .subject("Flexbox")
         .content("Wie *zentriere* ich `<div>`?");
     let thread = ThreadBuilder::new().forum(&forum).message(message).create(&db).await;
-    let tag = TagBuilder::new().tag_name("css").slug("css").create(&db).await;
+    let tag = TagBuilder::new().tag_name("CSS").slug("css").create(&db).await;
     MessageTagBuilder::new()
         .tag(&tag)
         .message_id(thread.message_id)
