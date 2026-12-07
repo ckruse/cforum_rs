@@ -35,10 +35,13 @@ fn days_ago(days: i64) -> DateTime {
 }
 
 async fn remaining(db: &PgPool) -> Vec<String> {
-    sqlx::query_scalar("SELECT filename FROM media ORDER BY filename")
+    let mut filenames: Vec<String> = sqlx::query_scalar("SELECT filename FROM media")
         .fetch_all(db)
         .await
-        .unwrap()
+        .unwrap();
+
+    filenames.sort();
+    filenames
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
