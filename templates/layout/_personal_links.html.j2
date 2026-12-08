@@ -2,6 +2,11 @@
 
 <nav class="cf-personallinks" aria-label="Benutzer">
   <ul>
+    <li class="reload">
+      <a href="">
+        {{ icon("svg-reload") }}<span class="desc">Seite neu laden</span>
+      </a>
+    </li>
     {% match ctx.current_user %}
     {% when Some with (user) %}
       <li id="user-info">

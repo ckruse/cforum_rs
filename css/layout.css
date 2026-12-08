@@ -145,6 +145,14 @@
     color: var(--on-header-bar);
     opacity: 0.85;
   }
+
+  .reload {
+    display: none;
+
+    @media (display-mode: standalone) {
+      display: revert;
+    }
+  }
 }
 
 .cf-page-header {
