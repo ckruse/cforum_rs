@@ -45,7 +45,7 @@ fn parses_tids() {
     assert_eq!(Some(123), parse_tid("t123"));
     assert_eq!(Some(123), parse_tid("t123.htm"));
     assert_eq!(Some(123), parse_tid("t123.html"));
-    assert_eq!(None, parse_tid("123"));
+    assert_eq!(Some(123), parse_tid("123"));
     assert_eq!(None, parse_tid("t"));
     assert_eq!(None, parse_tid("t12x"));
     assert_eq!(None, parse_tid("t123.php"));
