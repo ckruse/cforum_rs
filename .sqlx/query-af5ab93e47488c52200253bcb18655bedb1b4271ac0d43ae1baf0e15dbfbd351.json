@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                    SELECT owner_id AS \"owner_id!\", sender_name, subject, thread_id\n                    FROM priv_messages\n                    WHERE priv_message_id = $1 AND owner_id IS NOT NULL AND NOT is_read\n                    ",
+  "query": "\n                    SELECT owner_id AS \"owner_id!\", sender_name, subject, thread_id,\n                        (SELECT COUNT(*) FROM priv_messages unread\n                         WHERE unread.owner_id = priv_messages.owner_id\n                            AND unread.thread_id = priv_messages.thread_id\n                            AND NOT unread.is_read) AS \"unread!\"\n                    FROM priv_messages\n                    WHERE priv_message_id = $1 AND owner_id IS NOT NULL AND NOT is_read\n                    ",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,12 @@
             "name": "thread_id"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "unread!",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -57,8 +63,9 @@
       false,
       false,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "ebefcccc2a37fa33b5665c508ffa24bf84486faf6972250f1b6e49b2cf7ba2e8"
+  "hash": "af5ab93e47488c52200253bcb18655bedb1b4271ac0d43ae1baf0e15dbfbd351"
 }

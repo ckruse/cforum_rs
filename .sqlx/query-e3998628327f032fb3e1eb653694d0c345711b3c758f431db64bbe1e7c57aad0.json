@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT notifications.notification_id\n        FROM notifications\n        INNER JOIN messages ON messages.message_id = notifications.oid\n        WHERE notifications.recipient_id = $1\n            AND messages.thread_id = $2\n            AND notifications.otype = ANY($3::varchar[])\n            AND NOT notifications.is_read\n        ORDER BY notifications.notification_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "notification_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "notifications",
+            "name": "notification_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "VarcharArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3998628327f032fb3e1eb653694d0c345711b3c758f431db64bbe1e7c57aad0"
+}
