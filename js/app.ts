@@ -44,8 +44,12 @@ setupPostingDisclosures();
 settleDrafts();
 setupAlerts();
 
-if ("serviceWorker" in navigator && document.querySelector(manifestSelector)) {
-  void import("./pwa").then(({ registerServiceWorker }) => registerServiceWorker());
+const manifest = document.querySelector<HTMLLinkElement>(manifestSelector);
+
+if ("serviceWorker" in navigator && manifest?.dataset.sw) {
+  const serviceWorkerUrl = manifest.dataset.sw;
+
+  void import("./pwa").then(({ registerServiceWorker }) => registerServiceWorker(serviceWorkerUrl));
 
   const pushSettings = document.querySelector<HTMLElement>(pushSettingsSelector);
   const logoutForm = document.querySelector<HTMLFormElement>(logoutFormSelector);

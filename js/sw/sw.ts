@@ -7,15 +7,60 @@ import {
   matchingClient,
   parsePayload,
 } from "./push";
+import { OFFLINE_URL, offlineConfig, staleCaches } from "./offline";
 
 declare const self: ServiceWorkerGlobalScope;
 
+const offline = offlineConfig(self.location.href);
+
+const precache = async (): Promise<void> => {
+  const cache = await caches.open(offline.cacheName);
+  await cache.addAll(offline.urls);
+};
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    precache()
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
+  );
 });
 
+const removeStaleCaches = async (): Promise<void> => {
+  const names = await caches.keys();
+  await Promise.all(staleCaches(names, offline.cacheName).map((name) => caches.delete(name)));
+};
+
+const enableNavigationPreload = async (): Promise<void> => {
+  if ("navigationPreload" in self.registration) await self.registration.navigationPreload.enable();
+};
+
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      removeStaleCaches(),
+      enableNavigationPreload().catch(() => undefined),
+    ]),
+  );
+});
+
+const offlinePage = async (): Promise<Response> =>
+  (await caches.match(OFFLINE_URL, { cacheName: offline.cacheName })) ?? Response.error();
+
+const navigate = async (event: FetchEvent): Promise<Response> => {
+  try {
+    const preloaded = (await event.preloadResponse) as Response | undefined;
+    return preloaded ?? (await fetch(event.request));
+  } catch {
+    return offlinePage();
+  }
+};
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
+
+  event.respondWith(navigate(event));
 });
 
 const readJson = (event: PushEvent): unknown => {

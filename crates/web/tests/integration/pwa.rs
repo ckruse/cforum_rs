@@ -42,6 +42,21 @@ async fn serves_web_app_manifest(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn offline_page_contains_no_user_data(pool: PgPool) {
+    let user = UserBuilder::new().username("Offlinerin").create(&pool).await;
+    let app = App::new(pool).await;
+    let cookie = super::session_cookie(super::logged_in_session(&app.store, &user).await);
+
+    let response = cf_fixtures::get("/offline").cookie(cookie).send(&app.router).await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(!body.contains("Offlinerin"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn host_forums_do_not_link_the_manifest(pool: PgPool) {
     let host = "blog.localhost:4001";
 

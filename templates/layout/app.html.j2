@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" href="{{ cf_domains::paths::asset_url(ctx.config, "images/s-Logo_152.png") }}">
     <link rel="author" href="/humans.txt">
     {%- if !ctx.is_blog %}
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest" data-sw="{{ crate::assets::service_worker_url(ctx.config) }}">
     {%- endif %}
     <meta name="theme-color" content="#2d6886" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#234a5c" media="(prefers-color-scheme: dark)">

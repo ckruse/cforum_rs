@@ -103,3 +103,12 @@ pub fn path(config: &Config, entry: &str) -> String {
         entry.to_owned()
     })
 }
+
+pub fn service_worker_url(config: &Config) -> String {
+    let query = form_urlencoded::Serializer::new(String::new())
+        .append_pair("css", &cf_domains::paths::asset_url(config, path(config, "css/app.css")))
+        .append_pair("v", &path(config, "js/app.ts"))
+        .finish();
+
+    format!("/sw.js?{query}")
+}

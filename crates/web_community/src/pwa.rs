@@ -16,14 +16,24 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use askama::Template;
+use askama_web::WebTemplate;
 use axum::debug_handler;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
+use crate::assets;
 use crate::middlewares::context::Ctx;
 
 const MANIFEST_CACHE: &str = "public, max-age=3600";
+const OFFLINE_CACHE: &str = "no-cache";
+
+#[derive(Template, WebTemplate)]
+#[template(path = "offline.html.j2")]
+pub struct OfflineTpl {
+    stylesheet: String,
+}
 
 #[debug_handler]
 pub async fn manifest(ctx: Ctx) -> Response {
@@ -69,4 +79,11 @@ pub async fn manifest(ctx: Ctx) -> Response {
         manifest.to_string(),
     )
         .into_response()
+}
+
+#[debug_handler]
+pub async fn offline(ctx: Ctx) -> Response {
+    let stylesheet = cf_domains::paths::asset_url(&ctx.config, assets::path(&ctx.config, "css/app.css"));
+
+    ([(header::CACHE_CONTROL, OFFLINE_CACHE)], OfflineTpl { stylesheet }).into_response()
 }
