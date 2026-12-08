@@ -4,7 +4,13 @@ import { errorReportingSelector } from "./selectors";
 
 let appsignal: Appsignal | undefined;
 
-const ignoreErrors = [/^Script error\.?$/, /ResizeObserver loop/, /can't access dead object/];
+const ignoreErrors = [
+  /^Script error\.?$/,
+  /ResizeObserver loop/,
+  /can't access dead object/,
+  /Failed to create a WebSocket: the provided URL is invalid/,
+  /Failed to fetch dynamically imported module:/,
+];
 
 const pageTags = (meta: HTMLMetaElement): Record<string, string> => {
   const tags: Record<string, string> = { path: window.location.pathname };
