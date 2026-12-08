@@ -43,7 +43,7 @@ impl Job for ArchiverJob {
 }
 
 impl CronJob for ArchiverJob {
-    const SCHEDULE: &'static str = "0 2 * * *";
+    const SCHEDULE: &'static str = "0 */2 * * *";
 }
 
 #[derive(Debug, thiserror::Error)]
