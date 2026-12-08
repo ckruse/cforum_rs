@@ -38,7 +38,7 @@ pub struct OriginalPath(pub String);
 pub struct HostForum(pub Arc<Forum>);
 
 const HOST_INDEPENDENT_PATHS: &[&str] = &["/ws", "/logout"];
-const HOST_INDEPENDENT_PREFIXES: &[&str] = &["/api/"];
+const HOST_INDEPENDENT_PREFIXES: &[&str] = &["/api/", "/images/"];
 
 pub async fn forum_slug(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();

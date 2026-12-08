@@ -127,6 +127,11 @@ async fn host_maps_to_forum_with_that_host(pool: PgPool) {
         ),
         (BLOG_HOST, "/ws", json!({ "uri": "/ws", "forum": "blog", "original_path": "/ws", "host_forum": "blog" })),
         (
+            BLOG_HOST,
+            "/images/x.png",
+            json!({ "uri": "/images/x.png", "forum": "blog", "original_path": "/images/x.png", "host_forum": "blog" }),
+        ),
+        (
             FORUM_HOST,
             "/2026/post",
             json!({ "uri": "/2026/post", "forum": null, "original_path": "/2026/post", "host_forum": null }),
