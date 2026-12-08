@@ -152,6 +152,11 @@ impl<'a> Emitter<'a> {
             return None;
         }
 
+        if let Some(path) = old_archive_path(url) {
+            let url = self.base.join(&format!("/archiv/{path}")).ok()?;
+            return Some(Link::new(title.unwrap_or(url.as_str()), url.as_str()));
+        }
+
         Some(Link::new(title.unwrap_or(url), url))
     }
 
@@ -381,6 +386,30 @@ fn valid_url(url: &str) -> bool {
     url.starts_with(['/', '?'])
         || url.starts_with("..")
         || Url::parse(url).is_ok_and(|url| SCHEMES.contains(&url.scheme()))
+}
+
+fn old_archive_path(url: &str) -> Option<&str> {
+    let mut relative = url;
+
+    while let Some(rest) = relative.strip_prefix("../") {
+        relative = rest;
+    }
+
+    if relative.len() < url.len()
+        && let Some(path) = relative.strip_prefix("sfarchiv/")
+    {
+        return Some(path);
+    }
+
+    [
+        "http://www.teamone.de",
+        "http://teamone.de",
+        "https://www.teamone.de",
+        "https://teamone.de",
+        "",
+    ]
+    .iter()
+    .find_map(|host| url.strip_prefix(host)?.strip_prefix("/selfhtml/sfarchiv/"))
 }
 
 fn id(digits: &str) -> Option<u64> {

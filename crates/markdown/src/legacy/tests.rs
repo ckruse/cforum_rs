@@ -114,6 +114,23 @@ fn relative_links() {
 }
 
 #[test]
+fn old_archive_links_point_to_the_archive_redirect() {
+    let expected = format!("{}archiv/1999_3/t05200.htm#a1", base());
+
+    for link in [
+        "../../sfarchiv/1999_3/t05200.htm#a1",
+        "/selfhtml/sfarchiv/1999_3/t05200.htm#a1",
+        "http://www.teamone.de/selfhtml/sfarchiv/1999_3/t05200.htm#a1",
+    ] {
+        assert_eq!(
+            html(&format!("[link:{link}@title=x]")),
+            format!("<p><a href=\"{expected}\" rel=\"nofollow noopener noreferrer\">x</a></p>\n"),
+            "{link}"
+        );
+    }
+}
+
+#[test]
 fn invalid_directives_stay_text() {
     assert_eq!(html("[link:www.a.de/x_y]"), "<p>[link:www.a.de/x_y]</p>\n");
     assert_eq!(html("[link:]"), "<p>[link:]</p>\n");
