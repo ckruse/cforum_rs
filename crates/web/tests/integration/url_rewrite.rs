@@ -215,3 +215,15 @@ async fn old_archive_indexes_redirect_permanently(pool: PgPool) {
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
     assert_eq!(Some(format!("{BASE}/all/2004/mar").as_str()), super::location(&response));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn trailing_slash_redirects_permanently(pool: PgPool) {
+    let app = App::new(pool).await;
+
+    let response = get(&app, "/archiv/2004/3/t123/?a=b", None).await;
+    assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
+    assert_eq!(Some("/archiv/2004/3/t123?a=b"), super::location(&response));
+
+    let response = get(&app, "//example.com/", None).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+}

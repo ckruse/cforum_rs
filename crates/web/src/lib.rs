@@ -182,7 +182,8 @@ pub fn routes(state: AppState, store: DynSessionStore) -> Result<Router, reqwest
         .layer(from_fn_with_state(state.clone(), middlewares::page_cache::serve))
         .layer(from_fn_with_state(state.clone(), middlewares::url_rewrite::host_forum))
         .layer(from_fn(middlewares::view_options::load))
-        .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract));
+        .layer(from_fn_with_state(state.clone(), middlewares::client_ip::extract))
+        .layer(from_fn(middlewares::url_rewrite::trailing_slash));
 
     Ok(Router::new()
         .merge(assets)

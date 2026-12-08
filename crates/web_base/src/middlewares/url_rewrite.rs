@@ -19,7 +19,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Query, Request, State};
-use axum::http::header;
+use axum::http::{Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use cf_domains::AppState;
@@ -27,6 +27,7 @@ use cf_domains::forums::Forum;
 use serde::Deserialize;
 
 use crate::error::WebError;
+use crate::helpers;
 
 #[cfg(test)]
 mod tests;
@@ -126,6 +127,27 @@ fn find_host_forum(forums: &[Arc<Forum>], request: &Request) -> Option<Arc<Forum
 struct OldIds {
     t: i64,
     m: i64,
+}
+
+pub async fn trailing_slash(request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let trimmed = path.trim_end_matches('/');
+
+    if !matches!(*request.method(), Method::GET | Method::HEAD)
+        || trimmed.len() == path.len()
+        || trimmed.is_empty()
+        || trimmed.starts_with("//")
+        || trimmed.starts_with("/__")
+    {
+        return next.run(request).await;
+    }
+
+    let target = match request.uri().query() {
+        Some(query) => format!("{trimmed}?{query}"),
+        None => trimmed.to_owned(),
+    };
+
+    helpers::redirect(StatusCode::MOVED_PERMANENTLY, &target)
 }
 
 pub async fn legacy(mut request: Request, next: Next) -> Response {
