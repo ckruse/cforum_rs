@@ -32,10 +32,12 @@ import {
   postingActionsSelector,
   pushSettingsSelector,
   scrollableSelector,
+  shareFormSelector,
   tagsCloudSelector,
   threadActionsSelector,
   userSelectorInputSelector,
   validatedFormSelector,
+  webShareSelector,
 } from "./selectors";
 
 void setupErrorReporting();
@@ -146,6 +148,10 @@ if (document.querySelector(moderationDialogSelector)) {
 
 if (document.querySelector(flagFormSelector)) {
   void import("./flag").then(({ setupFlagForm }) => setupFlagForm());
+}
+
+if (document.querySelector(webShareSelector) || document.querySelector(shareFormSelector)) {
+  void import("./share").then(({ setupShare }) => setupShare());
 }
 
 if (document.querySelector(passwordInputSelector)) {

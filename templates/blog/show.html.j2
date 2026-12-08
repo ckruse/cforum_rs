@@ -23,6 +23,10 @@
   <p class="cf-weblog-edit-link"><a class="cf-btn" href="{{ url }}">Artikel bearbeiten</a></p>
   {%- endif %}
 
+  {%- if let Some(url) = share_url %}
+  <p class="cf-weblog-share-link"><a class="cf-btn" href="{{ url }}" rel="nofollow">Artikel teilen</a></p>
+  {%- endif %}
+
   {%- if let Some(url) = comment_url %}
   <p class="cf-weblog-comment-link"><a class="cf-btn" href="{{ url }}">Kommentar schreiben</a></p>
   {%- else %}

@@ -36,6 +36,7 @@ use cf_domains::threads::tree::Node;
 use jiff::Timestamp;
 use serde::Serialize;
 
+use crate::message_targets::shareable;
 use crate::middlewares::context::Ctx;
 use crate::views::subnav::NavLink;
 use crate::views::threads::{
@@ -526,6 +527,10 @@ impl<'a> PostingBuilder<'a> {
             .is_some_and(|f| AcceptMessage::new(self.actor, f, self.thread, message).allowed())
     }
 
+    fn may_share(&self, message: &Message) -> bool {
+        self.forum.is_some_and(|f| shareable(f, message))
+    }
+
     fn may_moderate(&self) -> bool {
         self.forum.is_some_and(|f| ModerateForum::new(self.actor, f).allowed())
     }
@@ -567,6 +572,10 @@ impl<'a> PostingBuilder<'a> {
 
         if self.signed_in() && message.user_id.is_some() && !self.owns(message) {
             links.push(Control::link("Nachricht an den Autor", paths::new_mail_url(self.ctx, message.message_id)));
+        }
+
+        if self.may_share(message) {
+            links.push(Control::link("Teilen", self.message_action(message, "share")));
         }
 
         if self.reduced_controls {

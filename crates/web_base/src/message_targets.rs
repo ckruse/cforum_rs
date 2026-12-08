@@ -25,6 +25,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use cf_domains::AppState;
 use cf_domains::forums::Forum;
+use cf_domains::groups::AccessLevel;
 use cf_domains::messages::{Message, MessageRef};
 use cf_domains::policies::{
     AcceptMessage, AnswerMessage, EditMessage, ModerateForum, Policy, RetagMessage, VoteMessage, VoteType,
@@ -62,6 +63,7 @@ pub struct DeleteVersion;
 pub struct Upvote;
 pub struct Downvote;
 pub struct Accept;
+pub struct Share;
 
 impl TargetCheck for Answer {
     const REQUIRE_LOGIN: bool = false;
@@ -217,6 +219,23 @@ impl TargetCheck for Accept {
     }
 }
 
+impl TargetCheck for Share {
+    const REQUIRE_LOGIN: bool = false;
+    const WITH_TAGS: bool = false;
+
+    fn check(_ctx: &Ctx, forum: &Forum, _thread: &Thread, message: &Message) -> Result<(), WebError> {
+        if !shareable(forum, message) {
+            return Err(WebError::NotFound);
+        }
+
+        Ok(())
+    }
+}
+
+pub fn shareable(forum: &Forum, message: &Message) -> bool {
+    !message.deleted && !message.draft && forum.guest_access != AccessLevel::None
+}
+
 pub type AnswerTarget = MessageTarget<Answer>;
 pub type RetagTarget = MessageTarget<Retag>;
 pub type UpvoteTarget = MessageTarget<Upvote>;
@@ -229,6 +248,7 @@ pub type ModerateOpenTarget = MessageTarget<ModerateOpen>;
 pub type FlagTarget = MessageTarget<Flag>;
 pub type SplitTarget = MessageTarget<Split>;
 pub type DeleteVersionTarget = MessageTarget<DeleteVersion>;
+pub type ShareTarget = MessageTarget<Share>;
 
 pub struct MessageTarget<C> {
     pub ctx: Ctx,

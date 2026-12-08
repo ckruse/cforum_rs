@@ -22,6 +22,12 @@ fn account(handle: &str, url: &str) -> Option<MastodonAccount> {
     Some(MastodonAccount {
         handle: handle.to_owned(),
         url: url.to_owned(),
+        host: url
+            .trim_start_matches("https://")
+            .split('/')
+            .next()
+            .unwrap_or_default()
+            .to_owned(),
     })
 }
 
@@ -77,5 +83,20 @@ fn rejects_invalid_input() {
         "javascript:alert(1)",
     ] {
         assert_eq!(None, parse_mastodon(input), "{input}");
+    }
+}
+
+#[test]
+fn parses_instances() {
+    for input in ["mastodon.social", "https://mastodon.social/", "@rudi@mastodon.social"] {
+        assert_eq!(Some("mastodon.social".to_owned()), parse_instance(input), "{input}");
+    }
+
+    for input in [
+        "localhost",
+        "https://mastodon.social/@rudi",
+        "https://evil.example?x=mastodon.social",
+    ] {
+        assert_eq!(None, parse_instance(input), "{input}");
     }
 }

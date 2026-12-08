@@ -1,0 +1,26 @@
+.cf-share {
+  max-width: var(--content-width);
+}
+
+.cf-share-service {
+  margin-block-end: var(--space-5);
+}
+
+.cf-share-system .cf-primary-btn,
+.cf-share-actions .cf-btn,
+.cf-share-actions .cf-primary-btn,
+.cf-share-form .form-actions .cf-btn {
+  display: block;
+  width: 100%;
+  min-height: var(--target-touch);
+}
+
+@media (min-width: 35em) {
+  .cf-share-system .cf-primary-btn,
+  .cf-share-actions .cf-btn,
+  .cf-share-actions .cf-primary-btn,
+  .cf-share-form .form-actions .cf-btn {
+    display: inline-block;
+    width: auto;
+  }
+}

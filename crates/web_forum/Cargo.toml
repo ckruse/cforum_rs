@@ -20,6 +20,7 @@ tokio.workspace = true
 tower-cookies.workspace = true
 tower-sessions.workspace = true
 tracing.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true

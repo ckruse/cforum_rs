@@ -20,3 +20,6 @@ use axum::http::{HeaderName, HeaderValue};
 
 pub const NOINDEX: [(HeaderName, HeaderValue); 1] =
     [(HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex, follow"))];
+
+pub const NOINDEX_NOFOLLOW: [(HeaderName, HeaderValue); 1] =
+    [(HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex, nofollow"))];

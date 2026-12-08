@@ -44,3 +44,5 @@ export const guestSelector = "body[data-guest]";
 export const manifestSelector = 'link[rel="manifest"]';
 export const pushSettingsSelector = "[data-push-settings]";
 export const logoutFormSelector = "form[data-push-reactivate-url]";
+export const shareFormSelector = "form[data-share-form]";
+export const webShareSelector = "[data-web-share]";

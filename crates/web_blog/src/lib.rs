@@ -21,7 +21,8 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::get;
 use cf_domains::{AppState, media};
 use cf_web_base::{
-    assets, error, helpers, middlewares, page_cache, paths, robots, thread_queries, view_options, views,
+    assets, error, helpers, message_targets, middlewares, page_cache, paths, robots, thread_queries, view_options,
+    views,
 };
 
 mod archive;

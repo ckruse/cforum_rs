@@ -22,14 +22,19 @@ use axum::middleware::Next;
 use axum::response::Response;
 use cf_domains::AppState;
 
-use crate::csp::{self, Geocoder, OwnAssets};
+use crate::csp::{self, ExternalFormAction, Geocoder, OwnAssets};
 
 pub async fn set_headers(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
 
     if !response.headers().contains_key(header::CONTENT_SECURITY_POLICY) {
         let extensions = response.extensions();
-        let policy = csp::policy(&state, extensions.get::<OwnAssets>(), extensions.get::<Geocoder>().is_some());
+        let policy = csp::policy(
+            &state,
+            extensions.get::<OwnAssets>(),
+            extensions.get::<Geocoder>().is_some(),
+            extensions.get::<ExternalFormAction>().is_some(),
+        );
 
         match HeaderValue::from_str(&policy) {
             Ok(value) => {

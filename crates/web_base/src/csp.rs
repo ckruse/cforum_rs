@@ -31,6 +31,9 @@ const MAP_GEOCODER: &str = "https://nominatim.openstreetmap.org";
 #[derive(Debug, Clone, Copy)]
 pub struct Geocoder;
 
+#[derive(Debug, Clone, Copy)]
+pub struct ExternalFormAction;
+
 #[derive(Debug, Clone)]
 pub struct OwnAssets {
     script: Vec<String>,
@@ -50,7 +53,7 @@ impl OwnAssets {
     }
 }
 
-pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> String {
+pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool, external_forms: bool) -> String {
     let config = &state.config;
     let forum = config.origin();
 
@@ -80,6 +83,12 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> Stri
         connect.push(MAP_GEOCODER.to_owned());
     }
 
+    let form_action = if external_forms {
+        vec!["https:".to_owned()]
+    } else {
+        Vec::new()
+    };
+
     [
         "default-src 'self'".to_owned(),
         directive("script-src", &base, script),
@@ -88,7 +97,7 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool) -> Stri
         directive("img-src", &base, img),
         directive("font-src", &base, Vec::new()),
         directive("connect-src", &base, connect),
-        directive("form-action", &base, Vec::new()),
+        directive("form-action", &base, form_action),
         directive("worker-src", &base, Vec::new()),
         directive("manifest-src", &base, Vec::new()),
         "object-src 'none'".to_owned(),

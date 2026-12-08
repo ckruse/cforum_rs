@@ -889,6 +889,7 @@ dependencies = [
  "tower-cookies",
  "tower-sessions",
  "tracing",
+ "url",
 ]
 
 [[package]]

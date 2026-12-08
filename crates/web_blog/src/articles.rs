@@ -35,6 +35,7 @@ use serde::Deserialize;
 use crate::blog::{self, Article};
 use crate::error::WebError;
 use crate::helpers::{self, PageLink};
+use crate::message_targets::shareable;
 use crate::middlewares::context::Ctx;
 use crate::paths;
 use crate::thread_queries::base_query;
@@ -128,6 +129,7 @@ struct ShowTpl<'a> {
     next: Option<ArticleLink>,
     comment_url: Option<String>,
     edit_url: Option<String>,
+    share_url: Option<String>,
     comments: Option<NestedList<'a>>,
 }
 
@@ -177,6 +179,12 @@ pub async fn show(
         None
     };
 
+    let share_url = if shareable(&forum, root) {
+        Some(paths::blog_message_action_url(&ctx, &forum, &thread, root.message_id, "share"))
+    } else {
+        None
+    };
+
     let view_all = blog::view_all(&ctx, domain_paths::blog_article_url(&ctx.config, &forum, &thread));
 
     let response = ShowTpl {
@@ -190,6 +198,7 @@ pub async fn show(
         next,
         comment_url,
         edit_url,
+        share_url,
         comments,
     }
     .into_response();

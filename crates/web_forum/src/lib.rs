@@ -88,6 +88,7 @@ pub fn message_actions_router() -> Router<AppState> {
         .route("/{mid}/restore", post(messages::restore))
         .route("/{mid}/no-answer", get(messages::no_answer_confirm).post(messages::no_answer))
         .route("/{mid}/answer", post(messages::answer))
+        .route("/{mid}/share", get(messages::share))
 }
 
 fn thread_router() -> Router<AppState> {

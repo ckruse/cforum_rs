@@ -89,6 +89,7 @@ mod search;
 mod security_headers;
 mod session_store;
 mod sessions;
+mod share;
 mod spam;
 mod stats;
 mod subscriptions;

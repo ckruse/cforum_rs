@@ -25,6 +25,7 @@ mod tests;
 pub struct MastodonAccount {
     pub handle: String,
     pub url: String,
+    pub host: String,
 }
 
 pub fn parse_mastodon(input: &str) -> Option<MastodonAccount> {
@@ -44,7 +45,27 @@ fn from_handle(input: &str) -> Option<MastodonAccount> {
     account(user, host)
 }
 
-fn from_url(input: &str) -> Option<MastodonAccount> {
+pub fn parse_instance(input: &str) -> Option<String> {
+    let input = input.trim();
+
+    if input.starts_with("http://") || input.starts_with("https://") {
+        let url = plain_url(input)?;
+
+        if url.path() != "/" {
+            return None;
+        }
+
+        return valid_domain(url.host_str()?);
+    }
+
+    if input.contains('@') {
+        return parse_mastodon(input).map(|account| account.host);
+    }
+
+    valid_domain(input.strip_suffix('/').unwrap_or(input))
+}
+
+fn plain_url(input: &str) -> Option<Url> {
     let url = Url::parse(input).ok()?;
 
     if url.query().is_some()
@@ -55,6 +76,12 @@ fn from_url(input: &str) -> Option<MastodonAccount> {
     {
         return None;
     }
+
+    Some(url)
+}
+
+fn from_url(input: &str) -> Option<MastodonAccount> {
+    let url = plain_url(input)?;
 
     let path = url.path().strip_suffix('/').unwrap_or(url.path());
     let user = path.strip_prefix("/@")?;
@@ -67,6 +94,16 @@ fn account(user: &str, host: &str) -> Option<MastodonAccount> {
         return None;
     }
 
+    let domain = valid_domain(host)?;
+
+    Some(MastodonAccount {
+        handle: format!("@{user}@{domain}"),
+        url: format!("https://{domain}/@{user}"),
+        host: domain,
+    })
+}
+
+fn valid_domain(host: &str) -> Option<String> {
     let Ok(Host::Domain(domain)) = Host::parse(host) else {
         return None;
     };
@@ -75,10 +112,7 @@ fn account(user: &str, host: &str) -> Option<MastodonAccount> {
         return None;
     }
 
-    Some(MastodonAccount {
-        handle: format!("@{user}@{domain}"),
-        url: format!("https://{domain}/@{user}"),
-    })
+    Some(domain)
 }
 
 fn valid_user(user: &str) -> bool {

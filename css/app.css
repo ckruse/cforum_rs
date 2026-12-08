@@ -22,6 +22,7 @@
 @import "pages/notifications.css" layer(pages);
 @import "pages/mails.css" layer(pages);
 @import "pages/versions.css" layer(pages);
+@import "pages/share.css" layer(pages);
 @import "pages/images.css" layer(pages);
 @import "pages/search.css" layer(pages);
 @import "pages/stats.css" layer(pages);
