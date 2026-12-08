@@ -187,7 +187,7 @@ fn parse_month(value: &str) -> Option<u8> {
 }
 
 fn parse_tid(value: &str) -> Option<i64> {
-    let tid = value.strip_prefix('t')?;
+    let tid = value.strip_prefix('t').unwrap_or(value);
     let tid = tid
         .strip_suffix(".html")
         .or_else(|| tid.strip_suffix(".htm"))

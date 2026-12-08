@@ -227,3 +227,15 @@ async fn trailing_slash_redirects_permanently(pool: PgPool) {
     let response = get(&app, "//example.com/", None).await;
     assert_eq!(StatusCode::NOT_FOUND, response.status());
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn old_archive_thread_without_t_prefix_redirects_permanently(pool: PgPool) {
+    let forum = forum(&pool).await;
+    let thread = archived_thread(&pool, &forum, "/2004/mar/1/march", 123, 2004, 3).await;
+    let app = App::new(pool).await;
+
+    let response = get(&app, "/archiv/2004/3/123", None).await;
+
+    assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
+    assert_eq!(Some(message_url(&forum, &thread, thread.message_id).as_str()), super::location(&response));
+}
