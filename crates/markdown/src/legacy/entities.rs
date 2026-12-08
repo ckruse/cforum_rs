@@ -86,7 +86,7 @@ pub fn decode(input: &str) -> String {
 
         match entity(after) {
             Some((c, used)) => {
-                out.push(c);
+                out.push(if c == '\0' { '\u{FFFD}' } else { c });
                 rest = &after[used..];
             }
 

@@ -28,5 +28,6 @@ fn named_numeric_and_invalid_entities() {
     );
     assert_eq!(decode("&&amp;amp;"), "&&amp;");
     assert_eq!(decode("&euro;&nbsp;&Auml;"), "€\u{a0}Ä");
+    assert_eq!(decode("a&#0;b&#x0;c"), "a\u{FFFD}b\u{FFFD}c");
     assert_eq!(decode("&AMP;"), "&AMP;", "names are case-sensitive");
 }

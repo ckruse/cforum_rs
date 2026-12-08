@@ -640,7 +640,7 @@ fn decode_entities(text: &str) -> String {
         });
 
         if let Some((c, end)) = decoded {
-            out.push(c);
+            out.push(if c == '\0' { '\u{FFFD}' } else { c });
             rest = &rest[end + 1..];
         } else {
             out.push('&');

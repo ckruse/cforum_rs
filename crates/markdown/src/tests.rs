@@ -49,6 +49,10 @@ fn renders_html_and_entities_as_text() {
     assert_eq!(html("<p>lala"), "<p>&lt;p&gt;lala</p>\n");
     assert_eq!(html("&amp;lala"), "<p>&amp;amp;lala</p>\n");
     assert_eq!(html("<div>\n*a*\n</div>"), "<p>&lt;div&gt;\n<em>a</em>\n&lt;/div&gt;</p>\n");
+    assert_eq!(
+        html("[a](http://x.de/ \"t&#0;u\")"),
+        "<p><a href=\"http://x.de/\" title=\"t\u{FFFD}u\" rel=\"nofollow noopener noreferrer\">a</a></p>\n"
+    );
 }
 
 #[test]
