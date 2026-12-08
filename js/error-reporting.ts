@@ -4,7 +4,7 @@ import { errorReportingSelector } from "./selectors";
 
 let appsignal: Appsignal | undefined;
 
-const ignoreErrors = [/^Script error\.?$/, /ResizeObserver loop/];
+const ignoreErrors = [/^Script error\.?$/, /ResizeObserver loop/, /can't access dead object/];
 
 const pageTags = (meta: HTMLMetaElement): Record<string, string> => {
   const tags: Record<string, string> = { path: window.location.pathname };
