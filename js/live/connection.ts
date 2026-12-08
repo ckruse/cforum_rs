@@ -21,6 +21,9 @@ let paused = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let stableTimer: ReturnType<typeof setTimeout> | undefined;
 
+const servedOverHttp = (): boolean =>
+  location.protocol === "https:" || location.protocol === "http:";
+
 const socketUrl = (): string => {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${location.host}/ws`;
@@ -75,7 +78,7 @@ const scheduleReconnect = (): void => {
 };
 
 const connect = (): void => {
-  if (socket || paused || handlers.size === 0) return;
+  if (socket || paused || handlers.size === 0 || !servedOverHttp()) return;
 
   const current = new WebSocket(socketUrl());
   socket = current;

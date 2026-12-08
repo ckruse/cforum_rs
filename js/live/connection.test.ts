@@ -14,6 +14,17 @@ const restoreFromCache = (): void => {
 describe("live connection", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("does not connect when the page is not served over http", () => {
+    const original = location;
+    vi.stubGlobal("location", { protocol: "file:", host: "" });
+    const stop = subscribe("forum:8", () => undefined);
+
+    expect(FakeSocket.instances).toEqual([]);
+
+    stop();
+    vi.stubGlobal("location", original);
+  });
+
   it("resets the backoff on resume and stays offline without subscriptions", () => {
     vi.useFakeTimers();
     vi.spyOn(Math, "random").mockReturnValue(1);
