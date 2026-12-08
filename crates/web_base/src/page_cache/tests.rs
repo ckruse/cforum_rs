@@ -50,3 +50,8 @@ fn classify_help_and_stats() {
         assert_eq!(expected, PageKind::classify(path, &[]), "{path}");
     }
 }
+
+#[test]
+fn unanswered_varies_by_order_and_page() {
+    assert!(DimSet::of(&[Dim::Order, Dim::Page]).is_subset(PageKind::Unanswered.dims()));
+}

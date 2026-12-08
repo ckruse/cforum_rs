@@ -126,8 +126,10 @@ impl PageKind {
 
     pub fn dims(self) -> DimSet {
         match self {
-            PageKind::ThreadList | PageKind::ArchiveThreads => DimSet::of(&[Dim::Order, Dim::Page]),
-            PageKind::Unanswered | PageKind::Feed => DimSet::of(&[Dim::Order]),
+            PageKind::ThreadList | PageKind::Unanswered | PageKind::ArchiveThreads => {
+                DimSet::of(&[Dim::Order, Dim::Page])
+            }
+            PageKind::Feed => DimSet::of(&[Dim::Order]),
             PageKind::Message => DimSet::of(&[Dim::Readmode]),
             PageKind::Tag | PageKind::BlogIndex | PageKind::BlogArchiveMonth => DimSet::of(&[Dim::Page]),
             PageKind::Portal
