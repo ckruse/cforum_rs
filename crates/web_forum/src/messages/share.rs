@@ -24,7 +24,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Extension, debug_handler};
 use cf_core::validations::FieldErrors;
 use cf_domains::accounts::{parse_instance, parse_mastodon};
-use cf_domains::{AppState, paths as domain_paths};
+use cf_domains::paths as domain_paths;
 use cf_web_base::csp::ExternalFormAction;
 use cf_web_base::message_targets::ShareTarget;
 use serde::Deserialize;
@@ -96,7 +96,7 @@ fn permalink(target: &ShareTarget) -> String {
     blog.unwrap_or_else(|| domain_paths::message_url(config, Some(&target.forum), &target.thread, target.mid))
 }
 
-#[debug_handler(state = AppState)]
+#[debug_handler(state = cf_domains::AppState)]
 pub async fn share(target: ShareTarget, Query(query): Query<ShareQuery>) -> Result<Response, WebError> {
     let message = target.message();
     let permalink = permalink(&target);
