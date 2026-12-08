@@ -4,6 +4,8 @@ import { clickTarget, parsePayload } from "./push";
 
 const origin = "https://forum.example.org";
 
+const targetOf = (target: unknown) => parsePayload({ url: "/mails/1", target }, origin)?.target;
+
 describe("parsePayload", () => {
   it("fills in defaults", () => {
     expect(parsePayload({ url: "/mails/1" }, origin)).toEqual({
@@ -11,8 +13,17 @@ describe("parsePayload", () => {
       body: "",
       url: "/mails/1",
       tag: "/mails/1",
+      renotify: false,
+      target: null,
       badge: 0,
     });
+  });
+
+  it("accepts only well-formed targets", () => {
+    expect(targetOf({ priv_message: 7 })).toEqual({ priv_message: 7 });
+    expect(targetOf({ notification: 7, priv_message: 8 })).toBeNull();
+    expect(targetOf({ thread: 7 })).toBeNull();
+    expect(targetOf({ notification: "7" })).toBeNull();
   });
 
   it("rejects foreign or missing urls", () => {

@@ -22,9 +22,10 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Json, debug_handler};
 use cf_core::CoreError;
 use cf_domains::AppState;
-use cf_domains::push::{self, PushSubscription};
+use cf_domains::effects::Effects;
+use cf_domains::push::{self, PushSubscription, PushTarget};
 use jiff_sqlx::DateTime;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tower_sessions::Session;
 
 use crate::error::{ApiError, WebError};
@@ -49,6 +50,16 @@ pub struct SubscribeRequest {
 #[derive(Debug, Deserialize)]
 pub struct UnsubscribeRequest {
     endpoint: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReadRequest {
+    target: PushTarget,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReadResponse {
+    badge: i64,
 }
 
 pub struct Device {
@@ -210,6 +221,27 @@ pub async fn unsubscribe(
     push::unsubscribe(user.user_id, &request.endpoint, &state.pool).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+#[debug_handler]
+pub async fn read(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    CurrentUser(user): CurrentUser,
+    Json(request): Json<ReadRequest>,
+) -> Result<Response, ApiError> {
+    let delete_read = ctx.settings.delete_read_notifications == Some(true);
+    let mut conn = state.pool.acquire().await?;
+
+    if !push::mark_read(user.user_id, request.target, delete_read, &mut conn).await? {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
+    Effects::new().counts_changed(user.user_id).apply(&state).await;
+
+    let badge = push::unread_count(user.user_id, &mut conn).await?;
+
+    Ok(Json(ReadResponse { badge }).into_response())
 }
 
 #[debug_handler]

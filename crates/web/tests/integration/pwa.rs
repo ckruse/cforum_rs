@@ -19,8 +19,11 @@
 use axum::http::{StatusCode, header};
 use cf_domains::forums::ForumType;
 use cf_domains::groups::AccessLevel;
+use cf_domains::notifications::ObjectType;
 use cf_domains::push;
-use cf_fixtures::{ForumBuilder, PushSubscriptionBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, NotificationBuilder, PushSubscriptionBuilder, ThreadBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -372,4 +375,37 @@ async fn share_target_needs_a_writable_forum(pool: PgPool) {
         .await;
 
     assert_eq!(StatusCode::FORBIDDEN, response.status());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn push_read_handles_all_notifications_of_the_thread(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    let forum = ForumBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let message = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let mut grouped = Vec::new();
+
+    for _ in 0..2 {
+        let notification = NotificationBuilder::new()
+            .recipient(&user)
+            .oid(message.message_id)
+            .otype(ObjectType::MessageAnswer)
+            .create(&pool)
+            .await;
+
+        grouped.push(notification.notification_id);
+    }
+
+    NotificationBuilder::new().recipient(&user).create(&pool).await;
+    let app = push_app(pool.clone()).await;
+    let cookie = super::session_cookie(super::logged_in_session(&app.store, &user).await);
+
+    let response = cf_fixtures::post("/push/read")
+        .cookie(cookie)
+        .json(&serde_json::json!({ "target": { "notification": grouped[1] } }))
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!(r#"{"badge":1}"#, super::body_text(response).await);
 }

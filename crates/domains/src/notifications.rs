@@ -187,6 +187,55 @@ pub async fn mark_read(
     Ok(result.rows_affected())
 }
 
+pub async fn message_thread(
+    user_id: i64,
+    notification_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Option<(i64, String)>, CoreError> {
+    let row = sqlx::query!(
+        r#"
+        SELECT messages.thread_id, messages.subject
+        FROM notifications
+        INNER JOIN messages ON messages.message_id = notifications.oid
+        WHERE notifications.notification_id = $1
+            AND notifications.recipient_id = $2
+            AND notifications.otype = ANY($3::varchar[])
+        "#,
+        notification_id,
+        user_id,
+        &MESSAGE_NOTIFICATION_TYPES as _
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(row.map(|row| (row.thread_id, row.subject)))
+}
+
+pub async fn unread_thread_notification_ids(
+    user_id: i64,
+    thread_id: i64,
+    db: impl PgExecutor<'_>,
+) -> Result<Vec<i64>, CoreError> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT notifications.notification_id
+        FROM notifications
+        INNER JOIN messages ON messages.message_id = notifications.oid
+        WHERE notifications.recipient_id = $1
+            AND messages.thread_id = $2
+            AND notifications.otype = ANY($3::varchar[])
+            AND NOT notifications.is_read
+        ORDER BY notifications.notification_id
+        "#,
+        user_id,
+        thread_id,
+        &MESSAGE_NOTIFICATION_TYPES as _
+    )
+    .fetch_all(db)
+    .await
+    .map_err(CoreError::from)
+}
+
 pub async fn delete(user_id: i64, notification_ids: Option<&[i64]>, db: impl PgExecutor<'_>) -> Result<u64, CoreError> {
     let result = sqlx::query!(
         "DELETE FROM notifications WHERE recipient_id = $1 AND ($2::bigint[] IS NULL OR notification_id = ANY($2))",

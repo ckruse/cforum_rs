@@ -1,10 +1,14 @@
 import {
   ICON,
+  READ_ACTION,
+  READ_URL,
   SUBSCRIBE_URL,
   UNSUBSCRIBE_URL,
+  type Target,
   clickTarget,
   fallbackPayload,
   matchingClient,
+  notificationTarget,
   parsePayload,
 } from "./push";
 import { OFFLINE_URL, isSkipWaiting, offlineConfig, staleCaches } from "./offline";
@@ -81,36 +85,6 @@ const setBadge = async (count: number): Promise<void> => {
   await (count > 0 ? self.navigator.setAppBadge(count) : self.navigator.clearAppBadge());
 };
 
-self.addEventListener("push", (event) => {
-  const payload =
-    parsePayload(readJson(event), self.location.origin) ?? fallbackPayload(self.location.origin);
-
-  event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title, {
-        body: payload.body,
-        tag: payload.tag,
-        icon: ICON,
-        data: { url: payload.url },
-      }),
-      setBadge(payload.badge).catch(() => undefined),
-    ]),
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-
-  const target = clickTarget(event.notification.data, self.location.origin);
-
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      const existing = matchingClient(windows, target);
-      return existing ? existing.focus() : self.clients.openWindow(target);
-    }),
-  );
-});
-
 const post = (url: string, body: unknown): Promise<Response> =>
   fetch(url, {
     method: "POST",
@@ -118,6 +92,62 @@ const post = (url: string, body: unknown): Promise<Response> =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+
+self.addEventListener("push", (event) => {
+  const payload =
+    parsePayload(readJson(event), self.location.origin) ?? fallbackPayload(self.location.origin);
+
+  const options = {
+    body: payload.body,
+    tag: payload.tag,
+    renotify: payload.renotify,
+    icon: ICON,
+    data: { url: payload.url, target: payload.target },
+    actions: payload.target ? [{ action: READ_ACTION, title: "Als gelesen markieren" }] : [],
+  };
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      setBadge(payload.badge).catch(() => undefined),
+    ]),
+  );
+});
+
+const openTarget = async (target: string): Promise<unknown> => {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const existing = matchingClient(windows, target);
+
+  return existing ? existing.focus() : self.clients.openWindow(target);
+};
+
+const markRead = async (target: Target): Promise<boolean> => {
+  const response = await post(READ_URL, { target });
+  if (!response.ok) return false;
+
+  const { badge } = (await response.json()) as { badge?: unknown };
+  await setBadge(typeof badge === "number" ? badge : 0).catch(() => undefined);
+
+  return true;
+};
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const url = clickTarget(event.notification.data, self.location.origin);
+  const target = event.action === READ_ACTION ? notificationTarget(event.notification.data) : null;
+
+  if (!target) {
+    event.waitUntil(openTarget(url));
+    return;
+  }
+
+  event.waitUntil(
+    markRead(target)
+      .catch(() => false)
+      .then((done) => (done ? undefined : openTarget(url))),
+  );
+});
 
 self.addEventListener("pushsubscriptionchange", (event) => {
   const { oldSubscription, newSubscription } = event as PushSubscriptionChangeEvent;

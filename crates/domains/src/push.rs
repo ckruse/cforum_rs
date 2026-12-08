@@ -28,6 +28,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection, PgExecutor};
 use web_push_native::jwt_simple::algorithms::{ECDSAP256PublicKeyLike, ES256KeyPair};
 
+use crate::{notifications, priv_messages};
+
 mod cleanup_job;
 mod deliver_push_job;
 mod send_push_job;
@@ -37,7 +39,7 @@ mod tests;
 
 pub use cleanup_job::PushSubscriptionCleanupJob;
 pub use deliver_push_job::{DeliverPushJob, Outcome, outcome};
-pub use send_push_job::{PushTarget, SendPushJob};
+pub use send_push_job::{PushTarget, SendPushJob, unread_count};
 
 pub const QUEUE: &str = "push";
 
@@ -156,6 +158,8 @@ pub struct Payload {
     pub body: String,
     pub url: String,
     pub tag: String,
+    pub renotify: bool,
+    pub target: PushTarget,
     pub badge: i64,
 }
 
@@ -420,4 +424,51 @@ pub async fn enqueue(
     cf_jobs::enqueue(SendPushJob { target }, EnqueueOpts::default(), db).await?;
 
     Ok(())
+}
+
+pub async fn mark_read(
+    user_id: i64,
+    target: PushTarget,
+    delete_read: bool,
+    db: &mut PgConnection,
+) -> Result<bool, CoreError> {
+    match target {
+        PushTarget::Notification(notification_id) => {
+            let mut ids = match notifications::message_thread(user_id, notification_id, &mut *db).await? {
+                Some((thread_id, _)) => {
+                    notifications::unread_thread_notification_ids(user_id, thread_id, &mut *db).await?
+                }
+                None => Vec::new(),
+            };
+
+            if !ids.contains(&notification_id) {
+                ids.push(notification_id);
+            }
+
+            let affected = if delete_read {
+                notifications::delete(user_id, Some(&ids), &mut *db).await?
+            } else {
+                notifications::mark_read(user_id, Some(&ids), true, &mut *db).await?
+            };
+
+            Ok(affected > 0)
+        }
+
+        PushTarget::PrivMessage(priv_message_id) => {
+            let Some(thread_id) = sqlx::query_scalar!(
+                "SELECT thread_id FROM priv_messages WHERE priv_message_id = $1 AND owner_id = $2",
+                priv_message_id,
+                user_id
+            )
+            .fetch_optional(&mut *db)
+            .await?
+            else {
+                return Ok(false);
+            };
+
+            priv_messages::mark_thread_read(user_id, thread_id, &mut *db).await?;
+
+            Ok(true)
+        }
+    }
 }

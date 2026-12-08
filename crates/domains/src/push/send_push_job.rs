@@ -47,49 +47,95 @@ struct Unread {
     user_id: i64,
     body: String,
     url: String,
+    tag: String,
+    renotify: bool,
 }
 
 impl SendPushJob {
     async fn unread(&self, state: &AppState, conn: &mut PgConnection) -> Result<Option<Unread>, CoreError> {
         match self.target {
             PushTarget::Notification(notification_id) => {
-                let row = sqlx::query!(
+                let Some(row) = sqlx::query!(
                     "SELECT recipient_id, subject FROM notifications WHERE notification_id = $1 AND NOT is_read",
                     notification_id
                 )
                 .fetch_optional(&mut *conn)
-                .await?;
+                .await?
+                else {
+                    return Ok(None);
+                };
 
-                Ok(row.map(|row| Unread {
+                let url = paths::notification_url(&state.config, notification_id);
+
+                let Some((thread_id, subject)) =
+                    notifications::message_thread(row.recipient_id, notification_id, &mut *conn).await?
+                else {
+                    return Ok(Some(Unread {
+                        user_id: row.recipient_id,
+                        body: row.subject,
+                        tag: url.clone(),
+                        url,
+                        renotify: false,
+                    }));
+                };
+
+                let count = notifications::unread_thread_notification_ids(row.recipient_id, thread_id, &mut *conn)
+                    .await?
+                    .len();
+
+                let body = if count > 1 {
+                    format!("{count} neue Benachrichtigungen zu „{subject}“")
+                } else {
+                    row.subject
+                };
+
+                Ok(Some(Unread {
                     user_id: row.recipient_id,
-                    body: row.subject,
-                    url: paths::notification_url(&state.config, notification_id),
+                    body,
+                    url,
+                    tag: format!("thread-{thread_id}"),
+                    renotify: true,
                 }))
             }
 
             PushTarget::PrivMessage(priv_message_id) => {
-                let row = sqlx::query!(
+                let Some(row) = sqlx::query!(
                     r#"
-                    SELECT owner_id AS "owner_id!", sender_name, subject, thread_id
+                    SELECT owner_id AS "owner_id!", sender_name, subject, thread_id,
+                        (SELECT COUNT(*) FROM priv_messages unread
+                         WHERE unread.owner_id = priv_messages.owner_id
+                            AND unread.thread_id = priv_messages.thread_id
+                            AND NOT unread.is_read) AS "unread!"
                     FROM priv_messages
                     WHERE priv_message_id = $1 AND owner_id IS NOT NULL AND NOT is_read
                     "#,
                     priv_message_id
                 )
                 .fetch_optional(&mut *conn)
-                .await?;
+                .await?
+                else {
+                    return Ok(None);
+                };
 
-                Ok(row.map(|row| Unread {
+                let body = if row.unread > 1 {
+                    format!("{} neue private Nachrichten in „{}“", row.unread, row.subject)
+                } else {
+                    format!("Neue private Nachricht von {}: „{}“", row.sender_name, row.subject)
+                };
+
+                Ok(Some(Unread {
                     user_id: row.owner_id,
-                    body: format!("Neue private Nachricht von {}: „{}“", row.sender_name, row.subject),
+                    body,
                     url: paths::mail_url(&state.config, row.thread_id, priv_message_id),
+                    tag: format!("mail-{}", row.thread_id),
+                    renotify: true,
                 }))
             }
         }
     }
 }
 
-async fn unread_count(user_id: i64, conn: &mut PgConnection) -> Result<i64, CoreError> {
+pub async fn unread_count(user_id: i64, conn: &mut PgConnection) -> Result<i64, CoreError> {
     let notifications = notifications::count_notifications(user_id, &mut *conn).await?;
     let mails = priv_messages::count_mails(user_id, &mut *conn).await?;
 
@@ -121,8 +167,10 @@ impl WorkerJob<AppState> for SendPushJob {
         let payload = Payload {
             title: TITLE.to_owned(),
             body: unread.body,
-            tag: unread.url.clone(),
             url: unread.url,
+            tag: unread.tag,
+            renotify: unread.renotify,
+            target: self.target,
             badge,
         };
 

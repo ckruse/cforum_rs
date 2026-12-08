@@ -43,6 +43,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/login", get(sessions::new).post(sessions::create.layer(login_limit)))
         .route("/logout", post(sessions::logout))
+        .route("/push/read", post(push::read))
         .route("/push/subscriptions", post(push::subscribe))
         .route("/push/subscriptions/unsubscribe", post(push::unsubscribe))
         .route("/push/subscriptions/reactivate", post(push::reactivate))

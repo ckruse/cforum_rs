@@ -20,7 +20,8 @@ use cf_domains::live::Live;
 use cf_domains::notifications::{self, ObjectType};
 use cf_domains::push::{self, DeliverPushJob, Payload, PushSubscriptionCleanupJob, PushTarget, SendPushJob};
 use cf_fixtures::{
-    NotificationBuilder, PrivMessageBuilder, PushSubscriptionBuilder, TEST_AUTH, TEST_P256DH, UserBuilder,
+    ForumBuilder, MessageBuilder, NotificationBuilder, PrivMessageBuilder, PushSubscriptionBuilder, TEST_AUTH,
+    TEST_P256DH, ThreadBuilder, UserBuilder,
 };
 use cf_jobs::WorkerJob;
 use jiff::tz::TimeZone;
@@ -245,6 +246,8 @@ async fn send_push_fans_out_to_every_device(pool: PgPool) {
         body: "Neue Antwort auf „Flexbox“".to_owned(),
         url: url.clone(),
         tag: url,
+        renotify: false,
+        target: PushTarget::Notification(notification.notification_id),
         badge: 2,
     };
 
@@ -261,6 +264,46 @@ async fn send_push_fans_out_to_every_device(pool: PgPool) {
         deliveries
             .iter()
             .all(|job| job.payload == expected && job.user_id == user.user_id)
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn send_push_groups_notifications_by_thread(pool: PgPool) {
+    let user = UserBuilder::new().create(&pool).await;
+    PushSubscriptionBuilder::new().user(&user).create(&pool).await;
+
+    let forum = ForumBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let message = MessageBuilder::new()
+        .thread(&thread)
+        .subject("Flexbox")
+        .create(&pool)
+        .await;
+
+    for _ in 0..2 {
+        NotificationBuilder::new()
+            .recipient(&user)
+            .oid(message.message_id)
+            .otype(ObjectType::MessageAnswer)
+            .create(&pool)
+            .await;
+    }
+
+    let latest = NotificationBuilder::new()
+        .recipient(&user)
+        .oid(message.message_id)
+        .otype(ObjectType::MessageAnswer)
+        .create(&pool)
+        .await;
+
+    let state = cf_fixtures::push_app_state(pool.clone()).await;
+    send(PushTarget::Notification(latest.notification_id), &state).await;
+
+    let payload = &deliveries(&pool).await[0].payload;
+
+    assert_eq!(
+        (format!("thread-{}", thread.thread_id), "3 neue Benachrichtigungen zu „Flexbox“", true),
+        (payload.tag.clone(), payload.body.as_str(), payload.renotify)
     );
 }
 
@@ -284,6 +327,8 @@ async fn deliver_push_skips_subscriptions_that_changed_owner(pool: PgPool) {
             body: "Neue private Nachricht".to_owned(),
             url: "http://localhost:4001/mails".to_owned(),
             tag: "mails".to_owned(),
+            renotify: false,
+            target: PushTarget::PrivMessage(1),
             badge: 1,
         },
     };
