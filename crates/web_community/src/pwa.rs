@@ -53,10 +53,15 @@ pub async fn manifest(ctx: Ctx) -> Response {
             { "src": cf_domains::paths::asset_url(&ctx.config, "images/icon-512.png"), "sizes": "512x512", "type": "image/png" },
             { "src": cf_domains::paths::asset_url(&ctx.config, "images/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
         ],
+        "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
         "shortcuts": [
-            { "name": "Neuer Thread", "url": "/all/new" },
-            { "name": "Benachrichtigungen", "url": "/notifications" },
-            { "name": "Private Nachrichten", "url": "/mails" },
+            { "name": "Neuer Thread", "url": "/all/new", "icons": shortcut_icons(&ctx, "shortcut-new-thread") },
+            { "name": "Benachrichtigungen", "url": "/notifications", "icons": shortcut_icons(&ctx, "shortcut-notifications") },
+            { "name": "Private Nachrichten", "url": "/mails", "icons": shortcut_icons(&ctx, "shortcut-mails") },
+        ],
+        "screenshots": [
+            { "src": cf_domains::paths::asset_url(&ctx.config, "images/screenshot-wide.png"), "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Thread-Ansicht auf dem Desktop" },
+            { "src": cf_domains::paths::asset_url(&ctx.config, "images/screenshot-narrow.png"), "sizes": "750x1334", "type": "image/png", "form_factor": "narrow", "label": "Forenübersicht auf dem Smartphone" },
         ],
         "share_target": {
             "action": "/share",
@@ -79,6 +84,13 @@ pub async fn manifest(ctx: Ctx) -> Response {
         manifest.to_string(),
     )
         .into_response()
+}
+
+fn shortcut_icons(ctx: &Ctx, name: &str) -> serde_json::Value {
+    json!([
+        { "src": cf_domains::paths::asset_url(&ctx.config, format!("images/{name}.svg")), "sizes": "any", "type": "image/svg+xml" },
+        { "src": cf_domains::paths::asset_url(&ctx.config, format!("images/{name}-96.png")), "sizes": "96x96", "type": "image/png" },
+    ])
 }
 
 #[debug_handler]
