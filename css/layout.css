@@ -207,6 +207,12 @@
     display: none;
   }
 
+  @media (scripting: enabled) and (width < 35em) {
+    .quicklinks:not([data-collapsed], :has(> .cf-nav-toggle)) .more {
+      animation: cf-nav-pending 0s 2s backwards;
+    }
+  }
+
   .quicklinks li {
     display: flex;
     flex-wrap: wrap;
@@ -703,6 +709,12 @@ body {
 
 main {
   flex: 1 1 auto;
+}
+
+@keyframes cf-nav-pending {
+  from {
+    display: none;
+  }
 }
 
 @media (forced-colors: active) {
