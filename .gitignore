@@ -7,6 +7,8 @@
 /static/media/
 /static/sw.js
 /static/sw.js.map
+/static/nav.js
+/static/nav.js.map
 /mails/
 /cache/
 /.zed/

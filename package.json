@@ -4,12 +4,12 @@
   "description": "CForum JS",
   "type": "module",
   "scripts": {
-    "build": "vite build --logLevel warn && vite build --config vite.sw.config.ts --logLevel warn",
-    "watch": "vite build --watch & vite build --config vite.sw.config.ts --watch & wait",
+    "build": "vite build --logLevel warn && vite build --config vite.sw.config.ts --logLevel warn && vite build --config vite.nav.config.ts --logLevel warn",
+    "watch": "vite build --watch & vite build --config vite.sw.config.ts --watch & vite build --config vite.nav.config.ts --watch & wait",
     "typecheck": "tsc --noEmit && tsc --noEmit -p js/sw",
-    "lint": "oxlint --deny-warnings js vite.config.ts vite.sw.config.ts",
-    "fmt": "oxfmt js css vite.config.ts vite.sw.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",
-    "fmt:check": "oxfmt --check js css vite.config.ts vite.sw.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",
+    "lint": "oxlint --deny-warnings js vite.config.ts vite.sw.config.ts vite.nav.config.ts",
+    "fmt": "oxfmt js css vite.config.ts vite.sw.config.ts vite.nav.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",
+    "fmt:check": "oxfmt --check js css vite.config.ts vite.sw.config.ts vite.nav.config.ts tsconfig.json package.json .oxlintrc.json .oxfmtrc.json",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

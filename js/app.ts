@@ -1,7 +1,6 @@
 import { setupAlerts } from "./alerts";
 import { settleDrafts } from "./drafts";
 import { report, setupErrorReporting } from "./error-reporting";
-import { setupNavToggle } from "./nav-toggle";
 import { setupPostingDisclosures } from "./posting-disclosures";
 import {
   activityChartSelector,
@@ -41,7 +40,6 @@ import {
 
 void setupErrorReporting();
 document.documentElement.classList.add("js");
-setupNavToggle();
 setupPostingDisclosures();
 settleDrafts();
 setupAlerts();
