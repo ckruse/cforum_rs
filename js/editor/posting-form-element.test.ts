@@ -33,4 +33,20 @@ describe("cf-posting-form", () => {
     expect({ ...editor.dataset }).toEqual({ min: "10", max: "500", uploadMax: "4096" });
     expect({ ...tags.dataset }).toEqual({ min: "1", max: "2" });
   });
+
+  it("does not count a prefilled quote as a change", async () => {
+    const template = document.createElement("template");
+    template.innerHTML = `
+      <cf-posting-form data-draft-key="/self/new">
+        <form><textarea name="content">> alt</textarea></form>
+      </cf-posting-form>`;
+    document.body.replaceChildren(template.content);
+    await Promise.resolve();
+
+    const form = document.querySelector<CfPostingForm>("cf-posting-form")!;
+    form.prefill("> Zitat");
+
+    expect(document.querySelector("textarea")!.value).toBe("> Zitat");
+    expect(form.changed).toBe(false);
+  });
 });

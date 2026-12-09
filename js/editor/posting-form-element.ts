@@ -36,6 +36,7 @@ export class CfPostingForm extends HTMLElement {
   private submitting = false;
   private initial = "";
   private stopAnswers?: () => void;
+  private saveSoon?: ReturnType<typeof debounce>;
 
   connectedCallback(): void {
     if (!this.form && !this.setup()) {
@@ -67,6 +68,20 @@ export class CfPostingForm extends HTMLElement {
     }
 
     this.querySelector<CfEditor>("cf-editor")?.focusWriting();
+  }
+
+  prefill(content: string): void {
+    const textarea = this.form.querySelector<HTMLTextAreaElement>("textarea[name=content]");
+
+    if (!textarea) {
+      return;
+    }
+
+    textarea.value = content;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    this.initial = JSON.stringify(collectFields(this.form));
+    this.dirty = false;
+    this.saveSoon?.cancel();
   }
 
   private watchAnswers(): void {
@@ -109,6 +124,7 @@ export class CfPostingForm extends HTMLElement {
       ?.addEventListener("change", () => this.applyForumLimits());
 
     const save = debounce(() => this.save(), 1000);
+    this.saveSoon = save;
 
     form.addEventListener("input", () => {
       this.dirty = JSON.stringify(collectFields(form)) !== this.initial;
