@@ -10,6 +10,7 @@ interface Open {
   section: HTMLElement;
   trigger: HTMLAnchorElement;
   posting: Element;
+  content: string;
 }
 
 interface PressedSelection {
@@ -107,23 +108,31 @@ const load = async (
       setupValidation(inner);
     }
 
-    return { href, section, trigger, posting };
+    const content = form.querySelector<HTMLTextAreaElement>("textarea[name=content]")?.value ?? "";
+
+    return { href, section, trigger, posting, content };
   } catch {
     return undefined;
   }
 };
 
-const quoteSelection = (entry: Open, text: string): void => {
+const prefill = (entry: Open, selection: string): void => {
   const form = postingForm(entry);
   const textarea = entry.section.querySelector<HTMLTextAreaElement>("textarea[name=content]");
 
-  if (!text || !textarea || form?.changed) {
+  if (!form || !textarea || form.changed) {
     return;
   }
 
-  textarea.value = replaceQuote(textarea.value, text);
-  textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  announce("Markierung zitiert");
+  const content = selection ? replaceQuote(entry.content, selection) : entry.content;
+
+  if (content !== textarea.value) {
+    form.prefill(content);
+  }
+
+  if (selection) {
+    announce("Markierung zitiert");
+  }
 };
 
 const onPress = (event: PointerEvent): void => {
@@ -179,7 +188,7 @@ const onClick = async (event: MouseEvent): Promise<void> => {
   close(false);
   history.pushState({ inlineForm: href, page: location.href }, "", href);
   show(entry);
-  quoteSelection(entry, selection);
+  prefill(entry, selection);
 };
 
 const onCancel = (event: MouseEvent): void => {
