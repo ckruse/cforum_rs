@@ -1,3 +1,5 @@
+import { sorted } from "../utils";
+
 const VISIT_KEY = "cf_guest_visit";
 const READ_KEY = "cf_guest_read";
 const WATCH_KEY = "cf_guest_watch";
@@ -92,10 +94,10 @@ export const recordRead = (store: Storage, ids: Iterable<string>, now = Date.now
   const read = readMessages(store);
   for (const id of ids) read.set(id, now);
 
-  const kept = [...read]
-    .filter(([, ts]) => now - ts <= READ_MAX_AGE)
-    .toSorted(([, a], [, b]) => b - a)
-    .slice(0, READ_MAX_ENTRIES);
+  const kept = sorted(
+    [...read].filter(([, ts]) => now - ts <= READ_MAX_AGE),
+    ([, a], [, b]) => b - a,
+  ).slice(0, READ_MAX_ENTRIES);
 
   writeJson(store, READ_KEY, Object.fromEntries(kept));
 };

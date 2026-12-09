@@ -1,3 +1,5 @@
+import { sorted } from "../utils";
+
 export interface TagChoice {
   tag_id: number;
   tag_name: string;
@@ -50,7 +52,7 @@ export const matchingTags = (
     }
   }
 
-  return result.toSorted((a, b) => byUse(a.tag, b.tag)).slice(0, limit);
+  return sorted(result, (a, b) => byUse(a.tag, b.tag)).slice(0, limit);
 };
 
 const cleanText = (text: string): string =>
@@ -72,13 +74,14 @@ export const suggestFromText = (
 ): TagChoice[] => {
   const cleaned = cleanText(text);
 
-  return tags
-    .filter((tag) => !chosen.includes(tag.tag_name.toLowerCase()))
-    .filter(
-      (tag) =>
-        mentions(cleaned, tag.tag_name) ||
-        tag.synonyms.some((synonym) => mentions(cleaned, synonym)),
-    )
-    .toSorted(byUse)
-    .slice(0, limit);
+  return sorted(
+    tags
+      .filter((tag) => !chosen.includes(tag.tag_name.toLowerCase()))
+      .filter(
+        (tag) =>
+          mentions(cleaned, tag.tag_name) ||
+          tag.synonyms.some((synonym) => mentions(cleaned, synonym)),
+      ),
+    byUse,
+  ).slice(0, limit);
 };

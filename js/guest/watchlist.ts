@@ -1,5 +1,6 @@
 import { announce } from "../announce";
 import { fetchThreadEntry } from "../thread-entry";
+import { sorted } from "../utils";
 import { setWatched, watchedThreads, type Watched } from "./store";
 
 interface Loaded {
@@ -107,9 +108,10 @@ export const setupWatchlist = async (list: HTMLElement, store: Storage): Promise
     return;
   }
 
-  const present = loaded
-    .flatMap(({ entry }) => (entry ? [entry] : []))
-    .toSorted((a, b) => latest(b) - latest(a));
+  const present = sorted(
+    loaded.flatMap(({ entry }) => (entry ? [entry] : [])),
+    (a, b) => latest(b) - latest(a),
+  );
 
   list.append(
     ...present,

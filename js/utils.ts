@@ -157,6 +157,13 @@ export const postFile = async <T>(url: string, body: FormData): Promise<UploadRe
   }
 };
 
+export const sorted = <T>(list: readonly T[], compare: (a: T, b: T) => number): T[] => {
+  const copy = [...list];
+  copy.sort(compare);
+
+  return copy;
+};
+
 export const debounce = <A extends unknown[]>(fn: (...args: A) => void, ms: number) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
 

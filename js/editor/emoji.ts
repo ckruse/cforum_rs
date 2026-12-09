@@ -1,3 +1,5 @@
+import { sorted } from "../utils";
+
 export interface Emoji {
   emoji: string;
   label: string;
@@ -39,10 +41,10 @@ const score = (entry: Emoji, needle: string): number => {
 export const rank = (emojis: Emoji[], term: string, limit = 8): Emoji[] => {
   const needle = term.toLowerCase().replace(/_/g, " ");
 
-  return emojis
-    .map((entry) => [score(entry, needle), entry] as const)
-    .filter(([points]) => points > 0)
-    .toSorted((a, b) => b[0] - a[0])
+  return sorted(
+    emojis.map((entry) => [score(entry, needle), entry] as const).filter(([points]) => points > 0),
+    (a, b) => b[0] - a[0],
+  )
     .slice(0, limit)
     .map(([, entry]) => entry);
 };

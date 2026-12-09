@@ -1,4 +1,5 @@
 import { tagsCloudSelector } from "./selectors";
+import { sorted } from "./utils";
 
 type Sort = "name" | "count";
 
@@ -24,7 +25,7 @@ export const applyFilter = (items: HTMLElement[], query: string): number => {
 };
 
 export const sortItems = (list: HTMLElement, items: HTMLElement[], sort: Sort): void => {
-  const sorted = items.toSorted((a, b) => {
+  const ordered = sorted(items, (a, b) => {
     if (sort === "count") {
       const diff = Number(b.dataset.count) - Number(a.dataset.count);
 
@@ -36,7 +37,7 @@ export const sortItems = (list: HTMLElement, items: HTMLElement[], sort: Sort): 
     return collator.compare(a.dataset.name ?? "", b.dataset.name ?? "");
   });
 
-  list.append(...sorted);
+  list.append(...ordered);
 };
 
 const updateUrl = (query: string, sort: Sort): void => {

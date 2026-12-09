@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { enhanceDoors, shuffleDays } from "./advent";
+import { sorted } from "./utils";
 
 const calendar = (openable: number[], upcoming: number[] = []): HTMLElement => {
   const list = document.createElement("ul");
@@ -38,7 +39,7 @@ describe("shuffleDays", () => {
 
     localStorage.setItem("advent-order-2025", "[1,1,2]");
     shuffleDays(list, "2025");
-    expect(order(list).toSorted()).toEqual([1, 2, 3]);
+    expect(sorted(order(list), (a, b) => a - b)).toEqual([1, 2, 3]);
     expect(JSON.parse(localStorage.getItem("advent-order-2025") ?? "[]")).toEqual(order(list));
   });
 });
