@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "cf_core"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "cf_jobs",
  "jiff",
@@ -616,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "cf_domains"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "arc-swap",
  "argon2",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "cf_fixtures"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "argon2",
  "axum",
@@ -678,7 +678,7 @@ dependencies = [
 
 [[package]]
 name = "cf_jobs"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "cf_telemetry",
  "croner",
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "cf_markdown"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "comrak",
  "peg",
@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "cf_query_builder"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "pretty_assertions",
  "sqlx",
@@ -717,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "cf_telemetry"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "anyhow",
  "hostname",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "atom_syndication",
  "axum",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_admin"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_base"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_blog"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_community"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -871,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_forum"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "cf_web_users"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "askama",
  "askama_web",
@@ -928,7 +928,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "cforum"
-version = "6.0.8"
+version = "6.0.9"
 dependencies = [
  "anyhow",
  "axum",
