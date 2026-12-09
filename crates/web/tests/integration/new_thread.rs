@@ -151,6 +151,26 @@ async fn assert_rejected(response: Response<Body>, expected: &str) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn wiki_links_prefill_the_form(pool: PgPool) {
+    writable_forum(&pool, "self").await;
+    let app = App::new(pool).await;
+
+    let response = cf_fixtures::get(
+        "/self/new?message%5Bproblematic_site%5D=https%3A%2F%2Fwiki.selfhtml.org%2Fwiki%2FBeispiel%253ASVG-Anwendung-text-3.html&message%5Bsubject%5D=Frage+zum+Wiki-Artikel+%E2%80%9EBeispiel%3ASVG-Anwendung-text-3.html%E2%80%9C&message%5Btags%5D%5B%5D=frage+zum+wiki",
+    )
+    .send(&app.router)
+    .await;
+
+    assert_eq!(StatusCode::OK, response.status());
+
+    let body = super::body_text(response).await;
+
+    assert!(body.contains("Frage zum Wiki-Artikel „Beispiel:SVG-Anwendung-text-3.html“"));
+    assert!(body.contains("https://wiki.selfhtml.org/wiki/Beispiel%3ASVG-Anwendung-text-3.html"));
+    assert!(body.contains(r#"value="frage zum wiki""#));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn anonymous_users_create_threads(pool: PgPool) {
     let forum = writable_forum(&pool, "self").await;
     tag(&pool, "css").await;

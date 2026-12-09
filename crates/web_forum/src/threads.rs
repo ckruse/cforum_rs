@@ -42,7 +42,7 @@ use tower_sessions::Session;
 
 use crate::error::WebError;
 use crate::helpers::{self, PageLink, hit_post_limit};
-use crate::message_input::MessageInput;
+use crate::message_input::{MessageInput, normalize_tags};
 use crate::middlewares::client_ip::ClientIp;
 use crate::middlewares::context::Ctx;
 use crate::middlewares::thread_slug::{MessageId, ThreadSlug};
@@ -212,6 +212,17 @@ pub struct EntryParams {
     pub unread: bool,
     #[serde(default, with = "cf_core::serde_tools::yes_no")]
     pub unanswered: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct NewThreadParams {
+    #[serde(rename = "message[subject]", alias = "subject")]
+    pub subject: String,
+    #[serde(rename = "message[problematic_site]", alias = "problematic_site")]
+    pub problematic_site: String,
+    #[serde(rename = "message[tags][]", alias = "tags")]
+    pub tags: Vec<String>,
 }
 
 #[debug_handler]
@@ -741,11 +752,16 @@ impl NewTpl {
 }
 
 #[debug_handler]
-pub async fn new(ctx: Ctx, cookies: Cookies) -> Result<Response, WebError> {
+pub async fn new(ctx: Ctx, cookies: Cookies, Form(params): Form<NewThreadParams>) -> Result<Response, WebError> {
     check_create_access(&ctx)?;
 
     spam::NEW_THREAD.start_at(&cookies, &ctx.config, &paths::new_thread_url(&ctx));
-    let form_data = MessageInput::from_env(&ctx, &cookies);
+    let form_data = MessageInput {
+        subject: params.subject.trim().to_owned(),
+        problematic_site: params.problematic_site.trim().to_owned(),
+        tags: normalize_tags(&params.tags),
+        ..MessageInput::from_env(&ctx, &cookies)
+    };
 
     Ok((robots::NOINDEX, new_thread_form(ctx.clone(), form_data, FieldErrors::new(), Vec::new(), None)).into_response())
 }
