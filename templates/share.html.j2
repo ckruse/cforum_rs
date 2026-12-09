@@ -1,0 +1,49 @@
+{% extends "layout/app.html.j2" %}
+
+{%- import "_form.html.j2" as form -%}
+
+{% block title %}{% if !errors.is_empty() %}Fehler: {% endif %}{{ page.title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block content %}
+  <div class="cf-share">
+    <h1>{{ page.title }}</h1>
+
+    {% if !errors.is_empty() %}
+      <div class="cf-error cf-alert" role="alert">Es ist etwas schiefgelaufen! Bitte prüfen Sie die <a href="#instance">Mastodon-Instanz</a>.</div>
+    {% endif %}
+
+    <p class="cf-share-system" data-web-share data-title="{{ page.subject }}" data-url="{{ page.permalink }}" hidden>
+      <button type="button" class="cf-primary-btn">Weitere Apps…</button>
+    </p>
+
+    <section class="cf-share-service" aria-labelledby="share-mastodon">
+      <h2 id="share-mastodon">Mastodon</h2>
+
+      {%- if let Some(profile) = profile %}
+      <p class="cf-share-actions">
+        <a class="cf-primary-btn" href="{{ profile.url }}" rel="nofollow">Auf {{ profile.host }} teilen<span class="visually-hidden"> (externe Seite)</span></a>
+      </p>
+
+      <h3 id="share-mastodon-other">Mit einem anderen Mastodon-Account teilen</h3>
+      {%- endif %}
+
+      <form class="cf-form cf-share-form" method="get" action="{{ page.share_url }}" data-validate data-share-form aria-labelledby="{% if profile.is_some() %}share-mastodon-other{% else %}share-mastodon{% endif %}">
+        {{ form::text_field("instance", "Mastodon-Instanz", instance, "text", 253, "", true, "z. B. mastodon.social. Gepostet wird mit dem Account, mit dem Sie auf dieser Instanz angemeldet sind.", "inputmode=\"url\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\"") }}
+
+        <p class="form-actions">
+          <button type="submit" class="cf-btn">Weiter zu Mastodon<span class="visually-hidden"> (externe Seite)</span></button>
+        </p>
+      </form>
+    </section>
+
+    <section class="cf-share-service" aria-labelledby="share-bluesky">
+      <h2 id="share-bluesky">Bluesky</h2>
+
+      <p class="cf-share-actions">
+        <a class="cf-btn" href="{{ bluesky_url }}" rel="nofollow">Auf Bluesky teilen<span class="visually-hidden"> (externe Seite)</span></a>
+      </p>
+    </section>
+
+    <p><a href="{{ page.back_url }}">{{ page.back_label }}</a></p>
+  </div>
+{% endblock %}

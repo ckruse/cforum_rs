@@ -12,6 +12,7 @@ const pointsGerman = (n: string): string => `{${n}} {#eq ${n} 1}Datenpunkt{else}
 
 Highcharts.setOptions({
   credits: { enabled: false },
+  palette: { injectCSS: false },
   lang: {
     locale: "de-DE",
     decimalPoint: ",",
