@@ -111,6 +111,18 @@
     padding: 0.25em;
   }
 
+  .align-left {
+    text-align: left;
+  }
+
+  .align-center {
+    text-align: center;
+  }
+
+  .align-right {
+    text-align: right;
+  }
+
   dt {
     font-weight: bold;
   }

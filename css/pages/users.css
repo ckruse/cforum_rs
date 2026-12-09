@@ -203,9 +203,8 @@
 }
 
 .cf-activity-numbers summary {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--target-touch);
+  display: list-item;
+  line-height: var(--target-touch);
   cursor: pointer;
 }
 

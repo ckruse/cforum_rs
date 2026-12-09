@@ -93,7 +93,7 @@ pub fn policy(state: &AppState, own: Option<&OwnAssets>, geocoder: bool, externa
         "default-src 'self'".to_owned(),
         directive("script-src", &base, script),
         directive("style-src", &base, style),
-        "style-src-attr 'unsafe-inline'".to_owned(),
+        "style-src-attr 'none'".to_owned(),
         directive("img-src", &base, img),
         directive("font-src", &base, Vec::new()),
         directive("connect-src", &base, connect),

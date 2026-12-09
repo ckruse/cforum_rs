@@ -18,7 +18,7 @@ export const renderFormulas = (root: ParentNode = document): void => {
       formula.setAttribute("aria-label", "Formel");
     }
 
-    formula.innerHTML = temml.renderToString(tex, {
+    temml.render(tex, formula, {
       displayMode: display,
       throwOnError: false,
       annotate: display,

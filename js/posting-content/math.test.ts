@@ -1,7 +1,22 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderFormulas } from "./math";
+
+vi.hoisted(() => {
+  Object.defineProperty(document, "compatMode", { value: "CSS1Compat", configurable: true });
+
+  const styles = new WeakMap<Element, CSSStyleDeclaration>();
+
+  Object.defineProperty(Element.prototype, "style", {
+    configurable: true,
+    get(this: Element) {
+      const style = styles.get(this) ?? document.createElement("span").style;
+      styles.set(this, style);
+      return style;
+    },
+  });
+});
 
 describe("renderFormulas", () => {
   it("renders a formula within a sentence inline", () => {

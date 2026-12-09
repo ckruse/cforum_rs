@@ -85,6 +85,8 @@ async fn show_page_allows_map_tiles_but_no_geocoder_in_csp(pool: PgPool) {
 
     assert!(csp.contains("https://tile.openstreetmap.de"));
     assert!(!csp.contains("https://nominatim.openstreetmap.org"));
+    assert!(csp.contains("style-src-attr 'none'"));
+    assert!(!csp.contains("'unsafe-inline'"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

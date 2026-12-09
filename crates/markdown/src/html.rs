@@ -257,14 +257,14 @@ impl<'c> Renderer<'c> {
         out.push_str("<tr>\n");
 
         for (index, cell) in row.children().enumerate() {
-            let style = match alignments.get(index) {
-                Some(TableAlignment::Left) => " style=\"text-align:left\"",
-                Some(TableAlignment::Center) => " style=\"text-align:center\"",
-                Some(TableAlignment::Right) => " style=\"text-align:right\"",
+            let align = match alignments.get(index) {
+                Some(TableAlignment::Left) => " class=\"align-left\"",
+                Some(TableAlignment::Center) => " class=\"align-center\"",
+                Some(TableAlignment::Right) => " class=\"align-right\"",
                 _ => "",
             };
 
-            out.push_str(&format!("<{tag}{style}>"));
+            out.push_str(&format!("<{tag}{align}>"));
             self.inlines(cell, out);
             out.push_str(&format!("</{tag}>\n"));
         }

@@ -67,6 +67,9 @@ fn without_a11y_additions(html: &str) -> String {
         .replace(r#"<div class="table-scroll" tabindex="0" role="region" aria-label="Tabelle">"#, "")
         .replace("</table>\n</div>\n", "</table>\n")
         .replace(r#" aria-label="Zurück zum Text""#, "")
+        .replace(r#" class="align-left""#, r#" style="text-align:left""#)
+        .replace(r#" class="align-center""#, r#" style="text-align:center""#)
+        .replace(r#" class="align-right""#, r#" style="text-align:right""#)
 }
 
 #[test]
