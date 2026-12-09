@@ -98,13 +98,26 @@ impl WebError {
     }
 
     fn description(&self) -> String {
-        if self.status().is_server_error() && !matches!(self, Self::Locked) {
-            return "Bei der Verarbeitung deiner Anfrage ist ein Fehler aufgetreten. Bitte versuche es später noch \
-                    einmal."
-                .to_owned();
+        match self {
+            Self::Locked => return self.to_string(),
+            Self::NotFound => "Die angeforderte Seite existiert nicht oder nicht mehr.",
+            Self::Forbidden | Self::Core(CoreError::Forbidden) => "Du hast keine Berechtigung, diese Seite aufzurufen.",
+            Self::Core(CoreError::AuthenticationFailed) => "Die Anmeldung ist fehlgeschlagen.",
+            Self::TooManyRequests(_) => {
+                "Du hast in kurzer Zeit zu viele Anfragen gestellt. Bitte warte einen Moment und versuche es dann \
+                 erneut."
+            }
+            Self::Core(CoreError::Validation(_)) => "Die übermittelten Daten sind ungültig.",
+            Self::Internal(_)
+            | Self::Core(CoreError::Config(_))
+            | Self::Core(CoreError::Sqlx(_))
+            | Self::Core(CoreError::General(_))
+            | Self::Core(CoreError::JobError(_))
+            | Self::Core(CoreError::QueryBuilder(_)) => {
+                "Bei der Verarbeitung deiner Anfrage ist ein Fehler aufgetreten. Bitte versuche es später noch einmal."
+            }
         }
-
-        self.to_string()
+        .to_owned()
     }
 
     fn error_kind(&self) -> Option<&'static str> {

@@ -49,5 +49,10 @@ fn hides_internal_details_from_description() {
     let error = WebError::Core(cf_core::CoreError::General("secret detail".to_owned()));
 
     assert!(!error.description().contains("secret detail"));
+    assert!(
+        !WebError::Core(cf_core::CoreError::Forbidden)
+            .description()
+            .contains("core error")
+    );
     assert_eq!(WebError::Locked.description(), WebError::Locked.to_string());
 }
