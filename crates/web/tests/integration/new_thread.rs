@@ -156,7 +156,9 @@ async fn wiki_links_prefill_the_form(pool: PgPool) {
     let app = App::new(pool).await;
 
     let response = cf_fixtures::get(
-        "/self/new?message%5Bproblematic_site%5D=https%3A%2F%2Fwiki.selfhtml.org%2Fwiki%2FBeispiel%253ASVG-Anwendung-text-3.html&message%5Bsubject%5D=Frage+zum+Wiki-Artikel+%E2%80%9EBeispiel%3ASVG-Anwendung-text-3.html%E2%80%9C&message%5Btags%5D%5B%5D=frage+zum+wiki",
+        "/self/new?message%5Bproblematic_site%5D=https%3A%2F%2Fwiki.selfhtml.org%2Fwiki%2FBeispiel%\
+         253ASVG-Anwendung-text-3.html&message%5Bsubject%5D=Frage+zum+Wiki-Artikel+%E2%80%9EBeispiel%\
+         3ASVG-Anwendung-text-3.html%E2%80%9C&message%5Btags%5D%5B%5D=frage+zum+wiki",
     )
     .send(&app.router)
     .await;
