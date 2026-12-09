@@ -11,11 +11,12 @@ a.cf-tag {
   .cf-tag {
     border: 1px solid transparent;
     border-radius: var(--radius-small);
-    padding: 0.25em 0.5em;
+    padding: 0.1em 0.5em;
     background: var(--thread-tag);
     color: var(--thread-tag-fg);
     font-size: 0.8em;
     font-weight: normal;
+    line-height: 1.2;
   }
 
   :where(.cf-thread) > .cf-message-header .cf-tag {
