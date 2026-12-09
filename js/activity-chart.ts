@@ -34,7 +34,7 @@ const foldTable = (table: HTMLTableElement): void => {
   details.className = "cf-activity-numbers";
 
   const summary = document.createElement("summary");
-  summary.textContent = "Zahlen";
+  summary.textContent = "Zahlen als Tabelle";
 
   table.replaceWith(details);
   details.append(summary, table);
