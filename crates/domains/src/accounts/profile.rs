@@ -70,7 +70,7 @@ pub async fn validate_profile(
     let mut errors = FieldErrors::new();
 
     let nick_denylist = conf.nick_black_list.clone().unwrap_or_default();
-    validate_username(&mut errors, &data.username, &nick_denylist, Some(user.user_id), db).await?;
+    validate_username(&mut errors, &data.username, &nick_denylist, Some(user), db).await?;
 
     validate_email(&mut errors, "user_email", &data.email);
 

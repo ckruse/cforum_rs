@@ -61,11 +61,15 @@ pub(crate) async fn validate_username(
     errors: &mut FieldErrors,
     username: &str,
     nick_denylist: &[String],
-    except: Option<i64>,
+    current: Option<&User>,
     db: impl PgExecutor<'_>,
 ) -> Result<(), CoreError> {
     let username = normalize_name(username);
     let username = username.as_str();
+
+    if current.is_some_and(|user| user.username == username) {
+        return Ok(());
+    }
 
     validations::required(errors, "username", Some(username), "Bitte geben Sie einen Benutzernamen an!");
 
@@ -87,7 +91,7 @@ pub(crate) async fn validate_username(
 
     validations::denylist(errors, "username", Some(username), nick_denylist, "Dieser Benutzername ist nicht erlaubt!");
 
-    if username_taken(username, except, db).await? {
+    if username_taken(username, current.map(|user| user.user_id), db).await? {
         errors.add("username", "Der Benutzername ist bereits vergeben!");
     }
 

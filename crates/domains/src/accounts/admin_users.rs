@@ -294,20 +294,20 @@ async fn email_taken(email: &str, except: Option<i64>, db: impl PgExecutor<'_>) 
 
 pub async fn validate_admin_user(
     data: &AdminUserData,
-    except: Option<i64>,
+    current: Option<&User>,
     nick_denylist: &[String],
     db: &mut PgConnection,
 ) -> Result<FieldErrors, CoreError> {
     let mut errors = FieldErrors::new();
 
-    validate_username(&mut errors, &data.username, nick_denylist, except, &mut *db).await?;
+    validate_username(&mut errors, &data.username, nick_denylist, current, &mut *db).await?;
     validate_email(&mut errors, "email", data.email.trim());
 
-    if email_taken(data.email.trim(), except, &mut *db).await? {
+    if email_taken(data.email.trim(), current.map(|user| user.user_id), &mut *db).await? {
         errors.add("email", "Die E-Mail-Adresse ist bereits vergeben!");
     }
 
-    if except.is_none() || data.changes_password() {
+    if current.is_none() || data.changes_password() {
         validate_password(&mut errors, &data.password, &data.password_confirmation);
     }
 
@@ -380,7 +380,7 @@ pub async fn update_admin_user(
     actor_id: i64,
     db: &PgPool,
 ) -> Result<(User, Effects), CoreError> {
-    validate_admin_user(data, Some(user.user_id), nick_denylist, &mut *db.acquire().await?)
+    validate_admin_user(data, Some(user), nick_denylist, &mut *db.acquire().await?)
         .await?
         .into_result()?;
 
