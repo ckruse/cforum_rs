@@ -37,12 +37,6 @@
     {%- if let Some(css) = ctx.settings.own_css %}
     <style>{{ css|safe }}</style>
     {%- endif %}
-    {%- if let Some(src) = ctx.settings.own_js_file %}
-    <script src="{{ src }}"></script>
-    {%- endif %}
-    {%- if let Some(js) = ctx.settings.own_js %}
-    <script>{{ js|safe }}</script>
-    {%- endif %}
     {%- endif %}
 
     {% block head %}{% endblock %}
@@ -87,5 +81,14 @@
 
     <template id="new-marker"><svg class="new-svg" aria-hidden="true" viewBox="0 0 1792 1792"><use href="{{ cf_domains::paths::asset_url(ctx.config, "images/icons.svg") }}#svg-new"></use></svg><span class="visually-hidden"> neu</span></template>
     <p id="live-region" class="visually-hidden" aria-live="polite"></p>
+
+    {%- if ctx.own_assets && ctx.current_user.is_some() %}
+    {%- if let Some(src) = ctx.settings.own_js_file %}
+    <script src="{{ src }}" defer></script>
+    {%- endif %}
+    {%- if let Some(js) = ctx.settings.own_js %}
+    <script type="module">{{ js|safe }}</script>
+    {%- endif %}
+    {%- endif %}
   </body>
 </html>

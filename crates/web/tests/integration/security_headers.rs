@@ -119,7 +119,7 @@ async fn policy_allows_own_inline_js_by_hash(pool: PgPool) {
     let body = super::body_text(response).await;
 
     assert!(policy.contains("'sha256-5jFwrAK0UV47oFbVg/iCCBbxD8X1w+QvoOUepu4C2YA='"), "{policy}");
-    assert!(body.contains("<script>alert(1);</script>"), "{body}");
+    assert!(body.contains(r#"<script type="module">alert(1);</script>"#), "{body}");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
