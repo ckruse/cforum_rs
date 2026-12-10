@@ -90,14 +90,22 @@ async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn unchanged_short_legacy_usernames_can_be_saved(pool: PgPool) {
-    let user = UserBuilder::new().username("ab").email("ab@example.org").create(&pool).await;
+    let user = UserBuilder::new()
+        .username("ab")
+        .email("ab@example.org")
+        .create(&pool)
+        .await;
     let app = App::new(pool).await;
 
     let response = update(
         &app,
         &user,
         &user,
-        &[("username", "ab"), ("user_email", "ab@example.org"), ("own_css", "body { color: hotpink }")],
+        &[
+            ("username", "ab"),
+            ("user_email", "ab@example.org"),
+            ("own_css", "body { color: hotpink }"),
+        ],
     )
     .await;
 
