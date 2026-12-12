@@ -33,6 +33,7 @@ pub mod return_url;
 pub mod robots;
 pub mod search_filter;
 pub mod session_store;
+pub mod share;
 pub mod spam;
 pub mod telemetry;
 pub mod thread_queries;
