@@ -130,7 +130,13 @@ fn score_strs() {
 #[test]
 fn score_titles() {
     assert_eq!("Bewertung: noch keine Stimmen", score_title(&message(None, None, 0, 0)));
-    assert_eq!("Bewertung: +3", score_title(&message(None, None, 4, 1)));
+    assert_eq!("Bewertung: +3 (4 positiv, 1 negativ)", score_title(&message(None, None, 4, 1)));
+}
+
+#[test]
+fn score_details_list_vote_distribution() {
+    assert_eq!("noch keine Stimmen", score_details(&message(None, None, 0, 0)));
+    assert_eq!("2 positiv, 3 negativ", score_details(&message(None, None, 2, 3)));
 }
 
 #[test]

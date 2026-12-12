@@ -161,6 +161,7 @@ pub struct Header<'a> {
     tags: &'a [Tag],
     score: i32,
     score_title: String,
+    score_details: String,
     count: Option<usize>,
     unread: Option<usize>,
     forum_plate: Option<&'a Forum>,
@@ -409,6 +410,7 @@ impl<'a> ThreadListBuilder<'a> {
             tags,
             score: message.upvotes - message.downvotes,
             score_title: score_title(message),
+            score_details: score_details(message),
             count: None,
             unread: None,
             forum_plate: None,
@@ -762,7 +764,19 @@ pub fn format_score_title(upvotes: i64, downvotes: i64) -> String {
     if upvotes + downvotes == 0 {
         "Bewertung: noch keine Stimmen".to_owned()
     } else {
-        format!("Bewertung: {}", format_score(upvotes, downvotes))
+        format!("Bewertung: {} ({})", format_score(upvotes, downvotes), format_score_details(upvotes, downvotes))
+    }
+}
+
+pub fn score_details(message: &Message) -> String {
+    format_score_details(message.upvotes.into(), message.downvotes.into())
+}
+
+pub fn format_score_details(upvotes: i64, downvotes: i64) -> String {
+    if upvotes + downvotes == 0 {
+        "noch keine Stimmen".to_owned()
+    } else {
+        format!("{upvotes} positiv, {downvotes} negativ")
     }
 }
 

@@ -22,7 +22,7 @@ use serde::Serialize;
 
 use crate::helpers;
 use crate::views::layout::title_infos;
-use crate::views::threads::{format_score, format_score_title};
+use crate::views::threads::{format_score, format_score_details, format_score_title};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type")]
@@ -56,6 +56,7 @@ pub enum Frame {
         message_id: i64,
         score: String,
         score_title: String,
+        score_details: String,
     },
 
     #[serde(rename = "notification:new")]
@@ -89,6 +90,7 @@ pub fn message_scored(topic: String, message_id: i64, upvotes: i64, downvotes: i
         message_id,
         score: format_score(upvotes, downvotes),
         score_title: format_score_title(upvotes, downvotes),
+        score_details: format_score_details(upvotes, downvotes),
     }
 }
 

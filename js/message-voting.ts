@@ -6,6 +6,7 @@ import { setPressed } from "./vote-button";
 export interface Score {
   score: string;
   score_title: string;
+  score_details: string;
 }
 
 interface VotingResult extends Score {
@@ -22,6 +23,12 @@ export const showScore = (votes: Element | null | undefined, result: Score): voi
 
   if (score) score.textContent = result.score;
   if (title) title.textContent = result.score_title;
+
+  const target = votes?.getAttribute("popovertarget");
+  const popover = target ? document.getElementById(target) : null;
+
+  if (popover) popover.textContent = result.score_details;
+  else if (votes instanceof HTMLElement) votes.title = result.score_details;
 };
 
 const showAcceptance = (article: HTMLElement, tree: Element | null, result: VotingResult): void => {
@@ -41,10 +48,7 @@ export const showMessageScore = (id: string, result: Score): void => {
 
   showScore(article?.querySelector(`${messageVotingSelector} .votes`), result);
   showScore(document.getElementById(`tree-${id}`)?.querySelector(".votes"), result);
-
-  const top = article?.querySelector(".cf-voting-area.top .votes");
-  if (top?.querySelector('[aria-hidden="true"]')) showScore(top, result);
-  else if (top) top.textContent = result.score;
+  showScore(article?.querySelector(".cf-voting-area.top .votes"), result);
 };
 
 const showResult = (article: HTMLElement, result: VotingResult): void => {

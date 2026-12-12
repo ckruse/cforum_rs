@@ -1,4 +1,5 @@
 import { announce } from "./announce";
+import { showScore, type Score } from "./message-voting";
 import { citeFormSelector } from "./selectors";
 import { postForm } from "./utils";
 import { setPressed } from "./vote-button";
@@ -7,9 +8,7 @@ const MESSAGE_PATH = /^[\w-]+\/\d{4,}\/[a-z]{3}\/\d{1,2}\/[^/]+\/\d+$/;
 
 type CiteVote = "up" | "down";
 
-interface VoteResult {
-  score: string;
-  score_title: string;
+interface VoteResult extends Score {
   vote: CiteVote | null;
   message: string;
 }
@@ -36,12 +35,7 @@ export const setupCiteForm = (): void => {
 };
 
 const showResult = (cite: Element, result: VoteResult): void => {
-  const votes = cite.querySelector(".votes");
-  const score = votes?.querySelector('[aria-hidden="true"]');
-  const title = votes?.querySelector(".visually-hidden");
-
-  if (score) score.textContent = result.score;
-  if (title) title.textContent = result.score_title;
+  showScore(cite.querySelector(".votes"), result);
 
   setPressed(cite.querySelector(".vote-up"), result.vote === "up");
   setPressed(cite.querySelector(".vote-down"), result.vote === "down");

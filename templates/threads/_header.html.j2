@@ -50,7 +50,7 @@
   {#- no whitespace: on small screens votes and count must not wrap away from the text -#}
   </a><span class="num-infos">
     {%- if score != 0 -%}
-      <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+      <span class="votes" title="{{ score_details }}"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
     {%- endif -%}
     {%- if let Some(count) = count -%}
       <span class="num-messages">{{ count }}<span class="visually-hidden"> {% if *count == 1 %}Nachricht{% else %}Nachrichten{% endif %} im Thread</span></span>

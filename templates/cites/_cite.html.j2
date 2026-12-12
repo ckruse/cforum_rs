@@ -53,7 +53,8 @@
     <div class="cf-voting-area" role="group" aria-labelledby="cite-{{ view.cite.cite_id }}-votes-label">
       <span class="visually-hidden" id="cite-{{ view.cite.cite_id }}-votes-label">Bewertung von Zitat #{{ view.cite.cite_id }}</span>
       {{ vote_button(view.cite.cite_id, voting, voting.down, "down") }}
-      <span class="votes"><span aria-hidden="true">{{ voting.score }}</span><span class="visually-hidden">{{ voting.score_title }}</span></span>
+      <button type="button" class="votes" popovertarget="cite-{{ view.cite.cite_id }}-score-details"><span aria-hidden="true">{{ voting.score }}</span><span class="visually-hidden">{{ voting.score_title }}</span></button>
+      <span id="cite-{{ view.cite.cite_id }}-score-details" class="score-details" popover aria-hidden="true">{{ voting.score_details }}</span>
       {{ vote_button(view.cite.cite_id, voting, voting.up, "up") }}
     </div>
     {%- endif %}

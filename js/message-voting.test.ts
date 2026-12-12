@@ -26,11 +26,12 @@ const setup = () => {
     <span id="user-score">10</span>
     <div class="cf-message-header" id="tree-m2"><span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span></div>
     <article class="cf-thread-message" id="m2">
-      <div class="cf-voting-area top" aria-hidden="true"><span class="votes">–</span></div>
+      <div class="cf-voting-area top" aria-hidden="true"><button type="button" class="votes" popovertarget="m2-score-details" tabindex="-1"><span aria-hidden="true">–</span></button></div>
       <div class="cf-voting-area bottom">
         ${button("accept", "accept", false, "Als Lösung akzeptieren", "Als Lösung akzeptiert")}
         ${button("downvote", "vote-down", false, "negativ bewerten", "negativ bewertet")}
-        <span class="votes"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></span>
+        <button type="button" class="votes" popovertarget="m2-score-details"><span aria-hidden="true">–</span><span class="visually-hidden">Bewertung: –</span></button>
+        <span id="m2-score-details" class="score-details" popover aria-hidden="true">noch keine Stimmen</span>
         ${button("upvote", "vote-up", true, "positiv bewerten", "positiv bewertet")}
       </div>
     </article>`;
@@ -38,7 +39,8 @@ const setup = () => {
 
 const result = {
   score: "−1",
-  score_title: "Bewertung: −1",
+  score_title: "Bewertung: −1 (0 positiv, 1 negativ)",
+  score_details: "0 positiv, 1 negativ",
   vote: "down",
   accepted: false,
   accept_url: `${ACTION}/accept`,
@@ -76,13 +78,23 @@ describe("message voting", () => {
 
     expect(fetch).toHaveBeenCalledWith(
       `${ACTION}/downvote`,
-      expect.objectContaining({ method: "POST", headers: { accept: "application/json" } }),
+      expect.objectContaining({
+        method: "POST",
+        headers: { accept: "application/json" },
+      }),
     );
-    expect(document.querySelector(".cf-voting-area.bottom .votes")!.textContent).toBe(
-      "−1Bewertung: −1",
+    const votes = document.querySelector<HTMLElement>(".cf-voting-area.bottom .votes")!;
+    expect(votes.textContent).toBe("−1Bewertung: −1 (0 positiv, 1 negativ)");
+    expect(votes.hasAttribute("title")).toBe(false);
+    expect(document.getElementById("m2-score-details")!.textContent).toBe("0 positiv, 1 negativ");
+    const top = document.querySelector<HTMLElement>(".cf-voting-area.top .votes")!;
+    expect(top.textContent).toBe("−1");
+    expect(document.querySelector<HTMLElement>("#tree-m2 .votes")!.title).toBe(
+      "0 positiv, 1 negativ",
     );
-    expect(document.querySelector(".cf-voting-area.top .votes")!.textContent).toBe("−1");
-    expect(document.querySelector("#tree-m2 .votes")!.textContent).toBe("−1Bewertung: −1");
+    expect(document.querySelector("#tree-m2 .votes")!.textContent).toBe(
+      "−1Bewertung: −1 (0 positiv, 1 negativ)",
+    );
     expect(down.getAttribute("aria-pressed")).toBe("true");
     expect(down.title).toBe("negativ bewertet");
     expect(down.textContent!.trim()).toBe("negativ bewerten");
@@ -95,7 +107,9 @@ describe("message voting", () => {
     expect(document.getElementById("user-score")!.textContent).toBe("9");
     expect(document.querySelector("#alerts-container .cf-alert")).toBeNull();
     expect(down.hasAttribute("aria-disabled")).toBe(false);
-    expect(await announced()).toBe("Die Bewertung wurde gespeichert. Bewertung: −1");
+    expect(await announced()).toBe(
+      "Die Bewertung wurde gespeichert. Bewertung: −1 (0 positiv, 1 negativ)",
+    );
   });
 
   it("switches the accept button", async () => {
@@ -156,6 +170,8 @@ describe("message voting", () => {
 
     const votes = document.querySelector(".cf-voting-area.top .votes");
     expect(votes?.querySelector('[aria-hidden="true"]')?.textContent).toBe("−1");
-    expect(votes?.querySelector(".visually-hidden")?.textContent).toBe("Bewertung: −1");
+    expect(votes?.querySelector(".visually-hidden")?.textContent).toBe(
+      "Bewertung: −1 (0 positiv, 1 negativ)",
+    );
   });
 });

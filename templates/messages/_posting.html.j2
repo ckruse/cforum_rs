@@ -17,6 +17,11 @@
   <svg aria-hidden="true" viewBox="0 0 102 150"><use href="{{ paths::asset_url(ctx.config, "/images/voting-area-icons.svg") }}#info"></use></svg>
 {%- endmacro -%}
 
+{%- macro score_button() -%}
+  <button type="button" class="votes" popovertarget="m{{ message.message_id }}-score-details"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></button>
+  <span id="m{{ message.message_id }}-score-details" class="score-details" popover aria-hidden="true">{{ score_details }}</span>
+{%- endmacro -%}
+
 {%- macro vote_button(button) -%}
   <form method="post" action="{{ button.url }}" class="cf-inline-form">
     <input type="hidden" name="return_to" value="{{ return_to }}">
@@ -80,12 +85,12 @@
     {%- if controls %}
     {%- if voting.is_empty() %}
     <div class="cf-voting-area top">
-      <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+      {{ score_button() }}
       <a href="{{ voting_rules_url }}" class="infos" title="Informationen zu den Bewertungsregeln">{{ info_icon() }}<span class="visually-hidden">Informationen zu den Bewertungsregeln</span></a>
     </div>
     {%- else %}
     <div class="cf-voting-area top" aria-hidden="true">
-      <span class="votes">{{ score }}</span>
+      <button type="button" class="votes" popovertarget="m{{ message.message_id }}-score-details" tabindex="-1"><span aria-hidden="true">{{ score }}</span></button>
       <a href="{{ voting_rules_url }}" class="infos" tabindex="-1" title="Bewertungsregeln">{{ info_icon() }}<span class="visually-hidden">Bewertungsregeln</span></a>
     </div>
     {%- endif %}
@@ -162,7 +167,7 @@
         {%- else %}
         <span class="vote-button vote-down unavailable" aria-hidden="true">{{ vote_icon("vote-down") }}</span>
         {%- endif %}
-        <span class="votes"><span aria-hidden="true">{{ score }}</span><span class="visually-hidden">{{ score_title }}</span></span>
+        {{ score_button() }}
         {%- if let Some(button) = voting.up %}
         {{ vote_button(button) }}
         {%- else %}

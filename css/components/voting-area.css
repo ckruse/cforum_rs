@@ -111,10 +111,47 @@
   .accepted-answer {
     cursor: default;
   }
+
+  button.votes {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: inherit;
+    cursor: pointer;
+  }
+
+  .score-details {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 1rem;
+    font-weight: normal;
+  }
+}
+
+@supports (position-area: block-start) {
+  .cf-voting-area .score-details {
+    margin: 0 0 var(--space-1);
+    position-area: block-start;
+    position-try-fallbacks: flip-block;
+  }
 }
 
 @media (pointer: coarse) {
   .cf-voting-area {
+    button.votes {
+      min-inline-size: 2.75rem;
+      min-block-size: 2.75rem;
+    }
+
     .vote-button,
     .infos {
       inline-size: 2.75rem;

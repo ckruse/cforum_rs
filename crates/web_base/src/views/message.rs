@@ -40,7 +40,8 @@ use crate::message_targets::shareable;
 use crate::middlewares::context::Ctx;
 use crate::views::subnav::NavLink;
 use crate::views::threads::{
-    author_highlights, format_score, format_score_title, is_original_poster, message_classes, score_str, score_title,
+    author_highlights, format_score, format_score_details, format_score_title, is_original_poster, message_classes,
+    score_details, score_str, score_title,
 };
 use crate::{helpers, paths};
 
@@ -65,6 +66,7 @@ pub struct Posting<'a> {
     tags: &'a [Tag],
     score: String,
     score_title: String,
+    score_details: String,
     email: Option<&'a str>,
     homepage: Option<&'a str>,
     date: String,
@@ -186,6 +188,7 @@ impl Voting {
 pub struct VotingResult {
     pub score: String,
     pub score_title: String,
+    pub score_details: String,
     pub vote: Option<&'static str>,
     pub accepted: bool,
     pub accept_url: String,
@@ -197,6 +200,7 @@ pub fn voting_result(state: &VoteState, accept_url: String, message: &'static st
     VotingResult {
         score: format_score(state.upvotes.into(), state.downvotes.into()),
         score_title: format_score_title(state.upvotes.into(), state.downvotes.into()),
+        score_details: format_score_details(state.upvotes.into(), state.downvotes.into()),
         vote: match state.own_vote {
             Some(VoteType::Up) => Some("up"),
             Some(VoteType::Down) => Some("down"),
@@ -368,6 +372,7 @@ impl<'a> PostingBuilder<'a> {
             tags: &message.tags,
             score: score_str(message),
             score_title: score_title(message),
+            score_details: score_details(message),
             email,
             homepage: message.homepage.as_deref().and_then(helpers::web_url),
             date: helpers::posting_date_post(self.ctx, &message.created_at),

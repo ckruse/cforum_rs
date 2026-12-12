@@ -104,7 +104,8 @@ async fn vote_returns_new_score_as_json(pool: PgPool) {
 
     let body: Value = serde_json::from_str(&super::body_text(response).await).unwrap();
     assert_eq!(body["vote"], "up");
-    assert_eq!(body["score_title"], "Bewertung: +1");
+    assert_eq!(body["score_title"], "Bewertung: +1 (1 positiv, 0 negativ)");
+    assert_eq!(body["score_details"], "1 positiv, 0 negativ");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
