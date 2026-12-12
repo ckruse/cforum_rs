@@ -15,7 +15,7 @@
   {%- if let Some(measurement) = measurement %}
   <section aria-labelledby="database-table-tuples-title">
     <h2 id="database-table-tuples-title">Tupel und Platz</h2>
-    {{ db::figures(&measurement.figures, "database-table-tuples-title") }}
+    {{ db::cards(&measurement.figures) }}
   </section>
 
   <section aria-labelledby="database-table-indexes-title">

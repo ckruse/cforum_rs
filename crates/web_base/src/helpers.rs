@@ -316,6 +316,8 @@ pub fn number<T: Copy + Into<i64>>(value: &T) -> String {
     result
 }
 
+const UNIT_SPACE: char = '\u{202F}';
+
 fn decimal(value: f64, places: usize) -> String {
     format!("{value:.places$}").replace('.', ",")
 }
@@ -324,7 +326,7 @@ pub fn byte_size(bytes: i64) -> String {
     const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
 
     if bytes.abs() < 1024 {
-        return format!("{bytes} B");
+        return format!("{bytes}{UNIT_SPACE}B");
     }
 
     let mut value = bytes as f64 / 1024.0;
@@ -335,24 +337,24 @@ pub fn byte_size(bytes: i64) -> String {
         unit += 1;
     }
 
-    format!("{} {}", decimal(value, 1), UNITS[unit])
+    format!("{}{UNIT_SPACE}{}", decimal(value, 1), UNITS[unit])
 }
 
 pub fn percent(ratio: f64) -> String {
-    format!("{} %", decimal(ratio * 100.0, 1))
+    format!("{}{UNIT_SPACE}%", decimal(ratio * 100.0, 1))
 }
 
 pub fn milliseconds(ms: f64) -> String {
     if ms < 10.0 {
-        format!("{} ms", decimal(ms, 2))
+        format!("{}{UNIT_SPACE}ms", decimal(ms, 2))
     } else if ms < 1000.0 {
-        format!("{} ms", decimal(ms, 1))
+        format!("{}{UNIT_SPACE}ms", decimal(ms, 1))
     } else if ms < 60_000.0 {
-        format!("{} s", decimal(ms / 1000.0, 1))
+        format!("{}{UNIT_SPACE}s", decimal(ms / 1000.0, 1))
     } else if ms < 3_600_000.0 {
-        format!("{} min", decimal(ms / 60_000.0, 1))
+        format!("{}{UNIT_SPACE}min", decimal(ms / 60_000.0, 1))
     } else {
-        format!("{} h", decimal(ms / 3_600_000.0, 1))
+        format!("{}{UNIT_SPACE}h", decimal(ms / 3_600_000.0, 1))
     }
 }
 

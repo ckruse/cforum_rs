@@ -265,24 +265,19 @@ pub fn tuple_figures(stats: &TupleStats) -> Vec<Figure> {
     vec![
         figure("Größe", helpers::byte_size(stats.table_bytes)),
         figure("Lebende Tupel", helpers::number(&stats.tuple_count)),
-        figure(
-            "Platz lebender Tupel",
-            format!("{} ({} %)", helpers::byte_size(stats.tuple_bytes), percent_value(stats.tuple_percent)),
-        ),
+        share_figure("Platz lebender Tupel", stats.tuple_bytes, stats.tuple_percent),
         figure("Tote Tupel", helpers::number(&stats.dead_tuple_count)),
-        figure(
-            "Platz toter Tupel",
-            format!("{} ({} %)", helpers::byte_size(stats.dead_tuple_bytes), percent_value(stats.dead_tuple_percent)),
-        ),
-        figure(
-            "Freier Platz",
-            format!("{} ({} %)", helpers::byte_size(stats.free_bytes), percent_value(stats.free_percent)),
-        ),
+        share_figure("Platz toter Tupel", stats.dead_tuple_bytes, stats.dead_tuple_percent),
+        share_figure("Freier Platz", stats.free_bytes, stats.free_percent),
     ]
 }
 
-fn percent_value(value: f64) -> String {
-    format!("{value:.1}").replace('.', ",")
+fn share_figure(label: &'static str, bytes: i64, percent: f64) -> Figure {
+    figure_with_note(label, helpers::byte_size(bytes), format!("{} der Tabelle", percent_points(percent)))
+}
+
+fn percent_points(value: f64) -> String {
+    helpers::percent(value / 100.0)
 }
 
 #[derive(Debug)]
@@ -312,7 +307,7 @@ fn density_value(index: &IndexDensity, value: Option<f64>) -> String {
         return "nicht messbar".to_owned();
     }
 
-    optional(value.map(|value| format!("{} %", percent_value(value))))
+    optional(value.map(percent_points))
 }
 
 #[derive(Debug)]

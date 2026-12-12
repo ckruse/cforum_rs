@@ -128,19 +128,19 @@ fn web_url_accepts_only_http_urls() {
 
 #[test]
 fn byte_size_uses_binary_units_and_decimal_comma() {
-    assert_eq!("512 B", byte_size(512));
-    assert_eq!("1,5 kB", byte_size(1536));
-    assert_eq!("8,4 GB", byte_size(8_971_024_063));
+    assert_eq!("512\u{202F}B", byte_size(512));
+    assert_eq!("1,5\u{202F}kB", byte_size(1536));
+    assert_eq!("8,4\u{202F}GB", byte_size(8_971_024_063));
 }
 
 #[test]
 fn percent_formats_ratios() {
-    assert_eq!("12,3 %", percent(0.1234));
+    assert_eq!("12,3\u{202F}%", percent(0.1234));
 }
 
 #[test]
 fn milliseconds_picks_a_readable_unit() {
-    assert_eq!("0,42 ms", milliseconds(0.42));
-    assert_eq!("1,3 s", milliseconds(1300.0));
-    assert_eq!("6,0 min", milliseconds(360_000.0));
+    assert_eq!("0,42\u{202F}ms", milliseconds(0.42));
+    assert_eq!("1,3\u{202F}s", milliseconds(1300.0));
+    assert_eq!("6,0\u{202F}min", milliseconds(360_000.0));
 }
