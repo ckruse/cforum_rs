@@ -8,6 +8,12 @@ export interface Series {
   points: Point[];
 }
 
+export interface HourCount {
+  hour: number;
+  label: string;
+  value: number;
+}
+
 const pointsGerman = (n: string): string => `{${n}} {#eq ${n} 1}Datenpunkt{else}Datenpunkten{/eq}`;
 
 Highcharts.setOptions({
@@ -29,6 +35,8 @@ Highcharts.setOptions({
         emptyChart: "Leeres Diagramm",
         lineSingle: `Liniendiagramm mit ${pointsGerman("numPoints")}.`,
         lineMultiple: "Liniendiagramm mit {numSeries} Linien.",
+        columnSingle: `Säulendiagramm mit ${pointsGerman("numPoints")}.`,
+        columnMultiple: "Säulendiagramm mit {numSeries} Datenreihen.",
         defaultSingle: `Diagramm mit ${pointsGerman("numPoints")}.`,
         defaultMultiple: "Diagramm mit {numSeries} Datenreihen.",
       },
@@ -42,6 +50,7 @@ Highcharts.setOptions({
       series: {
         summary: {
           line: `{series.name}, Linie {seriesNumber} von {chart.series.length} mit ${pointsGerman("series.points.length")}.`,
+          column: `{series.name}, Säulenreihe {seriesNumber} von {chart.series.length} mit ${pointsGerman("series.points.length")}.`,
         },
         xAxisDescription: "x-Achse, {name}",
         yAxisDescription: "y-Achse, {name}",
@@ -124,5 +133,75 @@ export const renderActivityChart = (container: HTMLElement, series: Series[]): H
       data: points,
       ...seriesStyles[index % seriesStyles.length],
     })),
+  });
+};
+
+export const renderHoursChart = (container: HTMLElement, hours: HourCount[]): Highcharts.Chart => {
+  const animation = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  return Highcharts.chart(container, {
+    chart: {
+      type: "column",
+      backgroundColor: "transparent",
+      animation,
+      style: { fontFamily: "inherit", fontSize: "1rem" },
+      spacing: [8, 4, 8, 0],
+    },
+    lang: { accessibility: { defaultChartTitle: "Beiträge nach Uhrzeit" } },
+    title: { text: undefined },
+    legend: { enabled: false },
+    accessibility: {
+      keyboardNavigation: {
+        focusBorder: { style: { color: "var(--focus)", lineWidth: 2, borderRadius: 3 } },
+      },
+    },
+    xAxis: {
+      categories: hours.map(({ hour }) => String(hour)),
+      title: { text: "Uhrzeit", style: { color: "var(--muted)" } },
+      lineColor: "var(--border)",
+      tickColor: "var(--border)",
+      labels: { style: { color: "var(--muted)" } },
+      accessibility: { description: "Uhrzeit" },
+    },
+    yAxis: {
+      title: { text: undefined },
+      min: 0,
+      allowDecimals: false,
+      gridLineColor: "var(--border)",
+      labels: { style: { color: "var(--muted)" } },
+      accessibility: { description: "Beiträge" },
+    },
+    tooltip: {
+      headerFormat: "",
+      pointFormat: "{point.name}: <b>{point.y}</b>",
+      backgroundColor: "var(--background)",
+      borderColor: "var(--border)",
+      style: { color: "var(--foreground)" },
+      followTouchMove: false,
+    },
+    plotOptions: {
+      column: {
+        animation,
+        borderWidth: 0,
+        groupPadding: 0.05,
+        pointPadding: 0.05,
+      },
+    },
+    responsive: {
+      rules: [
+        {
+          condition: { maxWidth: 480 },
+          chartOptions: { xAxis: { title: { text: undefined } } },
+        },
+      ],
+    },
+    series: [
+      {
+        type: "column" as const,
+        name: "Beiträge",
+        color: "var(--primary)",
+        data: hours.map(({ label, value }) => ({ name: label, y: value })),
+      },
+    ],
   });
 };

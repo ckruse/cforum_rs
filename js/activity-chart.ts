@@ -1,6 +1,8 @@
-import type { Series } from "./activity-chart-render";
+import type { HourCount, Series } from "./activity-chart-render";
 import { report } from "./error-reporting";
 import { activityChartSelector } from "./selectors";
+
+type ChartData = { kind: "months"; series: Series[] } | { kind: "hours"; hours: HourCount[] };
 
 export const readSeries = (table: HTMLTableElement): Series[] => {
   const series: Series[] = [...table.querySelectorAll("thead th.numeric")].map((heading) => ({
@@ -29,6 +31,30 @@ export const readSeries = (table: HTMLTableElement): Series[] => {
   return series.filter(({ points }) => points.length > 0);
 };
 
+export const readHours = (table: HTMLTableElement): HourCount[] =>
+  [...table.querySelectorAll("tbody tr")].flatMap((row) => {
+    const heading = row.querySelector<HTMLElement>("th[data-hour]");
+    const cell = row.querySelector<HTMLElement>("td[data-value]");
+    const hour = Number(heading?.dataset.hour);
+    const value = Number(cell?.dataset.value);
+
+    if (!heading || !cell || !Number.isInteger(hour) || !Number.isFinite(value)) {
+      return [];
+    }
+
+    return [{ hour, label: heading.textContent?.trim() ?? "", value }];
+  });
+
+const readChartData = (figure: HTMLElement, table: HTMLTableElement): ChartData | null => {
+  if (figure.classList.contains("cf-hours-chart")) {
+    const hours = readHours(table);
+    return hours.length > 0 ? { kind: "hours", hours } : null;
+  }
+
+  const series = readSeries(table);
+  return series.length > 0 ? { kind: "months", series } : null;
+};
+
 const foldTable = (table: HTMLTableElement): void => {
   const details = document.createElement("details");
   details.className = "cf-activity-numbers";
@@ -50,8 +76,8 @@ export const setupActivityChart = async (root: Document = document): Promise<voi
         return [];
       }
 
-      const series = readSeries(table);
-      return series.length > 0 ? [{ container, table, series }] : [];
+      const data = readChartData(figure, table);
+      return data ? [{ container, table, data }] : [];
     },
   );
 
@@ -59,12 +85,18 @@ export const setupActivityChart = async (root: Document = document): Promise<voi
     return;
   }
 
-  const { renderActivityChart } = await import("./activity-chart-render");
+  const { renderActivityChart, renderHoursChart } = await import("./activity-chart-render");
 
-  for (const { container, table, series } of charts) {
+  for (const { container, table, data } of charts) {
     try {
       container.hidden = false;
-      renderActivityChart(container, series);
+
+      if (data.kind === "hours") {
+        renderHoursChart(container, data.hours);
+      } else {
+        renderActivityChart(container, data.series);
+      }
+
       foldTable(table);
     } catch (error) {
       container.hidden = true;
