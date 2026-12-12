@@ -175,23 +175,7 @@ pub fn etag(body: &[u8]) -> [u8; ETAG_LEN] {
     etag
 }
 
-pub async fn current_release() -> io::Result<String> {
-    let mut file = tokio::fs::File::open(std::env::current_exe()?).await?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0; 64 * 1024];
-
-    loop {
-        let read = file.read(&mut buf).await?;
-
-        if read == 0 {
-            break;
-        }
-
-        hasher.update(&buf[..read]);
-    }
-
-    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
-}
+pub const RELEASE: &str = env!("CARGO_PKG_VERSION");
 
 pub fn encode(page: &CachedPage) -> Option<Vec<u8>> {
     let content_type_len = u16::try_from(page.content_type.len()).ok()?;
