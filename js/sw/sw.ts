@@ -11,7 +11,7 @@ import {
   notificationTarget,
   parsePayload,
 } from "./push";
-import { OFFLINE_URL, isSkipWaiting, offlineConfig, staleCaches } from "./offline";
+import { OFFLINE_URL, offlineConfig, staleCaches } from "./offline";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -26,7 +26,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     precache()
       .catch(() => undefined)
-      .then(() => (self.registration.active ? undefined : self.skipWaiting())),
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -47,10 +47,6 @@ self.addEventListener("activate", (event) => {
       enableNavigationPreload().catch(() => undefined),
     ]),
   );
-});
-
-self.addEventListener("message", (event) => {
-  if (isSkipWaiting(event.data)) event.waitUntil(self.skipWaiting());
 });
 
 const offlinePage = async (): Promise<Response> =>
