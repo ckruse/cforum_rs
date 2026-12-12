@@ -20,7 +20,7 @@ use cf_core::CoreError;
 use cf_domains::effects::Effects;
 use cf_domains::groups::AccessLevel;
 use cf_domains::search::IndexMessageJob;
-use cf_domains::tags::{self, synonyms};
+use cf_domains::tags::{self, TagCursor, TaggedMessages, synonyms};
 use cf_domains::visibility::Visibility;
 use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
 use cf_jobs::Job;
@@ -134,19 +134,12 @@ async fn tag_listing_respects_visibility(db: PgPool) {
 
     let mut conn = db.acquire().await.unwrap();
     let css = tags::get_tag_by_id(css.tag_id, &mut *conn).await.unwrap().unwrap();
-    let page = tags::messages_for_tag(&css, &vis, 1, 10, &mut conn)
+    let page = tags::messages_for_tag(&css, &vis, TagCursor::Latest, 10, &mut conn)
         .await
-        .unwrap()
         .unwrap();
 
-    let ids = page
-        .messages
-        .iter()
-        .map(|tagged| tagged.message.message_id)
-        .collect::<Vec<_>>();
-    assert_eq!(vec![visible.message_id], ids);
-    assert_eq!(1, page.total);
-    assert_eq!(1, page.pages);
+    assert_eq!(vec![visible.message_id], message_ids(&page));
+    assert_eq!((None, None), (page.older, page.newer));
 
     let related = tags::related_tags(css.tag_id, &vis, 10, &mut conn).await.unwrap();
     let related = related
@@ -154,6 +147,55 @@ async fn tag_listing_respects_visibility(db: PgPool) {
         .map(|related| (related.tag.tag_name, related.shared))
         .collect::<Vec<_>>();
     assert_eq!(vec![("flexbox".to_owned(), 1)], related);
+}
+
+fn message_ids(page: &TaggedMessages) -> Vec<i64> {
+    page.messages.iter().map(|tagged| tagged.message.message_id).collect()
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn messages_for_tag_pages_by_message_id(db: PgPool) {
+    let forum = ForumBuilder::new().create(&db).await;
+    let css = TagBuilder::new().tag_name("css").create(&db).await;
+    let mut ids = Vec::new();
+
+    for _ in 0..3 {
+        let thread = ThreadBuilder::new().forum(&forum).create(&db).await;
+        MessageTagBuilder::new()
+            .tag(&css)
+            .message_id(thread.message_id)
+            .create(&db)
+            .await;
+        ids.push(thread.message_id);
+    }
+
+    let [oldest, middle, newest] = ids.as_slice() else {
+        unreachable!();
+    };
+
+    let vis = Visibility {
+        forum_ids: vec![forum.forum_id],
+        ..Visibility::new()
+    };
+    let mut conn = db.acquire().await.unwrap();
+
+    let latest = tags::messages_for_tag(&css, &vis, TagCursor::Latest, 2, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vec![*newest, *middle], message_ids(&latest));
+    assert_eq!((Some(*middle), None), (latest.older, latest.newer));
+
+    let older = tags::messages_for_tag(&css, &vis, TagCursor::Before(*middle), 2, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vec![*oldest], message_ids(&older));
+    assert_eq!((None, Some(*oldest)), (older.older, older.newer));
+
+    let newer = tags::messages_for_tag(&css, &vis, TagCursor::After(*oldest), 2, &mut conn)
+        .await
+        .unwrap();
+    assert_eq!(vec![*newest, *middle], message_ids(&newer));
+    assert_eq!((Some(*middle), None), (newer.older, newer.newer));
 }
 
 async fn num_messages(db: &PgPool, tag_id: i64) -> i64 {

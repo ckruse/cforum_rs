@@ -21,11 +21,24 @@ use cf_query_builder::{self as sql, SelectStatement};
 use sqlx::PgConnection;
 
 use super::Tag;
-use crate::messages::{Message, MessagePage, with_threads, with_user_flags};
-use crate::pagination::checked_page_count;
+use crate::messages::{Message, MessageWithThread, with_threads, with_user_flags};
 use crate::visibility::Visibility;
 
 const RELATED_SAMPLE: i64 = 1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagCursor {
+    Latest,
+    Before(i64),
+    After(i64),
+}
+
+#[derive(Debug)]
+pub struct TaggedMessages {
+    pub messages: Vec<MessageWithThread>,
+    pub older: Option<i64>,
+    pub newer: Option<i64>,
+}
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RelatedTag {
@@ -47,33 +60,44 @@ fn tagged_messages(tag_id: i64, vis: &Visibility) -> Result<SelectStatement, Cor
 pub async fn messages_for_tag(
     tag: &Tag,
     vis: &Visibility,
-    page: i64,
-    per_page: i64,
+    cursor: TagCursor,
+    limit: i64,
     db: &mut PgConnection,
-) -> Result<Option<MessagePage>, CoreError> {
-    let total: i64 = tagged_messages(tag.tag_id, vis)?
-        .select("COUNT(*)")
-        .into_query_scalar()
-        .fetch_one(&mut *db)
-        .await?;
-
-    let Some(pages) = checked_page_count(total, per_page, page) else {
-        return Ok(None);
-    };
-
+) -> Result<TaggedMessages, CoreError> {
     let query = with_user_flags(tagged_messages(tag.tag_id, vis)?.select("m.*"), vis.user_id)?;
 
-    let messages: Vec<Message> = query
-        .order_by("mt.message_id DESC")
-        .limit(per_page)
-        .offset((page - 1) * per_page)
-        .into_query_as()
-        .fetch_all(&mut *db)
-        .await?;
+    let query = match cursor {
+        TagCursor::Latest => query.order_by("mt.message_id DESC"),
+        TagCursor::Before(id) => query
+            .and_where_with_args("mt.message_id < $n", vec![id])?
+            .order_by("mt.message_id DESC"),
+        TagCursor::After(id) => query
+            .and_where_with_args("mt.message_id > $n", vec![id])?
+            .order_by("mt.message_id ASC"),
+    };
+
+    let mut messages: Vec<Message> = query.limit(limit + 1).into_query_as().fetch_all(&mut *db).await?;
+
+    let wanted = usize::try_from(limit).unwrap_or_default();
+    let more = messages.len() > wanted;
+    messages.truncate(wanted);
+
+    if let TagCursor::After(_) = cursor {
+        messages.reverse();
+    }
+
+    let first = messages.first().map(|message| message.message_id);
+    let last = messages.last().map(|message| message.message_id);
+
+    let (older, newer) = match cursor {
+        TagCursor::Latest => (if more { last } else { None }, None),
+        TagCursor::Before(_) => (if more { last } else { None }, first),
+        TagCursor::After(_) => (last, if more { first } else { None }),
+    };
 
     let messages = with_threads(messages, db).await?;
 
-    Ok(Some(MessagePage { messages, total, pages }))
+    Ok(TaggedMessages { messages, older, newer })
 }
 
 pub async fn thread_tags(vis: &Visibility, db: &mut PgConnection) -> Result<Vec<Tag>, CoreError> {

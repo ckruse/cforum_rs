@@ -27,14 +27,13 @@ use cf_core::validations::FieldErrors;
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::policies::{CreateTag, EditTag, EditTagSynonyms, Policy};
 use cf_domains::tags::synonyms::{self, Synonym};
-use cf_domains::tags::{RelatedTag, Tag};
+use cf_domains::tags::{RelatedTag, Tag, TagCursor};
 use cf_domains::{AppState, paths, tags, threads};
 use cf_web_base::form::Form;
 use serde::Deserialize;
 use tower_sessions::Session;
 
 use crate::error::WebError;
-use crate::helpers::{self, PageLink};
 use crate::middlewares::auth::CurrentUser;
 use crate::middlewares::context::Ctx;
 use crate::thread_queries::visibility;
@@ -166,11 +165,37 @@ pub struct ShowTpl {
     tag: Tag,
     synonyms: Vec<Synonym>,
     headers: Vec<String>,
-    total: i64,
-    page_links: Vec<PageLink>,
+    older_url: Option<String>,
+    newer_url: Option<String>,
     related: Vec<RelatedTag>,
     may_edit: bool,
     may_edit_synonyms: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ShowParams {
+    before: Option<i64>,
+    after: Option<i64>,
+}
+
+impl ShowParams {
+    fn cursor(&self) -> TagCursor {
+        match (self.before, self.after) {
+            (Some(before), _) => TagCursor::Before(before),
+            (None, Some(after)) => TagCursor::After(after),
+            (None, None) => TagCursor::Latest,
+        }
+    }
+}
+
+fn cursor_url(ctx: &Ctx, base_url: &str, param: Option<(&str, i64)>) -> String {
+    match param {
+        Some((name, id)) => {
+            let id = id.to_string();
+            crate::paths::with_params(base_url, &ctx.url_flags, &[(name, Some(&id))])
+        }
+        None => crate::paths::with_params(base_url, &ctx.url_flags, &[]),
+    }
 }
 
 #[debug_handler]
@@ -179,6 +204,7 @@ pub async fn show(
     ctx: Ctx,
     vopts: ViewOptions,
     Path(slug): Path<String>,
+    Query(params): Query<ShowParams>,
 ) -> Result<Response, WebError> {
     let Ok(page) = vopts.page() else {
         return Err(WebError::NotFound);
@@ -189,13 +215,21 @@ pub async fn show(
     let tag = tags::get_tag_by_slug(&slug, &mut *conn)
         .await?
         .ok_or(WebError::NotFound)?;
-    let page = page.unwrap_or(1);
+    let base_url = paths::show_tag_path(&ctx.config, &tag);
+
+    if page.is_some() {
+        return Ok(Redirect::permanent(&base_url).into_response());
+    }
+
     let per_page = ctx.settings.pagination.unwrap_or(threads::DEFAULT_THREADS_LIMIT).max(1);
     let vis = visibility(&ctx);
+    let cursor = params.cursor();
 
-    let mut tagged = tags::messages_for_tag(&tag, &vis, page, per_page, &mut conn)
-        .await?
-        .ok_or(WebError::NotFound)?;
+    let mut tagged = tags::messages_for_tag(&tag, &vis, cursor, per_page, &mut conn).await?;
+
+    if tagged.messages.is_empty() && cursor != TagCursor::Latest {
+        return Err(WebError::NotFound);
+    }
 
     let message_ids = tagged
         .messages
@@ -210,8 +244,11 @@ pub async fn show(
 
     let synonyms = synonyms::list_synonyms(tag.tag_id, &mut *conn).await?;
     let related = tags::related_tags(tag.tag_id, &vis, RELATED_TAGS, &mut conn).await?;
-    let base_url = paths::show_tag_path(&ctx.config, &tag);
-    let current_url = helpers::page_url(&base_url, &ctx.url_flags, &[], page);
+    let current_url = match cursor {
+        TagCursor::Latest => cursor_url(&ctx, &base_url, None),
+        TagCursor::Before(id) => cursor_url(&ctx, &base_url, Some(("before", id))),
+        TagCursor::After(id) => cursor_url(&ctx, &base_url, Some(("after", id))),
+    };
 
     let builder = ThreadListBuilder::new(&ctx, &current_url);
     let headers = tagged
@@ -226,9 +263,9 @@ pub async fn show(
 
     let response = ShowTpl {
         title: format!("Tag „{}“", tag.tag_name),
-        page_links: helpers::pagination(page, tagged.pages, &base_url, &ctx.url_flags, &[]),
+        older_url: tagged.older.map(|id| cursor_url(&ctx, &base_url, Some(("before", id)))),
+        newer_url: tagged.newer.map(|id| cursor_url(&ctx, &base_url, Some(("after", id)))),
         headers,
-        total: tagged.total,
         may_edit: EditTag::new(ctx.actor()).allowed(),
         may_edit_synonyms: EditTagSynonyms::new(ctx.actor()).allowed(),
         ctx: ctx.clone(),
@@ -249,9 +286,7 @@ pub async fn feed(State(state): State<AppState>, ctx: Ctx, Path(slug): Path<Stri
         .await?
         .ok_or(WebError::NotFound)?;
 
-    let tagged = tags::messages_for_tag(&tag, &visibility(&ctx), 1, FEED_ENTRIES, &mut conn)
-        .await?
-        .ok_or(WebError::NotFound)?;
+    let tagged = tags::messages_for_tag(&tag, &visibility(&ctx), TagCursor::Latest, FEED_ENTRIES, &mut conn).await?;
 
     let xml = atom_tag_feed(&ctx, &tag, &tagged.messages)?;
     let response = ([(header::CONTENT_TYPE, ATOM_CONTENT_TYPE)], xml).into_response();

@@ -1,8 +1,21 @@
 {% extends "layout/app.html.j2" %}
 
-{%- import "_pagination.html.j2" as pages -%}
+{% macro cursor_nav(label) -%}
+{%- if older_url.is_some() || newer_url.is_some() %}
+<nav class="cf-pages" aria-label="{{ label }}">
+  <ul>
+    {%- if let Some(url) = newer_url %}
+    <li><a href="{{ url }}" rel="prev">neuere Beiträge</a></li>
+    {%- endif %}
+    {%- if let Some(url) = older_url %}
+    <li><a href="{{ url }}" rel="next">ältere Beiträge</a></li>
+    {%- endif %}
+  </ul>
+</nav>
+{%- endif %}
+{%- endmacro %}
 
-{% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
 
 {% block head %}
   <link rel="alternate" type="application/atom+xml" title="Beiträge zum Tag „{{ tag.tag_name }}“" href="{{ paths::tag_feed_path(ctx.config, tag) }}">
@@ -69,12 +82,12 @@
   {% endif %}
 
   <section class="cf-tag-section" aria-labelledby="messages-title">
-    <h2 id="messages-title">Beiträge <span class="cnt">({{ total }})</span></h2>
+    <h2 id="messages-title">Beiträge</h2>
 
     {% if headers.is_empty() %}
       <p class="cf-no-data">keine Beiträge</p>
     {% else %}
-      {{ pages::pagination(page_links, "Seiten der Beiträge (oben)") }}
+      {{ cursor_nav("Seiten der Beiträge (oben)") }}
 
       <div class="cf-thread-list" role="region" aria-labelledby="messages-title">
         <ol class="cf-message-list">
@@ -84,7 +97,7 @@
         </ol>
       </div>
 
-      {{ pages::pagination(page_links, "Seiten der Beiträge (unten)") }}
+      {{ cursor_nav("Seiten der Beiträge (unten)") }}
     {% endif %}
   </section>
 {% endblock %}
