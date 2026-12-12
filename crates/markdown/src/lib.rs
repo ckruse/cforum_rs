@@ -21,6 +21,7 @@ use regex::Regex;
 use url::Url;
 
 mod ast;
+mod code_blocks;
 mod fence;
 mod fixes;
 mod html;
@@ -32,6 +33,7 @@ mod plain;
 mod protect;
 mod signature;
 
+pub use code_blocks::{CodeBlock, code_blocks};
 pub use images::image_sources;
 pub use mentions::{MentionCandidate, mention_candidates};
 pub use plain::plain;
