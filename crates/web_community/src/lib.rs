@@ -38,6 +38,7 @@ mod mails;
 mod notifications;
 mod portal;
 mod pwa;
+mod review;
 mod search;
 mod tags;
 
@@ -70,6 +71,9 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .route("/mails/{thread_id}/{id}/delete", post(mails::delete))
         .route("/advent", get(advent::index))
         .route("/advent/{year}", get(advent::show))
+        .route("/review", get(review::index))
+        .route("/review/{year}", get(review::show))
+        .route("/review/{year}/share", get(review::share))
         .route("/help", get(help::index))
         .route("/search", get(search::index))
         .route("/badges", get(badges::index))

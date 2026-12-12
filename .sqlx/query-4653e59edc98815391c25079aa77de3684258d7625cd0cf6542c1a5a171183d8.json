@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stale FROM forum_reviews WHERE year = 2017",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stale",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "forum_reviews",
+            "name": "stale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4653e59edc98815391c25079aa77de3684258d7625cd0cf6542c1a5a171183d8"
+}

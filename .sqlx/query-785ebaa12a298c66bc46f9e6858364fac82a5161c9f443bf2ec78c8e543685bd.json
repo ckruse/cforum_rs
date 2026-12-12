@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH current_tags AS (\n            SELECT mt.tag_id, COUNT(*) AS n\n            FROM messages m\n            JOIN messages_tags mt USING (message_id)\n            WHERE m.forum_id = ANY($1) AND NOT m.deleted AND NOT m.draft AND m.created_at >= $2 AND m.created_at < $3\n            GROUP BY mt.tag_id\n        ),\n        previous_tags AS (\n            SELECT mt.tag_id, COUNT(*) AS n\n            FROM messages m\n            JOIN messages_tags mt USING (message_id)\n            WHERE m.forum_id = ANY($1) AND NOT m.deleted AND NOT m.draft AND m.created_at >= $4 AND m.created_at < $2\n            GROUP BY mt.tag_id\n        )\n        SELECT t.slug, t.tag_name, c.n AS \"count!\", COALESCE(p.n, 0) AS \"previous!\"\n        FROM current_tags c\n        JOIN tags t USING (tag_id)\n        LEFT JOIN previous_tags p USING (tag_id)\n        ORDER BY c.n DESC, t.tag_name\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tag_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "tag_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "previous!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "785ebaa12a298c66bc46f9e6858364fac82a5161c9f443bf2ec78c8e543685bd"
+}

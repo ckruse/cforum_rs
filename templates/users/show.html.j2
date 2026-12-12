@@ -1,5 +1,6 @@
 {% extends "layout/app.html.j2" %}
 {%- import "badges/_medal.html.j2" as medal -%}
+{%- import "review/_macros.html.j2" as review -%}
 {%- import "users/_score_table.html.j2" as scoring -%}
 
 {% block content %}
@@ -105,59 +106,67 @@
         </tbody>
       </table>
     </figure>
+
+    {%- if !review_decades.is_empty() %}
+    <h3 class="cf-review-years-title" id="review-years-title">Jahresrückblicke</h3>
+
+    {{ review::decades(review_decades, "Jahresrückblick") }}
+    {%- endif %}
     {%- endif %}
   </section>
 
-  <section aria-labelledby="newest-title">
-    <h2 class="cf-heading" id="newest-title">neueste Beiträge</h2>
+  <div class="cf-profile-lists">
+    <section aria-labelledby="newest-title">
+      <h2 class="cf-heading" id="newest-title">neueste Beiträge</h2>
 
-    {%- if newest.is_empty() %}
-    <p class="cf-no-data">bisher keine Beiträge</p>
-    {%- else %}
-    <div class="cf-thread-list">
-      <ol class="cf-message-list">
-        {%- for header in newest %}
-        <li class="cf-thread threadlist">{{ header|safe }}</li>
-        {%- endfor %}
-      </ol>
-    </div>
+      {%- if newest.is_empty() %}
+      <p class="cf-no-data">bisher keine Beiträge</p>
+      {%- else %}
+      <div class="cf-thread-list cf-profile-messages">
+        <ol class="cf-message-list">
+          {%- for header in newest %}
+          <li class="cf-thread threadlist">{{ header|safe }}</li>
+          {%- endfor %}
+        </ol>
+      </div>
 
-    <p class="cf-profile-more"><a href="{{ paths::user_messages_url(ctx, user.user_id.clone()) }}">alle Beiträge</a></p>
-    {%- endif %}
-  </section>
-
-  <section aria-labelledby="best-title">
-    <h2 class="cf-heading" id="best-title">am besten bewertete Beiträge</h2>
-
-    {%- if best.is_empty() %}
-    <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
-    {%- else %}
-    <div class="cf-thread-list">
-      <ol class="cf-message-list">
-        {%- for header in best %}
-        <li class="cf-thread threadlist">{{ header|safe }}</li>
-        {%- endfor %}
-      </ol>
-    </div>
-    {%- endif %}
-  </section>
-
-  <section aria-labelledby="scores-title">
-    <h2 class="cf-heading" id="scores-title">{{ scores_heading }}</h2>
-
-    {%- if scores.is_empty() %}
-    <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
-    {%- else %}
-    {{ scoring::score_table(scores, scores_heading) }}
-    {%- endif %}
-
-    <p class="cf-profile-more">
-      <a href="{{ paths::user_scores_url(ctx, user.user_id.clone()) }}">alle Punkte</a>
-      {%- if own %}
-      <a href="{{ paths::user_votes_url(ctx, user.user_id.clone()) }}">alle Bewertungen</a>
+      <p class="cf-profile-more"><a href="{{ paths::user_messages_url(ctx, user.user_id.clone()) }}">alle Beiträge</a></p>
       {%- endif %}
-    </p>
-  </section>
+    </section>
+
+    <section aria-labelledby="best-title">
+      <h2 class="cf-heading" id="best-title">am besten bewertete Beiträge</h2>
+
+      {%- if best.is_empty() %}
+      <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
+      {%- else %}
+      <div class="cf-thread-list cf-profile-messages">
+        <ol class="cf-message-list">
+          {%- for header in best %}
+          <li class="cf-thread threadlist">{{ header|safe }}</li>
+          {%- endfor %}
+        </ol>
+      </div>
+      {%- endif %}
+    </section>
+
+    <section aria-labelledby="scores-title">
+      <h2 class="cf-heading" id="scores-title">{{ scores_heading }}</h2>
+
+      {%- if scores.is_empty() %}
+      <p class="cf-no-data">bisher keine bewerteten Beiträge</p>
+      {%- else %}
+      {{ scoring::score_table(scores, scores_heading) }}
+      {%- endif %}
+
+      <p class="cf-profile-more">
+        <a href="{{ paths::user_scores_url(ctx, user.user_id.clone()) }}">alle Punkte</a>
+        {%- if own %}
+        <a href="{{ paths::user_votes_url(ctx, user.user_id.clone()) }}">alle Bewertungen</a>
+        {%- endif %}
+      </p>
+    </section>
+  </div>
 
   <section aria-labelledby="badges-title">
     <h2 class="cf-heading" id="badges-title">

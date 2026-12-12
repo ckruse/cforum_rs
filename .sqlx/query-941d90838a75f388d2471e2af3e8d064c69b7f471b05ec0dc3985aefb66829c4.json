@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            COUNT(*) AS \"messages!\",\n            COUNT(*) FILTER (WHERE m.parent_id IS NULL) AS \"threads!\",\n            COUNT(DISTINCT m.author) AS \"authors!\",\n            COUNT(*) FILTER (WHERE to_char(m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin', 'MM-DD') = '12-24') AS \"christmas_eve!\",\n            COUNT(*) FILTER (WHERE to_char(m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin', 'MM-DD') = '12-31') AS \"new_years_eve!\",\n            (SELECT COUNT(*) FROM users u WHERE u.confirmed_at IS NOT NULL AND u.created_at >= $2 AND u.created_at < $3) AS \"registrations!\"\n        FROM messages m\n        WHERE m.forum_id = ANY($1) AND NOT m.deleted AND NOT m.draft AND m.created_at >= $2 AND m.created_at < $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "messages!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "threads!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "authors!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "christmas_eve!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "new_years_eve!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "registrations!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "941d90838a75f388d2471e2af3e8d064c69b7f471b05ec0dc3985aefb66829c4"
+}

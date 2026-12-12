@@ -41,6 +41,7 @@ mod priv_messages;
 mod profiles;
 mod push;
 mod redirections_admin;
+mod reviews;
 mod search;
 mod search_sections_admin;
 mod settings;

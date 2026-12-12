@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO forum_reviews (year, version, data, computed_at)\n           VALUES ($1, $2, $3, NOW() AT TIME ZONE 'utc')\n           ON CONFLICT (year) DO UPDATE\n             SET version = EXCLUDED.version, data = EXCLUDED.data, computed_at = EXCLUDED.computed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int4",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5c95a4d86ae2e0fd8a5309ef9308d83dbcd28bc47698ad769013cb3ca206189"
+}

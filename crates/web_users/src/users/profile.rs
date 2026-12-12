@@ -108,7 +108,7 @@ impl EditTpl {
 async fn sections(state: &AppState, ctx: &Ctx, user: &User) -> Result<Sections, WebError> {
     let vis = visibility(ctx);
     let (messages, session_user) = tokio::try_join!(
-        profiles::count_messages(user.user_id, &vis, &state.pool),
+        profiles::count_messages(user.user_id, &vis, None, &state.pool),
         accounts::get_session_user(user.user_id, &state.pool),
     )?;
 

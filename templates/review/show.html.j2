@@ -1,0 +1,111 @@
+{% extends "layout/app.html.j2" %}
+{%- import "review/_macros.html.j2" as review -%}
+
+{% block content %}
+  <article class="cf-review" aria-labelledby="review-title">
+    <header class="cf-review-header">
+      {{ review::confetti() }}
+      <h1 id="review-title">{{ title }}</h1>
+      <p>Ein Rückblick auf {{ year }} im SELFHTML-Forum: was geschrieben, gefragt und gefeiert wurde.</p>
+      {{ review::share_actions(share_url, title, permalink) }}
+    </header>
+
+    <div class="cf-review-cards cf-review-cards-pairs">
+      <section class="cf-review-card cf-review-highlight cf-review-wide" aria-labelledby="review-numbers-title">
+        <h2 id="review-numbers-title">In Zahlen</h2>
+        {%- if messages_change.is_some() %}
+        <p class="meta">Veränderung gegenüber {{ previous_year }}</p>
+        {%- endif %}
+
+        <dl class="cf-review-facts">
+          <div>
+            <dt>Beiträge</dt>
+            <dd><strong>{{ helpers::number(totals.messages) }}</strong></dd>
+            {%- if let Some(change) = messages_change %}{{ review::change(change) }}{% endif %}
+          </div>
+          <div>
+            <dt>neue Threads</dt>
+            <dd><strong>{{ helpers::number(totals.threads) }}</strong></dd>
+            {%- if let Some(change) = threads_change %}{{ review::change(change) }}{% endif %}
+          </div>
+          <div>
+            <dt>Autorinnen und Autoren</dt>
+            <dd><strong>{{ helpers::number(totals.authors) }}</strong></dd>
+            {%- if let Some(change) = authors_change %}{{ review::change(change) }}{% endif %}
+          </div>
+          <div>
+            <dt>neue Registrierungen</dt>
+            <dd><strong>{{ helpers::number(totals.registrations) }}</strong></dd>
+            {%- if let Some(change) = registrations_change %}{{ review::change(change) }}{% endif %}
+          </div>
+        </dl>
+      </section>
+
+      <section class="cf-review-card cf-review-wide" aria-labelledby="review-months-title">
+        <h2 id="review-months-title">Übers Jahr</h2>
+        {{ review::months_chart(months, chart_description) }}
+        {%- if let Some(day) = busiest_day %}
+        <p>Der geschäftigste Tag war der <time datetime="{{ day.iso }}">{{ day.date }}</time> mit {{ day.count }} Beiträgen.</p>
+        {%- endif %}
+      </section>
+
+      <section class="cf-review-card" aria-labelledby="review-answers-title">
+        <h2 id="review-answers-title">Hilfe, die ankommt</h2>
+
+        {%- if let Some(duration) = first_answer %}
+        <p class="cf-review-big">Im Mittel nach <strong>{{ duration }}</strong> kam die erste Antwort.</p>
+        {%- endif %}
+        <p>{{ unanswered }} Threads ({{ unanswered_percent }} %) sind bisher ohne Antwort geblieben.</p>
+      </section>
+
+      {%- if !tags.is_empty() %}
+      <section class="cf-review-card" aria-labelledby="review-tags-title">
+        <h2 id="review-tags-title">Themen des Jahres</h2>
+        {{ review::tag_list(tags, "Häufigste Tags") }}
+
+        {%- if !rising.is_empty() %}
+        <h3>Im Kommen</h3>
+        <ul class="cf-review-rising">
+          {%- for tag in rising %}
+          <li><a class="cf-tag" href="{{ cf_domains::paths::tag_slug_path(ctx.config, tag.slug) }}">{{ tag.tag_name }}</a> <span class="meta">von {{ helpers::number(tag.previous) }} auf {{ helpers::number(tag.count) }} Beiträge</span></li>
+          {%- endfor %}
+        </ul>
+        {%- endif %}
+      </section>
+      {%- endif %}
+
+      {%- if !best.is_empty() %}
+      <section class="cf-review-card cf-review-wide" aria-labelledby="review-best-title">
+        <h2 id="review-best-title">Die bestbewerteten Beiträge</h2>
+        {{ review::message_headers(best) }}
+      </section>
+      {%- endif %}
+
+      {%- if let Some((count, link)) = longest_thread %}
+      <section class="cf-review-card" aria-labelledby="review-longest-title">
+        <h2 id="review-longest-title">Der längste Thread</h2>
+        <p class="cf-review-big"><strong>{{ count }}</strong> Beiträge</p>
+        <p>{{ review::message_link(link) }}</p>
+      </section>
+      {%- endif %}
+
+      <section class="cf-review-card" aria-labelledby="review-calendar-title">
+        <h2 id="review-calendar-title">Zwischen den Jahren</h2>
+
+        {%- if let Some(link) = first %}
+        <p>Den ersten Beitrag des Jahres schrieb {{ review::author(link) }}: <a href="{{ link.url }}">„{{ link.subject }}“</a>, <time datetime="{{ link.datetime }}">{{ link.date }}</time>.</p>
+        {%- endif %}
+        {%- if let Some(link) = last %}
+        <p>Der bisher letzte kam von {{ review::author(link) }}: <a href="{{ link.url }}">„{{ link.subject }}“</a>, <time datetime="{{ link.datetime }}">{{ link.date }}</time>.</p>
+        {%- endif %}
+        <p>An Heiligabend entstanden {{ helpers::number(totals.christmas_eve) }} Beiträge, an Silvester {{ helpers::number(totals.new_years_eve) }}.</p>
+      </section>
+
+      {%- if let Some(code) = code %}
+      {{ review::code_card(code, "Code des Jahres", "cf-review-wide") }}
+      {%- endif %}
+    </div>
+
+    <p class="cf-review-more"><a href="{{ cf_domains::paths::review_url(ctx.config) }}">alle Jahresrückblicke</a></p>
+  </article>
+{% endblock %}

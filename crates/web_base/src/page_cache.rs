@@ -59,6 +59,7 @@ pub enum PageKind {
     BlogArticle,
     Help,
     Stats,
+    Review,
     Other,
 }
 
@@ -86,6 +87,7 @@ impl PageKind {
 
         match segments.as_slice() {
             ["help"] => return PageKind::Help,
+            ["review", year] if is_year(year) => return PageKind::Review,
             ["tags"] => return PageKind::Tags,
             ["tags", "new"] => return PageKind::Other,
             ["tags", slug] if !slug.is_empty() => return PageKind::Tag,
@@ -142,6 +144,7 @@ impl PageKind {
             | PageKind::ArchiveMonths
             | PageKind::Help
             | PageKind::Stats
+            | PageKind::Review
             | PageKind::Other => DimSet::EMPTY,
         }
     }

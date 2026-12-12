@@ -55,6 +55,7 @@ pub const RESERVED_SLUGS: &[&str] = &[
     "passwords",
     "push",
     "register",
+    "review",
     "search",
     "share",
     "stats",

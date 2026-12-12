@@ -317,6 +317,14 @@ pub fn user_scores_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::user_scores_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }
 
+pub fn user_review_url(ctx: &Ctx, user_id: i64, year: i16) -> String {
+    with_params(&domain::user_review_url(&ctx.config, user_id, year), &ctx.url_flags, &[])
+}
+
+pub fn review_year_url(ctx: &Ctx, year: i16) -> String {
+    with_params(&domain::review_year_url(&ctx.config, year), &ctx.url_flags, &[])
+}
+
 pub fn user_votes_url(ctx: &Ctx, user_id: i64) -> String {
     with_params(&domain::user_votes_url(&ctx.config, user_id), &ctx.url_flags, &[])
 }

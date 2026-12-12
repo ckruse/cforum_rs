@@ -1,0 +1,114 @@
+{% macro confetti() -%}
+<div class="cf-review-confetti" aria-hidden="true">
+  {%- for i in 0..16 %}<span></span>{% endfor -%}
+</div>
+{%- endmacro %}
+
+{% macro author(link) -%}
+{%- if let Some(avatar) = link.avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}
+{{ link.author }}
+{%- endmacro %}
+
+{% macro message_link(link) -%}
+<a href="{{ link.url }}">„{{ link.subject }}“</a> von {{ author(link) }}, <time datetime="{{ link.datetime }}">{{ link.date }}</time>
+{%- endmacro %}
+
+{% macro message_headers(headers) -%}
+<div class="cf-thread-list">
+  <ol class="cf-message-list">
+    {%- for header in headers %}
+    <li class="cf-thread threadlist">{{ header|safe }}</li>
+    {%- endfor %}
+  </ol>
+</div>
+{%- endmacro %}
+
+{% macro change(change) -%}
+<dd class="cf-review-change"><span aria-hidden="true">{{ change.marker }}</span><span class="visually-hidden">{{ change.text }}</span></dd>
+{%- endmacro %}
+
+{% macro code_card(code, heading, width) -%}
+<section class="cf-review-card cf-review-code {{ width }}" aria-labelledby="review-code-title">
+  <h2 id="review-code-title">{{ heading }}</h2>
+
+  <p class="cf-review-big"><strong>{{ code.blocks }}</strong> Codeblöcke</p>
+
+  <dl class="cf-review-facts">
+    {%- if let Some((language, count)) = code.language %}
+    <div>
+      <dt>Lieblingssprache</dt>
+      <dd>{{ language }} <span class="meta">({{ count }}-mal)</span></dd>
+    </div>
+    {%- endif %}
+    {%- if let Some(element) = code.element %}
+    <div>
+      <dt>Lieblings-Element</dt>
+      <dd><a href="{{ element.url }}" rel="external"><code>&lt;{{ element.name }}&gt;</code><span class="visually-hidden"> im SELFHTML-Wiki (externe Seite)</span></a> <span class="meta">({{ element.count }}-mal)</span></dd>
+    </div>
+    {%- endif %}
+  </dl>
+
+  {%- if let Some(color) = code.color %}
+  <div class="cf-review-color">
+    <svg class="swatch" aria-hidden="true" focusable="false" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="{{ color.hex }}"/></svg>
+    <p>Lieblingsfarbe: <strong><code>{{ color.hex }}</code>{% if let Some(name) = color.name %} ({{ name }}){% endif %}</strong>, <span class="cf-review-nowrap">{{ color.count }}-mal</span> verwendet</p>
+  </div>
+  {%- endif %}
+</section>
+{%- endmacro %}
+
+{% macro share_actions(share_url, subject, permalink) -%}
+<p class="cf-review-share">
+  <span data-web-share data-title="{{ subject }}" data-url="{{ permalink }}" hidden><button type="button" class="cf-primary-btn">Teilen…</button></span>
+  <a class="cf-btn" href="{{ share_url }}" rel="nofollow">Jahresrückblick teilen</a>
+</p>
+{%- endmacro %}
+
+{% macro months_chart(months, chart_description) -%}
+<figure class="cf-activity-chart" aria-labelledby="review-months-description">
+  <figcaption id="review-months-description">{{ chart_description }}</figcaption>
+  <div class="chart" hidden></div>
+  <table class="cf-activity-table">
+    <thead>
+      <tr>
+        <th scope="col">Monat</th>
+        <th scope="col" class="numeric">neue Beiträge</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for month in months %}
+      <tr>
+        <th scope="row"><time datetime="{{ month.datetime }}">{{ month.name }}</time></th>
+        <td class="numeric" data-value="{{ month.value }}">{{ month.count }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</figure>
+{%- endmacro %}
+
+{% macro tag_list(tags, label) -%}
+<ul class="cf-counted-tags-list" aria-label="{{ label }}">
+  {%- for tag in tags %}
+  <li><a class="cf-tag" href="{{ cf_domains::paths::tag_slug_path(ctx.config, tag.slug) }}">{{ tag.tag_name }}</a> <span class="cnt"><span class="visually-hidden">(</span>{{ helpers::number(tag.count) }}<span class="visually-hidden"> Beiträge)</span></span></li>
+  {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro decades(decades, label) -%}
+<div class="cf-review-decades">
+  {%- for decade in decades %}
+  <div class="cf-review-decade">
+    <span class="label" id="review-decade-{{ decade.decade }}">{{ decade.decade }}er</span>
+
+    <ul aria-labelledby="review-decade-{{ decade.decade }}">
+      {%- for review in decade.years %}
+      <li data-digit="{{ review.digit() }}" data-level="{{ review.level }}"><a href="{{ review.url }}"><span class="year"><span class="visually-hidden">{{ label }} </span>{{ review.year }}<span class="visually-hidden">,</span></span> <span class="count">{{ helpers::number(review.count) }}<span class="visually-hidden"> Beiträge</span></span></a></li>
+      {%- endfor %}
+    </ul>
+  </div>
+  {%- endfor %}
+
+  <p class="cf-review-legend" aria-hidden="true">weniger <span data-level="1"></span><span data-level="2"></span><span data-level="3"></span><span data-level="4"></span> mehr Beiträge</p>
+</div>
+{%- endmacro %}

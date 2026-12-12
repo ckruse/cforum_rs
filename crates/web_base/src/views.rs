@@ -32,6 +32,7 @@ pub mod moderation;
 pub mod motd;
 pub mod notifications;
 pub mod posting_form;
+pub mod review;
 pub mod search;
 pub mod stats;
 pub mod subnav;

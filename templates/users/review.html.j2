@@ -1,0 +1,177 @@
+{% extends "layout/app.html.j2" %}
+{%- import "review/_macros.html.j2" as review -%}
+{%- import "badges/_medal.html.j2" as medal -%}
+
+{% block content %}
+  <article class="cf-review" aria-labelledby="review-title">
+    <header class="cf-review-header">
+      {{ review::confetti() }}
+      <h1 id="review-title">{{ title }}</h1>
+      <p>{{ helpers::number(messages) }} Beiträge, davon {{ helpers::number(threads) }} neue Threads und {{ helpers::number(answers) }} Antworten{% if let Some(delta) = delta %} – {{ delta }}{% endif %}.</p>
+      {{ review::share_actions(share_url, title, permalink) }}
+    </header>
+
+    <div class="cf-review-cards">
+      <section class="cf-review-card cf-review-highlight cf-review-archetype{% if yield_facts == 0 %} cf-review-wide{% else if yield_facts <= 2 %} cf-review-double{% endif %}" aria-labelledby="review-archetype-title">
+        <h2 id="review-archetype-title">Forums-Typ</h2>
+        <p class="cf-review-big"><strong>{{ archetype.title }}</strong></p>
+        <p>{{ archetype.description }}</p>
+      </section>
+
+      {%- if yield_facts > 0 %}
+      <section class="cf-review-card{% if yield_facts > 2 %} cf-review-double{% endif %}" aria-labelledby="review-highlights-title">
+        <h2 id="review-highlights-title">Ausbeute</h2>
+
+        <dl class="cf-review-facts">
+          {%- if accepted > 0 %}
+          <div>
+            <dt>akzeptierte Antworten</dt>
+            <dd><strong>{{ helpers::number(accepted) }}</strong></dd>
+          </div>
+          {%- endif %}
+          {%- if points > 0 %}
+          <div>
+            <dt>gesammelte Punkte</dt>
+            <dd><strong>{{ helpers::number(points) }}</strong></dd>
+          </div>
+          {%- endif %}
+          {%- if mentions > 0 %}
+          <div>
+            <dt>Erwähnungen</dt>
+            <dd><strong>{{ helpers::number(mentions) }}</strong></dd>
+          </div>
+          {%- endif %}
+          {%- if let Some(percentile) = percentile %}
+          <div>
+            <dt>der Mitschreibenden waren weniger aktiv <span class="meta">(nur für Sie sichtbar)</span></dt>
+            <dd><strong>{{ percentile }} %</strong></dd>
+          </div>
+          {%- endif %}
+        </dl>
+      </section>
+      {%- endif %}
+
+      <section class="cf-review-card cf-review-wide" aria-labelledby="review-months-title">
+        <h2 id="review-months-title">Übers Jahr</h2>
+        {{ review::months_chart(months, chart_description) }}
+      </section>
+
+      {%- if let Some(hours) = hours %}
+      <section class="cf-review-card cf-review-wide" aria-labelledby="review-hours-title">
+        <h2 id="review-hours-title">Tageszeit <span class="meta">(nur für Sie sichtbar)</span></h2>
+        <figure class="cf-activity-chart cf-hours-chart" aria-labelledby="review-hours-description">
+          <figcaption id="review-hours-description">{{ hours.summary }}</figcaption>
+          <div class="chart" hidden></div>
+          <table class="cf-review-hours">
+            <caption class="visually-hidden">Beiträge nach Uhrzeit</caption>
+            <thead>
+              <tr>
+                <th scope="col">Uhrzeit</th>
+                <th scope="col" class="numeric">Beiträge</th>
+              </tr>
+            </thead>
+            <tbody>
+              {%- for hour in hours.rows %}
+              <tr>
+                <th scope="row" data-hour="{{ hour.hour }}">{{ hour.label }}</th>
+                <td class="numeric" data-value="{{ hour.value }}"><svg class="bar" aria-hidden="true" focusable="false"><rect width="{{ hour.percent }}%" height="100%"/></svg>{{ hour.count }}</td>
+              </tr>
+              {%- endfor %}
+            </tbody>
+          </table>
+        </figure>
+      </section>
+      {%- endif %}
+
+      <section class="cf-review-card" aria-labelledby="review-records-title">
+        <h2 id="review-records-title">Rekorde</h2>
+
+        <ul class="cf-review-records">
+          {%- if let Some(streak) = streak %}
+          <li><strong>{{ streak.days }} Tage am Stück</strong> dabei, vom <time datetime="{{ streak.from_iso }}">{{ streak.from }}</time> bis zum <time datetime="{{ streak.until_iso }}">{{ streak.until }}</time></li>
+          {%- endif %}
+          {%- if let Some(day) = record_day %}
+          <li><strong>{{ day.count }} Beiträge</strong> an einem Tag, am <time datetime="{{ day.iso }}">{{ day.date }}</time></li>
+          {%- endif %}
+          {%- if let Some((duration, link)) = fastest %}
+          <li>Schnellste Antwort nach <strong>{{ duration }}</strong>: <a href="{{ link.url }}">„{{ link.subject }}“</a></li>
+          {%- endif %}
+          {%- if let Some((chars, link)) = longest %}
+          <li>Längster Beitrag mit <strong>{{ chars }} Zeichen</strong>: <a href="{{ link.url }}">„{{ link.subject }}“</a></li>
+          {%- endif %}
+        </ul>
+      </section>
+
+      {%- if !tags.is_empty() %}
+      <section class="cf-review-card" aria-labelledby="review-tags-title">
+        <h2 id="review-tags-title">Themen</h2>
+        {{ review::tag_list(tags, "Häufigste Tags") }}
+
+        {%- if !new_tags.is_empty() %}
+        <h3 id="review-new-tags-title">Neu dabei</h3>
+        {{ review::tag_list(new_tags, "Zum ersten Mal verwendete Tags") }}
+        {%- endif %}
+      </section>
+      {%- endif %}
+
+      {%- if !replied_to.is_empty() || !replied_by.is_empty() %}
+      <section class="cf-review-card" aria-labelledby="review-partners-title">
+        <h2 id="review-partners-title">Gesprächspartner</h2>
+
+        {%- if !replied_to.is_empty() %}
+        <h3>Am häufigsten geantwortet auf</h3>
+        <ol class="cf-review-partners">
+          {%- for partner in replied_to %}
+          <li><a href="{{ paths::user_url(ctx, partner.user_id.clone()) }}">{%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*partner)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}{{ partner.username }}</a> <span class="meta">({{ helpers::number(partner.count) }}-mal)</span></li>
+          {%- endfor %}
+        </ol>
+        {%- endif %}
+
+        {%- if !replied_by.is_empty() %}
+        <h3>Die häufigsten Antworten kamen von</h3>
+        <ol class="cf-review-partners">
+          {%- for partner in replied_by %}
+          <li><a href="{{ paths::user_url(ctx, partner.user_id.clone()) }}">{%- if let Some(avatar) = cf_domains::paths::avatar_url(ctx.config, Some(*partner)) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif -%}{{ partner.username }}</a> <span class="meta">({{ helpers::number(partner.count) }}-mal)</span></li>
+          {%- endfor %}
+        </ol>
+        {%- endif %}
+      </section>
+      {%- endif %}
+
+      {%- if let Some(code) = code %}
+      {%- if badges.is_empty() %}
+      {{ review::code_card(code, "Code", "cf-review-wide") }}
+      {%- else %}
+      {{ review::code_card(code, "Code", "cf-review-double") }}
+      {%- endif %}
+      {%- endif %}
+
+      {%- if !badges.is_empty() %}
+      <section class="cf-review-card{% if code.is_none() %} cf-review-wide{% endif %}" aria-labelledby="review-badges-title">
+        <h2 id="review-badges-title">Neue Medaillen</h2>
+
+        <ul class="cf-badge-tiles" role="list">
+          {%- for badge in badges %}
+          <li class="cf-badge-tile">
+            <span class="medal">{%- call medal::image(badge.badge_medal_type) %}{% endcall -%}</span>
+            <span class="details"><a href="{{ cf_domains::paths::badge_url(ctx.config, badge.slug) }}">{{ badge.name }}</a></span>
+          </li>
+          {%- endfor %}
+        </ul>
+      </section>
+      {%- endif %}
+
+      {%- if !best.is_empty() %}
+      <section class="cf-review-card cf-review-wide" aria-labelledby="review-best-title">
+        <h2 id="review-best-title">Die bestbewerteten Beiträge</h2>
+        {{ review::message_headers(best) }}
+      </section>
+      {%- endif %}
+    </div>
+
+    <p class="cf-review-more">
+      <a href="{{ paths::user_url(ctx, user.user_id.clone()) }}">zum Profil von {{ user.username }}</a>
+      <a href="{{ cf_domains::paths::review_year_url(ctx.config, year.clone()) }}">Das Forumsjahr {{ year }}</a>
+    </p>
+  </article>
+{% endblock %}

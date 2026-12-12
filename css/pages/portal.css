@@ -149,6 +149,11 @@
   }
 }
 
+.cf-portal-review {
+  --advent-color: var(--primary);
+  --advent-on-color: var(--primary-fg);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .cf-portal-advent {
     transition: background-color 0.15s ease-out;

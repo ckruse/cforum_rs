@@ -71,6 +71,7 @@ pub async fn start_jobs(state: &AppState) -> Result<WorkerHandle, JobError> {
         .register_cron::<crate::threads::ArchiverJob>()
         .register_cron::<crate::cites::CiteArchiverJob>()
         .register_cron::<crate::forums::ForumStatsJob>()
+        .register_cron::<crate::reviews::ReviewRefreshJob>()
         .register_cron::<crate::page_cache::PageCacheSweeperJob>()
         .register_cron::<crate::media::CleanImagesJob>()
         .register::<crate::maintenance::DatabaseMaintenanceMailerJob>()

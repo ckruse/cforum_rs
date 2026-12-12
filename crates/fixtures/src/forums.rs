@@ -18,6 +18,7 @@
 
 use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::AccessLevel;
+use jiff_sqlx::DateTime;
 use sqlx::{Acquire, Postgres};
 
 #[derive(Debug, Default)]
@@ -33,6 +34,7 @@ pub struct ForumBuilder {
     position: Option<i32>,
     in_deletion: bool,
     host: Option<String>,
+    created_at: Option<DateTime>,
 }
 
 impl ForumBuilder {
@@ -95,6 +97,11 @@ impl ForumBuilder {
         self
     }
 
+    pub fn created_at(mut self, created_at: impl Into<DateTime>) -> Self {
+        self.created_at = Some(created_at.into());
+        self
+    }
+
     pub async fn create<'a, A>(self, db: A) -> Forum
     where
         A: Acquire<'a, Database = Postgres>,
@@ -118,7 +125,7 @@ impl ForumBuilder {
             .and_then(|q| q.set("position", self.position.unwrap_or(0)))
             .and_then(|q| q.set("in_deletion", self.in_deletion))
             .and_then(|q| q.set("host", self.host))
-            .and_then(|q| q.set("created_at", now))
+            .and_then(|q| q.set("created_at", self.created_at.unwrap_or(now)))
             .and_then(|q| q.set("updated_at", now))
             .expect("failed to build forum fixture")
             .returning("*")

@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT m.content, m.format\n        FROM messages m\n        WHERE m.forum_id = ANY($1) AND NOT m.deleted AND NOT m.draft AND m.created_at >= $2 AND m.created_at < $3\n          AND ((m.format = 'cforum' AND m.content LIKE '%[code%')\n               OR (m.format IN ('markdown', 'markdown-blog') AND (m.content LIKE '%```%' OR m.content LIKE '%~~~%')))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "format",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "format"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "79add7520c0f5c99fe04b51d03006f73ec34e2d9ca2aaaccbf8835a1207e46d7"
+}

@@ -724,6 +724,37 @@ pub fn advent_year_url(config: &Config, year: i16) -> String {
     url
 }
 
+pub fn review_url(config: &Config) -> String {
+    let mut url = root_url_internal(config, 6);
+    url.push_str("review");
+
+    url
+}
+
+pub fn review_year_url(config: &Config, year: i16) -> String {
+    let year = year.to_string();
+    let mut url = root_url_internal(config, 7 + year.len());
+    url.push_str("review/");
+    url.push_str(&year);
+
+    url
+}
+
+pub fn review_share_url(config: &Config, year: i16) -> String {
+    let mut url = review_year_url(config, year);
+    url.push_str("/share");
+
+    url
+}
+
+pub fn user_review_url(config: &Config, user_id: i64, year: i16) -> String {
+    user_sub_url(config, user_id, &format!("review/{year}"))
+}
+
+pub fn user_review_share_url(config: &Config, user_id: i64, year: i16) -> String {
+    user_sub_url(config, user_id, &format!("review/{year}/share"))
+}
+
 pub fn cites_url(config: &Config) -> String {
     let mut url = root_url_internal(config, 5);
     url.push_str("cites");

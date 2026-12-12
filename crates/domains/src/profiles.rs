@@ -19,7 +19,7 @@
 use cf_core::CoreError;
 use cf_query_builder::{self as sql, SelectStatement};
 use jiff_sqlx::DateTime;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::accounts::{Author, HasAvatar, User};
@@ -91,14 +91,14 @@ pub struct UserPage {
     pub pages: i64,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, sqlx::FromRow, Serialize, Deserialize)]
 pub struct TagCount {
     pub slug: String,
     pub tag_name: String,
     pub count: i64,
 }
 
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, sqlx::FromRow, Serialize, Deserialize)]
 pub struct MonthCount {
     pub year: i32,
     pub month: i32,
@@ -118,7 +118,7 @@ pub struct ScorePage {
     pub pages: i64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserBadge {
     pub name: String,
     pub slug: String,
@@ -245,8 +245,13 @@ pub async fn personal_data_public(user_id: i64, db: impl PgExecutor<'_>) -> Resu
     .map_err(CoreError::from)
 }
 
-pub async fn count_messages(user_id: i64, vis: &Visibility, db: impl PgExecutor<'_>) -> Result<i64, CoreError> {
-    authored_base(user_id, vis)?
+pub async fn count_messages(
+    user_id: i64,
+    vis: &Visibility,
+    bounds: Option<(DateTime, DateTime)>,
+    db: impl PgExecutor<'_>,
+) -> Result<i64, CoreError> {
+    authored_base(user_id, vis, bounds)?
         .select("COUNT(*)")
         .into_query_scalar()
         .fetch_one(db)
@@ -257,10 +262,11 @@ pub async fn count_messages(user_id: i64, vis: &Visibility, db: impl PgExecutor<
 pub async fn tag_counts(
     user_id: i64,
     vis: &Visibility,
+    bounds: Option<(DateTime, DateTime)>,
     limit: i64,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<TagCount>, CoreError> {
-    authored_base(user_id, vis)?
+    authored_base(user_id, vis, bounds)?
         .inner_join("messages_tags mt", "mt.message_id = m.message_id")
         .inner_join("tags t", "t.tag_id = mt.tag_id")
         .select("t.slug")
@@ -282,7 +288,7 @@ pub async fn messages_per_month(
     vis: &Visibility,
     db: impl PgExecutor<'_>,
 ) -> Result<Vec<MonthCount>, CoreError> {
-    let months = authored_base(user_id, vis)?
+    let months = authored_base(user_id, vis, None)?
         .select("date_trunc('month', m.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin') AS m_month")
         .select("COUNT(*) AS count")
         .group_by("1");
@@ -300,17 +306,31 @@ pub async fn messages_per_month(
         .map_err(CoreError::from)
 }
 
-fn authored_base(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
-    let query = sql::select()
+pub(crate) fn authored_base(
+    user_id: i64,
+    vis: &Visibility,
+    bounds: Option<(DateTime, DateTime)>,
+) -> Result<SelectStatement, CoreError> {
+    let mut query = sql::select()
         .from("messages m")
         .and_where_with_args("m.user_id = $n", vec![user_id])?
         .and_where_with_args("m.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?;
 
+    if let Some((from, until)) = bounds {
+        query = query
+            .and_where_with_args("m.created_at >= $n", vec![from])?
+            .and_where_with_args("m.created_at < $n", vec![until])?;
+    }
+
     vis.restrict_messages(query, "m")
 }
 
-fn authored_query(user_id: i64, vis: &Visibility) -> Result<SelectStatement, CoreError> {
-    with_user_flags(authored_base(user_id, vis)?.select("m.*"), vis.user_id)
+pub(crate) fn authored_query(
+    user_id: i64,
+    vis: &Visibility,
+    bounds: Option<(DateTime, DateTime)>,
+) -> Result<SelectStatement, CoreError> {
+    with_user_flags(authored_base(user_id, vis, bounds)?.select("m.*"), vis.user_id)
 }
 
 pub async fn list_messages(
@@ -320,12 +340,12 @@ pub async fn list_messages(
     per_page: i64,
     db: &mut PgConnection,
 ) -> Result<Option<MessagePage>, CoreError> {
-    let total = count_messages(user_id, vis, &mut *db).await?;
+    let total = count_messages(user_id, vis, None, &mut *db).await?;
     let Some(pages) = checked_page_count(total, per_page, page) else {
         return Ok(None);
     };
 
-    let messages: Vec<Message> = authored_query(user_id, vis)?
+    let messages: Vec<Message> = authored_query(user_id, vis, None)?
         .order_by("m.created_at DESC")
         .order_by("m.message_id DESC")
         .limit(per_page)
@@ -342,10 +362,11 @@ pub async fn list_messages(
 pub async fn best_scored_messages(
     user_id: i64,
     vis: &Visibility,
+    bounds: Option<(DateTime, DateTime)>,
     limit: i64,
     db: &mut PgConnection,
 ) -> Result<Vec<MessageWithThread>, CoreError> {
-    let messages: Vec<Message> = authored_query(user_id, vis)?
+    let messages: Vec<Message> = authored_query(user_id, vis, bounds)?
         .and_where("m.upvotes > 0")
         .order_by("m.upvotes - m.downvotes DESC")
         .order_by("m.created_at DESC")

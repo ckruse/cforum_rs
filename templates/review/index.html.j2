@@ -1,0 +1,19 @@
+{% extends "layout/app.html.j2" %}
+{%- import "review/_macros.html.j2" as review -%}
+
+{% block content %}
+  <h1 id="review-title">{{ title }}</h1>
+
+  <p>Wie war das Jahr im SELFHTML-Forum? Zahlen, Rekorde und ein paar Kuriositäten aus jedem Jahr seit dem Start des Forums.</p>
+
+  {%- if let Some(latest) = latest %}
+  <section class="cf-review-card cf-review-highlight cf-review-latest" aria-labelledby="review-latest-title">
+    <h2 id="review-latest-title">Das Forumsjahr {{ latest.year }}</h2>
+    <p class="cf-review-big"><strong>{{ latest.count }}</strong> Beiträge</p>
+    <p><a href="{{ latest.url }}">Zum Rückblick auf {{ latest.year }}</a></p>
+  </section>
+  {%- endif %}
+
+  <h2 class="cf-review-years-title" id="review-years-title">Alle Jahre</h2>
+  {{ review::decades(decades, "Forumsjahr") }}
+{% endblock %}

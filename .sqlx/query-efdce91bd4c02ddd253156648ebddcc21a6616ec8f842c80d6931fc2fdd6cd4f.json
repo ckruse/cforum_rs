@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.name, b.slug, b.badge_medal_type, COUNT(*) AS \"times!\", MIN(bu.created_at) AS \"created_at!\"\n             FROM badges_users bu\n             JOIN badges b USING (badge_id)\n            WHERE bu.user_id = $1 AND bu.active AND bu.created_at >= $2 AND bu.created_at < $3\n            GROUP BY b.badge_id\n            ORDER BY b.badge_medal_type DESC, b.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "badge_medal_type",
+        "type_info": {
+          "Custom": {
+            "name": "badge_medal_type_t",
+            "kind": {
+              "Enum": [
+                "bronze",
+                "silver",
+                "gold"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "badges",
+            "name": "badge_medal_type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "times!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at!",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "efdce91bd4c02ddd253156648ebddcc21a6616ec8f842c80d6931fc2fdd6cd4f"
+}

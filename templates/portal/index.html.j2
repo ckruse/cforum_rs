@@ -45,6 +45,17 @@
     </aside>
   {% endif %}
 
+  {% if let Some(year) = review %}
+    <aside class="cf-portal-advent cf-portal-review" aria-labelledby="portal-review-title">
+      <span class="badge" aria-hidden="true">✦</span>
+
+      <div class="text">
+        <h2 id="portal-review-title"><a href="{{ cf_domains::paths::review_year_url(ctx.config, year.clone()) }}">Das Forumsjahr {{ year }}</a></h2>
+        <p>Zahlen, Rekorde und Kuriositäten aus {{ year }}. Den persönlichen Rückblick gibt es im Profil.</p>
+      </div>
+    </aside>
+  {% endif %}
+
   {%- if let Some(on_this_day) = on_this_day %}
   {{ on_this_day_box::timeline(on_this_day, false) }}
   {%- endif %}

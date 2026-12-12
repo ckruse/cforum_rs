@@ -69,6 +69,7 @@ pub mod profiles;
 pub mod push;
 pub mod rate_limit;
 pub mod redirections;
+pub mod reviews;
 pub mod search;
 pub mod settings;
 pub mod slug;

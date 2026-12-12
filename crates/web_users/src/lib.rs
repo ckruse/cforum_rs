@@ -86,6 +86,8 @@ pub fn router(state: &AppState) -> Router<AppState> {
                 .route("/{id}/avatar/delete", post(users::avatar::delete))
                 .route("/{id}/messages", get(users::messages))
                 .route("/{id}/scores", get(users::scores))
-                .route("/{id}/votes", get(users::votes)),
+                .route("/{id}/votes", get(users::votes))
+                .route("/{id}/review/{year}", get(users::review::show))
+                .route("/{id}/review/{year}/share", get(users::review::share)),
         )
 }

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH counts AS (\n               SELECT user_id, COUNT(*) AS n\n                 FROM messages\n                WHERE forum_id = ANY($1)\n                  AND user_id IS NOT NULL\n                  AND NOT deleted\n                  AND NOT draft\n                  AND created_at >= $2\n                  AND created_at < $3\n                GROUP BY user_id\n           )\n           SELECT (100 * COUNT(*) FILTER (WHERE n < (SELECT n FROM counts WHERE user_id = $4)) / NULLIF(COUNT(*), 0))::bigint\n             FROM counts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "int8",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3db4d96ebdcc85ea91082ef698c64d0ac075598a90f3bc4ff96fd89734dc7ed1"
+}

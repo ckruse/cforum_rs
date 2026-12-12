@@ -42,6 +42,10 @@
   --thread-tag-fg-on-grey: #1f5a7a;
   --thread-tag-fg: #24668a;
   --thread-tag-border: #6fa3bf;
+  --activity-1: #e6f2f7;
+  --activity-2: #c5e1ed;
+  --activity-3: #9ccbe0;
+  --activity-4: #72b2cf;
   --thread-self: #b02a04;
   --thread-highlight: #4d6b12;
   --plate-fg: white;
@@ -117,6 +121,10 @@
     --thread-tag-fg-on-grey: #a8d4ea;
     --thread-tag-fg: #a8d4ea;
     --thread-tag-border: #4a7488;
+    --activity-1: #243d49;
+    --activity-2: #1f5068;
+    --activity-3: #1b6386;
+    --activity-4: #186d98;
     --thread-self: #ffad9b;
     --thread-highlight: #bdd886;
     --plate-fg: #1c2023;

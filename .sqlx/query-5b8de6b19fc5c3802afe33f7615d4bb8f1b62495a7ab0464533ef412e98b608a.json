@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_reviews SET stale = true\n           WHERE ($1::smallint IS NULL OR year = $1) AND ($2::bigint IS NULL OR user_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5b8de6b19fc5c3802afe33f7615d4bb8f1b62495a7ab0464533ef412e98b608a"
+}

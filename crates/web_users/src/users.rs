@@ -24,7 +24,7 @@ use axum::response::{IntoResponse, Response};
 use cf_domains::accounts::{self, MastodonAccount, User};
 use cf_domains::messages::MessageWithThread;
 use cf_domains::profiles::{self, Column, ListedUser, ScorePage, TagCount, UserBadge};
-use cf_domains::{AppState, paths as domain_paths, settings, tags};
+use cf_domains::{AppState, paths as domain_paths, reviews, settings, tags};
 use serde::Deserialize;
 use sqlx::PgConnection;
 
@@ -33,6 +33,7 @@ use crate::helpers::{self, PageLink};
 use crate::middlewares::context::Ctx;
 use crate::thread_queries::visibility;
 use crate::view_options::ViewOptions;
+use crate::views::review::{self as review_views, ReviewDecade, ReviewYear};
 use crate::views::threads::ThreadListBuilder;
 use crate::views::users::{self as views, Month, ScoreRow, SortHeader};
 use crate::{paths, robots};
@@ -43,6 +44,7 @@ pub mod export;
 pub mod passwords;
 pub mod profile;
 pub mod register;
+pub mod review;
 
 const USERS_PER_PAGE: i64 = 50;
 const PER_PAGE: i64 = 50;
@@ -139,6 +141,7 @@ struct ShowTpl {
     public_after_days: i64,
     tag_counts: Vec<TagCount>,
     months: Vec<Month>,
+    review_decades: Vec<ReviewDecade>,
     chart_description: String,
     newest: Vec<String>,
     best: Vec<String>,
@@ -155,13 +158,14 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
     let own = ctx.current_user.as_ref().is_some_and(|u| u.user_id == user.user_id);
     let vis = visibility(&ctx);
 
-    let (personal_public, messages_count, tag_counts, month_counts, badges, user_settings) = tokio::try_join!(
+    let (personal_public, messages_count, tag_counts, month_counts, badges, user_settings, first_year) = tokio::try_join!(
         profiles::personal_data_public(user.user_id, &state.pool),
-        profiles::count_messages(user.user_id, &vis, &state.pool),
-        profiles::tag_counts(user.user_id, &vis, TAG_COUNTS, &state.pool),
+        profiles::count_messages(user.user_id, &vis, None, &state.pool),
+        profiles::tag_counts(user.user_id, &vis, None, TAG_COUNTS, &state.pool),
         profiles::messages_per_month(user.user_id, &vis, &state.pool),
         profiles::user_badges(user.user_id, &state.pool),
         settings::load_user_settings(user.user_id, &state.pool),
+        reviews::first_year(&state),
     )?;
 
     let mut conn = state.pool.acquire().await?;
@@ -170,7 +174,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
         .await?
         .map(|page| page.messages)
         .unwrap_or_default();
-    let mut best = profiles::best_scored_messages(user.user_id, &vis, BEST_SCORED_MESSAGES, &mut conn).await?;
+    let mut best = profiles::best_scored_messages(user.user_id, &vis, None, BEST_SCORED_MESSAGES, &mut conn).await?;
     let mut scores = profiles::received_scores(user.user_id, &vis, own, 1, RECEIVED_SCORES, &mut conn)
         .await?
         .map(|page| page.entries)
@@ -205,6 +209,30 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
     let return_to = paths::user_url(&ctx, user.user_id);
     let builder = ThreadListBuilder::new(&ctx, &return_to);
     let months = views::months(&month_counts);
+    let today = cf_core::time::today();
+    let mut review_years: Vec<ReviewYear> = Vec::new();
+
+    for month in &month_counts {
+        let Ok(year) = i16::try_from(month.year) else {
+            continue;
+        };
+
+        if !first_year.is_some_and(|first| reviews::available(year, first, today)) {
+            continue;
+        }
+
+        match review_years.last_mut() {
+            Some(last) if last.year == year => last.count += month.count,
+            _ => review_years.push(ReviewYear {
+                year,
+                count: month.count,
+                url: paths::user_review_url(&ctx, user.user_id, year),
+                level: 1,
+            }),
+        }
+    }
+
+    let review_decades = review_views::review_decades(review_years);
 
     let tpl = ShowTpl {
         title: format!("Benutzer {}", user.username),
@@ -217,6 +245,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, Path(user_id): Path<i
         tag_counts,
         chart_description: views::chart_description(&months),
         months,
+        review_decades,
         newest: views::message_headers(&builder, &newest, "neu-", 3),
         best: views::message_headers(&builder, &best, "best-", 3),
         scores_heading: if own {

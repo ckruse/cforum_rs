@@ -18,8 +18,9 @@
 
 use cf_core::CoreError;
 use cf_query_builder::{self as sql, SelectStatement};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Deleted {
     #[default]
     Hide,

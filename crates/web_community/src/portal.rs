@@ -63,6 +63,7 @@ struct Index<'a> {
     unread_total: Option<UnreadCount>,
     advent: Option<Teaser>,
     on_this_day: Option<Arc<OnThisDay>>,
+    review: Option<i16>,
     sections: Vec<Section>,
 }
 
@@ -155,6 +156,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         ctx: ctx.clone(),
         title: "Übersicht",
         unread_total,
+        review: cf_domains::reviews::teaser_year(cf_core::time::today()),
         advent: advent_window
             .filter(|_| has_advent_entry)
             .map(|window| advent_views::teaser(&ctx.config, window)),

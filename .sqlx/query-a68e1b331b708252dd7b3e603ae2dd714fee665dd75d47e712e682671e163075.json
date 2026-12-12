@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT r.message_id, COUNT(*) AS \"count!\"\n        FROM messages r\n        JOIN messages m ON m.thread_id = r.thread_id AND NOT m.deleted AND NOT m.draft\n        WHERE r.parent_id IS NULL AND r.forum_id = ANY($1) AND NOT r.deleted AND NOT r.draft AND r.created_at >= $2 AND r.created_at < $3\n        GROUP BY r.message_id\n        ORDER BY 2 DESC, r.message_id\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a68e1b331b708252dd7b3e603ae2dd714fee665dd75d47e712e682671e163075"
+}

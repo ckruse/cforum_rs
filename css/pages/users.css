@@ -208,6 +208,18 @@
   cursor: pointer;
 }
 
+.cf-profile-lists {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+}
+
+.cf-profile-messages {
+  display: block;
+  min-inline-size: 0;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
 .cf-score-table {
   inline-size: 100%;
   border-collapse: collapse;

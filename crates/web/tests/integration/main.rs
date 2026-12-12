@@ -86,6 +86,7 @@ mod profile;
 mod pwa;
 mod registrations;
 mod remember_me;
+mod review;
 mod search;
 mod security_headers;
 mod session_store;

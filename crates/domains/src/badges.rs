@@ -19,7 +19,7 @@
 use cf_core::CoreError;
 use cf_core::config::Config;
 use jiff_sqlx::DateTime;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection, PgExecutor};
 
 use crate::accounts::HasAvatar;
@@ -49,7 +49,7 @@ pub use score_badge_distributor_job::ScoreBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
 pub use yearling_badge_distributor_job::YearlingBadgeDistributorJob;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, sqlx::Type)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "badge_medal_type_t", rename_all = "lowercase")]
 pub enum BadgeMedalType {

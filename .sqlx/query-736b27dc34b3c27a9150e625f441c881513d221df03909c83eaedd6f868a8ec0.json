@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            EXTRACT(EPOCH FROM MIN(a.created_at) - r.created_at)::bigint AS seconds,\n            CASE WHEN r.flags ? 'no-answer-admin' THEN r.flags->>'no-answer-admin' = 'yes'\n                 ELSE COALESCE(r.flags->>'no-answer' = 'yes', false) END AS \"no_answer!\"\n        FROM messages r\n        LEFT JOIN messages a ON a.thread_id = r.thread_id AND a.parent_id IS NOT NULL AND NOT a.deleted AND NOT a.draft\n        WHERE r.parent_id IS NULL AND r.forum_id = ANY($1) AND NOT r.deleted AND NOT r.draft AND r.created_at >= $2 AND r.created_at < $3\n        GROUP BY r.message_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seconds",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "no_answer!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "736b27dc34b3c27a9150e625f441c881513d221df03909c83eaedd6f868a8ec0"
+}

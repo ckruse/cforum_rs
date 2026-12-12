@@ -189,6 +189,21 @@ pub struct MessagePage {
     pub pages: i64,
 }
 
+pub(crate) async fn attach_tags<'a>(
+    messages: impl IntoIterator<Item = &'a mut Message>,
+    db: &mut PgConnection,
+) -> Result<(), CoreError> {
+    let messages = messages.into_iter().collect::<Vec<_>>();
+    let message_ids = messages.iter().map(|message| message.message_id).collect::<Vec<_>>();
+    let message_tags = tags::list_for_messages(&message_ids, &mut *db).await?;
+
+    for message in messages {
+        message.tags = message_tags.get(&message.message_id).cloned().unwrap_or_default();
+    }
+
+    Ok(())
+}
+
 pub(crate) async fn with_threads(
     mut messages: Vec<Message>,
     db: &mut PgConnection,

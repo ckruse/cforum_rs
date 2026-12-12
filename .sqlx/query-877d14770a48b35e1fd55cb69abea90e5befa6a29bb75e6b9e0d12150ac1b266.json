@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(SUM(s.value), 0)::bigint AS \"points!\"\n             FROM scores s\n             LEFT JOIN messages m1 ON m1.message_id = s.message_id\n             LEFT JOIN votes v ON v.vote_id = s.vote_id\n             LEFT JOIN messages m2 ON m2.message_id = v.message_id\n            WHERE s.user_id = $1\n              AND s.value > 0\n              AND COALESCE(m1.created_at, m2.created_at, s.created_at) >= $4\n              AND COALESCE(m1.created_at, m2.created_at, s.created_at) < $5\n              AND (m1.message_id IS NULL OR (m1.forum_id = ANY($2) AND (m1.forum_id = ANY($3) OR NOT m1.deleted)))\n              AND (m2.message_id IS NULL OR (m2.forum_id = ANY($2) AND (m2.forum_id = ANY($3) OR NOT m2.deleted) AND m2.user_id = $1))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "points!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "877d14770a48b35e1fd55cb69abea90e5befa6a29bb75e6b9e0d12150ac1b266"
+}
