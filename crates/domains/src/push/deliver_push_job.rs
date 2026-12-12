@@ -96,7 +96,7 @@ fn keys(subscription: &PushSubscription) -> Option<(PublicKey, Auth)> {
     let auth = URL_SAFE_NO_PAD.decode(&subscription.auth).ok()?;
 
     let public_key = PublicKey::from_sec1_bytes(&p256dh).ok()?;
-    let auth = Auth::from_exact_iter(auth)?;
+    let auth = Auth::try_from(auth.as_slice()).ok()?;
 
     Some((public_key, auth))
 }
