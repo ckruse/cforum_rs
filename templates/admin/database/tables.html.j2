@@ -1,0 +1,65 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="database-tables-title">{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  <p>Der Bloat ist eine Schätzung aus den Planer-Statistiken. Exakte Werte zeigt die Detailseite einer Tabelle.</p>
+
+  {%- if tables.is_empty() %}
+  <p class="cf-no-data">Keine Tabellen.</p>
+  {%- else %}
+  <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-tables-title" tabindex="0">
+    <table class="cf-admin-db-table" role="table" aria-labelledby="database-tables-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Tabelle</th>
+          <th scope="col" role="columnheader" class="numeric">Gesamt</th>
+          <th scope="col" role="columnheader" class="numeric">Daten</th>
+          <th scope="col" role="columnheader" class="numeric">Indizes</th>
+          <th scope="col" role="columnheader" class="numeric">TOAST</th>
+          <th scope="col" role="columnheader" class="numeric">Bloat (geschätzt)</th>
+          <th scope="col" role="columnheader" class="numeric">Lebende Tupel</th>
+          <th scope="col" role="columnheader" class="numeric">Tote Tupel</th>
+          <th scope="col" role="columnheader" class="numeric">Geändert seit Analyze</th>
+          <th scope="col" role="columnheader">Letztes Vacuum</th>
+          <th scope="col" role="columnheader">Letztes Analyze</th>
+          <th scope="col" role="columnheader" class="numeric">Seq-Scans</th>
+          <th scope="col" role="columnheader" class="numeric">Seq. gelesene Tupel</th>
+          <th scope="col" role="columnheader" class="numeric">Index-Scans</th>
+          <th scope="col" role="columnheader" class="numeric">XID-Alter</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for table in tables %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="name"><a href="{{ table.url }}">{{ table.name }}</a></th>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Gesamt: </span>{{ table.total }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Daten: </span>{{ table.table }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Indizes: </span>{{ table.indexes }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">TOAST: </span>{{ table.toast }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Bloat (geschätzt): </span>{{ table.bloat }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Lebende Tupel: </span>{{ table.live_tuples }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Tote Tupel: </span>{{ table.dead_tuples }} ({{ table.dead_ratio }})</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Geändert seit Analyze: </span>{{ table.mod_since_analyze }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Letztes Vacuum: </span>{{ table.last_vacuum }}</td>
+          <td role="cell"><span class="cell-label" aria-hidden="true">Letztes Analyze: </span>{{ table.last_analyze }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Seq-Scans: </span>{{ table.seq_scans }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Seq. gelesene Tupel: </span>{{ table.seq_tuples_read }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Index-Scans: </span>{{ table.index_scans }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">XID-Alter: </span>{{ table.xid_age }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- endif %}
+{% endblock %}

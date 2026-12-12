@@ -316,6 +316,46 @@ pub fn number<T: Copy + Into<i64>>(value: &T) -> String {
     result
 }
 
+fn decimal(value: f64, places: usize) -> String {
+    format!("{value:.places$}").replace('.', ",")
+}
+
+pub fn byte_size(bytes: i64) -> String {
+    const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
+
+    if bytes.abs() < 1024 {
+        return format!("{bytes} B");
+    }
+
+    let mut value = bytes as f64 / 1024.0;
+    let mut unit = 0;
+
+    while value.abs() >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+
+    format!("{} {}", decimal(value, 1), UNITS[unit])
+}
+
+pub fn percent(ratio: f64) -> String {
+    format!("{} %", decimal(ratio * 100.0, 1))
+}
+
+pub fn milliseconds(ms: f64) -> String {
+    if ms < 10.0 {
+        format!("{} ms", decimal(ms, 2))
+    } else if ms < 1000.0 {
+        format!("{} ms", decimal(ms, 1))
+    } else if ms < 60_000.0 {
+        format!("{} s", decimal(ms / 1000.0, 1))
+    } else if ms < 3_600_000.0 {
+        format!("{} min", decimal(ms / 60_000.0, 1))
+    } else {
+        format!("{} h", decimal(ms / 3_600_000.0, 1))
+    }
+}
+
 pub fn replies(count: usize) -> String {
     match count {
         0 => "keine Antworten".to_owned(),

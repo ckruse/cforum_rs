@@ -1,0 +1,238 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT pg_database_size(d.oid) AS \"size_bytes!\",\n               s.stats_reset AT TIME ZONE 'utc' AS \"stats_reset: DateTime\",\n               s.blks_hit::float8 / NULLIF(s.blks_hit + s.blks_read, 0) AS cache_hit_ratio,\n               s.xact_commit AS \"commits!\",\n               s.xact_rollback AS \"rollbacks!\",\n               s.deadlocks AS \"deadlocks!\",\n               s.conflicts AS \"conflicts!\",\n               s.temp_files AS \"temp_files!\",\n               s.temp_bytes AS \"temp_bytes!\",\n               age(d.datfrozenxid)::int8 AS \"xid_age!\",\n               mxid_age(d.datminmxid)::int8 AS \"mxid_age!\",\n               current_setting('autovacuum_freeze_max_age')::int8 AS \"freeze_max_age!\",\n               current_setting('autovacuum_multixact_freeze_max_age')::int8 AS \"multixact_freeze_max_age!\",\n               c.num_timed AS \"checkpoints_timed!\",\n               c.num_requested AS \"checkpoints_requested!\",\n               c.buffers_written AS \"checkpoint_buffers_written!\",\n               c.write_time AS \"checkpoint_write_ms!\",\n               c.sync_time AS \"checkpoint_sync_ms!\",\n               w.wal_records AS \"wal_records!\",\n               w.wal_fpi AS \"wal_full_page_images!\",\n               w.wal_bytes::int8 AS \"wal_bytes!\",\n               w.wal_buffers_full AS \"wal_buffers_full!\"\n        FROM pg_database d\n        JOIN pg_stat_database s ON s.datid = d.oid\n        CROSS JOIN pg_stat_checkpointer c\n        CROSS JOIN pg_stat_wal w\n        WHERE d.datname = current_database()\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "size_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "stats_reset: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "cache_hit_ratio",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "commits!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "xact_commit"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "rollbacks!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "xact_rollback"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "deadlocks!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "deadlocks"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "conflicts!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "conflicts"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "temp_files!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "temp_files"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "temp_bytes!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_database",
+            "name": "temp_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "xid_age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "mxid_age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "freeze_max_age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "multixact_freeze_max_age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "checkpoints_timed!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_checkpointer",
+            "name": "num_timed"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "checkpoints_requested!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_checkpointer",
+            "name": "num_requested"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "checkpoint_buffers_written!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_checkpointer",
+            "name": "buffers_written"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "checkpoint_write_ms!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_checkpointer",
+            "name": "write_time"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "checkpoint_sync_ms!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_checkpointer",
+            "name": "sync_time"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "wal_records!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_wal",
+            "name": "wal_records"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "wal_full_page_images!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_wal",
+            "name": "wal_fpi"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "wal_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 21,
+        "name": "wal_buffers_full!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_wal",
+            "name": "wal_buffers_full"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "9d61bfb4f756d68c0ba71d235198c56d1fc7aee7b3962e9b264fc8c937791363"
+}

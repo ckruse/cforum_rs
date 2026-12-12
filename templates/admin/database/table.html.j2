@@ -1,0 +1,56 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  {%- if let Some(measurement) = measurement %}
+  <section aria-labelledby="database-table-tuples-title">
+    <h2 id="database-table-tuples-title">Tupel und Platz</h2>
+    {{ db::figures(&measurement.figures, "database-table-tuples-title") }}
+  </section>
+
+  <section aria-labelledby="database-table-indexes-title">
+    <h2 id="database-table-indexes-title">Indizes</h2>
+    {%- if measurement.indexes.is_empty() %}
+    <p class="cf-no-data">Keine Indizes.</p>
+    {%- else %}
+    <p>Leaf-Dichte und Fragmentierung lassen sich nur für B-Tree-Indizes messen.</p>
+    <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-table-indexes-title" tabindex="0">
+      <table class="cf-admin-db-table" role="table" aria-labelledby="database-table-indexes-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Index</th>
+            <th scope="col" role="columnheader">Typ</th>
+            <th scope="col" role="columnheader" class="numeric">Größe</th>
+            <th scope="col" role="columnheader" class="numeric">Leaf-Dichte</th>
+            <th scope="col" role="columnheader" class="numeric">Fragmentierung</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {%- for index in measurement.indexes %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="name">{{ index.name }}</th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Typ: </span>{{ index.method }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Größe: </span>{{ index.size }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Leaf-Dichte: </span>{{ index.density }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Fragmentierung: </span>{{ index.fragmentation }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {%- endif %}
+  </section>
+  {%- else %}
+  <p class="cf-no-data">Die Extension pgstattuple ist nicht installiert, exakte Messungen sind deshalb nicht möglich.</p>
+  {%- endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.relname AS \"table_name!\",\n               short.relname AS \"index_name!\",\n               long.relname AS \"covered_by!\",\n               pg_relation_size(a.indexrelid) AS \"size_bytes!\"\n        FROM pg_index a\n        JOIN pg_index b ON b.indrelid = a.indrelid AND b.indexrelid <> a.indexrelid\n        JOIN pg_class t ON t.oid = a.indrelid\n        JOIN pg_class short ON short.oid = a.indexrelid\n        JOIN pg_class long ON long.oid = b.indexrelid\n        WHERE t.relnamespace = 'public'::regnamespace\n          AND NOT a.indisunique\n          AND a.indisvalid AND b.indisvalid\n          AND a.indpred IS NULL AND b.indpred IS NULL\n          AND a.indexprs IS NULL AND b.indexprs IS NULL\n          AND short.relam = long.relam\n          AND a.indnatts = a.indnkeyatts\n          AND a.indnatts <= b.indnkeyatts\n          AND (b.indkey::text || ' ') LIKE (a.indkey::text || ' %')\n          AND (b.indclass::text || ' ') LIKE (a.indclass::text || ' %')\n          AND (a.indnatts < b.indnkeyatts OR b.indisunique OR a.indexrelid > b.indexrelid)\n        ORDER BY 4 DESC, 2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table_name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_class",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "index_name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_class",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "covered_by!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_class",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "size_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "650d821ab2b21acc45a1366bdba9b0b41637b723d54fc548fca74f087ef40cfb"
+}

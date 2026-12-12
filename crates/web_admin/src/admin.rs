@@ -24,7 +24,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use cf_core::time;
 use cf_domains::auditing::{self, AuditFilter};
 use cf_domains::effects::Effects;
-use cf_domains::{AppState, accounts, admin, paths as domain_paths};
+use cf_domains::{AppState, accounts, admin, db_health, paths as domain_paths};
 use cf_web_base::form::Form;
 use tower_sessions::Session;
 
@@ -38,6 +38,7 @@ pub mod advent;
 pub mod audit;
 pub mod badge_groups;
 pub mod badges;
+pub mod database;
 pub mod events;
 pub mod forums;
 pub mod groups;
@@ -79,6 +80,7 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<i
     let overview = admin::overview(time::utc_midnight(time::today()), &mut *conn).await?;
     let new_profiles = accounts::count_new_profiles(&mut *conn).await?;
     let entries = auditing::list_audit_entries(&AuditFilter::default(), RECENT_AUDIT_ENTRIES, 0, &mut *conn).await?;
+    let db_warnings = db_health::warnings(&mut conn).await?;
     let config = &ctx.config;
 
     let people = vec![
@@ -102,12 +104,10 @@ pub async fn show(State(state): State<AppState>, ctx: Ctx, _: Admin) -> Result<i
         Card::new(domain_paths::admin_advent_url(config), "Adventskalender", overview.advent_years, "Jahrgänge"),
     ];
 
-    let system = vec![Card::new(
-        domain_paths::admin_audit_url(config),
-        "Audit-Log",
-        overview.audit_today,
-        "Einträge heute",
-    )];
+    let system = vec![
+        Card::new(domain_paths::admin_audit_url(config), "Audit-Log", overview.audit_today, "Einträge heute"),
+        Card::new(domain_paths::admin_database_url(config), "Datenbank", db_warnings.len() as i64, "Warnungen"),
+    ];
 
     Ok(PortalTpl {
         subnav: AdminSubnav::new(&ctx),

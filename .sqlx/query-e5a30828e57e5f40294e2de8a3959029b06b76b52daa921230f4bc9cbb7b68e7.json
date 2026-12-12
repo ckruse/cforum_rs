@@ -1,0 +1,108 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT s.query AS \"query!\",\n               s.calls AS \"calls!\",\n               s.total_exec_time AS \"total_ms!\",\n               s.mean_exec_time AS \"mean_ms!\",\n               s.max_exec_time AS \"max_ms!\",\n               s.rows AS \"rows!\",\n               s.shared_blks_hit::float8 / NULLIF(s.shared_blks_hit + s.shared_blks_read, 0) AS hit_ratio,\n               s.temp_blks_written AS \"temp_blocks_written!\"\n        FROM pg_stat_statements s\n        JOIN pg_database d ON d.oid = s.dbid\n        WHERE d.datname = current_database()\n        ORDER BY CASE $1::text\n                   WHEN 'calls' THEN s.calls::float8\n                   WHEN 'mean' THEN s.mean_exec_time\n                   ELSE s.total_exec_time\n                 END DESC\n        LIMIT $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "query!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "query"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "calls!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "calls"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "total_ms!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "total_exec_time"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "mean_ms!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "mean_exec_time"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "max_ms!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "max_exec_time"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "rows!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "rows"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "hit_ratio",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "temp_blocks_written!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_statements",
+            "name": "temp_blks_written"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "e5a30828e57e5f40294e2de8a3959029b06b76b52daa921230f4bc9cbb7b68e7"
+}

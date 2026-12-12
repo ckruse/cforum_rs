@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT sequencename AS \"name!\",\n               data_type::text AS \"data_type!\",\n               last_value,\n               max_value AS \"max_value!\",\n               COALESCE(last_value, 0)::float8 / max_value AS \"fill_ratio!\"\n        FROM pg_sequences\n        WHERE schemaname = 'public'\n        ORDER BY 5 DESC, 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_sequences",
+            "name": "sequencename"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "data_type!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_value",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_sequences",
+            "name": "last_value"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "max_value!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_sequences",
+            "name": "max_value"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "fill_ratio!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "ead196690224186975bc096dc4eb542251df9418c3e045c87d067fc7e1db1515"
+}

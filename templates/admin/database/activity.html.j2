@@ -1,0 +1,68 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  <section aria-labelledby="database-pool-title">
+    <h2 id="database-pool-title">Verbindungs-Pool der Anwendung</h2>
+    <p>{{ pool_size }} Verbindungen offen, davon {{ pool_idle }} frei.</p>
+  </section>
+
+  <section aria-labelledby="database-sessions-title">
+    <h2 id="database-sessions-title">Sessions</h2>
+    {%- if sessions.is_empty() %}
+    <p class="cf-no-data">Keine weiteren Sessions.</p>
+    {%- else %}
+    <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-sessions-title" tabindex="0">
+      <table class="cf-admin-db-table" role="table" aria-labelledby="database-sessions-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">PID</th>
+            <th scope="col" role="columnheader">Benutzer</th>
+            <th scope="col" role="columnheader">Anwendung</th>
+            <th scope="col" role="columnheader">Status</th>
+            <th scope="col" role="columnheader">Wartet auf</th>
+            <th scope="col" role="columnheader" class="numeric">Transaktion</th>
+            <th scope="col" role="columnheader" class="numeric">Query läuft</th>
+            <th scope="col" role="columnheader">Blockiert von</th>
+            <th scope="col" role="columnheader">Query</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {%- for session in sessions %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="name">{{ session.pid }}</th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Benutzer: </span>{{ session.user_name }}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Anwendung: </span>{{ session.application_name }}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Status: </span>{{ session.state }}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Wartet auf: </span>{{ session.wait_event }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Transaktion: </span>{{ session.transaction }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Query läuft: </span>{{ session.query_duration }}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Blockiert von: </span>
+              {%- if session.blocked %}<strong class="cf-admin-warning">{{ session.blocked_by }}</strong>{% else %}{{ session.blocked_by }}{% endif -%}
+            </td>
+            <td role="cell" class="query"><span class="cell-label" aria-hidden="true">Query: </span>
+              {%- if session.query.is_empty() %}–{% else %}
+              <details>
+                <summary><code>{{ session.summary }}</code></summary>
+                <pre><code>{{ session.query }}</code></pre>
+              </details>
+              {%- endif %}
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {%- endif %}
+  </section>
+{% endblock %}

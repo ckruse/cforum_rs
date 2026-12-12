@@ -47,7 +47,8 @@
     grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
   }
 
-  a {
+  a,
+  .cf-admin-card {
     display: flex;
     flex-direction: column;
     gap: 0.25em;
@@ -57,6 +58,10 @@
     border-radius: var(--radius-small);
     color: var(--foreground);
     text-decoration: none;
+  }
+
+  dd {
+    margin: 0;
   }
 
   a:hover,
@@ -184,7 +189,8 @@
 .cf-admin-search-sections-table,
 .cf-admin-redirections-table,
 .cf-admin-events-table,
-.cf-admin-new-profiles-table {
+.cf-admin-new-profiles-table,
+.cf-admin-db-table {
   display: block;
   inline-size: 100%;
   border-collapse: collapse;
@@ -293,7 +299,8 @@
   .cf-admin-search-sections-table,
   .cf-admin-redirections-table,
   .cf-admin-events-table,
-  .cf-admin-new-profiles-table {
+  .cf-admin-new-profiles-table,
+  .cf-admin-db-table {
     display: table;
 
     thead {
@@ -595,6 +602,68 @@
 
     li {
       border-block-end: 1px solid var(--border);
+    }
+  }
+}
+
+.cf-admin-db-nav {
+  margin-block: 0.5em 1.5em;
+}
+
+.cf-admin-db-warnings {
+  padding-inline-start: 1.25em;
+}
+
+.cf-admin-db-figures {
+  display: grid;
+  gap: 0.5em 1.5em;
+  margin-block: 0.5em 1.5em;
+
+  @media (min-width: 35em) {
+    grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
+  }
+
+  div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cf-admin-db-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.cf-admin-db-table {
+  .name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .query {
+    font-weight: normal;
+    min-inline-size: 0;
+
+    summary {
+      cursor: pointer;
+    }
+
+    code {
+      overflow-wrap: anywhere;
+    }
+
+    pre {
+      max-inline-size: 60em;
+      white-space: pre-wrap;
     }
   }
 }

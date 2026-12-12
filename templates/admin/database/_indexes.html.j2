@@ -1,0 +1,30 @@
+{% macro index_table(rows, labelledby) %}
+<div class="cf-admin-db-scroll" role="region" aria-labelledby="{{ labelledby }}" tabindex="0">
+  <table class="cf-admin-db-table" role="table" aria-labelledby="{{ labelledby }}">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Index</th>
+        <th scope="col" role="columnheader">Tabelle</th>
+        <th scope="col" role="columnheader" class="numeric">Größe</th>
+        <th scope="col" role="columnheader" class="numeric">Scans</th>
+        <th scope="col" role="columnheader" class="numeric">Gelesene Tupel</th>
+        <th scope="col" role="columnheader">Letzter Scan</th>
+        <th scope="col" role="columnheader">Art</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {%- for index in rows %}
+      <tr role="row">
+        <th scope="row" role="rowheader" class="name">{{ index.index_name }}</th>
+        <td role="cell"><span class="cell-label" aria-hidden="true">Tabelle: </span><a href="{{ index.table_url }}">{{ index.table_name }}</a></td>
+        <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Größe: </span>{{ index.size }}</td>
+        <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Scans: </span>{{ index.scans }}</td>
+        <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Gelesene Tupel: </span>{{ index.tuples_read }}</td>
+        <td role="cell"><span class="cell-label" aria-hidden="true">Letzter Scan: </span>{{ index.last_scan }}</td>
+        <td role="cell"><span class="cell-label" aria-hidden="true">Art: </span>{{ index.kind }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

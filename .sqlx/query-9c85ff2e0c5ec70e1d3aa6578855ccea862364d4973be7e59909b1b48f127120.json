@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT s.table_len AS \"table_bytes!\",\n               s.tuple_count AS \"tuple_count!\",\n               s.tuple_len AS \"tuple_bytes!\",\n               s.tuple_percent AS \"tuple_percent!\",\n               s.dead_tuple_count AS \"dead_tuple_count!\",\n               s.dead_tuple_len AS \"dead_tuple_bytes!\",\n               s.dead_tuple_percent AS \"dead_tuple_percent!\",\n               s.free_space AS \"free_bytes!\",\n               s.free_percent AS \"free_percent!\"\n        FROM pg_class c\n        CROSS JOIN LATERAL pgstattuple(c.oid) s\n        WHERE c.relname = $1 AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "tuple_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "tuple_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "tuple_percent!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "dead_tuple_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "dead_tuple_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "dead_tuple_percent!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "free_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "free_percent!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Name"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9c85ff2e0c5ec70e1d3aa6578855ccea862364d4973be7e59909b1b48f127120"
+}

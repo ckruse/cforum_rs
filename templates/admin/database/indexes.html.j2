@@ -1,0 +1,76 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+{%- import "admin/database/_indexes.html.j2" as idx -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  <p>Die Zähler laufen seit dem letzten Zurücksetzen der Statistik: {{ stats_reset }}.</p>
+
+  <section aria-labelledby="database-invalid-indexes-title">
+    <h2 id="database-invalid-indexes-title">Ungültige Indizes</h2>
+    {%- if invalid.is_empty() %}
+    <p class="cf-no-data">Keine ungültigen Indizes.</p>
+    {%- else %}
+    {{ idx::index_table(invalid, "database-invalid-indexes-title") }}
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="database-unused-indexes-title">
+    <h2 id="database-unused-indexes-title">Unbenutzte Indizes</h2>
+    <p>Indizes ohne Scans, die weder Primärschlüssel noch unique sind und keinen Constraint absichern.</p>
+    {%- if unused.is_empty() %}
+    <p class="cf-no-data">Keine unbenutzten Indizes.</p>
+    {%- else %}
+    {{ idx::index_table(unused, "database-unused-indexes-title") }}
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="database-redundant-indexes-title">
+    <h2 id="database-redundant-indexes-title">Redundante Indizes</h2>
+    <p>Indizes, deren Spalten ein Präfix eines anderen Index auf derselben Tabelle sind.</p>
+    {%- if redundant.is_empty() %}
+    <p class="cf-no-data">Keine redundanten Indizes.</p>
+    {%- else %}
+    <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-redundant-indexes-title" tabindex="0">
+      <table class="cf-admin-db-table" role="table" aria-labelledby="database-redundant-indexes-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Index</th>
+            <th scope="col" role="columnheader">Tabelle</th>
+            <th scope="col" role="columnheader">Abgedeckt durch</th>
+            <th scope="col" role="columnheader" class="numeric">Größe</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {%- for index in redundant %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="name">{{ index.index_name }}</th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Tabelle: </span>{{ index.table_name }}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Abgedeckt durch: </span>{{ index.covered_by }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Größe: </span>{{ index.size }}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="database-all-indexes-title">
+    <h2 id="database-all-indexes-title">Alle Indizes</h2>
+    {%- if all.is_empty() %}
+    <p class="cf-no-data">Keine Indizes.</p>
+    {%- else %}
+    {{ idx::index_table(all, "database-all-indexes-title") }}
+    {%- endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% macro nav(items) %}
+<nav class="cf-button-nav-list cf-admin-db-nav" aria-label="Datenbank">
+  <ul>
+    {%- for item in items %}
+    <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+    {%- endfor %}
+  </ul>
+</nav>
+{% endmacro %}
+
+{% macro figures(figures, labelledby) %}
+<dl class="cf-admin-db-figures" aria-labelledby="{{ labelledby }}">
+  {%- for figure in figures %}
+  <div>
+    <dt>{{ figure.label }}</dt>
+    <dd>{{ figure.value }}</dd>
+  </div>
+  {%- endfor %}
+</dl>
+{% endmacro %}
+
+{% macro cards(figures) %}
+<dl class="cf-admin-cards">
+  {%- for figure in figures %}
+  <div class="cf-admin-card">
+    <dt class="label">{{ figure.label }}</dt>
+    <dd class="figure">{{ figure.value }}</dd>
+    {%- if !figure.note.is_empty() %}
+    <dd class="note">{{ figure.note }}</dd>
+    {%- endif %}
+  </div>
+  {%- endfor %}
+</dl>
+{% endmacro %}

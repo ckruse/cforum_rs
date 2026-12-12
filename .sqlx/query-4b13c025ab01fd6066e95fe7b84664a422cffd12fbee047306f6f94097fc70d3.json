@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT i.relname AS \"name!\",\n               am.amname::text AS \"method!\",\n               pg_relation_size(i.oid) AS \"size_bytes!\",\n               NULLIF(s.avg_leaf_density, 'NaN') AS avg_leaf_density,\n               NULLIF(s.leaf_fragmentation, 'NaN') AS leaf_fragmentation\n        FROM pg_index x\n        JOIN pg_class t ON t.oid = x.indrelid\n        JOIN pg_class i ON i.oid = x.indexrelid\n        JOIN pg_am am ON am.oid = i.relam\n        LEFT JOIN LATERAL pgstatindex(CASE WHEN am.amname = 'btree' THEN x.indexrelid END) s ON true\n        WHERE t.relname = $1 AND t.relnamespace = 'public'::regnamespace AND t.relkind = 'r'\n        ORDER BY 3 DESC, 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_class",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "method!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "size_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "avg_leaf_density",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "leaf_fragmentation",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Name"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4b13c025ab01fd6066e95fe7b84664a422cffd12fbee047306f6f94097fc70d3"
+}

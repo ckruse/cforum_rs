@@ -1134,6 +1134,30 @@ pub fn admin_events_url(config: &Config) -> String {
     admin_section_url(config, "events")
 }
 
+pub fn admin_database_url(config: &Config) -> String {
+    admin_section_url(config, "database")
+}
+
+pub fn admin_database_tables_url(config: &Config) -> String {
+    admin_section_url(config, "database/tables")
+}
+
+pub fn admin_database_table_url(config: &Config, name: &str) -> String {
+    format!("{}/{}", admin_database_tables_url(config), utf8_percent_encode(name, PATH_SEGMENT))
+}
+
+pub fn admin_database_indexes_url(config: &Config) -> String {
+    admin_section_url(config, "database/indexes")
+}
+
+pub fn admin_database_queries_url(config: &Config) -> String {
+    admin_section_url(config, "database/queries")
+}
+
+pub fn admin_database_activity_url(config: &Config) -> String {
+    admin_section_url(config, "database/activity")
+}
+
 pub fn admin_page_cache_url(config: &Config) -> String {
     admin_section_url(config, "page-cache")
 }

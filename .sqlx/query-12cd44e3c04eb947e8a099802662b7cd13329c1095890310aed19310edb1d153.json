@@ -1,0 +1,142 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.relname AS \"name!\",\n               pg_total_relation_size(t.relid) AS \"total_bytes!\",\n               pg_relation_size(t.relid) AS \"table_bytes!\",\n               pg_indexes_size(t.relid) AS \"index_bytes!\",\n               COALESCE(pg_total_relation_size(NULLIF(c.reltoastrelid, 0)), 0) AS \"toast_bytes!\",\n               t.n_live_tup AS \"live_tuples!\",\n               t.n_dead_tup AS \"dead_tuples!\",\n               t.n_mod_since_analyze AS \"mod_since_analyze!\",\n               GREATEST(t.last_vacuum, t.last_autovacuum) AT TIME ZONE 'utc' AS \"last_vacuum: DateTime\",\n               GREATEST(t.last_analyze, t.last_autoanalyze) AT TIME ZONE 'utc' AS \"last_analyze: DateTime\",\n               t.seq_scan AS \"seq_scans!\",\n               t.seq_tup_read AS \"seq_tuples_read!\",\n               COALESCE(t.idx_scan, 0) AS \"index_scans!\",\n               age(c.relfrozenxid)::int8 AS \"xid_age!\"\n        FROM pg_stat_user_tables t\n        JOIN pg_class c ON c.oid = t.relid\n        WHERE t.schemaname = 'public'\n        ORDER BY 2 DESC, 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "total_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "table_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "index_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "toast_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "live_tuples!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "n_live_tup"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "dead_tuples!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "n_dead_tup"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "mod_since_analyze!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "n_mod_since_analyze"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_vacuum: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "last_analyze: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "seq_scans!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "seq_scan"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "seq_tuples_read!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_tables",
+            "name": "seq_tup_read"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "index_scans!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "xid_age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      true,
+      null,
+      null,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "12cd44e3c04eb947e8a099802662b7cd13329c1095890310aed19310edb1d153"
+}

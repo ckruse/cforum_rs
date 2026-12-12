@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n          SELECT 1 FROM pg_class\n          WHERE relname = $1 AND relnamespace = 'public'::regnamespace AND relkind = 'r'\n        ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Name"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ab9f005efd11bc83c1123a8c882ee648b5980bc7ebfe0081bf9e6e7f3ce21dab"
+}

@@ -33,6 +33,16 @@ pub fn router() -> Router<AppState> {
             .route("/settings", get(admin::settings::edit).post(admin::settings::update))
             .route("/new-profiles", get(admin::new_profiles::index))
             .nest(
+                "/database",
+                Router::new()
+                    .route("/", get(admin::database::index))
+                    .route("/tables", get(admin::database::tables))
+                    .route("/tables/{name}", get(admin::database::table))
+                    .route("/indexes", get(admin::database::indexes))
+                    .route("/queries", get(admin::database::queries))
+                    .route("/activity", get(admin::database::activity)),
+            )
+            .nest(
                 "/users",
                 Router::new()
                     .route("/", get(admin::users::index).post(admin::users::create))

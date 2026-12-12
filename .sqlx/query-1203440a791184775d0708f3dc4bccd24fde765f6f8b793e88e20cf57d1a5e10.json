@@ -1,0 +1,111 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.pid AS \"pid!\",\n               a.usename::text AS user_name,\n               COALESCE(a.application_name, '') AS \"application_name!\",\n               a.state,\n               a.wait_event_type,\n               a.wait_event,\n               EXTRACT(EPOCH FROM now() - a.state_change)::float8 * 1000 AS state_ms,\n               EXTRACT(EPOCH FROM now() - a.xact_start)::float8 * 1000 AS transaction_ms,\n               CASE WHEN a.state = 'active' THEN EXTRACT(EPOCH FROM now() - a.query_start)::float8 * 1000 END\n                 AS query_ms,\n               pg_blocking_pids(a.pid) AS \"blocked_by!\",\n               COALESCE(a.query, '') AS \"query!\"\n        FROM pg_stat_activity a\n        WHERE a.datname = current_database()\n          AND a.backend_type = 'client backend'\n          AND a.pid <> pg_backend_pid()\n        ORDER BY a.xact_start NULLS LAST, a.pid\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pid!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_activity",
+            "name": "pid"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "application_name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_activity",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "wait_event_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_activity",
+            "name": "wait_event_type"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "wait_event",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_activity",
+            "name": "wait_event"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "state_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "transaction_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "query_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "blocked_by!",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "query!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1203440a791184775d0708f3dc4bccd24fde765f6f8b793e88e20cf57d1a5e10"
+}

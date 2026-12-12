@@ -33,6 +33,7 @@ use crate::views::events::{TimeLabel, date_label};
 use crate::views::users::SortHeader;
 use crate::{helpers, paths};
 
+pub mod database;
 pub mod settings;
 
 #[derive(Debug)]
@@ -77,7 +78,7 @@ impl AdminSubnav {
     }
 }
 
-fn nav_entries(config: &Config) -> [(&'static str, String); 14] {
+fn nav_entries(config: &Config) -> [(&'static str, String); 15] {
     [
         ("Administration", domain_paths::admin_url(config)),
         ("Benutzer", domain_paths::admin_users_url(config)),
@@ -93,6 +94,7 @@ fn nav_entries(config: &Config) -> [(&'static str, String); 14] {
         ("Weiterleitungen", domain_paths::admin_redirections_url(config)),
         ("Adventskalender", domain_paths::admin_advent_url(config)),
         ("Termine", domain_paths::admin_events_url(config)),
+        ("Datenbank", domain_paths::admin_database_url(config)),
     ]
 }
 

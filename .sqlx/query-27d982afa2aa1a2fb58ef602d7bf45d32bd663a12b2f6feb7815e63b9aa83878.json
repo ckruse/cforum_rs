@@ -1,0 +1,119 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT i.relname AS \"table_name!\",\n               i.indexrelname AS \"index_name!\",\n               pg_relation_size(i.indexrelid) AS \"size_bytes!\",\n               i.idx_scan AS \"scans!\",\n               i.idx_tup_read AS \"tuples_read!\",\n               i.last_idx_scan AT TIME ZONE 'utc' AS \"last_scan: DateTime\",\n               x.indisunique AS \"unique!\",\n               x.indisprimary AS \"primary!\",\n               x.indisvalid AS \"valid!\",\n               EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid) AS \"backs_constraint!\"\n        FROM pg_stat_user_indexes i\n        JOIN pg_index x ON x.indexrelid = i.indexrelid\n        WHERE i.schemaname = 'public'\n        ORDER BY 3 DESC, 2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table_name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_indexes",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "index_name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_indexes",
+            "name": "indexrelname"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "size_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "scans!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_indexes",
+            "name": "idx_scan"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "tuples_read!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "pg_stat_user_indexes",
+            "name": "idx_tup_read"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_scan: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "unique!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "pg_index",
+            "name": "indisunique"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "primary!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "pg_index",
+            "name": "indisprimary"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "valid!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "pg_index",
+            "name": "indisvalid"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "backs_constraint!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      null,
+      true,
+      true,
+      null,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "27d982afa2aa1a2fb58ef602d7bf45d32bd663a12b2f6feb7815e63b9aa83878"
+}

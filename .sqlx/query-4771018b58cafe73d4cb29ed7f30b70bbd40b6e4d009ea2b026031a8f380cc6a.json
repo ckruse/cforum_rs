@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH table_stats AS (\n          SELECT tbl.relname AS name,\n                 tbl.reltuples,\n                 tbl.relpages + COALESCE(toast.relpages, 0) AS pages,\n                 COALESCE(toast.reltuples, 0) AS toast_tuples,\n                 COALESCE(substring(array_to_string(tbl.reloptions, ' ') FROM 'fillfactor=([0-9]+)')::int, 100) AS fillfactor,\n                 current_setting('block_size')::int AS block_size,\n                 23 + CASE WHEN MAX(COALESCE(s.null_frac, 0)) > 0 THEN (7 + COUNT(s.attname)) / 8 ELSE 0 END AS header_size,\n                 SUM((1 - COALESCE(s.null_frac, 0)) * COALESCE(s.avg_width, 0)) AS data_size,\n                 BOOL_OR(att.atttypid = 'pg_catalog.name'::regtype)\n                   OR COUNT(*) <> COUNT(s.attname)\n                   OR tbl.reltuples < 0 AS incomplete\n          FROM pg_class tbl\n          JOIN pg_attribute att ON att.attrelid = tbl.oid AND att.attnum > 0 AND NOT att.attisdropped\n          LEFT JOIN pg_class toast ON toast.oid = tbl.reltoastrelid\n          LEFT JOIN pg_stats s ON s.schemaname = 'public'\n                              AND s.tablename = tbl.relname\n                              AND s.attname = att.attname\n                              AND NOT s.inherited\n          WHERE tbl.relnamespace = 'public'::regnamespace AND tbl.relkind = 'r'\n          GROUP BY tbl.oid, toast.oid\n        ),\n        tuple_sizes AS (\n          SELECT *,\n                 4 + header_size + ceil(data_size)::int + 16\n                   - CASE WHEN header_size % 8 = 0 THEN 8 ELSE header_size % 8 END\n                   - CASE WHEN ceil(data_size)::int % 8 = 0 THEN 8 ELSE ceil(data_size)::int % 8 END AS tuple_size\n          FROM table_stats\n        ),\n        estimates AS (\n          SELECT name,\n                 pages,\n                 block_size,\n                 incomplete,\n                 ceil(reltuples / ((block_size - 24) * fillfactor / (tuple_size * 100.0)))\n                   + ceil(toast_tuples / 4) AS expected_pages\n          FROM tuple_sizes\n        )\n        SELECT name AS \"name!\",\n               (CASE WHEN incomplete THEN NULL ELSE GREATEST(pages - expected_pages, 0) * block_size END)::int8\n                 AS bloat_bytes,\n               (CASE WHEN incomplete OR pages = 0 THEN NULL ELSE GREATEST(pages - expected_pages, 0) / pages END)::float8\n                 AS bloat_ratio\n        FROM estimates\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_class",
+            "name": "relname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "bloat_bytes",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "bloat_ratio",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "4771018b58cafe73d4cb29ed7f30b70bbd40b6e4d009ea2b026031a8f380cc6a"
+}

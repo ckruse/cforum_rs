@@ -45,6 +45,7 @@ pub mod articles;
 pub mod auditing;
 pub mod badges;
 pub mod cites;
+pub mod db_health;
 pub mod effects;
 pub mod events;
 pub mod exports;

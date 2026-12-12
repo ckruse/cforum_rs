@@ -1,0 +1,89 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1>{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  <section aria-labelledby="database-warnings-title">
+    <h2 id="database-warnings-title">Warnungen</h2>
+    {%- if warnings.is_empty() %}
+    <p class="cf-no-data">Keine Warnungen.</p>
+    {%- else %}
+    <ul class="cf-admin-db-warnings">
+      {%- for warning in warnings %}
+      <li class="cf-admin-warning"><a href="{{ warning.url }}">{{ warning.text }}</a></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="database-figures-title">
+    <h2 id="database-figures-title">Kennzahlen</h2>
+    {{ db::cards(database) }}
+  </section>
+
+  <section aria-labelledby="database-wraparound-title">
+    <h2 id="database-wraparound-title">Wraparound</h2>
+    {{ db::cards(wraparound) }}
+  </section>
+
+  <section aria-labelledby="database-checkpoints-title">
+    <h2 id="database-checkpoints-title">Checkpoints</h2>
+    {{ db::cards(checkpoints) }}
+  </section>
+
+  <section aria-labelledby="database-wal-title">
+    <h2 id="database-wal-title">WAL</h2>
+    {{ db::cards(wal) }}
+  </section>
+
+  <section aria-labelledby="database-sequences-title">
+    <h2 id="database-sequences-title">Sequenzen</h2>
+    {%- if sequences.is_empty() %}
+    <p class="cf-no-data">Keine Sequenzen.</p>
+    {%- else %}
+    <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-sequences-title" tabindex="0">
+      <table class="cf-admin-db-table" role="table" aria-labelledby="database-sequences-title">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Sequenz</th>
+            <th scope="col" role="columnheader">Typ</th>
+            <th scope="col" role="columnheader" class="numeric">Letzter Wert</th>
+            <th scope="col" role="columnheader" class="numeric">Maximum</th>
+            <th scope="col" role="columnheader" class="numeric">Füllgrad</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {%- for sequence in sequences %}
+          <tr role="row">
+            <th scope="row" role="rowheader" class="name">{{ sequence.name }}</th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Typ: </span>{{ sequence.data_type }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Letzter Wert: </span>{{ sequence.last_value }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Maximum: </span>{{ sequence.max_value }}</td>
+            <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Füllgrad: </span>
+              {%- if sequence.warning %}<strong class="cf-admin-warning">{{ sequence.fill }}</strong>{% else %}{{ sequence.fill }}{% endif -%}
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+    {%- endif %}
+  </section>
+
+  <section aria-labelledby="database-extensions-title">
+    <h2 id="database-extensions-title">Extensions</h2>
+    <ul>
+      <li>pg_stat_statements: {% if statements_available %}aktiv{% else %}<span class="cf-admin-warning">nicht verfügbar</span>{% endif %}</li>
+      <li>pgstattuple: {% if pgstattuple_available %}installiert{% else %}<span class="cf-admin-warning">nicht installiert</span>{% endif %}</li>
+    </ul>
+  </section>
+{% endblock %}

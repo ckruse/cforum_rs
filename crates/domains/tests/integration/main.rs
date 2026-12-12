@@ -26,6 +26,7 @@ mod badge_groups_admin;
 mod badges;
 mod badges_admin;
 mod cites;
+mod db_health;
 mod effects;
 mod exports;
 mod forums;

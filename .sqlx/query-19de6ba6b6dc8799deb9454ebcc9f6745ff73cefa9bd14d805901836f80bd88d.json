@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stats_reset AT TIME ZONE 'utc' AS \"stats_reset: DateTime\" FROM pg_stat_statements_info",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stats_reset: DateTime",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "19de6ba6b6dc8799deb9454ebcc9f6745ff73cefa9bd14d805901836f80bd88d"
+}

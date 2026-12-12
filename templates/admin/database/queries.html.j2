@@ -1,0 +1,63 @@
+{% extends "layout/app.html.j2" %}
+{%- import "admin/database/_nav.html.j2" as db -%}
+
+{% block title %}{{ title }} – {{ ctx.site_name() }}{% endblock %}
+
+{% block subnav %}
+  {{ subnav|safe }}
+{% endblock %}
+
+{% block content %}
+  <h1 id="database-queries-title">{{ title }}</h1>
+
+  {{ db::nav(nav) }}
+
+  {%- if let Some(statements) = statements %}
+  <p>Die teuersten Queries seit dem letzten Zurücksetzen von pg_stat_statements: {{ statements.stats_reset }}.</p>
+
+  {%- if statements.rows.is_empty() %}
+  <p class="cf-no-data">Noch keine Queries erfasst.</p>
+  {%- else %}
+  <div class="cf-admin-db-scroll" role="region" aria-labelledby="database-queries-title" tabindex="0">
+    <table class="cf-admin-db-table cf-admin-db-queries" role="table" aria-labelledby="database-queries-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Query</th>
+          {%- for header in statements.headers %}
+          <th scope="col" role="columnheader" class="numeric"{% if let Some(sort) = header.aria_sort %} aria-sort="{{ sort }}"{% endif %}>
+            <a href="{{ header.url }}">{{ header.label }}</a>
+            {%- if let Some(state) = header.state %}<span class="sort-indicator" aria-hidden="true">▼</span><span class="visually-hidden"> ({{ state }})</span>{% endif %}
+          </th>
+          {%- endfor %}
+          <th scope="col" role="columnheader" class="numeric">Maximum</th>
+          <th scope="col" role="columnheader" class="numeric">Rows</th>
+          <th scope="col" role="columnheader" class="numeric">Cache-Hit-Ratio</th>
+          <th scope="col" role="columnheader" class="numeric">Temp-Blöcke</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {%- for statement in statements.rows %}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="query">
+            <details>
+              <summary><code>{{ statement.summary }}</code></summary>
+              <pre><code>{{ statement.query }}</code></pre>
+            </details>
+          </th>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Aufrufe: </span>{{ statement.calls }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Gesamtzeit: </span>{{ statement.total }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Mittelwert: </span>{{ statement.mean }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Maximum: </span>{{ statement.max }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Rows: </span>{{ statement.rows }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Cache-Hit-Ratio: </span>{{ statement.hit_ratio }}</td>
+          <td role="cell" class="numeric"><span class="cell-label" aria-hidden="true">Temp-Blöcke: </span>{{ statement.temp_blocks_written }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- endif %}
+  {%- else %}
+  <p class="cf-no-data">pg_stat_statements ist nicht verfügbar. Die Extension muss installiert und über shared_preload_libraries geladen sein.</p>
+  {%- endif %}
+{% endblock %}
