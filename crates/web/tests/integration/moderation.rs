@@ -267,7 +267,7 @@ async fn update_requires_action_and_resolution(pool: PgPool) {
     let body = super::body_text(response).await;
 
     assert!(body.contains("Bitte wählen Sie eine Aktion."));
-    assert!(body.contains("Bitte geben Sie eine Begründung an."));
+    assert!(body.contains("Bitte geben Sie eine interne Begründung an."));
     assert_eq!(stored_entry(&pool, entry_id).await, (false, None, None, None));
 }
 

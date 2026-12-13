@@ -20,7 +20,7 @@
         {%- if !error_list("resolution_action").is_empty() %}<li><a href="#resolution_action">Aktion</a></li>{% endif %}
         {%- if !error_list("reason").is_empty() %}<li><a href="#reason-{{ reasons[0].as_str() }}">öffentlichen Grund</a></li>{% endif %}
         {%- if !error_list("custom_reason").is_empty() %}<li><a href="#custom_reason">eigenen Grund</a></li>{% endif %}
-        {%- if !error_list("resolution").is_empty() %}<li><a href="#resolution">Begründung</a></li>{% endif %}
+        {%- if !error_list("resolution").is_empty() %}<li><a href="#resolution">interne Begründung</a></li>{% endif %}
       </ul>
     </div>
   {% endif %}
@@ -37,10 +37,14 @@
       </select>
     </div>
 
-    <div class="public-reason">
+    {{ form::textarea("resolution", "Interne Begründung der Klärung", input.resolution, "", true, "nur für Moderatoren sichtbar, dient der internen Abstimmung", "maxlength=\"" ~ max_length ~ "\"") }}
+
+    <fieldset class="public-reason">
+      <legend>Beim Löschen oder Sperren</legend>
+
       <fieldset class="cf-cgroup{% if !error_list("reason").is_empty() %} has-error{% endif %}"{{ form::group_described("reason", "reason") }}>
         <legend>Öffentlicher Grund{{ form::legend_errors("reason") }}</legend>
-        <span class="help" id="reason-help">wird nur beim Löschen oder Sperren am Beitrag angezeigt</span>
+        <span class="help" id="reason-help">wird am Beitrag angezeigt</span>
 
         {%- for reason in reasons %}
         {{ form::radio("reason", input.reason, reason.as_str(), reason.label()) }}
@@ -64,12 +68,10 @@
           <input id="no_archive" name="no_archive" type="checkbox" value="yes"{% if input.no_archive %} checked{% endif %} aria-describedby="no_archive-help">
           Thread auch auf „nicht archivieren“ setzen
         </label>
-        <span class="help" id="no_archive-help">Der Thread wird beim Archivieren gelöscht statt archiviert; gilt nur beim Löschen oder Sperren.</span>
+        <span class="help" id="no_archive-help">Der Thread wird beim Archivieren gelöscht statt archiviert.</span>
       </div>
       {%- endif %}
-    </div>
-
-    {{ form::textarea("resolution", "Begründung", input.resolution, "", true, "nur für Moderatoren sichtbar", "maxlength=\"" ~ max_length ~ "\"") }}
+    </fieldset>
 
     <p class="form-actions">
       <button type="submit" class="cf-primary-btn">Fall klären</button>

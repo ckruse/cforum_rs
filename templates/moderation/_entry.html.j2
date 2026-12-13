@@ -8,7 +8,7 @@
   <p class="cf-resolution">
     Dieser Moderations-Fall wurde durch {% if let Some(avatar) = solved.closer_avatar %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif %}{% if let Some(url) = solved.closer_url %}<a href="{{ url }}">{{ solved.closer }}</a>{% else %}{{ solved.closer }}{% endif %} geklärt: {{ solved.action }}
     {%- if let Some(resolution) = solved.resolution %}<br>
-    {{ resolution }}
+    Interne Begründung: {{ resolution }}
     {%- endif %}
   </p>
   {%- endif %}

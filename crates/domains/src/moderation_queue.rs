@@ -602,9 +602,9 @@ pub fn validate_resolution(input: &ResolveInput, archived: bool, max_length: usi
     }
 
     if input.resolution.is_empty() {
-        errors.add("resolution", "Bitte geben Sie eine Begründung an.");
+        errors.add("resolution", "Bitte geben Sie eine interne Begründung an.");
     } else if input.resolution.chars().count() > max_length {
-        errors.add("resolution", "Die Begründung ist zu lang.");
+        errors.add("resolution", "Die interne Begründung ist zu lang.");
     }
 
     if action.is_some_and(ResolutionAction::needs_public_reason)
