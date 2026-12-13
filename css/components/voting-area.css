@@ -124,6 +124,15 @@
     color: inherit;
     font-weight: inherit;
     cursor: pointer;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: var(--link-transition);
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: var(--vote-info-hover);
+    }
   }
 
   .score-details {
