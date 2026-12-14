@@ -1,0 +1,19 @@
+{% macro timeline(on_this_day, compact) -%}
+{%- if !on_this_day.entries.is_empty() %}
+<section class="cf-on-this-day{% if compact %} compact{% endif %}" aria-labelledby="on-this-day-title">
+  <h2 id="on-this-day-title">Heute vor…</h2>
+
+  <ol class="cf-on-this-day-list" role="list">
+    {%- for entry in on_this_day.entries.iter().rev() %}
+    {%- if let Some(root) = entry.thread.root() %}
+    <li>
+      <p class="year"><time datetime="{{ helpers::iso_datetime(root.created_at) }}">{{ entry.date.year() }}</time> <span class="ago{% if compact %} visually-hidden{% endif %}">vor {{ entry.years_ago }} Jahren</span></p>
+      <p class="subject"><a href="{{ helpers::message_url(ctx, entry.thread, root) }}">{{ root.subject }}</a></p>
+      <p class="meta">{% if let Some(avatar) = paths::avatar_url(ctx.config, root.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif %}{{ root.author }} · {{ helpers::replies(*entry.answers) }}</p>
+    </li>
+    {%- endif %}
+    {%- endfor %}
+  </ol>
+</section>
+{%- endif %}
+{%- endmacro %}

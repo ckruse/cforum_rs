@@ -1,5 +1,6 @@
 {% extends "layout/app.html.j2" %}
 {%- import "_messages.html.j2" as messages -%}
+{%- import "_on_this_day.html.j2" as on_this_day_box -%}
 
 {% macro thread_entry(thread) %}
   {% if let Some(root) = thread.root() %}
@@ -43,6 +44,10 @@
       </div>
     </aside>
   {% endif %}
+
+  {%- if let Some(on_this_day) = on_this_day %}
+  {{ on_this_day_box::timeline(on_this_day, false) }}
+  {%- endif %}
 
   <div class="cf-portal-forums">
     {% for section in sections %}

@@ -1,0 +1,31 @@
+@property --scroll-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cf-scroll-fade-start {
+  from {
+    --scroll-fade-start: 0px;
+  }
+
+  to {
+    --scroll-fade-start: 4em;
+  }
+}
+
+@keyframes cf-scroll-fade-end {
+  from {
+    --scroll-fade-end: 4em;
+  }
+
+  to {
+    --scroll-fade-end: 0px;
+  }
+}

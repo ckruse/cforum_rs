@@ -34,6 +34,7 @@ use cf_domains::policies::{CreateTag, Policy};
 use cf_domains::settings::{SortOrder, StandardView};
 use cf_domains::threads::create::create_thread;
 use cf_domains::threads::moderation;
+use cf_domains::threads::on_this_day::{self, OnThisDay};
 use cf_domains::{AppState, accounts, paths as domain_paths, tags, threads};
 use cf_web_base::form::Form;
 use serde::Deserialize;
@@ -83,6 +84,7 @@ struct ListTpl<'a> {
     refresh: Option<i64>,
     subnav: Subnav,
     live: LiveList,
+    on_this_day: Option<Arc<OnThisDay>>,
 }
 
 struct LiveList {
@@ -143,6 +145,18 @@ async fn list_threads(
     };
 
     let page = page.unwrap_or(1);
+
+    let on_this_day = if ctx.current_forum.is_none()
+        && !unanswered
+        && !params.unread
+        && page == 1
+        && ctx.settings.show_on_this_day.unwrap_or(true)
+    {
+        state.on_this_day().await
+    } else {
+        None
+    };
+
     let base_url = list_base_url(&ctx, unanswered);
     let flags = &ctx.url_flags;
 
@@ -195,11 +209,17 @@ async fn list_threads(
         refresh: ctx.settings.autorefresh.filter(|minutes| *minutes > 0),
         live: live_list(&ctx, &vopts, order, params.unread, unanswered, page),
         subnav,
+        on_this_day: on_this_day.clone(),
     }
     .into_response();
 
+    let ttl = match &on_this_day {
+        Some(on_this_day) => page_cache::DEFAULT_TTL.min(on_this_day::until_midnight(on_this_day.date)),
+        None => page_cache::DEFAULT_TTL,
+    };
+
     let policy = CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
+        ttl: Some(ttl),
         max_age: None,
     };
 

@@ -140,6 +140,11 @@ impl OptionsBuilder {
         self
     }
 
+    pub fn show_on_this_day(mut self, show_on_this_day: Option<bool>) -> Self {
+        self.options.show_on_this_day = show_on_this_day;
+        self
+    }
+
     pub fn open_close_close_when_read(mut self, open_close_close_when_read: Option<bool>) -> Self {
         self.options.open_close_close_when_read = open_close_close_when_read;
         self

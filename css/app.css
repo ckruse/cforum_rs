@@ -38,8 +38,10 @@
 @import "components/voting-area.css" layer(components);
 @import "components/tags.css" layer(components);
 @import "components/paging.css" layer(components);
+@import "components/scroll-fade.css" layer(components);
 @import "components/button-nav-list.css" layer(components);
 @import "components/display-menu.css" layer(components);
+@import "components/on-this-day.css" layer(components);
 
 .visually-hidden {
   position: absolute;

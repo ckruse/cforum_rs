@@ -52,6 +52,7 @@
   --editor-help-background: #feebe6;
   --advent-color: #942911;
   --advent-on-color: white;
+  --history-color: #2d6886;
   --vote-neutral: var(--link);
   --vote-up: var(--online);
   --vote-down: #c32e04;
@@ -126,6 +127,7 @@
     --editor-help-background: #4a2219;
     --advent-color: #ff9b85;
     --advent-on-color: #1c2023;
+    --history-color: #84bdf4;
     --vote-down: #ff7a59;
   }
 }

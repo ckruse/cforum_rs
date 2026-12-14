@@ -239,6 +239,18 @@ impl Effects {
             }
         }
 
+        let on_this_day_touched = match state.on_this_day.get(&()).await {
+            Some(on_this_day) => self
+                .threads
+                .iter()
+                .any(|touch| on_this_day.contains(touch.pages.thread_id)),
+            None => false,
+        };
+
+        if all_pages || on_this_day_touched {
+            state.on_this_day.invalidate(&()).await;
+        }
+
         let mut users = self.users;
 
         if let Some(Affected::Users(ids)) = &self.access {

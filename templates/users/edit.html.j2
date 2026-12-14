@@ -153,6 +153,7 @@
       {{ form::checkbox("use_paging", "Seiten in der Übersicht verwenden", value("use_paging"), "yes", "no") }}
       {{ form::checkbox("highlight_self", "eigene Beiträge hervorheben", value("highlight_self"), "yes", "no") }}
       {{ form::checkbox("hide_read_threads", "gelesene Threads ausblenden", value("hide_read_threads"), "yes", "no") }}
+      {{ form::checkbox("show_on_this_day", "Rückblick „Heute vor…“ in der Übersicht anzeigen", value("show_on_this_day"), "yes", "no") }}
       {{ choice("mail_thread_sort", "Private Nachrichten sortieren", [("ascending", "älteste zuerst"), ("descending", "neueste zuerst")]) }}
       {{ form::text_field("highlighted_users", "Hervorgehobene Benutzer", value("highlighted_users"), "text", 0, "", false, "eine durch Kommata getrennte Liste von Benutzernamen", "") }}
     </section>

@@ -46,51 +46,19 @@
   }
 }
 
-@property --subnav-fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --subnav-fade-end {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes cf-subnav-fade-start {
-  from {
-    --subnav-fade-start: 0px;
-  }
-
-  to {
-    --subnav-fade-start: 4em;
-  }
-}
-
-@keyframes cf-subnav-fade-end {
-  from {
-    --subnav-fade-end: 4em;
-  }
-
-  to {
-    --subnav-fade-end: 0px;
-  }
-}
-
 @supports (animation-timeline: scroll()) {
   .cf-page-header .cf-button-nav-list ul {
     scroll-padding-inline: 4.5em;
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 var(--subnav-fade-start),
-      #000 calc(100% - var(--subnav-fade-end)),
+      #000 var(--scroll-fade-start),
+      #000 calc(100% - var(--scroll-fade-end)),
       transparent
     );
     animation:
-      cf-subnav-fade-start linear both,
-      cf-subnav-fade-end linear both;
+      cf-scroll-fade-start linear both,
+      cf-scroll-fade-end linear both;
     animation-timeline: scroll(self inline), scroll(self inline);
     animation-range:
       0 4em,

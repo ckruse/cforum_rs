@@ -36,6 +36,7 @@ use crate::push::Push;
 use crate::rate_limit::RateLimits;
 use crate::search::sections::{self, SearchSection};
 use crate::settings::{Options, PreloadedSettings};
+use crate::threads::on_this_day::{self, OnThisDay, UntilMidnight};
 
 pub mod abilities;
 pub mod accounts;
@@ -96,6 +97,7 @@ pub struct Inner {
     settings: ArcSwap<PreloadedSettings>,
     search_sections: ArcSwap<Vec<Arc<SearchSection>>>,
     pub(crate) users: Cache<i64, Arc<SessionUser>>,
+    pub(crate) on_this_day: Cache<(), Arc<OnThisDay>>,
     pub outbox: Outbox,
     pub limits: RateLimits,
     pub page_cache: PageCache,
@@ -153,6 +155,7 @@ impl AppState {
                 .time_to_live(std::time::Duration::from_secs(30 * 60))
                 .time_to_idle(std::time::Duration::from_secs(5 * 60))
                 .build(),
+            on_this_day: CacheBuilder::new(1).expire_after(UntilMidnight).build(),
             outbox,
             limits: RateLimits::new(),
             page_cache,
@@ -174,6 +177,19 @@ impl AppState {
             })
             .await
             .map(|entry| entry.into_value())
+    }
+
+    pub async fn on_this_day(&self) -> Option<Arc<OnThisDay>> {
+        self.on_this_day
+            .try_get_with((), async {
+                let forum_ids = on_this_day::public_forum_ids(&self.forums());
+                on_this_day::compute(cf_core::time::today(), forum_ids, &self.pool)
+                    .await
+                    .map(Arc::new)
+            })
+            .await
+            .inspect_err(|e| tracing::error!(e = ?e, "could not compute on this day"))
+            .ok()
     }
 
     pub async fn cache_last_visit(&self, user_id: i64, last_visit: DateTime) {

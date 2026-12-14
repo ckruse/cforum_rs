@@ -17,6 +17,7 @@
  */
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use askama::Template;
 use askama_web::WebTemplate;
@@ -27,6 +28,7 @@ use cf_domains::forums::Forum;
 use cf_domains::messages::{self, UnreadCount};
 use cf_domains::page_cache::CachePolicy;
 use cf_domains::settings::SortThreads;
+use cf_domains::threads::on_this_day::{self, OnThisDay};
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_domains::visibility::{Deleted, Visibility};
 use cf_domains::{AppState, advent};
@@ -60,6 +62,7 @@ struct Index<'a> {
     title: &'a str,
     unread_total: Option<UnreadCount>,
     advent: Option<Teaser>,
+    on_this_day: Option<Arc<OnThisDay>>,
     sections: Vec<Section>,
 }
 
@@ -101,6 +104,8 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
         messages::count_unread_by_forum(&visibility, &state.pool),
         has_advent_entry,
     )?;
+
+    let on_this_day = state.on_this_day().await;
 
     let unread_total = user_id.map(|_| UnreadCount {
         threads: unread.values().map(|u| u.threads).sum(),
@@ -154,11 +159,17 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx) -> Result<Response, 
             .filter(|_| has_advent_entry)
             .map(|window| advent_views::teaser(&ctx.config, window)),
         sections,
+        on_this_day: on_this_day.clone(),
     }
     .into_response();
 
+    let ttl = match &on_this_day {
+        Some(on_this_day) => page_cache::DEFAULT_TTL.min(on_this_day::until_midnight(on_this_day.date)),
+        None => page_cache::DEFAULT_TTL,
+    };
+
     let policy = CachePolicy {
-        ttl: Some(page_cache::DEFAULT_TTL),
+        ttl: Some(ttl),
         max_age: None,
     };
 

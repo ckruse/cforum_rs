@@ -1,5 +1,6 @@
 {% extends "layout/app.html.j2" %}
 {%- import "_pagination.html.j2" as pager -%}
+{%- import "_on_this_day.html.j2" as on_this_day_box -%}
 
 {% block title %}{{ title }}{{ helpers::page_suffix(page_links) }} – {{ ctx.site_name() }}{% endblock %}
 
@@ -18,6 +19,10 @@
 
 {% block content %}
   <h1>{{ title }}</h1>
+
+  {%- if let Some(on_this_day) = on_this_day %}
+  {{ on_this_day_box::timeline(on_this_day, true) }}
+  {%- endif %}
 
   {{ pager::pagination(page_links, "Seiten oben") }}
 

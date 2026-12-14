@@ -147,6 +147,8 @@ pub struct Options {
     pub hide_subjects_unchanged: Option<bool>,
     #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
     pub hide_repeating_tags: Option<bool>,
+    #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
+    pub show_on_this_day: Option<bool>,
     pub open_close_default: Option<OpenClose>,
     #[serde(default, with = "cf_core::serde_tools::option_yes_no")]
     pub open_close_close_when_read: Option<bool>,
@@ -337,6 +339,7 @@ impl Default for Options {
             hide_read_threads: Some(false),
             hide_subjects_unchanged: Some(true),
             hide_repeating_tags: Some(true),
+            show_on_this_day: Some(true),
             open_close_default: Some(OpenClose::Open),
             open_close_close_when_read: Some(false),
 
@@ -446,6 +449,7 @@ impl Options {
             hide_read_threads: self.hide_read_threads.or(fallback.hide_read_threads),
             hide_subjects_unchanged: self.hide_subjects_unchanged.or(fallback.hide_subjects_unchanged),
             hide_repeating_tags: self.hide_repeating_tags.or(fallback.hide_repeating_tags),
+            show_on_this_day: self.show_on_this_day.or(fallback.show_on_this_day),
             open_close_default: self.open_close_default.or(fallback.open_close_default),
             open_close_close_when_read: self.open_close_close_when_read.or(fallback.open_close_close_when_read),
 
@@ -601,6 +605,7 @@ impl Options {
             hide_read_threads: self.hide_read_threads,
             hide_subjects_unchanged: self.hide_subjects_unchanged,
             hide_repeating_tags: self.hide_repeating_tags,
+            show_on_this_day: self.show_on_this_day,
             open_close_default: self.open_close_default,
             open_close_close_when_read: self.open_close_close_when_read,
 
@@ -809,6 +814,7 @@ pub const USER_KEYS: &[&str] = &[
     "hide_read_threads",
     "hide_subjects_unchanged",
     "hide_repeating_tags",
+    "show_on_this_day",
     "open_close_default",
     "open_close_close_when_read",
     "fold_read_nested",
