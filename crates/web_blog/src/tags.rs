@@ -113,6 +113,7 @@ pub async fn show(
 
     let thread_page = base_query(&ctx)
         .deleted(Deleted::Hide)
+        .hide_invisible(false)
         .tag_id(tag.tag_id)
         .order(SortThreads::Descending)
         .sticky_on_top(false)

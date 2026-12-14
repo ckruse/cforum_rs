@@ -65,6 +65,7 @@ pub async fn index(State(state): State<AppState>, ctx: Ctx, vopts: ViewOptions) 
 
     let thread_page = base_query(&ctx)
         .deleted(Deleted::Hide)
+        .hide_invisible(false)
         .include_archived(false)
         .order(SortThreads::Descending)
         .sticky_on_top(false)
@@ -219,7 +220,11 @@ async fn neighbour(
     thread: &Thread,
     which: Neighbour,
 ) -> Result<Option<ArticleLink>, WebError> {
-    let query = base_query(ctx).deleted(Deleted::Hide).sticky_on_top(false).limit(1);
+    let query = base_query(ctx)
+        .deleted(Deleted::Hide)
+        .hide_invisible(false)
+        .sticky_on_top(false)
+        .limit(1);
 
     let (query, label) = match which {
         Neighbour::Previous => (query.created_before(thread).order(SortThreads::Descending), "vorheriger Artikel"),

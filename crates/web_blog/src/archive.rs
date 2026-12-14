@@ -112,6 +112,7 @@ pub async fn month(
 
     let thread_page = ThreadQuery::new()
         .visibility(visibility(&ctx))
+        .hide_invisible(false)
         .created_between(from, to)
         .order(SortThreads::Ascending)
         .sticky_on_top(false)

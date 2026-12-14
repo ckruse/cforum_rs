@@ -62,6 +62,7 @@ async fn feed_threads(state: &AppState, ctx: &Ctx) -> Result<Vec<Thread>, WebErr
 
     let threads = base_query(ctx)
         .deleted(Deleted::Hide)
+        .hide_invisible(false)
         .include_archived(false)
         .order(SortThreads::Descending)
         .sticky_on_top(false)

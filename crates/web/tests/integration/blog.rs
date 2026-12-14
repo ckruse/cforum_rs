@@ -22,7 +22,9 @@ use cf_domains::forums::{Forum, ForumType};
 use cf_domains::groups::AccessLevel;
 use cf_domains::messages::MessageFormat;
 use cf_domains::threads::Thread;
-use cf_fixtures::{ForumBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder};
+use cf_fixtures::{
+    ForumBuilder, InvisibleThreadBuilder, MessageBuilder, MessageTagBuilder, TagBuilder, ThreadBuilder, UserBuilder,
+};
 use jiff::civil::date;
 use jiff_sqlx::DateTime;
 use pretty_assertions::assert_eq;
@@ -345,6 +347,27 @@ async fn moderators_toggle_the_administrator_view(pool: PgPool) {
     assert_eq!(StatusCode::OK, status);
     assert!(body.contains("Gelöschter Artikel"), "{body}");
     assert!(body.contains("Administrator-Ansicht deaktivieren"), "{body}");
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn hidden_threads_are_listed_in_the_blog(pool: PgPool) {
+    let blog = blog_forum(&pool, "weblog", BLOG_HOST).await;
+    let thread = article(&pool, &blog, "/2024/nov/05/hidden", "Ausgeblendeter Artikel", utc(2024, 11, 5)).await;
+    let user = UserBuilder::new().create(&pool).await;
+    InvisibleThreadBuilder::new()
+        .user(&user)
+        .thread(&thread)
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let (status, body) = get_as(&app, &user, "/").await;
+    assert_eq!(StatusCode::OK, status);
+    assert!(body.contains("Ausgeblendeter Artikel"), "{body}");
+
+    let (status, body) = get_as(&app, &user, "/2024/nov").await;
+    assert_eq!(StatusCode::OK, status);
+    assert!(body.contains("Ausgeblendeter Artikel"), "{body}");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
