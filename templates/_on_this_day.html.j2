@@ -9,7 +9,7 @@
     <li>
       <p class="year"><time datetime="{{ helpers::iso_datetime(root.created_at) }}">{{ entry.date.year() }}</time> <span class="ago{% if compact %} visually-hidden{% endif %}">vor {{ entry.years_ago }} Jahren</span></p>
       <p class="subject"><a href="{{ helpers::message_url(ctx, entry.thread, root) }}">{{ root.subject }}</a></p>
-      <p class="meta">{% if let Some(avatar) = paths::avatar_url(ctx.config, root.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif %}{{ root.author }} · {{ helpers::replies(*entry.answers) }}</p>
+      <p class="meta">{% if let Some(posted_on) = entry.posted_on %}{{ posted_on.strftime("%d.%m.%Y") }} · {% endif %}{% if let Some(avatar) = paths::avatar_url(ctx.config, root.user.as_deref()) %}<img class="avatar" src="{{ avatar }}" alt="" width="20" height="20" loading="lazy">{% endif %}{{ root.author }} · {{ helpers::replies(*entry.answers) }}</p>
     </li>
     {%- endif %}
     {%- endfor %}

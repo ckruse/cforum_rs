@@ -23,6 +23,7 @@ use cf_fixtures::{
     ForumBuilder, MessageBuilder, OptionsBuilder, ReadMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
 };
 use jiff::ToSpan;
+use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -89,7 +90,14 @@ async fn shows_unread_counts_for_logged_in_users(pool: PgPool) {
 }
 
 async fn thread_years_ago(forum: &Forum, subject: &str, years: i16, pool: &PgPool) {
-    let day = cf_core::time::today().checked_sub(years.years()).expect("valid date");
+    thread_on(forum, subject, years_ago(years), 3, pool).await;
+}
+
+fn years_ago(years: i16) -> Date {
+    cf_core::time::today().checked_sub(years.years()).expect("valid date")
+}
+
+async fn thread_on(forum: &Forum, subject: &str, day: Date, answers: usize, pool: &PgPool) {
     let created_at = cf_core::time::utc_midnight(day)
         .to_jiff()
         .checked_add(12.hours())
@@ -103,7 +111,7 @@ async fn thread_years_ago(forum: &Forum, subject: &str, years: i16, pool: &PgPoo
         .create(pool)
         .await;
 
-    for _ in 0..3 {
+    for _ in 0..answers {
         MessageBuilder::new()
             .thread(&thread)
             .created_at(created_at)
@@ -132,6 +140,27 @@ async fn shows_threads_from_this_day_of_public_forums(pool: PgPool) {
     let all = super::body_text(cf_fixtures::get("/all").send(&app.router).await).await;
     assert!(all.contains("<section class=\"cf-on-this-day compact\""));
     assert!(all.contains("Frames oder Tabellen?"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn fills_years_without_a_matching_thread_on_this_day(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
+        .create(&pool)
+        .await;
+    let day_before = years_ago(20).yesterday().expect("valid date");
+    thread_on(&forum, "Kaum beantwortet", years_ago(20), 1, &pool).await;
+    thread_on(&forum, "Vom Vortag", day_before, 3, &pool).await;
+    thread_on(&forum, "Nur eine Antwort", years_ago(15), 1, &pool).await;
+    let app = App::new(pool).await;
+
+    let portal = super::body_text(cf_fixtures::get("/").send(&app.router).await).await;
+    assert!(portal.contains("Vom Vortag"));
+    assert!(portal.contains(&format!("{} · ", day_before.strftime("%d.%m.%Y"))));
+    assert!(!portal.contains("Kaum beantwortet"));
+    assert!(portal.contains("Nur eine Antwort"));
+    assert!(!portal.contains(&format!("{} · ", years_ago(15).strftime("%d.%m.%Y"))));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

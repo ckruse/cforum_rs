@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 
 use cf_core::{CoreError, time};
 use cf_query_builder as sql;
-use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::{Timestamp, ToSpan};
 use moka::Expiry;
 use sqlx::PgPool;
 
@@ -33,11 +33,13 @@ use crate::visibility::{Deleted, Visibility};
 
 const STEP_YEARS: i16 = 5;
 const MIN_ANSWERS: i64 = 3;
+const WINDOW_DAYS: i32 = 31;
 
 #[derive(Debug, Clone)]
 pub struct Anniversary {
     pub years_ago: i16,
     pub date: Date,
+    pub posted_on: Option<Date>,
     pub thread: Thread,
     pub answers: usize,
 }
@@ -92,12 +94,16 @@ pub async fn compute(date: Date, forum_ids: Vec<i64>, db: &PgPool) -> Result<OnT
     let mut years_ago = STEP_YEARS;
 
     while date.year() - years_ago >= first.year() {
-        if let Ok(day) = Date::new(date.year() - years_ago, date.month(), date.day())
+        if let Ok(day) = date.checked_sub(years_ago.years())
             && let Some((thread, answers)) = best_thread(&vis, day, db).await?
         {
+            let posted_on = time::local(&thread.created_at).date();
+            let same_day = (posted_on.month(), posted_on.day()) == (date.month(), date.day());
+
             entries.push(Anniversary {
                 years_ago,
                 date: day,
+                posted_on: (!same_day).then_some(posted_on),
                 thread,
                 answers,
             });
@@ -110,7 +116,7 @@ pub async fn compute(date: Date, forum_ids: Vec<i64>, db: &PgPool) -> Result<OnT
 }
 
 async fn best_thread(vis: &Visibility, day: Date, db: &PgPool) -> Result<Option<(Thread, usize)>, CoreError> {
-    let Ok(next) = day.tomorrow() else {
+    let (Ok(from), Ok(to)) = (day.checked_sub(WINDOW_DAYS.days()), day.checked_add((WINDOW_DAYS + 1).days())) else {
         return Ok(None);
     };
 
@@ -132,9 +138,13 @@ async fn best_thread(vis: &Visibility, day: Date, db: &PgPool) -> Result<Option<
         )
         .and_where_with_args("t.forum_id = ANY($n)", vec![vis.forum_ids.clone()])?
         .and_where("NOT t.deleted")
-        .and_where_with_args("t.created_at >= $n", vec![time::utc_midnight(day)])?
-        .and_where_with_args("t.created_at < $n", vec![time::utc_midnight(next)])?
-        .and_where_with_args("c.answers >= $n", vec![MIN_ANSWERS])?
+        .and_where_with_args("t.created_at >= $n", vec![time::utc_midnight(from)])?
+        .and_where_with_args("t.created_at < $n", vec![time::utc_midnight(to)])?
+        .order_by_with_args("c.answers >= $n DESC", vec![MIN_ANSWERS])?
+        .order_by_with_args(
+            "abs((t.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin')::date - $n)",
+            vec![jiff_sqlx::Date::from(day)],
+        )?
         .order_by("c.votes + 0.5 * c.answers DESC")
         .order_by("t.thread_id")
         .limit(1);
