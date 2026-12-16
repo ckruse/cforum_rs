@@ -105,18 +105,24 @@ describe("emoji", () => {
       label: "gesicht mit freudentränen",
       names: ["gesicht mit freudentränen", "face with tears of joy"],
       tags: ["lachen", "lol"],
+      group: 0,
+      skins: [],
     },
     {
       emoji: "😀",
       label: "grinsendes gesicht",
       names: ["grinsendes gesicht", "grinning face"],
       tags: ["gesicht", "lachen"],
+      group: 0,
+      skins: [],
     },
     {
       emoji: "❤️",
       label: "rotes herz",
       names: ["rotes herz", "red heart"],
       tags: ["herz", "liebe", "heart", "love"],
+      group: 0,
+      skins: [],
     },
   ];
 

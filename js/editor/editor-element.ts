@@ -10,11 +10,11 @@ import codeIcon from "../../static/images/code.svg?url";
 import quoteLeftIcon from "../../static/images/quote-left.svg?url";
 import smileOIcon from "../../static/images/smile-o.svg?url";
 import { announce, createLiveRegion } from "../announce";
-import { Combobox } from "../combobox";
 import { debounce, postFile } from "../utils";
 import { applyEdit } from "./apply-edit";
-import { searchEmoji } from "./emoji";
+import { EmojiPicker } from "./emoji-picker";
 import type { PreviewKind } from "./preview";
+import { moveRovingFocus, rovingTarget } from "./roving-focus";
 import { storeTypography, Suggestions, typographyEnabled } from "./suggestions";
 import * as ops from "./text-ops";
 
@@ -140,21 +140,6 @@ const counterState = (length: number, min: number, max: number): CounterState =>
   }
 
   return "ok";
-};
-
-const toolbarTarget = (key: string, current: number, count: number): number => {
-  switch (key) {
-    case "ArrowRight":
-      return (current + 1) % count;
-    case "ArrowLeft":
-      return (current - 1 + count) % count;
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
-    default:
-      return -1;
-  }
 };
 
 export class CfEditor extends HTMLElement {
@@ -336,19 +321,14 @@ export class CfEditor extends HTMLElement {
         return;
       }
 
-      const next = toolbarTarget(event.key, current, items.length);
+      const next = rovingTarget(event.key, current, items.length);
 
       if (next === -1) {
         return;
       }
 
       event.preventDefault();
-
-      for (const [index, item] of items.entries()) {
-        item.tabIndex = index === next ? 0 : -1;
-      }
-
-      items[next]?.focus();
+      moveRovingFocus(items, next);
     });
 
     this.textarea.before(toolbar);
@@ -531,9 +511,9 @@ export class CfEditor extends HTMLElement {
   private dialog(
     title: string,
     fields: HTMLElement[],
-    submit: string,
+    submit: string | undefined,
     onSubmit: (form: HTMLFormElement) => void,
-  ): void {
+  ): HTMLDialogElement {
     const dialog = document.createElement("dialog");
     dialog.className = "cf-editor-dialog";
 
@@ -549,10 +529,13 @@ export class CfEditor extends HTMLElement {
     const actions = document.createElement("p");
     actions.className = "form-actions";
 
-    const ok = document.createElement("button");
-    ok.className = "cf-primary-btn";
-    ok.value = "ok";
-    ok.textContent = submit;
+    if (submit) {
+      const ok = document.createElement("button");
+      ok.className = "cf-primary-btn";
+      ok.value = "ok";
+      ok.textContent = submit;
+      actions.append(ok);
+    }
 
     const cancel = document.createElement("button");
     cancel.className = "cf-btn";
@@ -560,7 +543,7 @@ export class CfEditor extends HTMLElement {
     cancel.formNoValidate = true;
     cancel.textContent = "Abbrechen";
 
-    actions.append(ok, cancel);
+    actions.append(cancel);
     form.append(...fields, actions);
     dialog.append(heading, form, createLiveRegion());
 
@@ -582,6 +565,8 @@ export class CfEditor extends HTMLElement {
 
     document.body.append(dialog);
     dialog.showModal();
+
+    return dialog;
   }
 
   private field(
@@ -658,53 +643,17 @@ export class CfEditor extends HTMLElement {
   }
 
   openEmojiDialog(): void {
-    const group = this.field("emoji", "Emoji suchen (z. B. lachen, Herz, Daumen)", "");
-    const input = group.querySelector("input");
-
-    if (!input) {
-      return;
-    }
-
     let chosen = "";
 
-    const combobox = new Combobox<string>(input, "Gefundene Emojis", (option) => {
-      chosen = option.value;
-      input.value = option.label;
-      input.form?.requestSubmit(input.form.querySelector<HTMLButtonElement>("button[value=ok]"));
+    const picker = new EmojiPicker(this.id, (emoji) => {
+      chosen = emoji;
+      dialog.close("ok");
     });
+    const dialog = this.dialog("Emoji einfügen", [picker.element], undefined, () =>
+      this.edit((state) => ops.insertText(state, chosen)),
+    );
 
-    combobox.list.classList.add("in-dialog");
-    group.append(combobox.list);
-
-    const search = debounce(async () => {
-      const term = input.value.trim();
-      chosen = "";
-
-      if (term.length < 2) {
-        combobox.hide();
-        return;
-      }
-
-      const found = await searchEmoji(term);
-      combobox.show(
-        found.map((emoji) => ({
-          label: `${emoji.emoji} ${emoji.label}`,
-          hint: emoji.hint,
-          hintLang: "en",
-          value: emoji.emoji,
-        })),
-      );
-    }, 150);
-
-    input.addEventListener("input", search);
-
-    this.dialog("Emoji einfügen", [group], "Einfügen", () => {
-      const emoji = chosen || combobox.current?.value;
-
-      if (emoji) {
-        this.edit((state) => ops.insertText(state, emoji));
-      }
-    });
+    void picker.load();
   }
 
   private buildDropzone(): void {

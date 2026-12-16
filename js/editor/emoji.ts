@@ -6,13 +6,26 @@ export interface Emoji {
   hint?: string;
   names: string[];
   tags: string[];
+  group: number;
+  skins: string[];
 }
 
-let index: Promise<Emoji[]> | undefined;
+export interface EmojiGroup {
+  id: number;
+  label: string;
+}
 
-const load = (): Promise<Emoji[]> => {
-  index ??= import("virtual:emoji").then(({ default: data }) =>
-    data.map(([emoji, label, english, tags]) => {
+interface EmojiIndex {
+  emojis: Emoji[];
+  groups: EmojiGroup[];
+}
+
+let index: Promise<EmojiIndex> | undefined;
+
+export const loadEmoji = (): Promise<EmojiIndex> => {
+  index ??= import("virtual:emoji").then((data) => ({
+    groups: data.groups,
+    emojis: data.emojis.map(([emoji, label, english, tags, group, skins]) => {
       const names = [label.toLowerCase(), english.toLowerCase()];
 
       return {
@@ -21,9 +34,11 @@ const load = (): Promise<Emoji[]> => {
         hint: names[0] === names[1] ? undefined : `(${english})`,
         names,
         tags: tags.toLowerCase().split("\u0000").filter(Boolean),
+        group,
+        skins,
       };
     }),
-  );
+  }));
 
   return index;
 };
@@ -55,4 +70,8 @@ export const rank = (emojis: Emoji[], term: string, limit = 8): Emoji[] => {
     .map(([, entry]) => entry);
 };
 
-export const searchEmoji = async (term: string): Promise<Emoji[]> => rank(await load(), term);
+export const searchEmoji = async (term: string): Promise<Emoji[]> => {
+  const { emojis } = await loadEmoji();
+
+  return rank(emojis, term);
+};

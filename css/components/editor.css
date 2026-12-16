@@ -166,11 +166,6 @@ cf-editor.enhanced[data-view="preview"]
     max-inline-size: min(24em, 100%);
   }
 
-  &.in-dialog {
-    position: static;
-    max-block-size: 12em;
-  }
-
   .hint {
     font-size: 0.875em;
     color: var(--muted);
@@ -293,6 +288,133 @@ cf-tag-input.enhanced {
   }
 }
 
+.cf-editor-dialog:has(.cf-emoji-picker) {
+  box-sizing: border-box;
+  inline-size: min(34em, calc(100vw - 1rem));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 1rem);
+  padding: var(--space-3);
+  overscroll-behavior: contain;
+
+  h2 {
+    margin-block-end: var(--space-2);
+  }
+
+  .form-actions {
+    margin-block: var(--space-2) 0;
+  }
+
+  .form-actions button {
+    min-block-size: var(--target-touch);
+  }
+}
+
+.cf-emoji-picker {
+  .cf-emoji-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+
+  .cf-cgroup {
+    flex: 1 1 8em;
+    margin: 0;
+  }
+
+  .cf-cgroup:first-child {
+    flex: 2 1 17em;
+  }
+
+  .cf-cgroup > :is(input, select) {
+    box-sizing: border-box;
+    min-block-size: var(--target-touch);
+  }
+
+  .cf-emoji-categories,
+  .cf-emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--target-touch), 1fr));
+  }
+
+  .cf-emoji-categories[hidden] {
+    display: none;
+  }
+
+  .cf-emoji-categories label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: var(--target-touch);
+    margin: 0;
+    font-size: 1.375rem;
+    border-block-end: 3px solid transparent;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--grey-background);
+    }
+
+    &:has(:checked) {
+      background: var(--grey-background);
+      border-block-end-color: var(--focus);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
+    }
+  }
+
+  h3 {
+    margin-block: var(--space-2) 0;
+    font-size: 1rem;
+  }
+
+  .cf-emoji-status {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .cf-emoji-grid {
+    align-content: start;
+    block-size: clamp(7.5rem, 100dvh - 28rem, 20rem);
+    margin-block-start: var(--space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+  }
+
+  .cf-emoji-grid button {
+    min-block-size: var(--target-touch);
+    padding: 0;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--grey-background);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
+    }
+  }
+
+  .cf-emoji-name {
+    min-block-size: 1.5em;
+    margin: var(--space-1) 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .cf-inline-posting {
   max-inline-size: var(--content-width);
   margin-block: var(--space-4) var(--space-6);
@@ -318,6 +440,14 @@ cf-tag-input.enhanced {
     forced-color-adjust: none;
     color: HighlightText;
     background: Highlight;
+  }
+
+  .cf-emoji-picker .cf-emoji-categories label {
+    border-block-end-color: Canvas;
+  }
+
+  .cf-emoji-picker .cf-emoji-categories label:has(:checked) {
+    border-block-end-color: Highlight;
   }
 
   cf-editor.enhanced .cf-editor-toolbar > .cf-editor-help {

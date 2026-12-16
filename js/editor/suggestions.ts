@@ -3,6 +3,7 @@ import { getJson } from "../utils";
 import { applyEdit } from "./apply-edit";
 import { caretOffset } from "./caret";
 import { searchEmoji } from "./emoji";
+import { storeRecentEmoji } from "./emoji-storage";
 import { findTrigger, matchingSmileys, type Match } from "./triggers";
 
 interface Suggestion {
@@ -178,6 +179,10 @@ export class Suggestions {
   private accept({ text, match, pair }: Suggestion): void {
     const end = this.field.selectionStart ?? this.field.value.length;
     const inside = pair ? 1 : text.length;
+
+    if (match.kind === "emoji") {
+      storeRecentEmoji(text);
+    }
 
     applyEdit(this.field, {
       value: this.field.value.slice(0, match.start) + text + this.field.value.slice(end),

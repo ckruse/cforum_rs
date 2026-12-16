@@ -16,7 +16,15 @@ interface CompactEmoji {
   label: string;
   group?: number;
   tags?: string[];
+  skins?: { hexcode: string; unicode: string }[];
 }
+
+interface EmojiMessages {
+  groups: { message: string; order: number }[];
+}
+
+const COMPONENT_GROUP = 2;
+const SKIN_TONES = ["1F3FB", "1F3FC", "1F3FD", "1F3FE", "1F3FF"];
 
 const list = (value: string | string[] | undefined): string[] => [value ?? []].flat();
 
@@ -56,11 +64,21 @@ const prismLanguages = (): Plugin => {
   };
 };
 
-const emojiData = (locale: string): CompactEmoji[] => {
-  const path = new URL(`node_modules/emojibase-data/${locale}/compact.json`, import.meta.url);
+const emojiData = <T>(file: string): T => {
+  const path = new URL(`node_modules/emojibase-data/${file}`, import.meta.url);
 
-  return JSON.parse(readFileSync(path, "utf8")) as CompactEmoji[];
+  return JSON.parse(readFileSync(path, "utf8")) as T;
 };
+
+const uniformSkins = ({ skins = [] }: CompactEmoji): string[] =>
+  SKIN_TONES.flatMap((tone) =>
+    skins
+      .filter(({ hexcode }) => {
+        const tones = hexcode.split("-").filter((part) => SKIN_TONES.includes(part));
+        return tones.every((part) => part === tone);
+      })
+      .map(({ unicode }) => unicode),
+  );
 
 const emoji = (): Plugin => {
   const id = "virtual:emoji";
@@ -74,9 +92,11 @@ const emoji = (): Plugin => {
         return undefined;
       }
 
-      const english = new Map(emojiData("en").map((entry) => [entry.hexcode, entry]));
-      const slim = emojiData("de")
-        .filter((entry) => entry.group !== undefined && entry.group !== 2)
+      const english = new Map(
+        emojiData<CompactEmoji[]>("en/compact.json").map((entry) => [entry.hexcode, entry]),
+      );
+      const emojis = emojiData<CompactEmoji[]>("de/compact.json")
+        .filter((entry) => entry.group !== undefined && entry.group !== COMPONENT_GROUP)
         .map((entry) => {
           const translation = english.get(entry.hexcode);
           const tags = new Set([...(entry.tags ?? []), ...(translation?.tags ?? [])]);
@@ -86,10 +106,15 @@ const emoji = (): Plugin => {
             entry.label,
             translation?.label ?? entry.label,
             [...tags].join("\u0000"),
+            entry.group,
+            uniformSkins(entry),
           ];
         });
+      const groups = emojiData<EmojiMessages>("de/messages.json")
+        .groups.filter(({ order }) => order !== COMPONENT_GROUP)
+        .map(({ order, message }) => ({ id: order, label: message }));
 
-      return `export default ${JSON.stringify(slim)};\n`;
+      return `export const emojis = ${JSON.stringify(emojis)};\nexport const groups = ${JSON.stringify(groups)};\n`;
     },
   };
 };
