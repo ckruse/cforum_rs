@@ -431,11 +431,12 @@ async fn nested_view_marks_whole_thread_read(pool: PgPool) {
     let user = UserBuilder::new().create(&pool).await;
     let app = App::new(pool.clone()).await;
 
-    get_body(&app, &format!("{}?rm=nested", message_path(&forum, answer.message_id)), Some(&user)).await;
+    let body = get_body(&app, &format!("{}?rm=nested", message_path(&forum, answer.message_id)), Some(&user)).await;
 
     let mut expected = vec![thread.message_id, answer.message_id];
     expected.sort_unstable();
     assert_eq!(expected, read_ids(&pool, &user).await);
+    assert!(!has_class(&posting_classes(&body, answer.message_id), "visited"));
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

@@ -313,7 +313,7 @@ pub async fn show(
     ThreadSlug(slug): ThreadSlug,
     MessageId(mid): MessageId,
 ) -> Result<Response, WebError> {
-    let mut thread = base_query(&ctx)
+    let thread = base_query(&ctx)
         .slug(slug)
         .message_id(mid)
         .hide_invisible(false)
@@ -372,12 +372,6 @@ pub async fn show(
         && !helpers::is_js_fetch(&headers)
     {
         mark_shown_read(&state, &ctx, user.user_id, &thread, &shown_ids).await?;
-
-        for message in thread.messages.iter_mut() {
-            if shown_ids.contains(&message.message_id) {
-                message.is_read = true;
-            }
-        }
     }
 
     let tree = thread.tree(sort_order).ok_or(WebError::NotFound)?;
