@@ -4,6 +4,7 @@ export interface TagChoice {
   tag_id: number;
   tag_name: string;
   num_messages: number;
+  suggest: boolean;
   synonyms: string[];
 }
 
@@ -36,7 +37,7 @@ export const matchingTags = (
   const result: TagMatch[] = [];
 
   for (const tag of tags) {
-    if (chosen.includes(tag.tag_name.toLowerCase())) {
+    if (!tag.suggest || chosen.includes(tag.tag_name.toLowerCase())) {
       continue;
     }
 
@@ -76,7 +77,7 @@ export const suggestFromText = (
 
   return sorted(
     tags
-      .filter((tag) => !chosen.includes(tag.tag_name.toLowerCase()))
+      .filter((tag) => tag.suggest && !chosen.includes(tag.tag_name.toLowerCase()))
       .filter(
         (tag) =>
           mentions(cleaned, tag.tag_name) ||

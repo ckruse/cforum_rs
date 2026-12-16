@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT\n            t.tag_id,\n            t.tag_name,\n            t.num_messages,\n            ARRAY(SELECT s.synonym FROM tag_synonyms s WHERE s.tag_id = t.tag_id ORDER BY LOWER(s.synonym)) AS \"synonyms!\"\n        FROM tags t\n        WHERE t.suggest\n        ORDER BY t.num_messages DESC, LOWER(t.tag_name)\n        ",
+  "query": "\n        SELECT\n            t.tag_id,\n            t.tag_name,\n            t.num_messages,\n            t.suggest,\n            ARRAY(SELECT s.synonym FROM tag_synonyms s WHERE s.tag_id = t.tag_id ORDER BY LOWER(s.synonym)) AS \"synonyms!\"\n        FROM tags t\n        ORDER BY t.num_messages DESC, LOWER(t.tag_name)\n        ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "suggest",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "suggest"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "synonyms!",
         "type_info": "VarcharArray",
         "origin": "Expression"
@@ -50,8 +61,9 @@
       false,
       false,
       false,
+      false,
       null
     ]
   },
-  "hash": "a929b3c20fb97d5b040b1228ffc3d83c98a3fea1a229d3c60e68bdd9c708b82d"
+  "hash": "2d3203d158f7a4a5a9e54d2972d68d8bc95ce0860c75ecdf0362f9ae8029844a"
 }

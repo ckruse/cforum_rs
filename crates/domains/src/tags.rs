@@ -81,10 +81,11 @@ pub struct TagChoice {
     pub tag_id: i64,
     pub tag_name: String,
     pub num_messages: i64,
+    pub suggest: bool,
     pub synonyms: Vec<String>,
 }
 
-pub async fn list_suggestions(db: impl PgExecutor<'_>) -> Result<Vec<TagChoice>, CoreError> {
+pub async fn list_with_synonyms(db: impl PgExecutor<'_>) -> Result<Vec<TagChoice>, CoreError> {
     sqlx::query_as!(
         TagChoice,
         r#"
@@ -92,9 +93,9 @@ pub async fn list_suggestions(db: impl PgExecutor<'_>) -> Result<Vec<TagChoice>,
             t.tag_id,
             t.tag_name,
             t.num_messages,
+            t.suggest,
             ARRAY(SELECT s.synonym FROM tag_synonyms s WHERE s.tag_id = t.tag_id ORDER BY LOWER(s.synonym)) AS "synonyms!"
         FROM tags t
-        WHERE t.suggest
         ORDER BY t.num_messages DESC, LOWER(t.tag_name)
         "#
     )
