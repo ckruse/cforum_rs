@@ -689,6 +689,8 @@ export class CfEditor extends HTMLElement {
       combobox.show(
         found.map((emoji) => ({
           label: `${emoji.emoji} ${emoji.label}`,
+          hint: emoji.hint,
+          hintLang: "en",
           value: emoji.emoji,
         })),
       );

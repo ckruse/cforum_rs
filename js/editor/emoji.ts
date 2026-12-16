@@ -3,35 +3,41 @@ import { sorted } from "../utils";
 export interface Emoji {
   emoji: string;
   label: string;
-  words: string[];
+  hint?: string;
+  names: string[];
+  tags: string[];
 }
 
 let index: Promise<Emoji[]> | undefined;
 
 const load = (): Promise<Emoji[]> => {
   index ??= import("virtual:emoji").then(({ default: data }) =>
-    data.map(([emoji, label, tags]) => ({
-      emoji,
-      label,
-      words: [label, ...tags.split("\u0000").filter(Boolean)].map((word) => word.toLowerCase()),
-    })),
+    data.map(([emoji, label, english, tags]) => {
+      const names = [label.toLowerCase(), english.toLowerCase()];
+
+      return {
+        emoji,
+        label,
+        hint: names[0] === names[1] ? undefined : `(${english})`,
+        names,
+        tags: tags.toLowerCase().split("\u0000").filter(Boolean),
+      };
+    }),
   );
 
   return index;
 };
 
 const score = (entry: Emoji, needle: string): number => {
-  const label = entry.words[0] ?? "";
-
-  if (label.startsWith(needle)) {
+  if (entry.names.some((name) => name.startsWith(needle))) {
     return 3;
   }
 
-  if (entry.words.some((word) => word.startsWith(needle))) {
+  if (entry.tags.some((tag) => tag.startsWith(needle))) {
     return 2;
   }
 
-  if (label.includes(needle)) {
+  if (entry.names.some((name) => name.includes(needle))) {
     return 1;
   }
 

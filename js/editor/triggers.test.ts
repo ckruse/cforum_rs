@@ -103,22 +103,30 @@ describe("emoji", () => {
     {
       emoji: "😂",
       label: "gesicht mit freudentränen",
-      words: ["gesicht mit freudentränen", "lachen", "lol"],
+      names: ["gesicht mit freudentränen", "face with tears of joy"],
+      tags: ["lachen", "lol"],
     },
     {
       emoji: "😀",
       label: "grinsendes gesicht",
-      words: ["grinsendes gesicht", "gesicht", "lachen"],
+      names: ["grinsendes gesicht", "grinning face"],
+      tags: ["gesicht", "lachen"],
     },
     {
       emoji: "❤️",
       label: "rotes herz",
-      words: ["rotes herz", "herz", "liebe"],
+      names: ["rotes herz", "red heart"],
+      tags: ["herz", "liebe", "heart", "love"],
     },
   ];
 
   it("ranks name prefixes before keywords before substrings", () => {
     expect(rank(emojis, "gesicht").map((entry) => entry.emoji)).toEqual(["😂", "😀"]);
     expect(rank(emojis, "herz").map((entry) => entry.emoji)).toEqual(["❤️"]);
+  });
+
+  it("finds emoji by their English names and keywords", () => {
+    expect(rank(emojis, "face").map((entry) => entry.emoji)).toEqual(["😂", "😀"]);
+    expect(rank(emojis, "heart").map((entry) => entry.emoji)).toEqual(["❤️"]);
   });
 });

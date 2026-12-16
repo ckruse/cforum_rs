@@ -4,6 +4,7 @@ export interface Option<T> {
   label: string;
   image?: string | null;
   hint?: string;
+  hintLang?: string;
   value: T;
 }
 
@@ -127,6 +128,11 @@ export class Combobox<T> {
       const hint = document.createElement("span");
       hint.className = "hint";
       hint.textContent = ` ${option.hint}`;
+
+      if (option.hintLang) {
+        hint.lang = option.hintLang;
+      }
+
       item.append(hint);
     }
 

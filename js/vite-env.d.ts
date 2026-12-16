@@ -6,6 +6,6 @@ declare module "virtual:prism-languages" {
 }
 
 declare module "virtual:emoji" {
-  const data: [string, string, string][];
+  const data: [string, string, string, string][];
   export default data;
 }

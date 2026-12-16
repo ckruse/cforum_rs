@@ -123,6 +123,8 @@ export class Suggestions {
       case "emoji":
         return (await searchEmoji(match.term)).map((emoji) => ({
           label: `${emoji.emoji} ${emoji.label}`,
+          hint: emoji.hint,
+          hintLang: "en",
           value: { text: emoji.emoji, match },
         }));
 

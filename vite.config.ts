@@ -11,6 +11,7 @@ interface PrismComponents {
 }
 
 interface CompactEmoji {
+  hexcode: string;
   unicode: string;
   label: string;
   group?: number;
@@ -55,6 +56,12 @@ const prismLanguages = (): Plugin => {
   };
 };
 
+const emojiData = (locale: string): CompactEmoji[] => {
+  const path = new URL(`node_modules/emojibase-data/${locale}/compact.json`, import.meta.url);
+
+  return JSON.parse(readFileSync(path, "utf8")) as CompactEmoji[];
+};
+
 const emoji = (): Plugin => {
   const id = "virtual:emoji";
   const resolved = `\0${id}`;
@@ -67,11 +74,20 @@ const emoji = (): Plugin => {
         return undefined;
       }
 
-      const path = new URL("node_modules/emojibase-data/de/compact.json", import.meta.url);
-      const data = JSON.parse(readFileSync(path, "utf8")) as CompactEmoji[];
-      const slim = data
+      const english = new Map(emojiData("en").map((entry) => [entry.hexcode, entry]));
+      const slim = emojiData("de")
         .filter((entry) => entry.group !== undefined && entry.group !== 2)
-        .map((entry) => [entry.unicode, entry.label, (entry.tags ?? []).join("\u0000")]);
+        .map((entry) => {
+          const translation = english.get(entry.hexcode);
+          const tags = new Set([...(entry.tags ?? []), ...(translation?.tags ?? [])]);
+
+          return [
+            entry.unicode,
+            entry.label,
+            translation?.label ?? entry.label,
+            [...tags].join("\u0000"),
+          ];
+        });
 
       return `export default ${JSON.stringify(slim)};\n`;
     },
