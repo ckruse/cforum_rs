@@ -1,6 +1,6 @@
 import { announce } from "./announce";
 import { claimPush, currentUserId, pushOwnedByCurrentUser, releasePush } from "./push-owner";
-import { sendJson } from "./utils";
+import { getDocument, sendJson } from "./utils";
 
 type PushState = "unsupported" | "apple-mobile" | "denied" | "inactive" | "active";
 
@@ -116,6 +116,13 @@ const registeredEndpoints = (section: HTMLElement): Set<string> =>
     ),
   );
 
+const refreshDevices = async (section: HTMLElement): Promise<void> => {
+  const selector = "[data-push-device-list]";
+  const fresh = (await getDocument(location.href))?.querySelector(selector);
+
+  if (fresh) section.querySelector(selector)?.replaceWith(document.adoptNode(fresh));
+};
+
 export const setupPushSettings = (section: HTMLElement): void => {
   const status = section.querySelector<HTMLElement>("[data-push-status]");
   const actions = section.querySelector<HTMLElement>("[data-push-actions]");
@@ -153,7 +160,10 @@ export const setupPushSettings = (section: HTMLElement): void => {
     try {
       if (state === "active") {
         const endpoint = await unsubscribeDevice(unsubscribeUrl);
-        if (endpoint) known.delete(endpoint);
+        if (endpoint) {
+          known.delete(endpoint);
+          await refreshDevices(section);
+        }
 
         await render(endpoint === null ? "Das Gerät konnte nicht abgemeldet werden." : undefined);
       } else {
@@ -163,7 +173,10 @@ export const setupPushSettings = (section: HTMLElement): void => {
             ? await subscribeDevice(decodeKey(vapidKey), subscribeUrl)
             : null;
 
-        if (endpoint) known.add(endpoint);
+        if (endpoint) {
+          known.add(endpoint);
+          await refreshDevices(section);
+        }
 
         await render(
           endpoint ? undefined : "Systembenachrichtigungen konnten nicht aktiviert werden.",

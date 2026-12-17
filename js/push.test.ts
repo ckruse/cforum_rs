@@ -14,7 +14,7 @@ const section = (devices = ""): HTMLElement => {
     <section data-push-settings data-vapid-key="AQID" data-subscribe-url="/push/subscriptions" data-unsubscribe-url="/push/subscriptions/unsubscribe">
       <p data-push-status>Systembenachrichtigungen benötigen JavaScript.</p>
       <p data-push-actions hidden><button type="button" data-push-toggle>Auf diesem Gerät aktivieren</button></p>
-      <ul>${devices}</ul>
+      <div data-push-device-list><ul>${devices}</ul></div>
     </section>`;
 
   return document.querySelector<HTMLElement>("[data-push-settings]") as HTMLElement;
@@ -70,6 +70,14 @@ const stubPush = (
       ready: Promise.resolve(registration),
     },
   });
+};
+
+const stubDeviceList = (html: string): void => {
+  vi.mocked(fetch).mockImplementation(async (_url, init) =>
+    init?.method === "POST"
+      ? new Response(null, { status: 204 })
+      : new Response(`<div data-push-device-list>${html}</div>`),
+  );
 };
 
 const logoutForm = (): HTMLFormElement => {
@@ -145,6 +153,9 @@ describe("setupPushSettings", () => {
 
   it("reports the device as active right after activating it", async () => {
     stubPush(null);
+    stubDeviceList(
+      `<ul><li data-push-endpoint="https://push.example.org/new" data-push-active><span class="device-label">Firefox auf Android</span></li></ul>`,
+    );
     const element = section();
 
     setupPushSettings(element);
@@ -161,10 +172,14 @@ describe("setupPushSettings", () => {
     expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
       "Auf diesem Gerät deaktivieren",
     );
+    expect(element.querySelector(".device-label")?.textContent).toBe(
+      "Firefox auf Android (dieses Gerät)",
+    );
   });
 
   it("reports the device as inactive right after deactivating it", async () => {
     stubPush("https://push.example.org/a", "granted");
+    stubDeviceList("<p>Es sind keine Geräte registriert.</p>");
     const element = section(`
       <li data-push-endpoint="https://push.example.org/a" data-push-active><span class="device-label">Firefox auf Android</span></li>`);
 
@@ -181,6 +196,10 @@ describe("setupPushSettings", () => {
     );
     expect(element.querySelector("[data-push-toggle]")?.textContent).toBe(
       "Auf diesem Gerät aktivieren",
+    );
+    expect(element.querySelector("[data-push-endpoint]")).toBeNull();
+    expect(element.querySelector("[data-push-device-list]")?.textContent).toBe(
+      "Es sind keine Geräte registriert.",
     );
   });
 
