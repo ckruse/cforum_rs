@@ -7,8 +7,7 @@ Disallow: /*/new?
 Disallow: /*/versions$
 Disallow: /login
 
-# TODO: enable 2026-12-22
-# Disallow: /*?*rm=
-# Disallow: /*?*order=
-# Disallow: /*?*srt=
-# Disallow: /*?*view_all=
+Disallow: /*?*rm=
+Disallow: /*?*order=
+Disallow: /*?*srt=
+Disallow: /*?*view_all=
