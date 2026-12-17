@@ -470,7 +470,9 @@ pub async fn show(
         thread_id: thread.thread_id,
         canonical: forum
             .and_then(|forum| domain_paths::blog_article_url(&ctx.config, forum, &thread))
-            .unwrap_or_else(|| canonical_url(&message_url)),
+            .unwrap_or_else(|| {
+                canonical_url(&domain_paths::message_url(&ctx.config, forum, &thread, shown.message_id))
+            }),
         title: format!(
             "{} von {}, {}",
             message.subject,

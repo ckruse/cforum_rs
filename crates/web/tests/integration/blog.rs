@@ -286,6 +286,7 @@ async fn forum_view_marks_weblog_article_and_links_canonical(pool: PgPool) {
         )
         .create(&pool)
         .await;
+    let comment = MessageBuilder::new().thread(&thread).create(&pool).await;
     let app = App::new(pool).await;
 
     let path = format!("/weblog/2024/nov/05/post/{}", thread.message_id);
@@ -302,6 +303,13 @@ async fn forum_view_marks_weblog_article_and_links_canonical(pool: PgPool) {
         )),
         "{body}"
     );
+
+    for query in ["", "?rm=thread"] {
+        let path = format!("/weblog/2024/nov/05/post/{}{query}", comment.message_id);
+        let (_, _, body) = get(&app, "localhost:4001", &path).await;
+
+        assert!(body.contains(&format!("<link rel=\"canonical\" href=\"{BLOG}/2024/nov/05/post\">")), "{path}: {body}");
+    }
 }
 
 async fn get_as(app: &App, user: &User, path: &str) -> (StatusCode, String) {

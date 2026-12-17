@@ -730,12 +730,24 @@ async fn readmode_query_is_marked_noindex(pool: PgPool) {
 async fn message_view_links_canonical_url_without_view_params(pool: PgPool) {
     let forum = public_forum(&pool, "show").await;
     let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
     let app = App::new(pool).await;
-    let path = message_path(&forum, thread.message_id);
+    let root_path = message_path(&forum, thread.message_id);
+    let answer_path = message_path(&forum, answer.message_id);
 
-    let body = get_body(&app, &format!("{path}?rm=thread"), None).await;
+    for (path, canonical) in [
+        (root_path.clone(), &root_path),
+        (answer_path.clone(), &root_path),
+        (format!("{answer_path}?rm=nested"), &root_path),
+        (format!("{answer_path}?rm=thread"), &answer_path),
+    ] {
+        let body = get_body(&app, &path, None).await;
 
-    assert!(body.contains(&format!("<link rel=\"canonical\" href=\"http://localhost:4001{path}\">")), "{body}");
+        assert!(
+            body.contains(&format!("<link rel=\"canonical\" href=\"http://localhost:4001{canonical}\">")),
+            "{path}: {body}"
+        );
+    }
 }
 
 fn subnav(body: &str) -> &str {
