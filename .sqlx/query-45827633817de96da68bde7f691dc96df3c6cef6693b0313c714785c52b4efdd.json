@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE users\n        SET\n            username = $1,\n            email = $2,\n            unconfirmed_email = NULL,\n            email_change_sent_at = NULL,\n            admin = $3,\n            active = $4,\n            encrypted_password = COALESCE($5, encrypted_password),\n            reset_password_token = CASE WHEN $5::text IS NULL THEN reset_password_token ELSE NULL END,\n            reset_password_sent_at = CASE WHEN $5::text IS NULL THEN reset_password_sent_at ELSE NULL END,\n            session_version = CASE WHEN $6 THEN session_version + 1 ELSE session_version END,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $7\n        RETURNING *\n        ",
+  "query": "\n        UPDATE users\n        SET\n            username = $1,\n            email = $2,\n            unconfirmed_email = NULL,\n            email_change_sent_at = NULL,\n            admin = $3,\n            active = $4,\n            protected = $8,\n            inactivity_notification_sent_at = CASE WHEN $8 THEN NULL ELSE inactivity_notification_sent_at END,\n            encrypted_password = COALESCE($5, encrypted_password),\n            reset_password_token = CASE WHEN $5::text IS NULL THEN reset_password_token ELSE NULL END,\n            reset_password_sent_at = CASE WHEN $5::text IS NULL THEN reset_password_sent_at ELSE NULL END,\n            session_version = CASE WHEN $6 THEN session_version + 1 ELSE session_version END,\n            updated_at = NOW() AT TIME ZONE 'utc'\n        WHERE user_id = $7\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -288,6 +288,17 @@
             "name": "email_change_sent_at"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "protected",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "protected"
+          }
+        }
       }
     ],
     "parameters": {
@@ -298,7 +309,8 @@
         "Bool",
         "Varchar",
         "Bool",
-        "Int8"
+        "Int8",
+        "Bool"
       ]
     },
     "nullable": [
@@ -327,8 +339,9 @@
       true,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "ec2eae20a5df287b23659bf315890e6d8b0f682325fd8495c1b12988f48f89d7"
+  "hash": "45827633817de96da68bde7f691dc96df3c6cef6693b0313c714785c52b4efdd"
 }

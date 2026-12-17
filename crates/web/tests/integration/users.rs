@@ -396,6 +396,28 @@ async fn admin_deletes_other_users_without_password(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn protected_user_cannot_be_deleted(pool: PgPool) {
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let user = UserBuilder::new().protected(true).create(&pool).await;
+
+    let app = App::new(pool.clone()).await;
+    let session = super::logged_in_session(&app.store, &admin).await;
+    let response = cf_fixtures::post(&format!("/users/{}/delete", user.user_id))
+        .cookie(super::session_cookie(session))
+        .form(&[])
+        .send(&app.router)
+        .await;
+
+    assert_eq!(StatusCode::UNPROCESSABLE_ENTITY, response.status());
+    assert!(
+        super::body_text(response)
+            .await
+            .contains("Dieses Benutzerkonto ist vor Löschung geschützt.")
+    );
+    assert!(!in_deletion(&pool, user.user_id).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn last_admin_cannot_be_deleted(pool: PgPool) {
     let admin = UserBuilder::new()
         .admin(true)

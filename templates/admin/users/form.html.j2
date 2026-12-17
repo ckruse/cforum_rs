@@ -32,6 +32,7 @@
       {{ form_fields::checkbox("admin", "Benutzer ist Administrator", admin, "true", "false") }}
       {{ form_fields::checkbox("active", "Benutzer ist aktiv", active, "true", "false") }}
       {%- endif %}
+      {{ form_fields::checkbox("protected", "Benutzerkonto ist vor Löschung geschützt", protected, "true", "false") }}
     </fieldset>
 
     <fieldset>
@@ -51,7 +52,7 @@
       <a class="cf-btn" href="{{ cf_domains::paths::admin_users_url(ctx.config) }}">abbrechen</a>
       {%- if let Some(user) = user %}
       <a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil ansehen</a>
-      {%- if !own %}
+      {%- if !own && !user.protected %}
       <a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">Benutzer löschen</a>
       {%- endif %}
       {%- endif %}

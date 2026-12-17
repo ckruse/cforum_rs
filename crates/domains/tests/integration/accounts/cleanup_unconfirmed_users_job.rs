@@ -51,12 +51,19 @@ async fn marks_only_old_unconfirmed_users(db: PgPool) {
         .created_at(days_ago(1))
         .create(&db)
         .await;
+    let protected = UserBuilder::new()
+        .unconfirmed()
+        .protected(true)
+        .created_at(days_ago(3))
+        .create(&db)
+        .await;
     let confirmed = UserBuilder::new().created_at(days_ago(3)).create(&db).await;
 
     run(&db).await;
 
     assert!(in_deletion(old.user_id, &db).await);
     assert!(!in_deletion(young.user_id, &db).await);
+    assert!(!in_deletion(protected.user_id, &db).await);
     assert!(!in_deletion(confirmed.user_id, &db).await);
     assert_eq!(vec![old.user_id], queued_deletions(&db).await);
 

@@ -56,6 +56,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         email: args.email,
         admin: args.admin,
         active: !args.inactive,
+        protected: false,
         password,
         password_confirmation,
     };

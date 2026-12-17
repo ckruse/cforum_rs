@@ -35,6 +35,7 @@ pub struct UserBuilder {
     admin: bool,
     active: bool,
     in_deletion: bool,
+    protected: bool,
     encrypted_password: Option<String>,
     reset_password_token: Option<String>,
     reset_password_sent_at: Option<DateTime>,
@@ -68,6 +69,7 @@ impl Default for UserBuilder {
             admin: false,
             active: true,
             in_deletion: false,
+            protected: false,
             encrypted_password: None,
             reset_password_token: None,
             reset_password_sent_at: None,
@@ -126,6 +128,11 @@ impl UserBuilder {
 
     pub fn in_deletion(mut self, in_deletion: bool) -> Self {
         self.in_deletion = in_deletion;
+        self
+    }
+
+    pub fn protected(mut self, protected: bool) -> Self {
+        self.protected = protected;
         self
     }
 
@@ -264,6 +271,7 @@ impl UserBuilder {
             .set("admin", self.admin)?
             .set("active", self.active)?
             .set("in_deletion", self.in_deletion)?
+            .set("protected", self.protected)?
             .set("encrypted_password", self.encrypted_password.unwrap_or_default())?
             .set("reset_password_token", self.reset_password_token)?
             .set("reset_password_sent_at", self.reset_password_sent_at)?

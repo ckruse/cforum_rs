@@ -288,6 +288,17 @@
             "name": "email_change_sent_at"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "protected",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "protected"
+          }
+        }
       }
     ],
     "parameters": {
@@ -321,7 +332,8 @@
       true,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
   "hash": "1f612b9033ba9ff47bcfe182f04c913a240359154f13cee1b2e93687b6dd497c"

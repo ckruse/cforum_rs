@@ -45,6 +45,13 @@ async fn deletes_users_without_messages_and_users_ignoring_the_warning(db: PgPoo
         .create(&db)
         .await;
 
+    UserBuilder::new()
+        .protected(true)
+        .last_visit(days_ago(400))
+        .inactivity_notification_sent_at(days_ago(31))
+        .create(&db)
+        .await;
+
     for user in [&warned_long_ago, &with_message, &warned_recently] {
         MessageBuilder::new().user_id(user.user_id).create(&db).await;
     }

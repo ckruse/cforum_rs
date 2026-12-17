@@ -48,6 +48,7 @@ impl WorkerJob<AppState> for CleanupUnconfirmedUsersJob {
                 confirmed_at IS NULL
                 AND GREATEST(created_at, confirmation_sent_at) + INTERVAL '48 hours' <= NOW() AT TIME ZONE 'utc'
                 AND NOT in_deletion
+                AND NOT protected
             ORDER BY user_id
             "#
         )

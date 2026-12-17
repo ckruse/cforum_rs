@@ -132,6 +132,8 @@ pub struct UserForm {
     #[serde(default)]
     active: Vec<String>,
     #[serde(default)]
+    protected: Vec<String>,
+    #[serde(default)]
     password: String,
     #[serde(default)]
     password_confirmation: String,
@@ -146,6 +148,7 @@ impl From<UserForm> for AdminUserData {
         Self {
             admin: checked(&form.admin),
             active: checked(&form.active),
+            protected: checked(&form.protected),
             username: form.username,
             email: form.email,
             password: form.password,
@@ -174,6 +177,7 @@ struct FormTpl {
     email: String,
     admin: &'static str,
     active: &'static str,
+    protected: &'static str,
     errors: FieldErrors,
     badges: Option<BadgeSection>,
 }
@@ -209,6 +213,7 @@ impl FormTpl {
             email: data.email.clone(),
             admin: if data.admin { ON } else { OFF },
             active: if data.active { ON } else { OFF },
+            protected: if data.protected { ON } else { OFF },
             user,
             errors,
             badges,
@@ -238,6 +243,7 @@ fn user_data(user: &User) -> AdminUserData {
         email: user.email.clone().unwrap_or_default(),
         admin: user.admin,
         active: user.active,
+        protected: user.protected,
         password: String::new(),
         password_confirmation: String::new(),
     }
@@ -267,6 +273,7 @@ pub async fn new(ctx: Ctx, _: Admin) -> Result<Response, WebError> {
         email: String::new(),
         admin: false,
         active: true,
+        protected: false,
         password: String::new(),
         password_confirmation: String::new(),
     };
@@ -384,7 +391,13 @@ async fn deletable_user(state: &AppState, admin_id: i64, user_id: i64) -> Result
         return Err(WebError::Forbidden);
     }
 
-    load_user(state, user_id).await
+    let user = load_user(state, user_id).await?;
+
+    if user.protected {
+        return Err(WebError::Forbidden);
+    }
+
+    Ok(user)
 }
 
 #[debug_handler]

@@ -76,6 +76,7 @@ pub struct User {
     pub admin: bool,
     pub active: bool,
     pub in_deletion: bool,
+    pub protected: bool,
     pub encrypted_password: String,
     pub reset_password_token: Option<String>,
     pub reset_password_sent_at: Option<DateTime>,
@@ -129,6 +130,7 @@ impl Auditable for User {
             "admin": self.admin,
             "active": self.active,
             "in_deletion": self.in_deletion,
+            "protected": self.protected,
             "confirmed_at": self.confirmed_at,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -155,6 +157,7 @@ impl Debug for User {
             .field("admin", &self.admin)
             .field("active", &self.active)
             .field("in_deletion", &self.in_deletion)
+            .field("protected", &self.protected)
             .field("reset_password_sent_at", &self.reset_password_sent_at)
             .field("confirmed_at", &self.confirmed_at)
             .field("confirmation_sent_at", &self.confirmation_sent_at)

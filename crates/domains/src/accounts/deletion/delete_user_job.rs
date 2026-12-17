@@ -47,9 +47,10 @@ impl WorkerJob<AppState> for DeleteUserJob {
             .await?
             .flatten();
 
-        let deleted = sqlx::query!("DELETE FROM users WHERE user_id = $1 AND in_deletion = true", self.user_id)
-            .execute(&mut *tx)
-            .await?;
+        let deleted =
+            sqlx::query!("DELETE FROM users WHERE user_id = $1 AND in_deletion = true AND NOT protected", self.user_id)
+                .execute(&mut *tx)
+                .await?;
 
         let mut effects = Effects::new().access_changed(Affected::Users(vec![self.user_id]));
 

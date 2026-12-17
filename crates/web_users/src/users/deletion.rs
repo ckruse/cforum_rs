@@ -111,6 +111,12 @@ pub async fn delete(
         }
     }
 
+    if user.protected {
+        let mut errors = FieldErrors::new();
+        errors.add("base", "Dieses Benutzerkonto ist vor Löschung geschützt.");
+        return Ok(rejected(ctx, user, own, errors));
+    }
+
     if accounts::is_last_admin(user.user_id, &state.pool).await? {
         let mut errors = FieldErrors::new();
         errors.add("base", "Der letzte aktive Administrator kann nicht gelöscht werden.");

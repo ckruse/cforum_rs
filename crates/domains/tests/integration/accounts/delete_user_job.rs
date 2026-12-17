@@ -27,6 +27,7 @@ use cf_jobs::{Job, WorkerJob};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
+use super::queued_deletions;
 use crate::support::queued_message_ids;
 
 async fn user_exists(user_id: i64, db: &PgPool) -> bool {
@@ -98,4 +99,27 @@ async fn delete_user_skips_user_already_in_deletion(db: PgPool) {
 
     assert_eq!(effects, Effects::new());
     assert_eq!(0, jobs);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn protected_user_is_never_deleted(db: PgPool) {
+    let user = UserBuilder::new().protected(true).create(&db).await;
+    let marked = UserBuilder::new().protected(true).in_deletion(true).create(&db).await;
+
+    let mut conn = db.acquire().await.unwrap();
+    let effects = accounts::delete_user(user.user_id, Act::Destroy, None, &mut conn)
+        .await
+        .unwrap();
+
+    assert_eq!(effects, Effects::new());
+    assert!(queued_deletions(&db).await.is_empty());
+
+    DeleteUserJob {
+        user_id: marked.user_id,
+    }
+    .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<DeleteUserJob>())
+    .await
+    .expect("job should succeed");
+
+    assert!(user_exists(marked.user_id, &db).await);
 }

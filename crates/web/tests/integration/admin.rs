@@ -665,6 +665,53 @@ async fn admin_deletes_user_after_confirmation(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn admin_protects_user_from_deletion(pool: PgPool) {
+    let admin = super::admin(&pool).await;
+    let user = UserBuilder::new()
+        .username("Bleibt")
+        .inactivity_notification_sent_at(cf_core::time::now_utc())
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+
+    let response = post(
+        &app,
+        Some(&admin),
+        &format!("/admin/users/{}/edit", user.user_id),
+        &[
+            ("username", "Bleibt"),
+            ("email", "bleibt@example.org"),
+            ("protected", "false"),
+            ("protected", "true"),
+        ],
+    )
+    .await;
+
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let updated = load_user(&pool, user.user_id).await;
+
+    assert!(updated.protected);
+    assert!(updated.inactivity_notification_sent_at.is_none());
+
+    let path = format!("/admin/users/{}/delete", user.user_id);
+
+    for page in [
+        "/admin/users?s=Bleibt".to_owned(),
+        format!("/admin/users/{}/edit", user.user_id),
+    ] {
+        let body = super::body_text(get(&app, Some(&admin), &page).await).await;
+
+        assert!(body.contains("Bleibt"));
+        assert!(!body.contains(&path));
+    }
+
+    assert_eq!(StatusCode::FORBIDDEN, get(&app, Some(&admin), &path).await.status());
+    assert_eq!(StatusCode::FORBIDDEN, post(&app, Some(&admin), &path, &[]).await.status());
+    assert!(!load_user(&pool, user.user_id).await.in_deletion);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn admin_cannot_delete_own_account(pool: PgPool) {
     let admin = super::admin(&pool).await;
     let app = App::new(pool).await;

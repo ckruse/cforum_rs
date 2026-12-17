@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM users WHERE user_id = $1 AND in_deletion = true AND NOT protected",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5cfdff67e1243bac2178e7062cf37cea0ac990c862d3b783ee4933f84a83ba8"
+}

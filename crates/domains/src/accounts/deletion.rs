@@ -44,7 +44,7 @@ pub async fn delete_user(
         r#"
         UPDATE users
         SET active = false, in_deletion = true, session_version = session_version + 1
-        WHERE user_id = $1 AND NOT in_deletion
+        WHERE user_id = $1 AND NOT in_deletion AND NOT protected
         RETURNING *
         "#,
         user_id

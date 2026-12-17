@@ -76,6 +76,7 @@ pub struct AdminListedUser {
     pub email: Option<String>,
     pub admin: bool,
     pub active: bool,
+    pub protected: bool,
     pub score: i32,
     pub activity: i32,
     pub created_at: DateTime,
@@ -147,8 +148,8 @@ pub async fn list_admin_users(
 
     let users = admin_users_query(term)?
         .select(
-            "user_id, username, email, admin, active, score, activity, created_at, confirmed_at, last_visit, \
-             avatar_file_name, avatar_updated_at",
+            "user_id, username, email, admin, active, protected, score, activity, created_at, confirmed_at, \
+             last_visit, avatar_file_name, avatar_updated_at",
         )
         .order_by(sql::assert_sql_safe(format!("{} {direction}", column.order_expr())))
         .order_by("user_id DESC")
@@ -265,6 +266,7 @@ pub struct AdminUserData {
     pub email: String,
     pub admin: bool,
     pub active: bool,
+    pub protected: bool,
     pub password: String,
     pub password_confirmation: String,
 }
@@ -347,15 +349,17 @@ pub async fn create_admin_user(
     let result = sqlx::query_as!(
         User,
         r#"
-        INSERT INTO users (username, email, encrypted_password, admin, active, confirmed_at, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
+        INSERT INTO users
+            (username, email, encrypted_password, admin, active, protected, confirmed_at, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc', NOW() AT TIME ZONE 'utc')
         RETURNING *
         "#,
         normalize_name(&data.username),
         data.email.trim(),
         password,
         data.admin,
-        data.active
+        data.active,
+        data.protected
     )
     .fetch_one(&mut *tx)
     .await;
@@ -410,6 +414,8 @@ pub async fn update_admin_user(
             email_change_sent_at = NULL,
             admin = $3,
             active = $4,
+            protected = $8,
+            inactivity_notification_sent_at = CASE WHEN $8 THEN NULL ELSE inactivity_notification_sent_at END,
             encrypted_password = COALESCE($5, encrypted_password),
             reset_password_token = CASE WHEN $5::text IS NULL THEN reset_password_token ELSE NULL END,
             reset_password_sent_at = CASE WHEN $5::text IS NULL THEN reset_password_sent_at ELSE NULL END,
@@ -424,7 +430,8 @@ pub async fn update_admin_user(
         active,
         password,
         lost_access,
-        user.user_id
+        user.user_id,
+        data.protected
     )
     .fetch_one(&mut *tx)
     .await;

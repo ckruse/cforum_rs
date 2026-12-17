@@ -37,6 +37,7 @@ pub async fn inactivity_candidates(
             AND u.active
             AND NOT u.in_deletion
             AND NOT u.admin
+            AND NOT u.protected
             AND u.email IS NOT NULL
             AND u.email <> ''
             AND (

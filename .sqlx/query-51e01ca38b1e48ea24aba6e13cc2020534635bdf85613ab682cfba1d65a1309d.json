@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE users\n        SET active = false, in_deletion = true, session_version = session_version + 1\n        WHERE user_id = $1 AND NOT in_deletion\n        RETURNING *\n        ",
+  "query": "\n        UPDATE users\n        SET active = false, in_deletion = true, session_version = session_version + 1\n        WHERE user_id = $1 AND NOT in_deletion AND NOT protected\n        RETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -288,6 +288,17 @@
             "name": "email_change_sent_at"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "protected",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "protected"
+          }
+        }
       }
     ],
     "parameters": {
@@ -321,8 +332,9 @@
       true,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "14ea792f830c11ac7c0c6534a66dac234264652d6d4b03ff2b055484ebf3edcf"
+  "hash": "51e01ca38b1e48ea24aba6e13cc2020534635bdf85613ab682cfba1d65a1309d"
 }

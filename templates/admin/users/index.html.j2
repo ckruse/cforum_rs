@@ -48,6 +48,7 @@
               {{ user.username -}}
             </a>
             {%- if user.admin %} <span class="cf-admin-tag">Admin</span>{% endif -%}
+            {%- if user.protected %} <span class="cf-admin-tag">Geschützt</span>{% endif -%}
             </th>
             <td role="cell" class="email"><span class="cell-label" aria-hidden="true">E-Mail-Adresse: </span>
               {%- if let Some(email) = user.email %}<a href="mailto:{{ email }}">{{ email }}</a>{% else %}<span class="cf-admin-system">keine</span>{% endif -%}
@@ -68,7 +69,7 @@
               <ul class="cf-admin-actions">
                 <li><a class="cf-btn" href="{{ cf_domains::paths::admin_edit_user_url(ctx.config, user.user_id.clone()) }}">bearbeiten<span class="visually-hidden"> ({{ user.username }})</span></a></li>
                 <li><a class="cf-btn" href="{{ paths::user_url(ctx, user.user_id.clone()) }}">Profil<span class="visually-hidden"> von {{ user.username }}</span></a></li>
-                {%- if !own(user) %}
+                {%- if !own(user) && !user.protected %}
                 <li><a class="cf-destructive-btn" href="{{ cf_domains::paths::admin_delete_user_url(ctx.config, user.user_id.clone()) }}">löschen<span class="visually-hidden"> ({{ user.username }})</span></a></li>
                 {%- endif %}
               </ul>
