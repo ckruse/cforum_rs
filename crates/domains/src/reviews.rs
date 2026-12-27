@@ -31,10 +31,12 @@ use crate::groups::AccessLevel;
 pub mod archetype;
 pub mod code;
 pub mod forum;
+mod notification_job;
 mod refresh_job;
 pub mod store;
 pub mod user;
 
+pub use notification_job::{ReviewNotificationJob, notify_users};
 pub use refresh_job::ReviewRefreshJob;
 
 #[cfg(test)]

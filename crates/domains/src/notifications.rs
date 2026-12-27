@@ -56,6 +56,8 @@ pub enum ObjectType {
     Badge,
     #[sqlx(rename = "mails:create")]
     MailCreate,
+    #[sqlx(rename = "review:year")]
+    Review,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

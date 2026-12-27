@@ -16,7 +16,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use cf_domains::forums::Forum;
 use cf_domains::groups::AccessLevel;
+use cf_domains::paths;
+use cf_domains::reviews::notify_users;
 use cf_domains::reviews::store::{self, user_review};
 use cf_domains::visibility::Visibility;
 use cf_fixtures::{ForumBuilder, MessageBuilder, ThreadBuilder, UserBuilder};
@@ -165,4 +168,62 @@ async fn refresh_stale_creates_missing_forum_reviews(db: PgPool) {
         .unwrap();
 
     assert!(years.contains(&2024));
+}
+
+async fn create_messages(user_id: i64, forum: &Forum, count: usize, db: &PgPool) {
+    let thread = ThreadBuilder::new().forum(forum).create(db).await;
+
+    for _ in 0..count {
+        MessageBuilder::new()
+            .thread(&thread)
+            .user_id(user_id)
+            .created_at(date(2017, 6, 1).at(12, 0, 0, 0))
+            .create(db)
+            .await;
+    }
+}
+
+async fn review_notifications(db: &PgPool) -> Vec<(i64, String, String)> {
+    sqlx::query_as("SELECT recipient_id, subject, path FROM notifications WHERE otype = 'review:year' AND oid = 2017")
+        .fetch_all(db)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn active_authors_are_notified_once_about_their_review(db: PgPool) {
+    let forum = ForumBuilder::new().user_access(AccessLevel::Read).create(&db).await;
+    let active = UserBuilder::new().create(&db).await;
+    let occasional = UserBuilder::new().create(&db).await;
+    create_messages(active.user_id, &forum, 5, &db).await;
+    create_messages(occasional.user_id, &forum, 4, &db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    notify_users(&state, 2017).await.unwrap();
+    notify_users(&state, 2017).await.unwrap();
+
+    assert_eq!(
+        vec![(
+            active.user_id,
+            "Ihr Forumsjahr 2017 ist da: 5 Beiträge".to_owned(),
+            paths::user_review_url(&state.config, active.user_id, 2017),
+        )],
+        review_notifications(&db).await
+    );
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn messages_in_inaccessible_forums_do_not_trigger_a_review_notification(db: PgPool) {
+    let forum = ForumBuilder::new()
+        .guest_access(AccessLevel::None)
+        .user_access(AccessLevel::None)
+        .create(&db)
+        .await;
+    let user = UserBuilder::new().create(&db).await;
+    create_messages(user.user_id, &forum, 5, &db).await;
+    let state = cf_fixtures::app_state(db.clone()).await;
+
+    notify_users(&state, 2017).await.unwrap();
+
+    assert!(review_notifications(&db).await.is_empty());
 }
