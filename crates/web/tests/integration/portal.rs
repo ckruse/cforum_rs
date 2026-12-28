@@ -164,6 +164,28 @@ async fn fills_years_without_a_matching_thread_on_this_day(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn rotates_threads_of_the_nearest_day_in_gaps(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .guest_access(AccessLevel::Read)
+        .user_access(AccessLevel::Read)
+        .create(&pool)
+        .await;
+    let one_day_before = years_ago(20).checked_sub(1.day()).expect("valid date");
+    let two_days_before = years_ago(15).checked_sub(2.days()).expect("valid date");
+    thread_on(&forum, "Vortag, vier Antworten", one_day_before, 4, &pool).await;
+    thread_on(&forum, "Vortag, drei Antworten", one_day_before, 3, &pool).await;
+    thread_on(&forum, "Vorvortag, vier Antworten", two_days_before, 4, &pool).await;
+    thread_on(&forum, "Vorvortag, drei Antworten", two_days_before, 3, &pool).await;
+    let app = App::new(pool).await;
+
+    let portal = super::body_text(cf_fixtures::get("/").send(&app.router).await).await;
+    assert!(portal.contains("Vortag, drei Antworten"));
+    assert!(!portal.contains("Vortag, vier Antworten"));
+    assert!(portal.contains("Vorvortag, vier Antworten"));
+    assert!(!portal.contains("Vorvortag, drei Antworten"));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
 async fn hides_threads_from_this_day_in_thread_list_when_disabled(pool: PgPool) {
     let forum = ForumBuilder::new()
         .guest_access(AccessLevel::Read)

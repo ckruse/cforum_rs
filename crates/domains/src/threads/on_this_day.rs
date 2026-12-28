@@ -122,6 +122,10 @@ async fn best_thread(vis: &Visibility, day: Date, db: &PgPool) -> Result<Option<
 
     let mut query = sql::select()
         .select("t.thread_id, c.answers")
+        .select_with_args(
+            "abs((t.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin')::date - $n) AS distance",
+            vec![jiff_sqlx::Date::from(day)],
+        )?
         .from("threads t")
         .inner_join("messages root", "root.message_id = t.message_id");
 
@@ -141,19 +145,24 @@ async fn best_thread(vis: &Visibility, day: Date, db: &PgPool) -> Result<Option<
         .and_where_with_args("t.created_at >= $n", vec![time::utc_midnight(from)])?
         .and_where_with_args("t.created_at < $n", vec![time::utc_midnight(to)])?
         .order_by_with_args("c.answers >= $n DESC", vec![MIN_ANSWERS])?
-        .order_by_with_args(
-            "abs((t.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin')::date - $n)",
-            vec![jiff_sqlx::Date::from(day)],
-        )?
+        .order_by("distance")
         .order_by("c.votes + 0.5 * c.answers DESC")
-        .order_by("t.thread_id")
-        .limit(1);
+        .order_by("t.thread_id");
 
-    let best: Option<(i64, i64)> = query.into_query_as().fetch_optional(db).await?;
+    let threads: Vec<(i64, i64, i32)> = query.into_query_as().fetch_all(db).await?;
 
-    let Some((thread_id, answers)) = best else {
+    let Some(&(_, most_relevant, distance)) = threads.first() else {
         return Ok(None);
     };
+
+    let enough_answers = most_relevant >= MIN_ANSWERS;
+    let candidates: Vec<_> = threads
+        .into_iter()
+        .take_while(|&(_, answers, days)| days == distance && (answers >= MIN_ANSWERS) == enough_answers)
+        .collect();
+
+    let position = usize::try_from(distance).unwrap_or_default() % candidates.len();
+    let (thread_id, answers, _) = candidates[position];
 
     let thread = ThreadQuery::new()
         .visibility(vis.clone())
