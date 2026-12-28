@@ -74,7 +74,7 @@ describe("typography", () => {
   });
 
   it("offers dashes mid-line only, not for lists or compounds", () => {
-    expect(replacements("Das ist -")).toEqual(["–", "—", "→"]);
+    expect(replacements("Das ist -")).toEqual(["–", "−", "—", "→"]);
     expect(replacements("- ")).toBeUndefined();
     expect(replacements("-")).toBeUndefined();
     expect(replacements("E-")).toBeUndefined();

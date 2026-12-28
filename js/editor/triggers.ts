@@ -23,6 +23,7 @@ export const typography: readonly TypographyEntry[] = [
   { sequence: "'", replacement: "‘’", name: "Halbe englische Anführungszeichen", pair: true },
   { sequence: "'", replacement: "’", name: "Apostroph", after: /\p{L}$/u },
   { sequence: "-", replacement: "–", name: "Halbgeviertstrich (Gedankenstrich)" },
+  { sequence: "-", replacement: "−", name: "Minuszeichen" },
   { sequence: "--", replacement: "–", name: "Halbgeviertstrich (Gedankenstrich)" },
   { sequence: "---", replacement: "—", name: "Geviertstrich" },
   { sequence: "...", replacement: "…", name: "Auslassungspunkte" },
