@@ -20,6 +20,7 @@ use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::{self, EmailChangeMailerJob, EmailChangeNoticeMailerJob, User};
 use cf_domains::groups::AccessLevel;
+use cf_domains::settings::StandardView;
 use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use pretty_assertions::assert_eq;
@@ -86,6 +87,49 @@ async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(stored_options(&pool, &user).await, json!({ "hide_repeating_date": "yes", "highlight_self": "no" }));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn saved_default_view_wins_over_forum_setting(pool: PgPool) {
+    let user = UserBuilder::new().email("han@example.org").create(&pool).await;
+    let forum = super::public_forum(&pool, "show").await;
+    SettingsBuilder::new()
+        .forum_id(forum.forum_id)
+        .options(
+            OptionsBuilder::new()
+                .standard_view(Some(StandardView::ThreadView))
+                .build(),
+        )
+        .create(&pool)
+        .await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug("/2024/nov/17/show")
+        .message(MessageBuilder::new().content("Inhalt der Wurzel"))
+        .create(&pool)
+        .await;
+    let answer = MessageBuilder::new().thread(&thread).create(&pool).await;
+    let app = App::new(pool).await;
+    let path = format!("/{}{}/{}", forum.slug, thread.slug, answer.message_id);
+
+    let body = super::body_text(super::get_as(&app, &user, &path).await).await;
+    assert!(!body.contains("Inhalt der Wurzel"), "{body}");
+
+    let response = update(
+        &app,
+        &user,
+        &user,
+        &[
+            ("username", &user.username),
+            ("user_email", "han@example.org"),
+            ("standard_view", "nested-view"),
+        ],
+    )
+    .await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+
+    let body = super::body_text(super::get_as(&app, &user, &path).await).await;
+    assert!(body.contains("Inhalt der Wurzel"), "{body}");
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

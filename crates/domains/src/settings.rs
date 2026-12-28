@@ -976,8 +976,10 @@ pub async fn save_user_options(
 
     for key in keys.iter().filter(|key| USER_KEYS.contains(key)) {
         let value = values.get(*key).unwrap_or(&Value::Null);
+        let forum_can_override = ADMIN_KEYS.contains(key);
+        let is_default = defaults.get(*key) == Some(value);
 
-        if value.is_null() || defaults.get(*key) == Some(value) {
+        if value.is_null() || (is_default && !forum_can_override) {
             removed.push((*key).to_owned());
         } else {
             set.insert((*key).to_owned(), value.clone());
