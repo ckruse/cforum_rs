@@ -18,12 +18,13 @@
 
 use cf_core::time;
 use cf_domains::badges::{
-    NewMessageBadgeDistributorJob, ScoreBadgeDistributorJob, VoteBadgeDistributorJob, YearlingBadgeDistributorJob,
+    AcceptBadgeDistributorJob, NewMessageBadgeDistributorJob, RegularBadgeDistributorJob, ScoreBadgeDistributorJob,
+    VoteBadgeDistributorJob, YearlingBadgeDistributorJob,
 };
-use cf_domains::messages::Message;
 use cf_domains::messages::votes::{self, VoteType};
+use cf_domains::messages::{Flags, Message};
 use cf_domains::settings::Options;
-use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, ScoreBuilder, UserBuilder};
+use cf_fixtures::{BadgeBuilder, BadgeUserBuilder, MessageBuilder, ScoreBuilder, ThreadBuilder, UserBuilder};
 use cf_jobs::WorkerJob;
 use jiff::ToSpan;
 use jiff::civil::DateTime;
@@ -291,4 +292,170 @@ async fn yearling_needs_activity_in_previous_calendar_year(db: PgPool) {
 
     assert!(badges_of(inactive.user_id, &db).await.is_empty());
     assert_eq!(vec!["yearling".to_owned()], badges_of(voter.user_id, &db).await);
+}
+
+fn accepted() -> Flags {
+    Flags {
+        accepted: true,
+        ..Flags::default()
+    }
+}
+
+async fn distribute_for_accept(message_id: i64, db: &PgPool) {
+    AcceptBadgeDistributorJob { message_id }
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<AcceptBadgeDistributorJob>())
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn first_answer_after_a_day_earns_rescuer(db: PgPool) {
+    let asker = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .created_at(time::now_utc() - 2.days())
+        .message(MessageBuilder::new().user_id(asker.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    distribute_for_message(answer.message_id, &db).await;
+
+    assert_eq!(vec!["rescuer".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn ten_messages_at_night_earn_night_owl(db: PgPool) {
+    let author = UserBuilder::new().create(&db).await;
+    let two_am_in_berlin = jiff::civil::date(2026, 1, 15).at(1, 0, 0, 0);
+    let mut last = None;
+
+    for _ in 0..10 {
+        let message = MessageBuilder::new()
+            .user_id(author.user_id)
+            .created_at(two_am_in_berlin)
+            .create(&db)
+            .await;
+        last = Some(message.message_id);
+    }
+
+    distribute_for_message(last.unwrap(), &db).await;
+
+    assert_eq!(vec!["night_owl".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn upvoted_answer_in_dormant_thread_earns_archaeologist(db: PgPool) {
+    let asker = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    MessageBuilder::new()
+        .user_id(asker.user_id)
+        .created_at(time::now_utc() - 20.days())
+        .create(&db)
+        .await;
+    let thread = ThreadBuilder::new()
+        .created_at(time::now_utc() - 10.days())
+        .message(MessageBuilder::new().user_id(asker.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    for _ in 0..2 {
+        let voter = UserBuilder::new().create(&db).await;
+        let vote_id = upvote(&answer, voter.user_id, &db).await;
+        distribute(vote_id, &db).await;
+    }
+
+    assert_eq!(vec!["archaeologist".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn accepted_quick_answer_earns_quick_draw(db: PgPool) {
+    let asker = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    let asked = time::now_utc() - 1.hour();
+    let thread = ThreadBuilder::new()
+        .created_at(asked)
+        .message(MessageBuilder::new().user_id(asker.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .created_at(asked + 5.minutes())
+        .flags(accepted())
+        .create(&db)
+        .await;
+
+    distribute_for_accept(answer.message_id, &db).await;
+
+    assert_eq!(vec!["quick_draw".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn upvoted_first_answer_to_a_newcomer_earns_welcome_committee(db: PgPool) {
+    let newcomer = UserBuilder::new().create(&db).await;
+    let author = UserBuilder::new().create(&db).await;
+    let voter = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .message(MessageBuilder::new().user_id(newcomer.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(author.user_id)
+        .create(&db)
+        .await;
+
+    let vote_id = upvote(&answer, voter.user_id, &db).await;
+    distribute(vote_id, &db).await;
+
+    assert_eq!(vec!["welcome_committee".to_owned()], badges_of(author.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn accepted_answer_to_own_question_earns_self_starter(db: PgPool) {
+    let asker = UserBuilder::new().create(&db).await;
+    let thread = ThreadBuilder::new()
+        .message(MessageBuilder::new().user_id(asker.user_id))
+        .create(&db)
+        .await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .user_id(asker.user_id)
+        .flags(accepted())
+        .create(&db)
+        .await;
+
+    distribute_for_accept(answer.message_id, &db).await;
+
+    assert_eq!(vec!["self_starter".to_owned()], badges_of(asker.user_id, &db).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn thirty_days_in_a_row_earn_regular(db: PgPool) {
+    let user = UserBuilder::new().create(&db).await;
+
+    for days in 1..=30 {
+        MessageBuilder::new()
+            .user_id(user.user_id)
+            .created_at(time::now_utc() - days.days())
+            .create(&db)
+            .await;
+    }
+
+    RegularBadgeDistributorJob
+        .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<RegularBadgeDistributorJob>())
+        .await
+        .unwrap();
+
+    assert_eq!(vec!["regular".to_owned()], badges_of(user.user_id, &db).await);
 }

@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            m.user_id,\n            (m.parent_id IS NOT NULL AND NOT m.deleted) AS \"answer!\",\n            (m.upvotes - m.downvotes) AS \"score!\",\n            (COALESCE(m.flags->>'accepted', 'no') = 'yes') AS \"accepted!\",\n            r.user_id AS \"root_user_id?\",\n            (m.created_at <= r.created_at + make_interval(mins => $2)) AS \"quick!\",\n            COALESCE(\n                m.created_at >= (\n                    SELECT MAX(o.created_at)\n                    FROM messages o\n                    WHERE o.thread_id = m.thread_id\n                      AND o.message_id <> m.message_id\n                      AND NOT o.deleted\n                      AND o.created_at < m.created_at\n                ) + make_interval(days => $3),\n                false\n            ) AS \"revived!\",\n            COALESCE(\n                p.user_id IS NOT NULL\n                AND p.user_id <> m.user_id\n                AND NOT EXISTS (\n                    SELECT 1\n                    FROM messages e\n                    WHERE e.user_id = p.user_id\n                      AND (e.created_at, e.message_id) < (p.created_at, p.message_id)\n                )\n                AND NOT EXISTS (\n                    SELECT 1\n                    FROM messages s\n                    WHERE s.parent_id = p.message_id\n                      AND s.message_id <> m.message_id\n                      AND NOT s.deleted\n                      AND (s.created_at, s.message_id) < (m.created_at, m.message_id)\n                ),\n                false\n            ) AS \"welcomes!\"\n        FROM messages m\n        JOIN threads t ON t.thread_id = m.thread_id\n        JOIN messages r ON r.message_id = t.message_id\n        LEFT JOIN messages p ON p.message_id = m.parent_id\n        WHERE m.message_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "answer!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "score!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "accepted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "root_user_id?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "quick!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "revived!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "welcomes!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6b938693a5f7398c967623522ff10cf179ac6f2aa6944d5de52423ba906681b5"
+}

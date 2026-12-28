@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS(\n            SELECT 1\n            FROM messages m\n            JOIN threads t ON t.thread_id = m.thread_id\n            JOIN messages r ON r.message_id = t.message_id\n            WHERE m.message_id = $1\n              AND m.parent_id IS NOT NULL\n              AND NOT m.deleted\n              AND NOT r.deleted\n              AND r.user_id IS DISTINCT FROM m.user_id\n              AND COALESCE(r.flags->>'no-answer-admin', r.flags->>'no-answer', 'no') <> 'yes'\n              AND m.created_at >= r.created_at + make_interval(hours => $2)\n              AND NOT EXISTS (\n                SELECT 1\n                FROM messages o\n                WHERE o.thread_id = m.thread_id\n                  AND o.message_id <> m.message_id\n                  AND o.parent_id IS NOT NULL\n                  AND NOT o.deleted\n                  AND NOT o.draft\n                  AND o.created_at <= m.created_at\n                  AND CASE\n                    WHEN r.user_id IS NULL THEN o.author IS DISTINCT FROM r.author\n                    ELSE o.user_id IS DISTINCT FROM r.user_id\n                  END\n              )\n        ) AS \"rescued!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rescued!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ca959da5deea112e0609dbb484e697ec9abf882503edd8f8a1c40f0506d15c20"
+}

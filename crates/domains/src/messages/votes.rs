@@ -22,7 +22,7 @@ use sqlx::{Connection, PgConnection, PgExecutor};
 
 use super::{Message, MessageRef};
 use crate::auditing::{self, Act};
-use crate::badges::{ScoreBadgeDistributorJob, VoteBadgeDistributorJob};
+use crate::badges::{AcceptBadgeDistributorJob, ScoreBadgeDistributorJob, VoteBadgeDistributorJob};
 use crate::effects::Effects;
 use crate::search::IndexMessageJob;
 use crate::settings::Options;
@@ -295,6 +295,15 @@ pub async fn accept(
     }
 
     auditing::audit(&accepted, Act::AcceptedScore, Some(user_id), &mut tx).await?;
+
+    cf_jobs::enqueue(
+        AcceptBadgeDistributorJob {
+            message_id: accepted.message_id,
+        },
+        EnqueueOpts::default(),
+        &mut tx,
+    )
+    .await?;
 
     cf_jobs::enqueue(
         IndexMessageJob {

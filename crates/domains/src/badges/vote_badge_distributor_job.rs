@@ -22,6 +22,7 @@ use cf_jobs::{Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 use sqlx::{Connection, PgConnection};
 
+use super::answer_badges::grant_answer_badges;
 use super::score_badge_distributor_job::grant_badges_by_score;
 use super::{badge_count, get_badge_by_slug, grant_badge, grant_once, lock_users};
 use crate::AppState;
@@ -67,6 +68,7 @@ impl WorkerJob<AppState> for VoteBadgeDistributorJob {
 
 struct Vote {
     user_id: i64,
+    message_id: i64,
     vtype: VoteType,
     author_id: Option<i64>,
     upvotes: i32,
@@ -79,7 +81,7 @@ async fn distribute(vote_id: i64, config: &Config, db: &mut PgConnection) -> Res
     let vote = sqlx::query_as!(
         Vote,
         r#"
-        SELECT v.user_id, v.vtype AS "vtype: VoteType", m.user_id AS author_id, m.upvotes, m.downvotes
+        SELECT v.user_id, v.message_id, v.vtype AS "vtype: VoteType", m.user_id AS author_id, m.upvotes, m.downvotes
         FROM votes v
         JOIN messages m USING (message_id)
         WHERE v.vote_id = $1
@@ -109,8 +111,9 @@ async fn distribute(vote_id: i64, config: &Config, db: &mut PgConnection) -> Res
         let scored = grant_scored_badges(author_id, vote.upvotes - vote.downvotes, config, &mut tx).await?;
         let controverse = grant_controverse_badge(&vote, author_id, config, &mut tx).await?;
         let by_score = grant_badges_by_score(author_id, config, &mut tx).await?;
+        let by_answer = grant_answer_badges(vote.message_id, config, &mut tx).await?.is_some();
 
-        if scored || controverse || by_score {
+        if scored || controverse || by_score || by_answer {
             users.push(author_id);
         }
     }

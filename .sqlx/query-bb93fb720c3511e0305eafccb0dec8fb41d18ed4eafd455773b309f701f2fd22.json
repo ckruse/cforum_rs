@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT v.user_id, v.vtype AS \"vtype: VoteType\", m.user_id AS author_id, m.upvotes, m.downvotes\n        FROM votes v\n        JOIN messages m USING (message_id)\n        WHERE v.vote_id = $1\n        ",
+  "query": "\n        SELECT v.user_id, v.message_id, v.vtype AS \"vtype: VoteType\", m.user_id AS author_id, m.upvotes, m.downvotes\n        FROM votes v\n        JOIN messages m USING (message_id)\n        WHERE v.vote_id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "votes",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "vtype: VoteType",
         "type_info": "Varchar",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "author_id",
         "type_info": "Int8",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "upvotes",
         "type_info": "Int4",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "downvotes",
         "type_info": "Int4",
         "origin": {
@@ -67,10 +78,11 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       false,
       false
     ]
   },
-  "hash": "fe5a20a764d3bec3f7115aa52b83d169a310687514ab6af67f210074e6d3f850"
+  "hash": "bb93fb720c3511e0305eafccb0dec8fb41d18ed4eafd455773b309f701f2fd22"
 }

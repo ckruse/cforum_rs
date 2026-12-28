@@ -39,6 +39,10 @@ const MESSAGE_COUNT_BADGES: [(i64, &str); 10] = [
     (50_000, "1000_monkeys"),
 ];
 
+const TIME_OF_DAY_BADGES: [(i32, i32, &str); 2] = [(0, 3, "night_owl"), (5, 6, "early_bird")];
+const TIME_OF_DAY_LIMIT: i64 = 10;
+const RESCUE_AFTER_HOURS: i32 = 24;
+
 #[derive(Serialize, Deserialize)]
 pub struct NewMessageBadgeDistributorJob {
     pub message_id: i64,
@@ -101,10 +105,12 @@ async fn distribute(message_id: i64, config: &Config, db: &mut PgConnection) -> 
 
     let by_count = grant_message_count_badges(user_id, config, &mut tx).await?;
     let teacher = grant_teacher_badge(&message, user_id, config, &mut tx).await?;
+    let rescuer = grant_rescuer_badge(message_id, user_id, config, &mut tx).await?;
+    let time_of_day = grant_time_of_day_badges(message_id, user_id, config, &mut tx).await?;
 
     tx.commit().await?;
 
-    if by_count || teacher {
+    if by_count || teacher || rescuer || time_of_day {
         Ok(Some(user_id))
     } else {
         Ok(None)
@@ -165,4 +171,100 @@ async fn grant_teacher_badge(
     grant_badge(&teacher, user_id, config, db).await?;
 
     Ok(true)
+}
+
+async fn grant_rescuer_badge(
+    message_id: i64,
+    user_id: i64,
+    config: &Config,
+    db: &mut PgConnection,
+) -> Result<bool, CoreError> {
+    let rescued = sqlx::query_scalar!(
+        r#"
+        SELECT EXISTS(
+            SELECT 1
+            FROM messages m
+            JOIN threads t ON t.thread_id = m.thread_id
+            JOIN messages r ON r.message_id = t.message_id
+            WHERE m.message_id = $1
+              AND m.parent_id IS NOT NULL
+              AND NOT m.deleted
+              AND NOT r.deleted
+              AND r.user_id IS DISTINCT FROM m.user_id
+              AND COALESCE(r.flags->>'no-answer-admin', r.flags->>'no-answer', 'no') <> 'yes'
+              AND m.created_at >= r.created_at + make_interval(hours => $2)
+              AND NOT EXISTS (
+                SELECT 1
+                FROM messages o
+                WHERE o.thread_id = m.thread_id
+                  AND o.message_id <> m.message_id
+                  AND o.parent_id IS NOT NULL
+                  AND NOT o.deleted
+                  AND NOT o.draft
+                  AND o.created_at <= m.created_at
+                  AND CASE
+                    WHEN r.user_id IS NULL THEN o.author IS DISTINCT FROM r.author
+                    ELSE o.user_id IS DISTINCT FROM r.user_id
+                  END
+              )
+        ) AS "rescued!"
+        "#,
+        message_id,
+        RESCUE_AFTER_HOURS
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    if !rescued {
+        return Ok(false);
+    }
+
+    grant_once("rescuer", user_id, config, db).await
+}
+
+async fn grant_time_of_day_badges(
+    message_id: i64,
+    user_id: i64,
+    config: &Config,
+    db: &mut PgConnection,
+) -> Result<bool, CoreError> {
+    let hour = sqlx::query_scalar!(
+        r#"
+        SELECT EXTRACT(HOUR FROM (created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin')::int AS "hour!"
+        FROM messages
+        WHERE message_id = $1
+        "#,
+        message_id
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    let mut granted = false;
+
+    for (from, to, slug) in TIME_OF_DAY_BADGES {
+        if hour < from || hour > to {
+            continue;
+        }
+
+        let messages = sqlx::query_scalar!(
+            r#"
+            SELECT COUNT(*) AS "count!"
+            FROM messages
+            WHERE user_id = $1
+              AND NOT deleted
+              AND EXTRACT(HOUR FROM (created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin')::int BETWEEN $2 AND $3
+            "#,
+            user_id,
+            from,
+            to
+        )
+        .fetch_one(&mut *db)
+        .await?;
+
+        if messages >= TIME_OF_DAY_LIMIT && grant_once(slug, user_id, config, db).await? {
+            granted = true;
+        }
+    }
+
+    Ok(granted)
 }

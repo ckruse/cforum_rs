@@ -29,13 +29,17 @@ use crate::live::Affected;
 use crate::notifications::{self, ObjectType};
 use crate::paths;
 
+mod accept_badge_distributor_job;
 mod admin;
+mod answer_badges;
 mod group_admin;
 mod new_message_badge_distributor_job;
+mod regular_badge_distributor_job;
 mod score_badge_distributor_job;
 mod vote_badge_distributor_job;
 mod yearling_badge_distributor_job;
 
+pub use accept_badge_distributor_job::AcceptBadgeDistributorJob;
 pub use admin::{
     AdminListedBadge, BadgeData, DeletedBadge, badge_holder_count, create_badge, delete_badge, list_admin_badges,
     update_badge,
@@ -45,6 +49,7 @@ pub use group_admin::{
     get_badge_group, list_admin_badge_groups, list_group_badge_ids, update_badge_group,
 };
 pub use new_message_badge_distributor_job::NewMessageBadgeDistributorJob;
+pub use regular_badge_distributor_job::RegularBadgeDistributorJob;
 pub use score_badge_distributor_job::ScoreBadgeDistributorJob;
 pub use vote_badge_distributor_job::VoteBadgeDistributorJob;
 pub use yearling_badge_distributor_job::YearlingBadgeDistributorJob;
@@ -157,7 +162,7 @@ impl BadgeType {
     }
 }
 
-const SYSTEM_SLUGS: [&str; 31] = [
+const SYSTEM_SLUGS: [&str; 39] = [
     "upvote",
     "downvote",
     "retag",
@@ -189,6 +194,14 @@ const SYSTEM_SLUGS: [&str; 31] = [
     "enthusiast",
     "critic",
     "teacher",
+    "rescuer",
+    "night_owl",
+    "early_bird",
+    "archaeologist",
+    "quick_draw",
+    "welcome_committee",
+    "regular",
+    "self_starter",
 ];
 
 pub fn is_system_slug(slug: &str) -> bool {
