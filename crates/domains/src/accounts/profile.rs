@@ -228,7 +228,7 @@ pub async fn update_profile(
     };
 
     let keys = data.settings.keys().map(String::as_str).collect::<Vec<_>>();
-    settings::save_user_options(user.user_id, &options, &keys, conf, &mut tx).await?;
+    settings::save_user_options(user.user_id, &options, &keys, &mut tx).await?;
 
     auditing::audit(&updated, Act::Update, Some(editor_id), &mut tx).await?;
 

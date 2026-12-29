@@ -61,7 +61,7 @@ async fn only_the_user_and_admins_may_edit(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
+async fn saving_stores_submitted_values_and_keeps_unknown_keys(pool: PgPool) {
     let user = UserBuilder::new().email("han@example.org").create(&pool).await;
     SettingsBuilder::new()
         .user_id(user.user_id)
@@ -86,7 +86,10 @@ async fn saving_stores_only_differences_and_keeps_unknown_keys(pool: PgPool) {
     .await;
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
-    assert_eq!(stored_options(&pool, &user).await, json!({ "hide_repeating_date": "yes", "highlight_self": "no" }));
+    assert_eq!(
+        stored_options(&pool, &user).await,
+        json!({ "hide_repeating_date": "yes", "fold_quotes": "no", "highlight_self": "no", "sort_messages": "ascending" })
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

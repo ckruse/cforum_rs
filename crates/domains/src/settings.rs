@@ -962,12 +962,9 @@ pub async fn save_user_options(
     user_id: i64,
     options: &Options,
     keys: &[&str],
-    defaults: &Options,
     db: &mut PgConnection,
 ) -> Result<(), CoreError> {
-    let (Ok(Value::Object(values)), Ok(Value::Object(defaults))) =
-        (serde_json::to_value(options), serde_json::to_value(defaults))
-    else {
+    let Ok(Value::Object(values)) = serde_json::to_value(options) else {
         return Err(CoreError::General("options must serialize to a map".to_owned()));
     };
 
@@ -976,10 +973,8 @@ pub async fn save_user_options(
 
     for key in keys.iter().filter(|key| USER_KEYS.contains(key)) {
         let value = values.get(*key).unwrap_or(&Value::Null);
-        let forum_can_override = ADMIN_KEYS.contains(key);
-        let is_default = defaults.get(*key) == Some(value);
 
-        if value.is_null() || (is_default && !forum_can_override) {
+        if value.is_null() {
             removed.push((*key).to_owned());
         } else {
             set.insert((*key).to_owned(), value.clone());
