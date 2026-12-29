@@ -186,7 +186,12 @@ pub async fn show(
         None
     };
 
-    let view_all = blog::view_all(&ctx, domain_paths::blog_article_url(&ctx.config, &forum, &thread));
+    let view_all_base = if root.deleted && ctx.view_all_in(forum.forum_id) {
+        domain_paths::blog_url(&ctx.config, &forum)
+    } else {
+        domain_paths::blog_article_url(&ctx.config, &forum, &thread)
+    };
+    let view_all = blog::view_all(&ctx, view_all_base);
 
     let response = ShowTpl {
         view_all,

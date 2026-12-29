@@ -74,8 +74,7 @@
       {%- let feed_atom_url = cf_domains::paths::atom_url(ctx.config, ctx.current_forum.as_deref()) %}
       {%- let feed_rss_url = cf_domains::paths::rss_url(ctx.config, ctx.current_forum.as_deref()) %}
       {%- let feed_name = ctx.forum_name() %}
-      {%- let thread_atom_url = "" %}
-      {%- let thread_rss_url = "" %}
+      {%- let thread_feeds = None::<crate::views::layout::ThreadFeeds> %}
       {% include "layout/_footer.html.j2" %}
     {% endblock %}
 

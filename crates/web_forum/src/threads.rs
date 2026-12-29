@@ -52,6 +52,7 @@ use crate::spam::{self, FormCheck};
 use crate::thread_queries::base_query;
 use crate::url_flags::UrlFlags;
 use crate::view_options::{ViewOptions, readmode_str};
+use crate::views::layout::ThreadFeeds;
 use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::posting_form::{PostingFormFields, PostingLimits};
 use crate::views::subnav::{self, PageNav, Subnav};
@@ -300,8 +301,7 @@ struct ShowTpl<'a> {
     tree: ThreadView<'a>,
     skip_links: Vec<NavLink>,
     subnav: Subnav,
-    atom_feed_url: String,
-    rss_feed_url: String,
+    thread_feeds: Option<ThreadFeeds>,
 }
 
 #[debug_handler]
@@ -465,6 +465,15 @@ pub async fn show(
         },
     );
 
+    let thread_feeds = if tree.message.deleted {
+        None
+    } else {
+        Some(ThreadFeeds {
+            atom_url: domain_paths::thread_atom_url(&ctx.config, forum, &thread),
+            rss_url: domain_paths::thread_rss_url(&ctx.config, forum, &thread),
+        })
+    };
+
     let response = ShowTpl {
         ctx: ctx.clone(),
         thread_id: thread.thread_id,
@@ -494,8 +503,7 @@ pub async fn show(
         tree: tree_view,
         skip_links,
         subnav,
-        atom_feed_url: domain_paths::thread_atom_url(&ctx.config, forum, &thread),
-        rss_feed_url: domain_paths::thread_rss_url(&ctx.config, forum, &thread),
+        thread_feeds,
     }
     .into_response();
 

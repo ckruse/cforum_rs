@@ -25,8 +25,7 @@
   {%- let feed_atom_url = crate::paths::blog_atom_url(ctx, forum) %}
   {%- let feed_rss_url = crate::paths::blog_rss_url(ctx, forum) %}
   {%- let feed_name = forum.name.as_str() %}
-  {%- let thread_atom_url = "" %}
-  {%- let thread_rss_url = "" %}
+  {%- let thread_feeds = None::<crate::views::layout::ThreadFeeds> %}
   {% include "layout/_footer.html.j2" %}
 {% endblock %}
 

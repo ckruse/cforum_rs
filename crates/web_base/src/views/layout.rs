@@ -53,6 +53,11 @@ pub enum Holiday {
     BlueBeanie,
 }
 
+pub struct ThreadFeeds {
+    pub atom_url: String,
+    pub rss_url: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LogoImage {
     pub src: &'static str,

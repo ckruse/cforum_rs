@@ -596,32 +596,37 @@ pub fn message_actions(
     message: &Message,
     parent_subscribed: bool,
 ) -> Vec<Action> {
-    let mut actions = vec![Action::toggle(
-        paths::message_action_url(
-            config,
-            flags,
-            forum,
-            thread,
-            message.message_id,
-            if message.is_interesting {
-                "boring"
-            } else {
-                "interesting"
-            },
-        ),
-        "Interessant",
-        ToggleState::Pressed(message.is_interesting),
-        Side {
-            icon: "svg-mark-interesting",
-            title: "Nicht mehr interessant",
-        },
-        Side {
-            icon: "svg-mark-boring",
-            title: "Interessant markieren",
-        },
-    )];
+    let markable = !message.deleted && !thread.root().is_some_and(|root| root.deleted);
+    let mut actions = Vec::new();
 
-    if !thread.archived && !parent_subscribed {
+    if markable || message.is_interesting {
+        actions.push(Action::toggle(
+            paths::message_action_url(
+                config,
+                flags,
+                forum,
+                thread,
+                message.message_id,
+                if message.is_interesting {
+                    "boring"
+                } else {
+                    "interesting"
+                },
+            ),
+            "Interessant",
+            ToggleState::Pressed(message.is_interesting),
+            Side {
+                icon: "svg-mark-interesting",
+                title: "Nicht mehr interessant",
+            },
+            Side {
+                icon: "svg-mark-boring",
+                title: "Interessant markieren",
+            },
+        ));
+    }
+
+    if !thread.archived && !parent_subscribed && (markable || message.is_subscribed) {
         actions.push(Action::toggle(
             paths::message_action_url(
                 config,

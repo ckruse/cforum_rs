@@ -200,6 +200,7 @@ async fn index_shows_content_of_deleted_messages(pool: PgPool) {
     let body = super::body_text(get(&app, Some(&moderator), "/moderation").await).await;
 
     assert!(body.contains("Geheimer Spam-Text"));
+    assert!(body.contains(&format!("/{}?view_all=yes", message.message_id)));
 }
 
 async fn stored_entry(pool: &PgPool, entry_id: i64) -> (bool, Option<String>, Option<i64>, Option<String>) {

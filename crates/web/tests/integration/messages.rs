@@ -1138,3 +1138,60 @@ async fn mark_nested_read_via_js_leaves_nested_view_unread(pool: PgPool) {
     assert!(!body.contains("data-mark-read"));
     assert_eq!(vec![answer.message_id], read_ids(&pool, &user).await);
 }
+
+fn deletion_flags() -> Flags {
+    Flags {
+        reason: Some("spam".to_owned()),
+        mentions: Vec::new(),
+        no_answer_admin: None,
+        no_answer: false,
+        accepted: false,
+    }
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deleted_threads_hide_links_that_do_not_work(pool: PgPool) {
+    let forum = writable_forum(&pool, "self").await;
+    let user = UserBuilder::new().create(&pool).await;
+    let thread = ThreadBuilder::new()
+        .forum(&forum)
+        .slug(SLUG)
+        .message(
+            MessageBuilder::new()
+                .deleted(true)
+                .flags(deletion_flags())
+                .edit_author("Rolf B"),
+        )
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let path = message_path(&forum, thread.message_id);
+    let body = get_body(&app, &path, Some(&user)).await;
+
+    assert!(!body.contains(&format!("/feeds/atom/{}", thread.thread_id)));
+    assert!(!body.contains(&format!("/feeds/rss/{}", thread.thread_id)));
+
+    for action in ["versions", "unread", "interesting", "subscribe"] {
+        assert!(!body.contains(&format!("{path}/{action}")), "{action}");
+    }
+
+    assert!(body.contains(&format!("{path}/flag")));
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deleted_answers_keep_the_thread_feed_links(pool: PgPool) {
+    let forum = writable_forum(&pool, "self").await;
+    let thread = thread(&pool, &forum).await;
+    let answer = MessageBuilder::new()
+        .thread(&thread)
+        .deleted(true)
+        .flags(deletion_flags())
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let body = get_body(&app, &message_path(&forum, answer.message_id), None).await;
+
+    assert!(body.contains(&format!("/feeds/atom/{}", thread.thread_id)));
+}

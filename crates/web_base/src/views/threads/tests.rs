@@ -217,6 +217,28 @@ fn message_actions_toggle_state_and_respect_subscribed_parent() {
 }
 
 #[test]
+fn message_actions_of_deleted_messages_only_undo() {
+    let config = cf_fixtures::config();
+    let thread = thread(false, false);
+    let mut msg = message(None, None, 0, 0);
+    msg.deleted = true;
+
+    let actions = message_actions(&config, &UrlFlags::default(), None, &thread, &msg, false);
+    assert!(actions.is_empty());
+
+    msg.is_interesting = true;
+    msg.is_subscribed = true;
+    let actions = message_actions(&config, &UrlFlags::default(), None, &thread, &msg, false);
+    assert_eq!(
+        vec![
+            "http://localhost:4001/all/2026/jan/01/foo/1/boring",
+            "http://localhost:4001/all/2026/jan/01/foo/1/unsubscribe",
+        ],
+        urls(&actions)
+    );
+}
+
+#[test]
 fn admin_message_actions_depend_on_message() {
     let config = cf_fixtures::config();
     let thread = thread(false, false);

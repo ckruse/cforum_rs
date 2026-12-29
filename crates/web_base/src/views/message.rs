@@ -336,7 +336,8 @@ impl<'a> PostingBuilder<'a> {
             _ => None,
         };
 
-        let versions_url = if message.edit_author.as_deref().is_some_and(|a| !a.is_empty()) {
+        let edited = message.edit_author.as_deref().is_some_and(|a| !a.is_empty());
+        let versions_url = if edited && (!deleted || self.ctx.view_all_in(self.thread.forum_id)) {
             Some(paths::message_action_url(
                 &self.ctx.config,
                 &self.ctx.url_flags,
@@ -450,6 +451,14 @@ impl<'a> PostingBuilder<'a> {
     }
 
     fn permalink(&self, message: &Message) -> String {
+        if self.deleted_body && message.deleted {
+            return paths::with_params(
+                &domain_paths::message_url(&self.ctx.config, self.forum, self.thread, message.message_id),
+                &self.ctx.url_flags,
+                &[("view_all", Some("yes"))],
+            );
+        }
+
         match self.blog() {
             Some(forum) => paths::blog_comment_url(self.ctx, forum, self.thread, message.message_id),
             None => paths::message_url(self.ctx, self.forum, self.thread, message.message_id),
@@ -481,6 +490,10 @@ impl<'a> PostingBuilder<'a> {
 
     fn owns(&self, message: &Message) -> bool {
         self.actor.owns(message)
+    }
+
+    fn markable(&self, message: &Message) -> bool {
+        (!message.deleted && !self.root.deleted) || self.ctx.view_all_in(self.thread.forum_id)
     }
 
     fn parent_subscribed(&self, message: &Message) -> bool {
@@ -608,22 +621,25 @@ impl<'a> PostingBuilder<'a> {
         }
 
         let mut actions = vec![];
+        let markable = self.markable(message);
 
-        if !self.thread.archived {
+        if !self.thread.archived && markable {
             actions.push(Control::post("markiere Beitrag als ungelesen", self.message_action(message, "unread")));
         }
 
-        let action = if message.is_interesting {
-            "boring"
-        } else {
-            "interesting"
-        };
-        actions.push(
-            Control::post("Beitrag als interessant markieren", self.message_action(message, action))
-                .pressed(message.is_interesting),
-        );
+        if markable || message.is_interesting {
+            let action = if message.is_interesting {
+                "boring"
+            } else {
+                "interesting"
+            };
+            actions.push(
+                Control::post("Beitrag als interessant markieren", self.message_action(message, action))
+                    .pressed(message.is_interesting),
+            );
+        }
 
-        if !self.thread.archived && !self.parent_subscribed(message) {
+        if !self.thread.archived && !self.parent_subscribed(message) && (markable || message.is_subscribed) {
             let action = if message.is_subscribed {
                 "unsubscribe"
             } else {
