@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT m.subject, m.author, m.user_id, m.created_at\n        FROM messages m\n        JOIN threads t USING (thread_id)\n        WHERE\n            m.message_id = $1\n            AND m.forum_id = ANY($2)\n            AND NOT m.deleted\n            AND NOT m.draft\n            AND NOT t.deleted\n        ",
+  "query": "\n        SELECT m.subject, m.author, m.user_id, m.created_at\n        FROM messages m\n        WHERE\n            m.message_id = $1\n            AND m.forum_id = ANY($2)\n            AND (\n                m.forum_id = ANY($3)\n                OR (\n                    NOT m.draft\n                    AND (NOT m.deleted OR NULLIF(m.flags->>'reason', '') IS NOT NULL)\n                )\n            )\n        ",
   "describe": {
     "columns": [
       {
@@ -51,6 +51,7 @@
     "parameters": {
       "Left": [
         "Int8",
+        "Int8Array",
         "Int8Array"
       ]
     },
@@ -61,5 +62,5 @@
       false
     ]
   },
-  "hash": "76e704d82c9a6c7a7c0e0f71543ee3f6fbe6809c093f116cf40d36db8b6657d2"
+  "hash": "658782b4cdb9c333478c7c4863496fda576106981dc88753099e893ded5ed6ba"
 }
