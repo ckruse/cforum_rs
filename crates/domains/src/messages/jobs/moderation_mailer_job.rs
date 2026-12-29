@@ -21,8 +21,9 @@ use cf_core::CoreError;
 use cf_jobs::{EnqueueOpts, Job, WorkerJob};
 use serde::{Deserialize, Serialize};
 
-use super::{load_message, may_read, user_options};
+use super::{may_read, user_options};
 use crate::mail::{Mail, SendMailJob};
+use crate::messages::{self, MessageWithThread};
 use crate::moderation_queue::report_reason;
 use crate::settings::Notify;
 use crate::{AppState, accounts, moderation_queue, paths};
@@ -93,7 +94,11 @@ impl WorkerJob<AppState> for ModerationMailerJob {
             return Ok(());
         };
 
-        let Some((thread, message)) = load_message(&state, entry.message_id).await.map_err(JobError::from)? else {
+        let mut messages = messages::load_with_threads(vec![entry.message_id], None, &mut conn)
+            .await
+            .map_err(JobError::from)?;
+
+        let Some(MessageWithThread { thread, message }) = messages.remove(&entry.message_id) else {
             return Ok(());
         };
 

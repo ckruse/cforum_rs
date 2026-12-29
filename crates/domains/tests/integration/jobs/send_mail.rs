@@ -22,7 +22,10 @@ use cf_domains::maintenance::DatabaseMaintenanceMailerJob;
 use cf_domains::messages::jobs::ModerationMailerJob;
 use cf_domains::moderation_queue::{self, ReportInput};
 use cf_domains::settings::Notify;
-use cf_fixtures::{ForumBuilder, MessageBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, ModerationQueueEntryBuilder, OptionsBuilder, SettingsBuilder, ThreadBuilder,
+    UserBuilder,
+};
 use cf_jobs::{WorkerError, WorkerJob};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
@@ -114,6 +117,32 @@ async fn moderation_mailer_enqueues_one_mail_per_moderator(pool: PgPool) {
 
     assert_eq!(vec!["leia@example.org", "luke@example.org"], queued_recipients(&pool).await);
     assert!(state.outbox.sent().is_empty());
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn moderation_mailer_handles_deleted_messages(pool: PgPool) {
+    let forum = ForumBuilder::new().slug("self").create(&pool).await;
+    let thread = ThreadBuilder::new().forum(&forum).create(&pool).await;
+    let message = MessageBuilder::new().thread(&thread).deleted(true).create(&pool).await;
+    let user = admin(&pool, "leia", Some("leia@example.org")).await;
+    let mut options = OptionsBuilder::new().build();
+    options.notify_on_flagged = Some(Notify::Email);
+
+    SettingsBuilder::new()
+        .user_id(user.user_id)
+        .options(options)
+        .create(&pool)
+        .await;
+
+    let entry_id = ModerationQueueEntryBuilder::new().message(&message).create(&pool).await;
+    let state = cf_fixtures::app_state(pool.clone()).await;
+
+    ModerationMailerJob { entry_id }
+        .execute(state, &cf_fixtures::job_model::<ModerationMailerJob>())
+        .await
+        .expect("mail should be enqueued");
+
+    assert_eq!(vec!["leia@example.org"], queued_recipients(&pool).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

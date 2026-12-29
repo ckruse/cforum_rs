@@ -19,7 +19,7 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::forums::Forum;
-use cf_domains::messages::Message;
+use cf_domains::messages::{Flags, Message};
 use cf_domains::threads::Thread;
 use cf_fixtures::{MessageBuilder, ThreadBuilder};
 use pretty_assertions::assert_eq;
@@ -156,4 +156,36 @@ async fn anonymous_flags_are_rate_limited(pool: PgPool) {
 
     assert_eq!(StatusCode::TOO_MANY_REQUESTS, response.status());
     assert_eq!(entries(&pool).await, 5);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn deleted_messages_can_be_flagged_when_visible(pool: PgPool) {
+    let setup = setup(&pool, false).await;
+    let hidden = MessageBuilder::new()
+        .thread(&setup.thread)
+        .deleted(true)
+        .create(&pool)
+        .await;
+    let visible = MessageBuilder::new()
+        .thread(&setup.thread)
+        .deleted(true)
+        .flags(Flags {
+            reason: Some("spam".to_owned()),
+            mentions: Vec::new(),
+            no_answer_admin: None,
+            no_answer: false,
+            accepted: false,
+        })
+        .create(&pool)
+        .await;
+    let app = App::new(pool.clone()).await;
+    let form = [("reason", "custom"), ("custom_reason", "Kein Spam")];
+
+    let response = post_message(&app, &setup, &hidden, &form).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+    assert_eq!(entries(&pool).await, 0);
+
+    let response = post_message(&app, &setup, &visible, &form).await;
+    assert_eq!(StatusCode::SEE_OTHER, response.status());
+    assert_eq!(entries(&pool).await, 1);
 }
