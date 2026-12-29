@@ -486,6 +486,7 @@ pub struct Regarding {
 pub async fn regarding(
     message_id: i64,
     forum_ids: &[i64],
+    view_all_forum_ids: &[i64],
     db: impl PgExecutor<'_>,
 ) -> Result<Option<Regarding>, CoreError> {
     sqlx::query_as!(
@@ -493,16 +494,20 @@ pub async fn regarding(
         r#"
         SELECT m.subject, m.author, m.user_id, m.created_at
         FROM messages m
-        JOIN threads t USING (thread_id)
         WHERE
             m.message_id = $1
             AND m.forum_id = ANY($2)
-            AND NOT m.deleted
-            AND NOT m.draft
-            AND NOT t.deleted
+            AND (
+                m.forum_id = ANY($3)
+                OR (
+                    NOT m.draft
+                    AND (NOT m.deleted OR NULLIF(m.flags->>'reason', '') IS NOT NULL)
+                )
+            )
         "#,
         message_id,
-        forum_ids
+        forum_ids,
+        view_all_forum_ids
     )
     .fetch_optional(db)
     .await

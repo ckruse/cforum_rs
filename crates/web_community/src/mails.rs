@@ -303,7 +303,7 @@ pub async fn new(
             .iter()
             .map(|forum| forum.forum_id)
             .collect::<Vec<_>>();
-        let message = priv_messages::regarding(message_id, &forum_ids, &state.pool)
+        let message = priv_messages::regarding(message_id, &forum_ids, &ctx.view_all_forum_ids(), &state.pool)
             .await?
             .ok_or(WebError::NotFound)?;
         let author_id = message.user_id.ok_or(WebError::NotFound)?;

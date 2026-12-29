@@ -19,9 +19,13 @@
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
 use cf_domains::accounts::User;
+use cf_domains::groups::AccessLevel;
+use cf_domains::messages::Flags;
 use cf_domains::priv_messages::PrivMessage;
 use cf_domains::settings::Notify;
-use cf_fixtures::{OptionsBuilder, PrivMessageBuilder, SettingsBuilder, UserBuilder};
+use cf_fixtures::{
+    ForumBuilder, MessageBuilder, OptionsBuilder, PrivMessageBuilder, SettingsBuilder, ThreadBuilder, UserBuilder,
+};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
@@ -181,4 +185,54 @@ async fn deleting_a_thread_needs_confirmation(pool: PgPool) {
 
     assert_eq!(StatusCode::SEE_OTHER, response.status());
     assert_eq!(Vec::<(String, String, bool)>::new(), mails_of(&pool, &owner).await);
+}
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn authors_of_visible_deleted_messages_can_be_contacted(pool: PgPool) {
+    let forum = ForumBuilder::new()
+        .slug("self")
+        .guest_access(AccessLevel::Write)
+        .user_access(AccessLevel::Write)
+        .create(&pool)
+        .await;
+    let author = UserBuilder::new().username("Autor").create(&pool).await;
+    let reader = UserBuilder::new().create(&pool).await;
+    let admin = UserBuilder::new().admin(true).create(&pool).await;
+    let with_reason = ThreadBuilder::new()
+        .forum(&forum)
+        .message(
+            MessageBuilder::new()
+                .user_id(author.user_id)
+                .deleted(true)
+                .flags(Flags {
+                    reason: Some("spam".to_owned()),
+                    mentions: Vec::new(),
+                    no_answer_admin: None,
+                    no_answer: false,
+                    accepted: false,
+                }),
+        )
+        .create(&pool)
+        .await;
+    let without_reason = ThreadBuilder::new()
+        .forum(&forum)
+        .message(MessageBuilder::new().user_id(author.user_id).deleted(true))
+        .create(&pool)
+        .await;
+    let app = App::new(pool).await;
+
+    let visible = format!("/mails/new?message_id={}", with_reason.message_id);
+    let hidden = format!("/mails/new?message_id={}", without_reason.message_id);
+
+    let response = super::get_as(&app, &reader, &visible).await;
+    assert_eq!(StatusCode::OK, response.status());
+
+    let response = super::get_as(&app, &reader, &format!("{hidden}&view_all=yes")).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let response = super::get_as(&app, &admin, &hidden).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+
+    let response = super::get_as(&app, &admin, &format!("{hidden}&view_all=yes")).await;
+    assert_eq!(StatusCode::OK, response.status());
 }
