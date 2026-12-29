@@ -35,16 +35,9 @@ impl CronJob for CleanTokensJob {
 
 impl WorkerJob<AppState> for CleanTokensJob {
     async fn execute(&self, state: AppState, _job: &cf_jobs::Model) -> Result<(), cf_jobs::WorkerError> {
-        sqlx::query!(
-            r#"
-            DELETE FROM remember_tokens
-            WHERE
-                expires_at < NOW()
-                OR replaced_at < NOW() - interval '60 seconds'
-            "#
-        )
-        .execute(&state.pool)
-        .await?;
+        sqlx::query!("DELETE FROM remember_tokens WHERE expires_at < NOW()")
+            .execute(&state.pool)
+            .await?;
 
         Ok(())
     }

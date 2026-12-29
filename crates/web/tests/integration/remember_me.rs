@@ -19,18 +19,21 @@
 use cf_domains::accounts;
 use cf_fixtures::UserBuilder;
 use jiff::{SignedDuration, Timestamp};
-use pretty_assertions::{assert_eq, assert_ne};
+use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use tower_sessions::SessionStore;
 
 use super::{App, SESSION_COOKIE};
 
-async fn is_replaced(token: &str, pool: &PgPool) -> bool {
-    sqlx::query_scalar("SELECT replaced_at IS NOT NULL FROM remember_tokens WHERE token_hash = $1")
-        .bind(accounts::hash_token(token))
-        .fetch_one(pool)
-        .await
-        .unwrap()
+async fn expires_at(token: &str, pool: &PgPool) -> Timestamp {
+    let expires_at: jiff_sqlx::Timestamp =
+        sqlx::query_scalar("SELECT expires_at FROM remember_tokens WHERE token_hash = $1")
+            .bind(accounts::hash_token(token))
+            .fetch_one(pool)
+            .await
+            .unwrap();
+
+    expires_at.to_jiff()
 }
 
 async fn create_token(user_id: i64, pool: &PgPool) -> String {
@@ -40,30 +43,33 @@ async fn create_token(user_id: i64, pool: &PgPool) -> String {
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn valid_token_signs_in_and_rotates(pool: PgPool) {
+async fn same_token_signs_in_repeatedly(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
     let token = create_token(user.user_id, &pool).await;
 
-    let response = cf_fixtures::get("/login")
-        .cookie(super::signed_remember_me(&app.state.config, &token))
-        .send(&app.router)
-        .await;
+    for _ in 0..2 {
+        let previous = expires_at(&token, &pool).await;
 
-    let session = super::set_cookie(&response, SESSION_COOKIE).expect("a session should be created");
-    let record = app
-        .store
-        .load(&super::session_id(&session))
-        .await
-        .unwrap()
-        .expect("session should be stored");
-    assert_eq!(Some(&user.user_id.into()), record.data.get("user_id"));
-    assert_eq!(Some(&user.session_version.into()), record.data.get("session_version"));
+        let response = cf_fixtures::get("/login")
+            .cookie(super::signed_remember_me(&app.state.config, &token))
+            .send(&app.router)
+            .await;
 
-    let cookie = super::set_cookie(&response, "remember_me").expect("token should be rotated");
-    let new_token = super::signed_value(&app.state.config, cookie).expect("cookie should be signed");
-    assert_ne!(token, new_token);
-    assert!(is_replaced(&token, &pool).await);
+        let session = super::set_cookie(&response, SESSION_COOKIE).expect("a session should be created");
+        let record = app
+            .store
+            .load(&super::session_id(&session))
+            .await
+            .unwrap()
+            .expect("session should be stored");
+        assert_eq!(Some(&user.user_id.into()), record.data.get("user_id"));
+        assert_eq!(Some(&user.session_version.into()), record.data.get("session_version"));
+
+        let cookie = super::set_cookie(&response, "remember_me").expect("cookie should be renewed");
+        assert_eq!(Some(token.clone()), super::signed_value(&app.state.config, cookie));
+        assert!(expires_at(&token, &pool).await > previous);
+    }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -85,6 +91,7 @@ async fn unsigned_cookie_is_ignored(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
     let token = create_token(user.user_id, &pool).await;
+    let previous = expires_at(&token, &pool).await;
 
     let response = cf_fixtures::get("/login")
         .cookie(format!("remember_me={token}"))
@@ -92,24 +99,28 @@ async fn unsigned_cookie_is_ignored(pool: PgPool) {
         .await;
 
     assert!(super::set_cookie(&response, SESSION_COOKIE).is_none());
-    assert!(!is_replaced(&token, &pool).await);
+    assert_eq!(previous, expires_at(&token, &pool).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn existing_session_skips_remember_me(pool: PgPool) {
+async fn existing_session_renews_only_once_a_day(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
     let token = create_token(user.user_id, &pool).await;
     let session = super::logged_in_session(&app.store, &user).await;
 
-    let response = cf_fixtures::get("/login")
-        .cookie(super::session_cookie(session))
-        .cookie(super::signed_remember_me(&app.state.config, &token))
-        .send(&app.router)
-        .await;
+    for renewed in [true, false] {
+        let previous = expires_at(&token, &pool).await;
 
-    assert!(super::set_cookie(&response, "remember_me").is_none());
-    assert!(!is_replaced(&token, &pool).await);
+        let response = cf_fixtures::get("/login")
+            .cookie(super::session_cookie(session))
+            .cookie(super::signed_remember_me(&app.state.config, &token))
+            .send(&app.router)
+            .await;
+
+        assert_eq!(renewed, super::set_cookie(&response, "remember_me").is_some());
+        assert_eq!(renewed, expires_at(&token, &pool).await > previous);
+    }
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -117,6 +128,7 @@ async fn static_files_skip_remember_me(pool: PgPool) {
     let app = App::new(pool.clone()).await;
     let user = UserBuilder::new().create(&pool).await;
     let token = create_token(user.user_id, &pool).await;
+    let previous = expires_at(&token, &pool).await;
 
     let response = cf_fixtures::get("/assets/css/app.css")
         .cookie(super::signed_remember_me(&app.state.config, &token))
@@ -124,5 +136,5 @@ async fn static_files_skip_remember_me(pool: PgPool) {
         .await;
 
     assert!(super::set_cookie(&response, "remember_me").is_none());
-    assert!(!is_replaced(&token, &pool).await);
+    assert_eq!(previous, expires_at(&token, &pool).await);
 }

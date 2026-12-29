@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT remember_tokens.user_id, session_version\n        FROM remember_tokens\n        INNER JOIN users USING (user_id)\n        WHERE\n            users.active = true\n            AND NOT users.in_deletion\n            AND token_hash = $1\n            AND (\n                (replaced_at IS NULL AND expires_at > NOW())\n                OR replaced_at > NOW() - interval '60 seconds'\n            )\n        ",
+  "query": "\n        UPDATE remember_tokens\n        SET expires_at = $2\n        FROM users\n        WHERE\n            users.user_id = remember_tokens.user_id\n            AND users.active = true\n            AND NOT users.in_deletion\n            AND remember_tokens.token_hash = $1\n            AND remember_tokens.expires_at > NOW()\n        RETURNING users.user_id, users.session_version\n        ",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "remember_tokens",
+            "table": "users",
             "name": "user_id"
           }
         }
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "5e17ef455ff35685fc5764f20bdf37552b1eacdee33024c38c48c4aaa0cef218"
+  "hash": "29cb6124170944a7a39731203318687814783d16b8649e01d93c4b5c43259e8a"
 }

@@ -71,7 +71,7 @@ async fn change_password_changes_password_and_invalidates_sessions(db: PgPool) {
     assert!(updated.reset_password_sent_at.is_none());
 
     assert!(
-        accounts::get_info_by_auth_token(&auth_token, &db)
+        accounts::renew_auth_token(&auth_token, super::in_one_day(), &db)
             .await
             .unwrap()
             .is_none()

@@ -23,17 +23,8 @@ use jiff::{SignedDuration, Timestamp};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 
-async fn mark_replaced(token: &str, seconds_ago: i64, db: &PgPool) {
-    sqlx::query("UPDATE remember_tokens SET replaced_at = NOW() - make_interval(secs => $2) WHERE token_hash = $1")
-        .bind(accounts::hash_token(token))
-        .bind(seconds_ago as f64)
-        .execute(db)
-        .await
-        .unwrap();
-}
-
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn removes_expired_and_outdated_replaced_tokens(db: PgPool) {
+async fn removes_expired_tokens(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
     let expired_at = Timestamp::now() - SignedDuration::from_secs(1);
 
@@ -43,29 +34,16 @@ async fn removes_expired_and_outdated_replaced_tokens(db: PgPool) {
     accounts::create_auth_token(user.user_id, expired_at, &db)
         .await
         .unwrap();
-    let replaced_long_ago = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
-        .await
-        .unwrap();
-    let replaced_recently = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
-        .await
-        .unwrap();
-
-    mark_replaced(&replaced_long_ago, 61, &db).await;
-    mark_replaced(&replaced_recently, 30, &db).await;
 
     CleanTokensJob
         .execute(cf_fixtures::app_state(db.clone()).await, &cf_fixtures::job_model::<CleanTokensJob>())
         .await
         .expect("job should succeed");
 
-    let mut remaining: Vec<String> = sqlx::query_scalar("SELECT token_hash FROM remember_tokens")
+    let remaining: Vec<String> = sqlx::query_scalar("SELECT token_hash FROM remember_tokens")
         .fetch_all(&db)
         .await
         .unwrap();
-    remaining.sort();
 
-    let mut expected = vec![accounts::hash_token(&valid), accounts::hash_token(&replaced_recently)];
-    expected.sort();
-
-    assert_eq!(expected, remaining);
+    assert_eq!(vec![accounts::hash_token(&valid)], remaining);
 }

@@ -32,6 +32,9 @@ mod tests;
 pub const VALID_DAYS: i64 = 30;
 pub const COOKIE_NAME: &str = "remember_me";
 
+const RENEWED_AT_KEY: &str = "remember_renewed_at";
+const RENEW_INTERVAL_SECS: i64 = 24 * 60 * 60;
+
 pub fn build_cookie(value: String, config: &Config, days: i64) -> Cookie<'static> {
     build_named_cookie(COOKIE_NAME, value, config, days)
 }
@@ -57,6 +60,12 @@ pub fn build_readable_cookie(name: &'static str, value: String, config: &Config,
     c
 }
 
+async fn recently_renewed(session: &Session) -> bool {
+    let renewed_at: Option<i64> = session.get(RENEWED_AT_KEY).await.unwrap_or(None);
+
+    renewed_at.is_some_and(|renewed_at| jiff::Timestamp::now().as_second() - renewed_at < RENEW_INTERVAL_SECS)
+}
+
 pub async fn sign_in(
     State(state): State<AppState>,
     session: Session,
@@ -70,41 +79,34 @@ pub async fn sign_in(
         return next.run(request).await;
     };
 
-    if session.get::<i64>("user_id").await.ok().flatten().is_some() {
+    let signed_in = session.get::<i64>("user_id").await.ok().flatten().is_some();
+
+    if signed_in && recently_renewed(&session).await {
         return next.run(request).await;
     }
 
     let token = cookie.value();
+    let now = jiff::Timestamp::now();
+    let expires = now + jiff::SignedDuration::from_hours(24 * VALID_DAYS);
 
-    let info = match accounts::get_info_by_auth_token(token, &state.pool).await {
-        Ok(Some(info)) => info,
+    match accounts::renew_auth_token(token, expires, &state.pool).await {
+        Ok(Some(info)) => {
+            if !signed_in {
+                let _ = session.insert("user_id", info.user_id).await;
+                let _ = session.insert("session_version", info.session_version).await;
+                let _ = session.cycle_id().await;
+            }
+
+            let _ = session.insert(RENEWED_AT_KEY, now.as_second()).await;
+            signed.add(build_cookie(token.to_owned(), &state.config, VALID_DAYS));
+        }
 
         Ok(None) => {
             signed.remove(build_cookie(String::new(), &state.config, 0));
-            return next.run(request).await;
         }
 
         Err(e) => {
-            tracing::error!(e = ?e, "DB error");
-            return next.run(request).await;
-        }
-    };
-
-    let expires = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * VALID_DAYS);
-
-    match accounts::rotate_auth_token(token, expires, &state.pool).await {
-        Ok(token) => {
-            let _ = session.insert("user_id", info.user_id).await;
-            let _ = session.insert("session_version", info.session_version).await;
-            let _ = session.cycle_id().await;
-
-            if let Some(token) = token {
-                signed.add(build_cookie(token, &state.config, VALID_DAYS));
-            }
-        }
-
-        Err(e) => {
-            tracing::error!(e = ?e, "error resetting remember_me token");
+            tracing::error!(e = ?e, "error renewing remember_me token");
         }
     }
 

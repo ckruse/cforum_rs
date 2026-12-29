@@ -383,13 +383,13 @@ async fn change_replaces_remember_me_token(pool: PgPool) {
     assert_ne!(old_token, new_token);
 
     assert!(
-        accounts::get_info_by_auth_token(&old_token, &pool)
+        accounts::renew_auth_token(&old_token, expires, &pool)
             .await
             .unwrap()
             .is_none()
     );
     assert!(
-        accounts::get_info_by_auth_token(&new_token, &pool)
+        accounts::renew_auth_token(&new_token, expires, &pool)
             .await
             .unwrap()
             .is_some()

@@ -156,7 +156,10 @@ async fn login_with_remember_me_sets_cookie(pool: PgPool) {
     let cookie = super::set_cookie(&with, "remember_me").expect("remember_me cookie should be set");
     let token = super::signed_value(&app.state.config, cookie).expect("cookie should be signed");
 
-    let info = accounts::get_info_by_auth_token(&token, &pool).await.unwrap().unwrap();
+    let info = accounts::renew_auth_token(&token, Timestamp::now() + SignedDuration::from_hours(24), &pool)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(user.user_id, info.user_id);
 }
 
@@ -180,7 +183,12 @@ async fn logout_flushes_session_and_deletes_token(pool: PgPool) {
 
     let cookie = super::set_cookie(&response, "remember_me").expect("cookie should be removed");
     assert!(super::is_removal(&cookie), "{cookie}");
-    assert!(accounts::get_info_by_auth_token(&token, &pool).await.unwrap().is_none());
+    assert!(
+        accounts::renew_auth_token(&token, Timestamp::now() + SignedDuration::from_hours(24), &pool)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

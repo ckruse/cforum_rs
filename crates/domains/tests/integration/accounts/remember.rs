@@ -29,7 +29,7 @@ async fn auth_token_resolves_to_user_info(db: PgPool) {
     let token = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
         .await
         .unwrap();
-    let info = accounts::get_info_by_auth_token(&token, &db)
+    let info = accounts::renew_auth_token(&token, super::in_one_day(), &db)
         .await
         .unwrap()
         .expect("token should be valid");
@@ -61,7 +61,12 @@ async fn expired_auth_token_is_rejected(db: PgPool) {
         .await
         .unwrap();
 
-    assert!(accounts::get_info_by_auth_token(&token, &db).await.unwrap().is_none());
+    assert!(
+        accounts::renew_auth_token(&token, super::in_one_day(), &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -71,72 +76,36 @@ async fn auth_token_of_inactive_user_is_rejected(db: PgPool) {
         .await
         .unwrap();
 
-    assert!(accounts::get_info_by_auth_token(&token, &db).await.unwrap().is_none());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn rotating_returns_new_token_and_keeps_old_one_valid_for_grace_period(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let old = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
-        .await
-        .unwrap();
-
-    let new = accounts::rotate_auth_token(&old, super::in_one_day(), &db)
-        .await
-        .unwrap()
-        .expect("should rotate");
-
-    assert_ne!(old, new);
-    let info = accounts::get_info_by_auth_token(&new, &db)
-        .await
-        .unwrap()
-        .expect("new token should be valid");
-    assert_eq!(user.user_id, info.user_id);
-    assert!(accounts::get_info_by_auth_token(&old, &db).await.unwrap().is_some());
-
-    sqlx::query("UPDATE remember_tokens SET replaced_at = NOW() - interval '61 seconds' WHERE replaced_at IS NOT NULL")
-        .execute(&db)
-        .await
-        .unwrap();
-
-    assert!(accounts::get_info_by_auth_token(&old, &db).await.unwrap().is_none());
-    assert!(accounts::get_info_by_auth_token(&new, &db).await.unwrap().is_some());
-}
-
-#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn token_can_only_be_rotated_once(db: PgPool) {
-    let user = UserBuilder::new().create(&db).await;
-    let old = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
-        .await
-        .unwrap();
-
     assert!(
-        accounts::rotate_auth_token(&old, super::in_one_day(), &db)
-            .await
-            .unwrap()
-            .is_some()
-    );
-    assert!(
-        accounts::rotate_auth_token(&old, super::in_one_day(), &db)
+        accounts::renew_auth_token(&token, super::in_one_day(), &db)
             .await
             .unwrap()
             .is_none()
     );
-    assert_eq!(2, super::token_count(user.user_id, &db).await);
 }
+
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
-async fn expired_token_cannot_be_rotated(db: PgPool) {
+async fn renewing_extends_the_same_token(db: PgPool) {
     let user = UserBuilder::new().create(&db).await;
-    let old = accounts::create_auth_token(user.user_id, Timestamp::now() - SignedDuration::from_secs(1), &db)
+    let token = accounts::create_auth_token(user.user_id, super::in_one_day(), &db)
         .await
         .unwrap();
+    let expires_at = Timestamp::from_second(Timestamp::now().as_second() + 30 * 24 * 60 * 60).unwrap();
 
-    assert!(
-        accounts::rotate_auth_token(&old, super::in_one_day(), &db)
+    accounts::renew_auth_token(&token, expires_at, &db)
+        .await
+        .unwrap()
+        .expect("token should be renewed");
+
+    let stored: jiff_sqlx::Timestamp =
+        sqlx::query_scalar("SELECT expires_at FROM remember_tokens WHERE token_hash = $1")
+            .bind(accounts::hash_token(&token))
+            .fetch_one(&db)
             .await
-            .unwrap()
-            .is_none()
-    );
+            .unwrap();
+
+    assert_eq!(expires_at, stored.to_jiff());
+    assert_eq!(1, super::token_count(user.user_id, &db).await);
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
@@ -151,8 +120,18 @@ async fn reset_auth_token_deletes_only_that_token(db: PgPool) {
 
     accounts::reset_auth_token(&a, &db).await.unwrap();
 
-    assert!(accounts::get_info_by_auth_token(&a, &db).await.unwrap().is_none());
-    assert!(accounts::get_info_by_auth_token(&b, &db).await.unwrap().is_some());
+    assert!(
+        accounts::renew_auth_token(&a, super::in_one_day(), &db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        accounts::renew_auth_token(&b, super::in_one_day(), &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]

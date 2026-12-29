@@ -561,7 +561,7 @@ async fn logins(user_id: i64, db: &mut PgConnection) -> Result<Value, CoreError>
         r#"
         SELECT COALESCE(json_agg(t ORDER BY t.created_at), '[]') AS "data!"
         FROM (
-            SELECT created_at, expires_at, replaced_at
+            SELECT created_at, expires_at
             FROM remember_tokens
             WHERE user_id = $1
         ) t
