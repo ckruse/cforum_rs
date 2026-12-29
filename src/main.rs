@@ -58,7 +58,15 @@ async fn main() -> anyhow::Result<()> {
 
     let handle = cf_domains::job_registry::start_jobs(&state).await?;
 
-    let listener = tokio::net::TcpListener::bind(state.config.bind).await?;
+    let listener = match listenfd::ListenFd::from_env().take_tcp_listener(0)? {
+        Some(listener) => {
+            listener.set_nonblocking(true)?;
+            tokio::net::TcpListener::from_std(listener)?
+        }
+
+        None => tokio::net::TcpListener::bind(state.config.bind).await?,
+    };
+
     tracing::info!("🚀 cforum listening on http://{}", listener.local_addr()?);
 
     let app = cf_web::routes(state, cf_web::DynSessionStore::new(caching_store))?;
