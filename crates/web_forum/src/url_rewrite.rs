@@ -21,6 +21,8 @@ use askama_web::WebTemplate;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use cf_core::config::Config;
+use cf_domains::forums::Forum;
 use cf_domains::threads::{Thread, ThreadQuery};
 use cf_domains::visibility::Deleted;
 use cf_domains::{AppState, paths};
@@ -82,6 +84,23 @@ pub async fn old_message(
         }
         .into_response()),
     }
+}
+
+pub async fn thread_feed(
+    state: &AppState,
+    ctx: &Ctx,
+    slug: &str,
+    feed_url: fn(&Config, Option<&Forum>, &Thread) -> String,
+) -> Result<Response, WebError> {
+    let thread = rewrite_query(ctx)
+        .slug(slug)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(WebError::NotFound)?;
+
+    let url = feed_url(&ctx.config, helpers::thread_forum(ctx, &thread), &thread);
+
+    Ok(helpers::redirect(StatusCode::MOVED_PERMANENTLY, &url))
 }
 
 pub async fn archive(ctx: Ctx) -> Response {

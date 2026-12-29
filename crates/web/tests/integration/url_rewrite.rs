@@ -239,3 +239,21 @@ async fn old_archive_thread_without_t_prefix_redirects_permanently(pool: PgPool)
     assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
     assert_eq!(Some(message_url(&forum, &thread, thread.message_id).as_str()), super::location(&response));
 }
+
+#[sqlx::test(migrator = "cf_fixtures::MIGRATOR")]
+async fn old_thread_feeds_redirect_permanently(pool: PgPool) {
+    let forum = forum(&pool).await;
+    let thread = archived_thread(&pool, &forum, "/2015/jul/16/old", 123, 2015, 7).await;
+    let app = App::new(pool).await;
+
+    for format in ["rss", "atom"] {
+        let response = get(&app, &format!("/self/2015/jul/16/old.{format}"), None).await;
+        let feed_url = format!("{BASE}/self/feeds/{format}/{}", thread.thread_id);
+
+        assert_eq!(StatusCode::MOVED_PERMANENTLY, response.status());
+        assert_eq!(Some(feed_url.as_str()), super::location(&response));
+    }
+
+    let response = get(&app, "/self/2015/jul/16/unknown.rss", None).await;
+    assert_eq!(StatusCode::NOT_FOUND, response.status());
+}

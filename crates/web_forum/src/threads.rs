@@ -56,7 +56,7 @@ use crate::views::message::{NestedList, Posting, PostingBuilder, preview_html};
 use crate::views::posting_form::{PostingFormFields, PostingLimits};
 use crate::views::subnav::{self, PageNav, Subnav};
 use crate::views::threads::{Params, ThreadListBuilder, ThreadView, TreeOptions, list_title, order_links, read_toggle};
-use crate::{identity, page_cache, paths, robots};
+use crate::{identity, page_cache, paths, robots, url_rewrite};
 
 mod share;
 mod utils;
@@ -512,6 +512,14 @@ pub async fn show_thread(
     ctx: Ctx,
     ThreadSlug(slug): ThreadSlug,
 ) -> Result<Response, WebError> {
+    if let Some(slug) = slug.strip_suffix(".rss") {
+        return url_rewrite::thread_feed(&state, &ctx, slug, domain_paths::thread_rss_url).await;
+    }
+
+    if let Some(slug) = slug.strip_suffix(".atom") {
+        return url_rewrite::thread_feed(&state, &ctx, slug, domain_paths::thread_atom_url).await;
+    }
+
     let thread = base_query(&ctx)
         .slug(slug)
         .hide_invisible(false)
